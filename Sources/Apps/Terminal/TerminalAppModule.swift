@@ -126,12 +126,13 @@ final class TerminalText: TurnOverObject {
     // MARK: Events
 
     /// A shell prompt not yet learned (TurnOver started with the shell already open): "user@host folder %" — up to the
-    /// first " % ", " $ " or " # " after the "@".
+    /// first " % ", " $ " or " # " after the "@", as the line has it, since Up Arrow takes that many characters off the
+    /// line (8 Nov 2026: without the space before the "%", one too few, and it read "% echo deneme").
     static func guessPrompt(_ line: String) -> String? {
         guard let at = line.firstIndex(of: "@") else { return nil }
         let tail = line[at...]
         for mark in [" % ", " $ ", " # "] {
-            if let r = tail.range(of: mark) { return String(line[..<r.lowerBound]) + mark.trimmingCharacters(in: .whitespaces) }
+            if let r = tail.range(of: mark) { return String(line[..<r.upperBound].dropLast()) }
         }
         for mark in [" %", " $", " #"] where line.hasSuffix(mark) { return line }
         return nil

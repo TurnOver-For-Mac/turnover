@@ -106,4 +106,25 @@ func terminalUnicodeTests() {
         check(terminalOverlay(bundle: "com.apple.Terminal", description: "notes") == nil, "not a word of Terminal's for the shell")
         check(terminalOverlay(bundle: "com.googlecode.iterm2", description: "shell") != nil, "iTerm2, as before")
     }
+
+    // Up and Down recall the shell's history, and the command is read without the prompt in front of it. When the line
+    // does not start with the prompt learned, the prompt is guessed from the line and taken off its start: 8 Nov 2026,
+    // Terminal on a Turkish Mac (macOS 27.2), Up Arrow read "% echo deneme", the guess one character short.
+    test("Terminal: Up Arrow reads the recalled command without the prompt guessed from its line") {
+        let line = "reader@sample Public % echo deneme"
+        withTerminal(line, cursor: line.utf16.count) { object, _, said in
+            let savedKey = InputManager.lastKeyIdentifier, savedKeyAt = InputManager.lastKeyDownAt
+            let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+            defer {
+                InputManager.lastKeyIdentifier = savedKey; InputManager.lastKeyDownAt = savedKeyAt
+                API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+            }
+            API.setFocusObject(object, ancestors: [])
+            InputManager.lastKeyIdentifier = "kb:upArrow"; InputManager.lastKeyDownAt = Date()
+            object.event_valueChange()   // the shell has redrawn the line; it is read a moment later
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            expect(Speech.lastRaw, "echo deneme", "the command alone, nothing of the prompt left")
+            expect(said(), ["echo deneme"], "read once")
+        }
+    }
 }
