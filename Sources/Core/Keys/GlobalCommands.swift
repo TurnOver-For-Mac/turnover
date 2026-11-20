@@ -763,9 +763,11 @@ public final class GlobalCommands: ScriptableObject {
 
     public static func toggleMenus() {
         if AXHandler.shared.isMenuOpen {
+            // Left without a choice, as with Escape: the keys go back where they were (MenuBarOwner.afterMenu).
+            let dock = MenuNavigationPlugin.dockBefore(menuPid: AXHandler.shared.openMenus.last?.pid)
             for m in AXHandler.shared.openMenus.reversed() { _ = AXUIElementPerformAction(m, kAXCancelAction as CFString) }
             AXHandler.shared.menusClosed()
-            if let pid = API.focusPid { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { AXHandler.shared.refocus(pid: pid) } }
+            if let pid = API.focusPid { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { MenuNavigationPlugin.backFromMenu(dock: dock, chose: false, pid: pid) } }
             return
         }
         // Mac style: the bar's titles, as VoiceOver (a second VO M leaves them).

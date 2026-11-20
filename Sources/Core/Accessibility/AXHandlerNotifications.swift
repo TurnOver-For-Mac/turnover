@@ -437,6 +437,8 @@ extension AXHandler {
         // While TurnOver holds the menu bar or the status menus (Mac style, VO M), the application's focus is not
         // news: it spoke over "Apple menu, 1 of 10" (a tester, 8 Oct 2026).
         guard MenuNavigationPlugin.heldBar == nil, MenuNavigationPlugin.heldStatus == nil else { Log.io("refocus skipped: the menu bar is held"); return }
+        // Nor once a menu has been left and the keys put back in the Dock they came from (MenuBarOwner.afterMenu).
+        guard !MenuNavigationPlugin.keysBackInDock(refocusing: pid) else { Log.io("refocus skipped: the keys are back in the Dock"); return }
         let app = AXUIElementCreateApplication(pid)
         guard let f = app.element(kAXFocusedUIElementAttribute) else { return }
         // The same element again within a moment (two Escapes closing two menus each set a watch, and the message
