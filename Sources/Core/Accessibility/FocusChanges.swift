@@ -105,7 +105,8 @@ extension AXHandler {
     /// An agent opening can report its focus before its window is on screen: in this Mac's logs of 31 Oct to 6 Nov
     /// 2026, Siri AI's first reports came 66-108 ms after Command Space and were set aside after 8 of 94 presses, and
     /// after one the search field's own report never followed, so the letters typed went to the list behind for 3.6 s.
-    /// So the agent is asked once more 0.3 s later, and its focus is taken if a window of it is on screen by then.
+    /// So the agent is asked once more 0.3 s later, and its focus is taken if a window of it is on screen by then and the
+    /// keys have not gone to another application meanwhile.
     func ruleHiddenAgent(_ target: AXUIElement, _ pid: pid_t, _ element: AXUIElement) -> FocusVerdict {
         guard pid != activePid, Self.ignoresHiddenAgent(bundleID: agentFacts.bundle(pid), windowOnScreen: agentFacts.windowOnScreen(pid)) else {
             return .go(target)
@@ -113,7 +114,8 @@ extension AXHandler {
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
         if hiddenAgentReports.updateValue(target, forKey: pid) == nil {
             Log.io("focus from \(name) with no window on screen; ignored, asking again shortly")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.askHiddenAgentAgain(pid) }
+            let keysIn = API.focusPid
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.askHiddenAgentAgain(pid, keysIn: keysIn) }
         } else {
             Log.io("focus from \(name) with no window on screen; ignored")
         }
@@ -122,12 +124,16 @@ extension AXHandler {
 
     /// The second question, a moment after an agent's focus was first set aside: with a window of it on screen now, its
     /// focus (or the element it last reported, if it names none) goes through the rules again. Only once: the pid
-    /// leaves the list after the rules have run, so a report set aside meanwhile does not ask a third time.
-    func askHiddenAgentAgain(_ pid: pid_t) {
+    /// leaves the list after the rules have run, so a report set aside meanwhile does not ask a third time. Only while
+    /// the keys are where they were when the first report was set aside (`keysIn`, the application of TurnOver's focus
+    /// then), as the quiet re-ask of a nameless AXUnknown checks: gone to another application in the 0.3 s, they are
+    /// not in the agent, whatever window of it is on screen (review, 8 Nov 2026).
+    func askHiddenAgentAgain(_ pid: pid_t, keysIn: pid_t?) {
         defer { hiddenAgentReports[pid] = nil }
         // TurnOver stopped meanwhile (no application is active), or a report after the window came was taken (the focus
         // is in the agent already): nothing to ask.
         guard let reported = hiddenAgentReports[pid], activePid != 0, API.focusObject?.pid != pid else { return }
+        guard API.focusPid == keysIn else { Log.io("focus asked again: the keys went to another application meanwhile; left aside"); return }
         guard agentFacts.windowOnScreen(pid) else { Log.io("focus asked again: still no window on screen; left aside"); return }
         let focus = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute) ?? reported
         Log.io("focus asked again: a window on screen now; \(focus.role)")

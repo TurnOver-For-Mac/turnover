@@ -381,9 +381,9 @@ func focusRuleTests() {
     }
 
     /// Spotlight's panel as Siri AI shows it: a window (40) with its search field (41), the application (9) naming the
-    /// field its focus; and a text area (50) in the application in front. Numbers of their own, as above. No
-    /// application above the window: the replayed one is no process, and "owned by another process" would set the
-    /// field aside for that.
+    /// field its focus; a text area (50) in the application in front, and a text field (60) in another application the
+    /// keys can go to. Numbers of their own, as above. No application above the window: the replayed one is no
+    /// process, and "owned by another process" would set the field aside for that.
     func agentPanel() -> AXFixture {
         var f = AXFixture(app: "Siri", bundle: "com.apple.campo", recorded: "", root: 40, application: 9, focus: 41, nodes: [])
         f.nodes = [
@@ -391,6 +391,7 @@ func focusRuleTests() {
             .init(id: 41, attrs: ["AXRole": .string("AXTextField"), "AXSubrole": .string("AXSearchField"), "AXParent": .element(40), "AXWindow": .element(40),
                                   "AXValue": .string(""), "AXSelectedTextRange": .range(0, 0), "AXNumberOfCharacters": .number(0), "AXFocused": .bool(true)]),
             .init(id: 50, attrs: ["AXRole": .string("AXTextArea"), "AXValue": .string("Notes"), "AXSelectedTextRange": .range(0, 0), "AXNumberOfCharacters": .number(5)]),
+            .init(id: 60, attrs: ["AXRole": .string("AXTextField"), "AXValue": .string(""), "AXSelectedTextRange": .range(0, 0), "AXNumberOfCharacters": .number(0)]),
             .init(id: 9, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Siri"), "AXChildren": .elements([40]), "AXWindows": .elements([40]),
                                  "AXFocusedWindow": .element(40), "AXFocusedUIElement": .element(41)]),
         ]
@@ -430,6 +431,20 @@ func focusRuleTests() {
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
             expect(asked(), 4, "and not again after that")
             check(focusIs(50), "no window came (the panel's eight-minute timer): the focus stays in the application in front")
+        }
+    }
+    // The keys can go elsewhere in the 0.3 s (Command Tab, a click): an agent's window on screen by then does not make its
+    // element the focus (review of #223, 8 Nov 2026).
+    test("focus rules: a hidden agent's focus is left aside when it is asked about again if the keys went to another application meanwhile") {
+        playingAgent { windowShows, _ in
+            AXHandler.shared.focusChanged(AXReplay.element(41), pid: 900_009)
+            check(focusIs(50), "set aside while the panel has no window on screen")
+            // As an application coming to the front leaves it: active, and TurnOver's focus in its field.
+            AXHandler.shared.activePid = 900_060
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(60)), ancestors: [])
+            windowShows(true)   // and the agent's window is on screen when it is asked again
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            check(focusIs(60), "asked again 0.3 s later: the keys are in the other application, and its field is still the focus")
         }
     }
 
