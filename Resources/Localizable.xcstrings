@@ -15841,7 +15841,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toplantıda mikrofonunuzu kapatır ya da açar ve hangisini yaptığını söyler"
+            "value" : "Toplantıda mikrofonunuzun sesini kapatır ya da açar ve hangisini yaptığını söyler"
           }
         }
       }
@@ -39852,7 +39852,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sessize alındı"
+            "value" : "sesi kapatıldı"
           }
         }
       }
@@ -48467,7 +48467,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sessizden çıkarıldı"
+            "value" : "sesi açıldı"
           }
         }
       }
