@@ -228,11 +228,15 @@ final class PagesAppModule: AppModule {
     /// The table whose placeholder is on the caret's line.
     private func tableOnLine() -> TableCursor? {
         guard let text = body() else { return nil }
+        let length = (text.attr(kAXNumberOfCharactersAttribute) as? Int) ?? 0
         guard let caret = Self.caret(text),
-              let lineV = text.param(kAXLineForIndexParameterizedAttribute, caret as CFNumber) as? Int,
-              let rv = text.param(kAXRangeForLineParameterizedAttribute, lineV as CFNumber), CFGetTypeID(rv) == AXValueGetTypeID() else { return nil }
-        var r = CFRange(); axValue(rv, .cfRange, &r)
-        guard let line = Self.text(text, r.location, r.length) else { return nil }
+              let r = PagesLines.lineRange(caret: caret, length: length, lastCharacter: length > 0 ? Self.text(text, length - 1, 1)?.last : nil,
+                                     lineForIndex: { text.param(kAXLineForIndexParameterizedAttribute, $0 as CFNumber) as? Int },
+                                     rangeForLine: { l in
+                                         guard let rv = text.param(kAXRangeForLineParameterizedAttribute, l as CFNumber), CFGetTypeID(rv) == AXValueGetTypeID() else { return nil }
+                                         var r = CFRange(); axValue(rv, .cfRange, &r); return r
+                                     }),
+              let line = Self.text(text, r.location, r.length) else { return nil }
         var offset = r.location
         for ch in line {
             if ch == Attachments.mark, let o = PagesTextInfo.objectElement(in: text, at: offset), o.role == "AXTable",
@@ -333,6 +337,24 @@ final class PagesAppModule: AppModule {
         let kind = h.level == 0 ? String(localized: "title", comment: "A Pages paragraph style: the title") : h.level.map { String(localized: "heading \(String($0))", comment: "A Pages heading style: heading 2") } ?? Role.heading.displayString
         Speech.cancel()
         Speech.speakMessage("\(words.trimmingCharacters(in: .whitespaces)), \(kind)")
+    }
+}
+
+/// The caret's line in Pages' body text, for VO-Shift-Down (kept apart so the tests can reach it).
+package enum PagesLines {
+    /// The caret's line, as TurnOver reads it (AXTextInfo.lineOffsets). With the caret at the very end of the text,
+    /// after a table's placeholder (a table last in the document, the caret put after it by Down Arrow), Pages 14.5
+    /// gives that end an empty line of its own: line 2 at 12 with no characters, on macOS 26.7.3, 27 Nov 2026. The line
+    /// read "Table 1, 5 rows, 4 columns" from the last character, but VO-Shift-Down asked about the empty line and said
+    /// "no items inside". So, as the reading does, the end of the text is asked about by its last character, unless
+    /// that is a line break (then the caret really is on an empty last line).
+    nonisolated package static func lineRange(caret: Int, length: Int, lastCharacter: Character?, lineForIndex: (Int) -> Int?, rangeForLine: (Int) -> CFRange?) -> CFRange? {
+        if caret >= length, length > 0, let last = lastCharacter, last == "\r" || last == "\n" || last == "\r\n" || last == "\u{2029}" {
+            return CFRange(location: length, length: 0)
+        }
+        let probe = caret >= length && length > 0 ? length - 1 : caret
+        guard let line = lineForIndex(probe), let r = rangeForLine(line) else { return nil }
+        return r
     }
 }
 
