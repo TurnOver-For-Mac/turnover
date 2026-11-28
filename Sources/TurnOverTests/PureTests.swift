@@ -721,6 +721,37 @@ func pureTests() {
         expect(Languages.detectUnmarked("مرحبا بكم في هذا البرنامج الجديد"), "ar")
         expect(Languages.detectUnmarked("Hello there, this is English text"), nil)
     }
+    test("languages: Arabic words between English words are cut out as their own runs (issue 224)") {
+        let title = "قرآن الصباح... لبداية يوم رائع بصوت الشيخ محمود خليل الحصري | Morning Quran | Mahmoud Al-Hussary"
+        let runs = Languages.scriptRuns(title)
+        expect(runs.count, 2, "Arabic then English")
+        expect(runs[0].script, "ar"); expect(runs[1].script, nil)
+        expect(runs[0].text.hasSuffix("الحصري | "), true, "spaces and the bar stay with the Arabic")
+        expect(runs.map { $0.text }.joined(), title, "nothing lost")
+        let short = Languages.scriptRuns("I said من to عن and then ok")
+        expect(short.map { $0.script }.map { $0 ?? "-" }, ["-", "ar", "-", "ar", "-"], "two-letter words")
+        expect(Languages.scriptRuns("go في the").map { $0.script ?? "-" }, ["-", "ar", "-"])
+        expect(Languages.scriptRuns("see لا now").map { $0.script ?? "-" }, ["-", "ar", "-"], "a two-letter word")
+        expect(Languages.scriptRuns("Hello, 3 of 12.").count, 1, "Latin only is one run")
+        expect(Languages.scriptRuns("12 مرحبا").map { $0.script ?? "-" }, ["ar"], "leading digits join the first run")
+        expect(Languages.isMixedScript(title), true)
+        expect(Languages.isMixedScript("مرحبا بكم"), false)
+        expect(Languages.isMixedScript("Hello there"), false)
+    }
+    test("languages: a mixed title is split by language under an English voice (issue 224)") {
+        let saved = config
+        defer { config = saved }
+        config.speech.autoLanguageSwitching = true; config.speech.voice = "com.apple.eloquence.en-GB.Reed"
+        let title = "قرآن الصباح لبداية يوم | Morning Quran"
+        expect(Languages.detectUnmarked(title), nil, "mixed text is not one language")
+        let p = Languages.splitByLanguage(title)
+        check(p.count == 2 && p[0].language?.hasPrefix("ar") == true && p[1].language == nil, "got \(p.map { "\($0.language ?? "main"): \($0.text)" })")
+        let q = Languages.splitByLanguage("I said من to عن and then ok")
+        check(q.count == 5 && q[0].language == nil && q[1].language?.hasPrefix("ar") == true && q[4].language == nil, "short words: \(q.count) pieces")
+        let t = Languages.splitByLanguage("see لا now")
+        check(t.count == 3 && t[1].language?.hasPrefix("ar") == true, "a two-letter word: \(t.count) pieces")
+        expect(Languages.splitByLanguage("Plain English, with commas").count, 1)
+    }
     test("formatting: colours in words") {
         func c(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
         expect(FormatField.name(ofColour: c(0, 0, 0)), "black")
@@ -1356,7 +1387,16 @@ func browseTextNavTests() {
         let saved = config
         defer { config = saved }
         config.general.keyboardStyle = "mac"
-        expect(Speech.joined(["Settings", "submenu", "", "3 of 9"]), "Settings, submenu, 3 of 9", "VoiceOver keys: commas, empties left out")
+        expect(Speech.unmarked(Speech.joined(["Settings", "submenu", "", "3 of 9"])), "Settings, submenu, 3 of 9", "VoiceOver keys: commas, empties left out")
+        for level in SymbolLevel.allCases {
+            expect(Speech.processed(Speech.joined(["What did you do?", "*", "edit"]), symbolLevel: level).contains("comma"), false, "the joining commas are never named (issue 401), level \(level.name)")
+        }
+        expect(Speech.processed(Speech.joined(["a, b", "edit"]), symbolLevel: .all).contains("comma"), true, "a comma inside the text still follows the level")
+        expect(Speech.processed(Speech.joined(["Name", "edit"]), symbolLevel: .all), "Name, edit", "parts still pause")
+        let label = "What did you do, what happened, and what did you expect? *"
+        let said = Speech.processed(label + Speech.partMark + "edit", symbolLevel: .all)
+        check(said.hasSuffix(", edit") && !said.hasSuffix("comma edit") && !said.hasSuffix("comma, edit"), "the comma before the role is a pause (issue 401, GitHub's required field)")
+        expect(said.components(separatedBy: "comma").count - 1, 2, "the two commas inside the label are still named at All")
         config.general.keyboardStyle = "windows"
         expect(Speech.joined(["Settings", "submenu", "", "3 of 9"]), "Settings submenu 3 of 9", "NVDA keys: spaces, no pause at each piece")
         config.general.keyboardStyle = "jaws"

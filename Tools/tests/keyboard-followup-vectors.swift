@@ -156,3 +156,67 @@ for useTicks in [false, true] {
  check(times.count == 1, "F9 the real keyboard callback dispatches one gesture")
  check(times.allSatisfy { $0 >= before - 1 && $0 <= after }, "F9 its timestamp is on the host Mach clock")
 }
+
+// Upstream prompt rewrite and keypad ownership must never both track numpad Enter.
+for code in [Int64(36), 76] {
+ for transition in ["active", "bypass", "retired"] {
+  settings(numbers: true)
+  let handler = KeyboardHandler()
+  let replacement = WindowsKeyLayer()
+  handler.auditPrepare()
+  replacement.auditPrepare()
+  Audit.promptSpaceKey.value = code
+  let padFlags: CGEventFlags = code == 76 ? .maskNumericPad : []
+  let down = event(.keyDown, code, flags: padFlags)
+  let sentDown = handler.tapEvent(.keyDown, down)?.takeUnretainedValue()
+  check(sentDown?.getIntegerValueField(.keyboardEventKeycode) == 49, "F10 the prompt receives Space down")
+  check(sentDown?.flags.contains(.maskNumericPad) == false, "F10 rewritten Space clears the keypad flag")
+  if transition == "bypass" { KeyboardHandler.bypass = true }
+  if transition == "retired" { handler.auditTearDown() }
+  func finish(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+   transition == "retired" ? replacement.handle(type, event) : handler.tapEvent(type, event)
+  }
+  let repeated = event(.keyDown, code, repeatKey: true, flags: padFlags)
+  check(finish(.keyDown, repeated) == nil, "F10 an owned prompt press does not repeat after " + transition)
+  let up = event(.keyUp, code, flags: padFlags)
+  let sentUp = finish(.keyUp, up)?.takeUnretainedValue()
+  check(sentUp?.getIntegerValueField(.keyboardEventKeycode) == 49, "F10 the prompt receives the matching Space release after " + transition)
+  check(KeypadApplicationDelivery.state.value.promptKeys.isEmpty, "F10 the release retires prompt ownership")
+ }
+}
+
+// A missed physical release cannot make its compensating Space up overtake a deferred down.
+for target in [nil, Int32(227)] {
+ settings(numbers: true)
+ Audit.asynchronousOutput.value = false
+ let handler = KeyboardHandler()
+ handler.auditPrepare()
+ Audit.promptSpaceKey.value = 76
+ KeyboardHandler.redirectPid = target
+ KeypadApplicationDelivery.state.lock.lock()
+ KeypadApplicationDelivery.enqueueSessionLocked(event(.keyDown, 7))
+ KeypadApplicationDelivery.state.lock.unlock()
+ check(handler.tapEvent(.keyDown, event(.keyDown, 76, flags: .maskNumericPad)) == nil, "F11 prompt down joins the existing queue")
+ Audit.promptSpaceKey.value = nil
+ KeyboardHandler.redirectPid = nil
+ _ = handler.tapEvent(.keyDown, event(.keyDown, 76, flags: .maskNumericPad))
+ check(Audit.deliveries.value.isEmpty, "F11 compensating release never bypasses a queued down")
+ while KeypadApplicationDelivery.hasPendingOutput { KeypadApplicationDelivery.auditDrainBatch() }
+ let space = Audit.deliveries.value.filter { $0.code == 49 }
+ check(space.map { $0.type } == [.keyDown, .keyUp], "F11 the prompt receives one ordered Space pair")
+ check(space.map { $0.pid } == [target ?? 0, target ?? 0], "F11 both events keep the down-time destination")
+}
+
+settings(numbers: true)
+do {
+ let handler = KeyboardHandler()
+ handler.auditPrepare()
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle: "com.apple.SecurityAgent", pid: 123)
+ let down = event(.keyDown, 76, flags: .maskNumericPad)
+ check(handler.tapEvent(.keyDown, down) != nil, "F12 the default prompt receives native numpad Enter")
+ let repeated = event(.keyDown, 76, repeatKey: true, flags: .maskNumericPad)
+ check(handler.tapEvent(.keyDown, repeated) == nil, "F12 prompt suppression takes priority over the keypad stream")
+ let up = event(.keyUp, 76, flags: .maskNumericPad)
+ let sentUp = handler.tapEvent(.keyUp, up)?.takeUnretainedValue()
+ check(sentUp?.getIntegerValueField(.keyboardEventKeycode) == 76, "F12 the default prompt still receives the Enter release")
+}

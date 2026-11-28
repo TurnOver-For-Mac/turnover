@@ -187,6 +187,73 @@ func fixtureTests() {
         navigator.previous()
         expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 2, "and back to the button")
     }
+    // The App Store's Updates list (25 Nov 2026, by ear): a download's "22% loaded" button is re-created each time its
+    // progress moves, so the cursor held an element with no window and no parent, and every step after it said
+    // "nothing to review". Any app can do this; the cursor finds the item again and carries on.
+    test("navigation: an item re-created under the cursor is found again, and the step carries on from it") {
+        let saved = config, sink = Speech.sink
+        config.general.focusFollowsCursor = "off"
+        var said: [String] = []
+        Speech.sink = { said.append($0) }
+        func row(_ base: Int, button: String, buttonAt x: Double = 300) -> [AXFixture.Node] {
+            func n(_ id: Int, _ role: String, _ parent: Int, _ px: Double, _ extra: [String: AXFixture.Value]) -> AXFixture.Node {
+                var a: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent), "AXWindow": .element(0),
+                                                    "AXPosition": .point(px, 100), "AXSize": .size(80, 20)]
+                for (k, v) in extra { a[k] = v }
+                return .init(id: id, attrs: a)
+            }
+            return [n(base, "AXGroup", 0, 0, ["AXSize": .size(800, 40), "AXChildren": .elements([base + 1, base + 2, base + 3])]),
+                    n(base + 1, "AXImage", base, 10, ["AXDescription": .string("Artwork")]),
+                    n(base + 2, "AXButton", base, x, ["AXDescription": .string(button)]),
+                    n(base + 3, "AXStaticText", base, 500, ["AXValue": .string("Bug fixes")])]
+        }
+        func window(_ child: Int) -> AXFixture.Node {
+            .init(id: 0, attrs: ["AXRole": .string("AXWindow"), "AXPosition": .point(0, 0), "AXSize": .size(800, 600), "AXChildren": .elements([child])])
+        }
+        let before = AXFixture(app: "App Store", bundle: "com.apple.AppStore", recorded: "", root: 0, application: nil, focus: 3,
+                               nodes: [window(1)] + row(1, button: "22% loaded"))
+        // The row and its button are new elements; the button sits where it was and its name moved on.
+        let after = AXFixture(app: "App Store", bundle: "com.apple.AppStore", recorded: "", root: 0, application: nil, focus: nil,
+                              nodes: [window(11)] + row(11, button: "22.1% loaded"))
+        defer { AXReplay.unload(); config = saved; Speech.sink = sink }
+        let navigator = ObjectNavigator.shared
+
+        AXReplay.load(before)
+        navigator.place(AXReplay.element(3))
+        AXReplay.load(after)
+        navigator.next()
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 14, "VO-Right goes on to the text after the new button")
+        check(!said.contains("nothing to review"), "never \"nothing to review\"")
+
+        AXReplay.load(before)
+        navigator.place(AXReplay.element(3))
+        AXReplay.load(after)
+        navigator.groupStep(forward: false)
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 12, "VO-Left, the Mac style, goes back to the new artwork")
+
+        // Nothing like it where it was: the window's first item, said, and the step stops there.
+        AXReplay.load(before)
+        navigator.place(AXReplay.element(3))
+        AXReplay.load(AXFixture(app: "App Store", bundle: "com.apple.AppStore", recorded: "", root: 0, application: nil, focus: nil,
+                                nodes: [window(11)] + row(11, button: "Open", buttonAt: 600)))
+        said = []
+        navigator.next()
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 12, "to the window's first item")
+        check(said.contains { $0.contains("Artwork") }, "and it is said: \(said)")
+    }
+    test("navigation: a lost item is matched by its place, or by a name only one item has") {
+        let f = CGRect(x: 300, y: 100, width: 80, height: 20)
+        let mark = ReviewMark(role: "AXButton", name: "22% loaded", frame: f)
+        expect(ReviewRecovery.match(mark, among: [ReviewMark(role: "AXButton", name: "Open", frame: f.offsetBy(dx: 200, dy: 0)),
+                                                  ReviewMark(role: "AXButton", name: "22.1% loaded", frame: f.offsetBy(dx: 1, dy: 0))]), 1)
+        expect(ReviewRecovery.match(mark, among: [ReviewMark(role: "AXImage", name: "22% loaded", frame: f)]), nil, "the role must match")
+        expect(ReviewRecovery.match(mark, among: [ReviewMark(role: "AXButton", name: "22% loaded", frame: f.offsetBy(dx: 0, dy: 300))]), 0,
+               "moved, but the only one with its name")
+        let update = ReviewMark(role: "AXButton", name: "Update", frame: f)
+        expect(ReviewRecovery.match(update, among: [ReviewMark(role: "AXButton", name: "Update", frame: f.offsetBy(dx: 0, dy: 50)),
+                                                    ReviewMark(role: "AXButton", name: "Update", frame: f.offsetBy(dx: 0, dy: 100))]), nil,
+               "one of several with the same name is never guessed")
+    }
     // System Settings' password sheet on macOS 27.2 (31 Oct 2026): the application's focused element is a password field
     // of another process (every replayed element has a pid of its own, the application's is 9's).
     // VO-J between a window's panes (8 Nov 2026, a second opinion's fixtures): the sidebar is the narrow pane with
@@ -620,6 +687,72 @@ func fixtureTests() {
         check(doc.hasNavigableText, "the document has text to move through")
         let parts = Speech.objectPropertiesSpeech(doc, reason: .focus)
         check(parts.contains("edit") || parts.contains("document") || parts.contains("text"), "says what it is: \(parts)")
+    }
+
+    test("browse mode: paragraph keys skip wrapped lines and select through the final paragraph") {
+        let first = "First paragraph begins here. It is long enough to wrap into several lines."
+        let second = "Second paragraph begins here. This is the last sentence on the page."
+        let fixture = AXFixture(app: "Browser", bundle: "test.paragraphs", recorded: "synthetic",
+                                root: 1, application: 0, focus: 1, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXApplication"), "AXChildren": .elements([1])]),
+            .init(id: 1, attrs: ["AXRole": .string("AXWebArea"), "AXParent": .element(0), "AXChildren": .elements([2, 4])]),
+            .init(id: 2, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(1), "AXChildren": .elements([3])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXStaticText"), "AXParent": .element(2), "AXValue": .string(first)]),
+            .init(id: 4, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(1), "AXChildren": .elements([5])]),
+            .init(id: 5, attrs: ["AXRole": .string("AXStaticText"), "AXParent": .element(4), "AXValue": .string(second)]),
+        ])
+        let saved = config, oldSink = Speech.sink
+        let oldFocus = API.focusObject, oldAncestors = API.focusAncestors, oldDocument = API.focusTreeInterceptor
+        config.general.keyboardStyle = "mac"
+        config.virtualBuffers.maxLineLength = 24
+        AXReplay.load(fixture)
+        let root = AXReplay.element(1)
+        let page = BrowseModeHandler.shared.document(root: root)
+        waitForBuffer(page.buffer)
+        defer {
+            API.setFocusObject(oldFocus, ancestors: oldAncestors, interceptor: oldDocument)
+            BrowseModeHandler.shared.forget(pid: root.pid)
+            AXReplay.unload()
+            config = saved
+            Speech.sink = oldSink
+        }
+        API.setFocusObject(ObjectFactory.make(root), ancestors: [], interceptor: page)
+        var spoken: [String] = []
+        Speech.sink = { spoken.append($0) }
+        @MainActor func press(_ id: String) {
+            guard let key = KeyboardGesture(identifier: id), let script = ScriptHandler.findScript(for: key) else {
+                return Harness.fail("no browse command for \(id)")
+            }
+            spoken.removeAll()
+            script.handler(key)
+        }
+        let next = (first as NSString).length + 1
+        guard page.buffer.lines.count > 2, let info = page.makeTextInfo(.caret) else {
+            return Harness.fail("the fixture must wrap")
+        }
+        info.expand(.readingChunk)
+        expect(info.end, page.buffer.lines[0].endWithBreak, "ordinary Say All still reads a line")
+
+        press("kb:downArrow")
+        expect(page.position, page.buffer.lines[1].start, "Down still moves by line")
+        press("kb:option+downArrow")
+        expect(page.position, next, "the paragraph key skips the remaining wrapped lines")
+        check(spoken.contains { $0.contains(second) }, "reads the complete destination paragraph")
+        press("kb:option+upArrow")
+        expect(page.position, 0, "backward also skips the wrapped lines")
+        check(spoken.contains { $0.contains(first) }, "reads the complete first paragraph")
+
+        config.general.keyboardStyle = "windows"
+        press("kb:control+downArrow")
+        expect(page.position, next, "NVDA keys use the same paragraph boundaries")
+        press("kb:control+upArrow")
+        expect(page.position, 0, "NVDA keys can also go backward by paragraph")
+        config.general.keyboardStyle = "mac"
+
+        press("kb:shift+option+downArrow")
+        expect(page.selectedRange?.1, next, "the first selection ends at the next paragraph")
+        press("kb:shift+option+downArrow")
+        expect(page.selectedRange?.1, page.buffer.text.length, "the final paragraph can be selected to its end")
     }
 
     // JAWS's lists of one kind (issue 125), on a made-up page: a heading, two links and a search field.
@@ -1776,6 +1909,26 @@ func focusRuleTests() {
         check(said.contains("Prompt"), "the field is said as an ordinary focus: \(said)")
         check(!said.contains("The reading stopped"), "the old reading line is not said in focus mode")
         check((API.focusObject as? EditableText)?.isFollowingSelection == true, "ordinary focus resumes selection following too")
+    }
+
+    // 27 Nov 2026 (turnover-2026-11-26T125802Z.log, 04:24:16): the Claude app's module kept the Prompt's gain focus
+    // event during a conversation switch, F found the Prompt already the focus, and Option Shift Left said nothing.
+    test("a field made the focus without its gain focus event still follows its selection") {
+        AXReplay.load(conversation())
+        defer { API.setFocusObject(nil, ancestors: []); BrowseModeHandler.shared.forget(pid: 900_060); AXReplay.unload() }
+        let page = BrowseModeHandler.shared.document(root: AXReplay.element(60))
+        let prompt = ObjectFactory.make(AXReplay.element(66))
+        guard let field = prompt as? EditableText else { check(false, "the Prompt is a text field"); return }
+        check(!field.isFollowingSelection, "a field not yet the focus does not follow")
+        // As AXHandler.present() does, with the event then kept from the field by an app module.
+        API.setFocusObject(prompt, ancestors: prompt.ancestors, interceptor: page)
+        check(field.isFollowingSelection, "the field that holds the keyboard follows its selection, with no gain focus event")
+        field.handleEvent(Event(.gainFocus, prompt))
+        check(field.isFollowingSelection, "its gain focus event, when it comes, keeps it followed")
+        let copy = ObjectFactory.make(AXReplay.element(65))
+        API.setFocusObject(copy, ancestors: copy.ancestors, interceptor: page)
+        field.handleEvent(Event(.loseFocus, prompt))
+        check(!field.isFollowingSelection, "the field the focus left stops following")
     }
 
     /// The same document after a jump: the pages were laid out afresh, so the first page's old copy (4) is gone and

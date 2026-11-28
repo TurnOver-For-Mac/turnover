@@ -10,6 +10,8 @@ nonisolated enum KeypadApplicationDelivery {
         var output = OutputQueue()
         var closing = false
         var streams = KeypadApplicationStream()
+        var promptKeys = KeysSentAsOthers()
+        var promptDestinations: [Int64: Int32] = [:]
         var retired: Set<Int64> = []
         var sleeping: [ObjectIdentifier: SleepInsertRouter] = [:]
     }

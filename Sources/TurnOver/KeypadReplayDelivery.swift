@@ -187,6 +187,7 @@ extension KeypadApplicationDelivery {
             let retirement = router.finish()
             consumeRetirement(consume retirement)
         }
+        settlePromptKeysLocked(releasingAll: true)
         state.lock.unlock()
         postingQueue.sync {
             while hasPendingOutput { drainOutputBatch() }

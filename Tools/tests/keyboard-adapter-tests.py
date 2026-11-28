@@ -88,6 +88,8 @@ with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     replay_source = replay_source.replace('postingQueue.async { drainOutputBatch() }', 'guard Audit.asynchronousOutput.value else { return }; postingQueue.async { Audit.workerBatches.value += 1; drainOutputBatch() }')
     replay_source = replay_source.replace('extension KeypadApplicationDelivery {', 'extension KeypadApplicationDelivery {\n nonisolated static func auditDrainBatch() { drainOutputBatch() }')
     p.joinpath('KeypadReplayDelivery.swift').write_text(replay_source)
+    prompt=(repo/'Sources/TurnOver/KeyboardPromptKeys.swift').read_text().replace('event.post(tap: .cghidEventTap)', 'Audit.record(event, 0)')
+    p.joinpath('KeyboardPromptKeys.swift').write_text(prompt)
     recovery=repo/'Sources/TurnOver/KeyboardRecovery.swift'
     if recovery.exists():
         s=recovery.read_text().replace('replay.event.postToPid(replay.pid)', 'Audit.record(replay.event, replay.pid)').replace('event.postToPid(release.pid)', 'Audit.record(event, release.pid)')
@@ -137,6 +139,7 @@ nonisolated enum Audit {
  static let orderedTrace = Locked<[String]>([])
  static let findTimes = Locked<[UInt64]>([])
  static let gestureTimes = Locked<[UInt64]>([])
+ static let promptSpaceKey = Locked<Int64?>(nil)
  static func record(_ e: CGEvent, _ pid: Int32) {
   deliveries.lock.lock()
   defer { deliveries.lock.unlock() }
@@ -202,11 +205,12 @@ nonisolated enum SwitcherCloseWatcher {
 nonisolated enum ScriptHandler {
  static let hasDeferredInput = Locked(false)
  static func orderedKeySeen() { Audit.orderedTrace.value.append("ack"); Audit.orderedAcknowledgements.value += 1 }
- enum KeyDecision { case taken, passed, deferred }
+ enum KeyDecision { case taken, passed, deferred, passedAs(Int64) }
  static func askMain(_ g: KeyboardGesture, prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)? = nil) -> KeyDecision {
   if prepareAfterSwitcher != nil { Audit.callbacks.value.append("switcher preparation supplied") }
   Audit.calls.value += 1
   Audit.gestureTimes.value.append(g.timestamp)
+  if Audit.promptSpaceKey.value == g.keyCode { return .passedAs(49) }
   if g.keyCode == 6 && g.modifiers == [.turnover,.shift] { Audit.asleep.value = false; return .taken }
   if InputManager.passNextKey { InputManager.passNextKey = false; return .passed }
   return Audit.help.value || g.modifiers.contains(.turnover) ? .taken : .passed
@@ -255,7 +259,7 @@ nonisolated func event(_ type: CGEventType, _ code: Int64, repeatKey: Bool = fal
  SwitcherCloseWatcher.isWatching.value=false; ScriptHandler.hasDeferredInput.value=false
  Audit.orderedTrace.value=[]
  Audit.callbacks.value=[]; Audit.orderedAcknowledgements.value=0; Audit.findTimes.value=[]; Audit.gestureTimes.value=[]; ArrowQuickNav.applies.value=false
- Audit.eventUptime.value = nil; CapsLockRecovery.current.value = nil; InsertAvailability.current.value = InsertAvailability(); Audit.lockStates.value = []; Audit.keyTime.value = nil
+ Audit.promptSpaceKey.value = nil; Audit.eventUptime.value = nil; CapsLockRecovery.current.value = nil; InsertAvailability.current.value = InsertAvailability(); Audit.lockStates.value = []; Audit.keyTime.value = nil
  InsertModifier.auditReset(); Audit.hardwareDown.value = [82,114]; Audit.physicalHistory.value = InsertHardwareHistory(); Audit.retireDuringBatch.value = nil; Audit.gateDuringBatch.value = false
  KeypadApplicationDelivery.state.value = KeypadApplicationDelivery.State()
  config.general.keyboardStyle="jaws"; config.general.turnOverKey="insert"
@@ -449,7 +453,9 @@ exit(failed == 0 ? 0 : 1)
 ''')
     main = p/'main.swift'
     main.write_text(main.read_text().replace('// REVIEW_VECTORS', (repo/'Tools/tests/keyboard-review-vectors.swift').read_text() + (repo/'Tools/tests/keyboard-followup-vectors.swift').read_text()))
-    args=['swiftc','-sdk','/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk','-swift-version','6','-default-isolation','MainActor','-I',str(product),'-L',str(product),'-lTurnOverCore','-Xlinker','-rpath','-Xlinker',str(product)]
+    # Match SwiftPM's package identity for package-scoped prompt code.
+    package_name = repo.name.lower().replace('-', '_')
+    args=['swiftc','-sdk','/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk','-swift-version','6','-package-name',package_name,'-default-isolation','MainActor','-I',str(product),'-L',str(product),'-lTurnOverCore','-Xlinker','-rpath','-Xlinker',str(product)]
     for module in ['TurnOverObjC','TurnOverBraille']:
         args += ['-Xcc','-fmodule-map-file='+str(build/'out/Intermediates.noindex/GeneratedModuleMaps'/f'{module}.modulemap')]
     if '--tsan' in os.sys.argv: args += ['-sanitize=thread']

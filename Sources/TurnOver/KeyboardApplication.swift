@@ -64,7 +64,15 @@ extension KeyboardHandler {
             return queued ? nil : result
         }
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return Unmanaged.passUnretained(event) }
+        if let continuation = KeypadApplicationDelivery.continuePromptKey(type, event) {
+            cancelLoneModifiers()
+            return continuation
+        }
         if InsertModifier.continueEvent(type, event: event) {
+            cancelLoneModifiers()
+            return nil
+        }
+        if dropsPromptRepeat(type, event) {
             cancelLoneModifiers()
             return nil
         }
@@ -74,7 +82,10 @@ extension KeyboardHandler {
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags
         let result = dispatchEvent(type, event)
-        if type == .keyDown, let delivered = result?.takeUnretainedValue() {
+        // A Return rewritten for a system prompt already owns and suppresses its repeats.
+        // Do not give the keypad delivery stream a second claim on a rewritten numpad Enter.
+        if type == .keyDown, let delivered = result?.takeUnretainedValue(),
+           delivered.getIntegerValueField(.eventSourceUserData) != Self.marker {
             let queued = KeypadApplicationDelivery.deliverDown(owner: ObjectIdentifier(self), code: code, flags: flags, event: delivered)
             keypadRouter.passedToApplication(code: code)
             if queued { return nil }

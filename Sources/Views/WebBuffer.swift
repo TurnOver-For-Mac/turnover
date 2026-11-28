@@ -38,8 +38,14 @@ public final class WebBuffer {
         public let fields: [String]
         /// The last piece of a wrapped line owns the break after it; earlier pieces end at a space.
         public let hasBreak: Bool
-        public init(start: Int, end: Int, element: AXUIElement?, entering: [AXUIElement], isControl: Bool, fields: [String], hasBreak: Bool) {
+        /// The data table (AXTable) and its row (AXRow) this line is inside, noted while the buffer is built so that reading a
+        /// line asks nothing up the tree (26 Nov 2026).
+        public let table: AXUIElement?
+        public let row: AXUIElement?
+        public init(start: Int, end: Int, element: AXUIElement?, entering: [AXUIElement], isControl: Bool, fields: [String], hasBreak: Bool,
+                    table: AXUIElement? = nil, row: AXUIElement? = nil) {
             self.start = start; self.end = end; self.element = element; self.entering = entering; self.isControl = isControl; self.fields = fields; self.hasBreak = hasBreak
+            self.table = table; self.row = row
         }
         public var endWithBreak: Int { end + (hasBreak ? 1 : 0) }
     }
@@ -150,6 +156,8 @@ public final class WebBuffer {
     private var currentElement: AXUIElement?
     private var pendingEntering: [AXUIElement] = []
     private var containerStack: [AXUIElement] = []
+    /// The open tables, grids and rows (outermost first), for the table and row each line is inside.
+    private var tableRowStack: [(element: AXUIElement, role: String)] = []
     private var linkDepth = 0
     private var newLines: [Line] = []
     private var newSegments: [Segment] = []
@@ -307,7 +315,7 @@ public final class WebBuffer {
         walkOmissions = collection.omittedElements
         collectionWasCut = [.visits, .deadline, .queries, .axQueries].contains(collection.stop)
         collection.snapshot.with {
-            out = ""; outLength = 0; current = []; currentElement = nil; pendingEntering = []; containerStack = []; linkDepth = 0
+            out = ""; outLength = 0; current = []; currentElement = nil; pendingEntering = []; containerStack = []; tableRowStack = []; linkDepth = 0
             newLines = []; newSegments = []; newContainers = []; visited = 0
             frames = []; resumeFrames = []; stopped = false; resumeElement = nil; resumePending = []; edgeChain = []; textPieces = 0; passes = 1
             checkpoints = []
@@ -599,6 +607,7 @@ public final class WebBuffer {
         currentElement = wasStopped ? resumeElement : nil
         pendingEntering = wasStopped ? resumePending : []
         containerStack = frames.filter(\.announced).map(\.element)
+        tableRowStack = frames.filter { Self.tableRowRoles.contains($0.role) }.map { ($0.element, $0.role) }
         linkDepth = frames.filter(\.isLink).count
         // The deepest first: from the child not read (after a stop) or after its last; then each container around it,
         // from the child after the one it was in.
@@ -662,12 +671,13 @@ public final class WebBuffer {
         resumeElement = c.resumeElement; resumePending = c.resumePending; checkpoints = c.checkpoints
         passes = c.passes; textPieces = c.textPieces; elementCount = c.elementCount
         docText = c.docText; docCursor = c.docCursor; lastTextEnd = c.lastTextEnd
-        frames = []; edgeChain = []; current = []; currentElement = nil; pendingEntering = []; containerStack = []; linkDepth = 0
+        frames = []; edgeChain = []; current = []; currentElement = nil; pendingEntering = []; containerStack = []; tableRowStack = []; linkDepth = 0
     }
 
     static let controlRoles: Set<String> = ["AXButton", "AXPopUpButton", "AXComboBox", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXSlider", "AXMenuButton", "AXIncrementor", "AXDisclosureTriangle", "AXColorWell", "AXDateField", "AXTimeField"]
     static let blockRoles: Set<String> = ["AXGroup", "AXWebArea", "AXHeading", "AXList", "AXTable", "AXRow", "AXOutline", "AXScrollArea", "AXSplitGroup", "AXTabGroup", "AXToolbar", "AXLayoutArea", "AXGrid", "AXLandmark", "AXBlockQuote", "AXDocument", "AXCell"]
     static let skipRoles: Set<String> = ["AXScrollBar", "AXSplitter", "AXValueIndicator", "AXRuler", "AXHelpTag"]
+    static let tableRowRoles: Set<String> = ["AXTable", "AXGrid", "AXRow"]
     static let announcedContainers: Set<String> = ["AXHeading", "AXList", "AXTable", "AXBlockQuote", "AXMenuBar", "AXToolbar"]
     /// Group subroles announced on entering, as landmarks are: Chromium's dialogs and alerts (Day 3, 10 Oct 2026).
     static let announcedSubroles: Set<String> = ["AXApplicationDialog", "AXApplicationAlertDialog", "AXApplicationAlert"]
@@ -829,6 +839,7 @@ public final class WebBuffer {
             let block = Self.blockRoles.contains(role) || isLandmark || sub == "AXListItem" || role == "AXMenuBar" || Self.announcedSubroles.contains(sub)
             if block { flush() }
             if announced { pendingEntering.append(el); containerStack.append(el) }
+            if Self.tableRowRoles.contains(role) { tableRowStack.append((el, role)) }
             if block, currentElement == nil { currentElement = el }
             // Each item of a list is a line of its own: Chromium's listbox options are bare texts, and with no line
             // break between them on the page they ran together ("Google DocsExample Doc"; Google Drive's file list).
@@ -888,6 +899,7 @@ public final class WebBuffer {
             if frame.ownLine { flush() }
         } else {
             if frame.isBlock { flush() }
+            if Self.tableRowRoles.contains(frame.role) { tableRowStack.removeLast() }
             if frame.announced { containerStack.removeLast(); pendingEntering.removeAll { $0.isSame(frame.element) } }
             if frame.announced, frame.role != "AXHeading", outLength > frame.start {
                 // NVDA's comma; one opened again by reading on had its span cut where the pass stopped: lengthened.
@@ -941,8 +953,14 @@ public final class WebBuffer {
         // Wrap at the configured length, breaking at spaces.
         let maxLen = max(20, config.virtualBuffers.maxLineLength)
         var first = true
+        // The data table and row this line is in: the nearest table (a grid is none) and the row just inside it.
+        var table: AXUIElement?, row: AXUIElement?
+        if let t = tableRowStack.lastIndex(where: { $0.role != "AXRow" }), tableRowStack[t].role == "AXTable" {
+            table = tableRowStack[t].element
+            row = tableRowStack[(t + 1)...].last(where: { $0.role == "AXRow" })?.element
+        }
         for (a, b) in Self.wrapPieces(full as NSString, maxLen: maxLen) {
-            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: first ? fields : [], hasBreak: b == (full as NSString).length))
+            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: first ? fields : [], hasBreak: b == (full as NSString).length, table: table, row: row))
             first = false
         }
         _ = totalEnd
@@ -1009,6 +1027,49 @@ public final class WebBuffer {
 
     /// The next or previous element of these roles: a line that is one, a container a line enters, or (for links)
     /// a link's text inside a line, so "k" finds the link in a heading or a paragraph. Looked at lazily, in order.
+    /// 25 Nov 2026: what VO-Right and VO-Left stop on inside line j, in reading order: each link, and the text between
+    /// links that has a letter or a digit (a separator such as a middle dot is no stop). A link wrapped from the line
+    /// before is not an item here (it was one there); `continued` says the line begins inside such a link. Needs no
+    /// accessibility call: the pieces already say whether they are links. A line with no link gives its one text item, or
+    /// none when it holds only separators.
+    public func items(inLine j: Int) -> (items: [(start: Int, end: Int, isLink: Bool)], continued: Bool) {
+        guard j >= 0, j < lines.count else { return ([], false) }
+        let l = lines[j]
+        var lo = 0, hi = segments.count
+        while lo < hi { let m = (lo + hi) / 2; if segments[m].end <= l.start { lo = m + 1 } else { hi = m } }
+        var out: [(start: Int, end: Int, isLink: Bool)] = []
+        var cursor = l.start, continued = false, k = lo
+        func text(upTo end: Int) {
+            guard end > cursor else { return }
+            let piece = self.text.substring(with: NSRange(location: cursor, length: min(end, self.text.length) - cursor))
+            // A stop if it has a letter, a digit or a symbol (an emoji, a star, a currency sign); whitespace, punctuation and | or > are separators.
+            if piece.unicodeScalars.contains(where: { CharacterSet.alphanumerics.contains($0) || [.otherSymbol, .currencySymbol].contains($0.properties.generalCategory) }) { out.append((cursor, end, false)) }
+        }
+        while k < segments.count, segments[k].start < l.end {
+            let sg = segments[k], first = k == lo
+            k += 1   // always on past the piece, so a piece with no length can never be met twice
+            guard sg.isLink, sg.end > sg.start else { continue }
+            let end = max(linkEnd(at: sg.start) ?? sg.end, sg.end)
+            // Carried over from the line above: it began there, or its pieces touch the link piece that ended the line above.
+            let carried = sg.start < l.start || (first && sg.start == l.start && lo > 0 && segments[lo - 1].isLink && segments[lo - 1].end == sg.start)
+            if carried { continued = continued || first }
+            else { text(upTo: sg.start); out.append((sg.start, end, true)) }
+            cursor = min(end, l.end)
+            while k < segments.count, segments[k].start < end { k += 1 }
+        }
+        text(upTo: l.end)
+        return (out, continued)
+    }
+
+    /// Whether line j, with a single item, must still be moved by as an item: a link that runs on past the line's end (its whole
+    /// text is read once, at its start), or the text after the tail of a link carried over from above. A line with no item,
+    /// or one item that ends within the line, is moved by as a line, as before.
+    public func hasItemOwn(line j: Int) -> Bool {
+        let r = items(inLine: j)
+        guard r.items.count == 1, let only = r.items.first else { return false }
+        return only.end > lines[j].end || r.continued
+    }
+
     /// Where the link text at an offset ends: its pieces run on while they are link pieces and touch.
     public func linkEnd(at offset: Int) -> Int? {
         var lo = 0, hi = segments.count
@@ -1121,7 +1182,12 @@ public final class WebBuffer {
             // A line that carries on the element of the line before (a heading wrapped over two lines) is not a
             // second hit: H landed on "closed beta" after the whole heading (8 Oct 2026).
             if let el = l.element, !lineContinues(j), !seen.contains(where: { $0.isSame(el) }), matches(el) { out.append((l.start, el)) }
-            if wantsLinks, out.isEmpty {
+            // 25 Nov 2026: a Mail footer "Privacy Policy · Terms of Use · Unsubscribe" is one line whose own element is its first
+            // link, so Tab and the link keys stopped on Privacy Policy and never reached Unsubscribe. A line already offered as
+            // a link still offers the other links inside it; any other role offers what it did before.
+            let lineIsLink = out.contains { $0.1.role == "AXLink" }
+            let offered = out.count   // the line's own hits; each later link is compared with these only, not with its neighbours
+            if wantsLinks, out.isEmpty || lineIsLink {
                 // Link text inside the line; a link split over several pieces counts once.
                 var lo = 0, hi = segments.count
                 while lo < hi { let m = (lo + hi) / 2; if segments[m].end <= l.start { lo = m + 1 } else { hi = m } }
@@ -1130,7 +1196,8 @@ public final class WebBuffer {
                 while k < segments.count, segments[k].start < l.end {
                     let sg = segments[k]
                     // A link that began on an earlier piece of a wrapped line was counted there.
-                    if sg.isLink, sg.start >= l.start, sg.start > prevLinkEnd + 1 { out.append((sg.start, sg.element)) }
+                    if sg.isLink, sg.start >= l.start, sg.start > prevLinkEnd + 1,
+                       !(lineIsLink && out[..<offered].contains { $0.0 == sg.start || $0.1.isSame(Self.linkOwner(of: sg.element)) }) { out.append((sg.start, sg.element)) }
                     prevLinkEnd = sg.isLink ? sg.end : -2
                     k += 1
                 }
@@ -1154,6 +1221,34 @@ public final class WebBuffer {
         var j = i
         while j + 1 < lines.count, lineContinues(j + 1) { j += 1 }
         return (lines[i].start, lines[j].end)
+    }
+
+    /// The text pieces that begin at `offset` and follow it, in reading order, at most `limit` of them: for the span of one link.
+    public func pieces(from offset: Int, limit: Int = 400) -> [(start: Int, end: Int, isLink: Bool, owner: Int)] {
+        inPublication {
+            guard let k = segments.firstIndex(where: { $0.start == offset }) else { return [] }
+            var out: [(start: Int, end: Int, isLink: Bool, owner: Int)] = []
+            for sg in segments[k..<min(segments.count, k + limit)] {
+                // The link's own element: the nearest link above the text, not the text child (a link of two text
+                // children is one link). Asked only for links, and the list ends at the first piece that cannot join.
+                let owner = sg.isLink ? Int(bitPattern: CFHash(Self.linkOwner(of: sg.element))) : 0
+                if let last = out.last, !(sg.isLink && last.isLink && sg.start == last.end && owner == last.owner) {
+                    out.append((sg.start, sg.end, sg.isLink, owner))
+                    break
+                }
+                out.append((sg.start, sg.end, sg.isLink, owner))
+            }
+            return out
+        }
+    }
+    /// The link element a piece of text belongs to: itself if it is one, else the nearest link above it (four levels at most).
+    static func linkOwner(of element: AXUIElement) -> AXUIElement {
+        var x: AXUIElement? = element; var hops = 0
+        while let y = x, hops < 4 {
+            if y.role == "AXLink" { return y }
+            x = y.element(kAXParentAttribute); hops += 1
+        }
+        return element
     }
 
     public func offset(of element: AXUIElement) -> Int? {

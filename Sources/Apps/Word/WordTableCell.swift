@@ -60,7 +60,7 @@ final class WordTableCell: WordTextArea {
         if !sameTable {
             let rows = (p.table.attr("AXRowCount") as? Int) ?? p.table.elements("AXRows").count
             let columns = (p.table.attr("AXColumnCount") as? Int) ?? p.table.elements("AXColumns").count
-            parts.append(String(localized: "table with \(String(rows)) rows and \(String(columns)) columns", comment: "A Word table reached: its size"))
+            parts.append(WordTableWords.size(rows: rows, columns: columns))
         }
         // Back in the same table within the 10 s, but with no last cell (the focus went to the page between): row and
         // column are news. The force-unwrap here crashed TurnOver in a 201-row table (a tester, 12 Oct 2026).

@@ -113,6 +113,7 @@ public final class BrowseModeDocument: ScriptableObject {
         // left, so Back on MacRumors started at the top (3 Oct 2026).
         didSet {
             positionMovedAt = Date()
+            itemHeardAlone = nil   // set again by landOnItem; any other move of the position makes it stale
             // A read of the page again goes on at least this far (a long chat read on past its first part, issue 227).
             buffer.readingAt = position
             if buffer.text.length > 0 { BrowseModeHandler.shared.remember(url: lastURL, position: position, text: lineText(at: position)) }
@@ -121,6 +122,9 @@ public final class BrowseModeDocument: ScriptableObject {
     /// When the reading position last moved: a keyboard focus that moved since (Tab onto a control the buffer does
     /// not hold yet) is what Enter and Space mean.
     var positionMovedAt = Date.distantPast
+    /// 25 Nov 2026: the item VO-Right or VO-Left last read alone, while the position has not moved since. VO-Space does not
+    /// press a control elsewhere on the line for text that was heard alone ("You can permanently" beside "Delete account").
+    public internal(set) var itemHeardAlone: (start: Int, end: Int, isLink: Bool)?
     /// The text of the buffer line at an offset (what Back looks for when the page comes back rearranged).
     func lineText(at offset: Int) -> String {
         guard let i = buffer.lineIndex(at: offset) else { return "" }
@@ -145,10 +149,12 @@ public final class BrowseModeDocument: ScriptableObject {
         let line = bridge.unitRange("AXLineTextMarkerRangeForTextMarker", at: sel.0) ?? sel
         let lineEnd = max(line.1, sel.1)
         func webText(_ a: Int, _ b: Int) -> String { b > a ? (bridge.range(a, b).map { bridge.string($0) } ?? "") : "" }
-        let pre = webText(max(line.0, sel.0 - 15), sel.0)
-        let post = webText(sel.0, min(lineEnd, sel.1 + 25))
-        let total = max(1, bridge.documentLength())
-        let guess = Int(Double(sel.0) / Double(total) * Double(buffer.text.length))
+        let documentLength = bridge.documentLength()
+        let preStart = WebSelectionBounds.moved(sel.0, by: -15, length: documentLength)
+        let postEnd = WebSelectionBounds.moved(sel.1, by: 25, length: documentLength)
+        let pre = webText(max(line.0, preStart), sel.0)
+        let post = webText(sel.0, min(lineEnd, postEnd))
+        let guess = WebSelectionBounds.proportionalGuess(position: sel.0, total: documentLength, bufferLength: buffer.text.length)
         func occurrences(_ needle: String) -> [Int] {
             guard !needle.isEmpty, !needle.contains("\n") else { return [] }
             var out: [Int] = []; var from = 0
@@ -330,7 +336,7 @@ public final class BrowseModeDocument: ScriptableObject {
         }
         lastURL = now
         endPageOnItsWay(because: "the address changed in this web area")
-        rootRunner.cancel(); discoveringRoot = false; followingRootFailure = false; watchingFor = nil
+        rootRunner.cancel(); hiddenRunner.cancel(); hiddenFocus = nil; hiddenKnown = nil; hiddenLearned = nil; hiddenCheckUntil = .distantPast; discoveringRoot = false; followingRootFailure = false; watchingFor = nil
         buffer.newPage()
         pageGeneration += 1
         buffer.build()
@@ -478,6 +484,9 @@ public final class BrowseModeDocument: ScriptableObject {
         // NVDA's cursor manager, on Mac modifiers.
         script("moveByLine_back", String(localized: "Moves to the previous line", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:upArrow"], category: nav, resumesSayAll: true) { [weak self] _ in guard let self else { return }; move(.line, -1) }
         script("moveByLine_forward", String(localized: "Moves to the next line", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:downArrow"], category: nav, resumesSayAll: true) { [weak self] _ in guard let self else { return }; move(.line, 1) }
+        // 25 Nov 2026: VO-Right and VO-Left stop on each link and each run of text between links (no keys of their own).
+        script("moveByItem_back", "Moves to the previous item on the line or page", gestures: [], category: nav, resumesSayAll: true) { [weak self] _ in self?.moveByItem(-1) }
+        script("moveByItem_forward", "Moves to the next item on the line or page", gestures: [], category: nav, resumesSayAll: true) { [weak self] _ in self?.moveByItem(1) }
         script("moveByCharacter_back", String(localized: "Moves to the previous character", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:leftArrow"], category: nav) { [weak self] _ in guard let self else { return }; move(.character, -1) }
         script("moveByCharacter_forward", String(localized: "Moves to the next character", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:rightArrow"], category: nav) { [weak self] _ in guard let self else { return }; move(.character, 1) }
         script("moveByWord_back", String(localized: "Moves to the previous word", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:option+leftArrow"], category: nav) { [weak self] _ in guard let self else { return }; move(.word, -1) }
@@ -537,6 +546,8 @@ public final class BrowseModeDocument: ScriptableObject {
         script("tabFromCaret", String(localized: "Next link or control; moves to the next link or control after the reading position (Shift: before it)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:tab", "kb:shift+tab"], category: nav) { [weak self] g in
             guard let self else { return }
             BrowseModeDocument.lastTabFromCaretAt = Date()
+            BrowseModeDocument.lastPageTabAt = Date()
+            BrowseModeDocument.lastPageTabPid = webArea.pid
             if focusFromCaret(forward: !g.modifiers.contains(.shift)) { return }
             if AppModuleHandler.shared.appModule(for: webArea.pid).browseTabMovesReadingPosition {
                 guard ensureContent() else { return }
@@ -545,6 +556,7 @@ public final class BrowseModeDocument: ScriptableObject {
                 else { Tones.edge() }
                 return
             }
+            noteFocusBeforeTab()
             g.send(); PageWatch.keySent(to: webArea.pid)
             askFocusIfNoNews()
         }
@@ -554,8 +566,10 @@ public final class BrowseModeDocument: ScriptableObject {
                 // The virtual caret goes to the control that had focus (NVDA): on a page that was still arriving when
                 // the field took focus, the field was not in the buffer yet and the caret stayed at the top.
                 if let f = API.focusObject, f.pid == webArea.pid, !f.isSameElement(as: webArea) {
-                    let at = buffer.offset(of: f.element)
-                    if at == nil { followFocusAfterBuild(f.element) }
+                    // A control hidden in a container is not in the copy: its container is (24 Nov 2026).
+                    let place = focusPlace(of: f.element)
+                    let at = buffer.offset(of: place)
+                    if at == nil { followFocusAfterBuild(place) }
                     if let at { position = at }
                 }
                 disableAutoPassThrough = false   // Escape ends the by-hand choice too: the next field switches by itself again
@@ -877,14 +891,15 @@ public final class BrowseModeDocument: ScriptableObject {
     /// A `package static var` only so that a test can lengthen the ceiling to outlast a slow machine; nothing else sets it.
     package static var focusPollCeiling = 0.35
 
-    private func pollFocusAfterTab(sentAt: Date, pid: pid_t, keys: Int, epoch: Int) {
+    func pollFocusAfterTab(sentAt: Date, pid: pid_t, keys: Int, epoch: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.focusPollInterval) { [weak self] in
             guard let self,
                   API.focusTreeInterceptor === self,
                   pageGeneration == epoch,
                   ScriptHandler.keysArrivedCount == keys else { return }
             guard !pageSilent else { return }
-            if let (_, at) = AXHandler.shared.lastGainFocus, at >= sentAt { return }
+            // The browser's own news of a focus move; TurnOver's announcing a hidden child is not news from the browser.
+            if AXHandler.shared.lastBrowserFocusNewsAt >= sentAt { return }
             // A quarter of a second at most: a page that has stopped answering must not hold the keys.
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, 0.25)
@@ -898,7 +913,11 @@ public final class BrowseModeDocument: ScriptableObject {
             guard ScriptHandler.keysArrivedCount == keys,
                   API.focusTreeInterceptor === self,
                   pageGeneration == epoch else { return }
-            if let current = API.focusObject?.element, f.isSame(current) {
+            // Where it was: the container, while the focus object is the control hidden inside it.
+            let wasOn = API.focusObject.map { focusPlace(of: $0.element) }
+            if let wasOn, f.isSame(wasOn) {
+                // The app's answer is where it was, but the keyboard may be on a control it hides inside that element.
+                handleSameFocusAfterTab(reported: f, sentAt: sentAt, keys: keys)
                 // Not moved yet: ask again until the ceiling, as the page may be slow to move it.
                 if Date().timeIntervalSince(sentAt) + Self.focusPollInterval < Self.focusPollCeiling {
                     pollFocusAfterTab(sentAt: sentAt, pid: pid, keys: keys, epoch: epoch)
@@ -907,6 +926,7 @@ public final class BrowseModeDocument: ScriptableObject {
                 Log.io("browse mode: Tab brought no news of the focus, and it is where it was")
                 return
             }
+            hiddenToken &+= 1   // a hidden-control check that started before this move is out of date
             AXHandler.shared.lastNewsAt[pid] = Date()
             Log.io("browse mode: Tab brought no news of the focus; the page's focus is on \(f.role), read from there (\(Int(Date().timeIntervalSince(sentAt) * 1000)) ms)")
             AXHandler.shared.focusChanged(f, pid: f.pid)
@@ -1076,8 +1096,30 @@ public final class BrowseModeDocument: ScriptableObject {
 
     /// `afterRefresh`: the page was read again (or on) for this key already; at the end now, it is the end. A page
     /// that keeps growing is not read again and again for one key (review of #219, point 5).
-    func move(_ unit: TextUnit, _ direction: Int, afterRefresh: Bool = false) {
-        if readFromCopyIfSilent({ move(unit, direction, afterRefresh: afterRefresh) }) { return }
+    /// 25 Nov 2026: a line of links and text ("Privacy Policy · Terms of Use · Unsubscribe") was one stop for VO-Right, so
+    /// Unsubscribe could not be pressed from it. Inside a line the next item is the next link or run of text; at the
+    /// line's end the next line is entered at its first item (the last, going back). A line with one item, or none, is
+    /// moved by as before. A link that runs past its line's end is an item even alone, so its whole text is read once.
+    func moveByItem(_ direction: Int) { move(.line, direction, byItem: true) }
+    typealias LineItem = (start: Int, end: Int, isLink: Bool)
+    /// The items of line j when it is moved by item (several, or a link running past the line's end); nil when it is moved by as a line.
+    func itemsToStep(line j: Int) -> [LineItem]? {
+        let items = buffer.items(inLine: j).items
+        return items.count > 1 || buffer.hasItemOwn(line: j) ? items : nil
+    }
+    /// The reading position goes to the start of the item and the item alone is read, a link as a link is read in browse mode.
+    /// `newLine`: the item is the first of a line just entered: the page and the marks are said before it, as for a line.
+    /// `keepPosition`: the edge was reached; the position stays where it was and the item holding it is read again.
+    func landOnItem(_ item: LineItem, newLine: Bool = false, keepPosition: Bool = false) {
+        if !keepPosition { position = item.start }
+        if SayAll.resuming { return }
+        if newLine { announcePageIfChanged(); sayMarksOnLine() }
+        itemHeardAlone = item
+        if let info = makeTextInfo(.bookmark(Bookmark(start: item.start, end: item.end))) { speak(info, unit: .line); ModeAnnouncement.readingReported(self, caretMoved: !keepPosition) }
+    }
+
+    func move(_ unit: TextUnit, _ direction: Int, afterRefresh: Bool = false, byItem: Bool = false) {
+        if readFromCopyIfSilent({ move(unit, direction, afterRefresh: afterRefresh, byItem: byItem) }) { return }
         if passThrough, config.virtualBuffers.autoPassThroughOnCaretMove, !disableAutoPassThrough,
            let segment = buffer.segment(at: position) {
             position = direction > 0 ? max(segment.start, segment.end - 1) : segment.start
@@ -1086,12 +1128,26 @@ public final class BrowseModeDocument: ScriptableObject {
         positionMovedAt = Date()
         refreshIfNavigated()
         clearSelection()
-        guard ensureContent({ [weak self] in self?.move(unit, direction, afterRefresh: afterRefresh) }) else { return }
+        guard ensureContent({ [weak self] in self?.move(unit, direction, afterRefresh: afterRefresh, byItem: byItem) }) else { return }
         refreshBufferIfNeeded()
         guard let info = caretInfo() else { return }
         // NVDA's _caretMovementScriptHelper: expand to the unit and collapse to its start before moving, so Up from
         // the middle of a line (where Find left the caret) goes to the line above, not the start of this one.
         if unit != .character { info.expand(unit); info.collapse() }
+        // 25 Nov 2026: inside a line of links and text, VO-Right and VO-Left go to the next or previous item first.
+        if byItem, unit == .line, let j = buffer.lineIndex(at: position), let items = itemsToStep(line: j) {
+            // The item holding the position: backward, the one before it; from a separator after an item, that item (25 Nov 2026).
+            let holding = items.lastIndex(where: { $0.start <= position })
+            let target: Int?
+            if direction > 0 { target = items.firstIndex(where: { $0.start > position }) }
+            else if let h = holding { target = position < items[h].end ? (h > 0 ? h - 1 : nil) : h }
+            else { target = nil }
+            if let n = target {
+                clearSelection()
+                landOnItem(items[n])
+                return
+            }
+        }
         var moved = info.move(unit, direction)
         if moved != 0, unit == .line || unit == .paragraph {
             // HTML mail is full of empty lines: a run of them is one "blank", not four presses of it.
@@ -1112,7 +1168,7 @@ public final class BrowseModeDocument: ScriptableObject {
            !afterRefresh,
            reachForMore(fromCopyIfConfirmed: true, { [weak self] more in
             guard let self else { return }
-            if more { move(unit, direction, afterRefresh: true) }
+            if more { move(unit, direction, afterRefresh: true, byItem: byItem) }
             else { reportBufferEnd(forward: true) }
         }) { return }
         // Not "bottom" with more of a long page still to read (its reading on ran out of time): reportBufferEnd says so.
@@ -1123,6 +1179,29 @@ public final class BrowseModeDocument: ScriptableObject {
                 !buffer.isPartial &&
                 loadsMoreAtItsEnd != pageGeneration
             reportBufferEnd(forward: direction > 0, fromCopy: fromCopy)
+        }
+        if byItem, unit == .line {
+            // The edge (nothing further, or a link that carries on to the page's end): the boundary is said once, the
+            // position stays where it was, and the item that holds it is read again (25 Nov 2026).
+            func stayOnItem() -> Bool {
+                guard let j = buffer.lineIndex(at: position), let items = itemsToStep(line: j) else { return false }
+                landOnItem(items.last(where: { $0.start <= position }) ?? items[0], keepPosition: true)
+                return true
+            }
+            if moved == 0 { if stayOnItem() { return } }
+            else {
+                // A line that only carries on a link begun above has no item of its own: go on past it.
+                var hops = 0
+                func lineNow() -> Int { buffer.lineIndex(at: info.start) ?? -1 }
+                while hops < 500, buffer.items(inLine: lineNow()).continued, buffer.items(inLine: lineNow()).items.isEmpty, info.move(unit, direction) != 0 { hops += 1 }
+                if buffer.items(inLine: lineNow()).continued, buffer.items(inLine: lineNow()).items.isEmpty {
+                    reportBufferEnd(forward: direction > 0)
+                    if stayOnItem() { return }
+                } else if let its = itemsToStep(line: lineNow()) {
+                    landOnItem(direction > 0 ? its[0] : its[its.count - 1], newLine: true)
+                    return
+                }
+            }
         }
         position = info.start
         // Say all carries on from here and reads this line itself (NVDA's willSayAllResume).
@@ -1214,4 +1293,24 @@ public final class BrowseModeDocument: ScriptableObject {
     /// the document (set as the focus is presented). Returns keep the browse position unless automatic editing resumes.
     var lastFocusElement: AXUIElement?
     public var focusFromOutside = false
+    /// Where the keyboard is when it is on a control that WebKit hides inside a button-like container (24 Nov 2026).
+    var hiddenFocus: HiddenFocusRecord?
+    /// The controls found in each such container on this page, and the containers that held none.
+    var hiddenKnown: HiddenKnownControls?
+    /// Orders the background checks for a hidden control: a newer check (after a Tab or after an arrival) supersedes an older.
+    var hiddenToken = 0
+    /// A check is taken to be running until its answer comes or this time passes (a superseded job may never answer).
+    var hiddenCheckUntil = Date.distantPast
+    /// How many checks this Tab has had (at most six).
+    var hiddenTabChecks: (keys: Int, count: Int) = (-1, 0)
+    /// What the last check learned of one container's AXFocused, as evidence before the next Tab (nothing is asked then).
+    var hiddenLearned: (element: AXUIElement, focused: Bool, generation: Int)?
+    /// Whether the focus's place said it had the keyboard just before the last Tab was sent (evidence for the search).
+    var focusedBeforeTab: (element: AXUIElement, focused: Bool?, keys: Int)?
+    /// The search for a hidden control, off the main thread: one at a time, the newest replacing the one waiting.
+    let hiddenRunner = AXWalkRunner<HiddenSearchAnswer>()
+    /// When Tab was last sent to a page, in browse mode or in focus mode (the repeat rule for spoken focus reads it).
+    public static var lastPageTabAt = Date.distantPast
+    /// The process of the page that Tab was sent to.
+    public static var lastPageTabPid: pid_t = 0
 }

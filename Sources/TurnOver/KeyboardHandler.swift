@@ -168,6 +168,11 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         return lifecycle.unsafeValue.session.isReady(generation)
     }
 
+    var acceptsNewPromptKeys: Bool {
+        guard !Self.bypass, let generation = layer?.generation else { return false }
+        return isRequested(generation)
+    }
+
     private func isRequested(_ generation: UInt64) -> Bool {
         lifecycle.lock.lock(); defer { lifecycle.lock.unlock() }
         return lifecycle.unsafeValue.session.isRequested(generation)
@@ -232,6 +237,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         // Nothing carried over from the tap before (a restart after the watchdog): a code still in `quarantined`
         // would swallow the next real key-up, and the app would see a key held down (a code review, 14 Oct 2026).
         quarantined.removeAll(); remapped.removeAll(); capsDown = false; capsPress = CapsPressState(); chordFired = false
+        // A remapped prompt key may owe a release even when the tap restarts.
+        KeypadApplicationDelivery.settlePromptKeys()
         arrowDownWhileOff.clear()
         Self.capsHeld.value = CapsPressState(); keypadRouter.reset()
         controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
@@ -397,6 +404,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             Log.warning("keyboard: tap disabled (\(type.rawValue)), re-enabling")
             HandOver.personToggle.listening(true)   // keys while it was off were not heard: listening starts afresh
             arrowDownWhileOff.clear()   // a key-up may have been lost while the tap was off (15 Nov 2026)
+            KeypadApplicationDelivery.settlePromptKeys()
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             guard let t = tap, CGEvent.tapIsEnabled(tap: t) else {
                 Log.error("keyboard: tap could not be re-enabled; handing input back")
@@ -604,6 +612,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         case .passed:
             if code == 48, event.flags.contains(.maskCommand) { clearLeftoverModifiers(before: "Command Tab") }
             return passOrRedirect(event, recording: code, flags: sourceFlags)
+        case .passedAs(let other):
+            return passPromptKey(event, physicalCode: code, as: other)
         }
     }
 

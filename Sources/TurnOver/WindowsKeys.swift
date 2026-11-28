@@ -374,6 +374,11 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         if event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker { return Unmanaged.passUnretained(event) }
+        if let continuation = KeypadApplicationDelivery.continuePromptKey(type, event) {
+            loneCommand.cancel()
+            loneOption.cancel()
+            return continuation
+        }
         if InsertModifier.continueEvent(type, event: event) {
             loneCommand.cancel()
             loneOption.cancel()
