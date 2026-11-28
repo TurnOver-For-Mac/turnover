@@ -19,7 +19,15 @@
       }
     },
     "%@" : {
-      "comment" : "The list for one NVDA add-on; the placeholder is its name"
+      "comment" : "The list for one NVDA add-on; the placeholder is its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
     },
     "%@\n\nVoiceOver is still on. Check for an update from the TurnOver menu next time, or send feedback." : {
       "comment" : "An alert: %@ is the error",
@@ -108,7 +116,15 @@
       }
     },
     "%@ It gives no address for problems. The plugin's name and version and TurnOver's build are on the clipboard." : {
-      "comment" : "Said after Report a problem with a plugin that has no address: the first sentence says who looks after it"
+      "comment" : "Said after Report a problem with a plugin that has no address: the first sentence says who looks after it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sorunlar için bir adres vermemiş. Eklentinin adı ve sürümü ile TurnOver'ın yapı numarası panoda."
+          }
+        }
+      }
     },
     "%@ Report the problem at github.com/TurnOver-For-Mac/turnover/issues." : {
       "comment" : "Feedback: %@ says where the report is",
@@ -134,6 +150,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ To report a problem, write to %2$@. The address, the plugin's name and version and TurnOver's build are on the clipboard."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Sorun bildirmek için %2$@ adresine yazın. Adres, eklentinin adı ve sürümü ile TurnOver'ın yapı numarası panoda."
           }
         }
       }
@@ -277,6 +299,12 @@
             "state" : "new",
             "value" : "%1$@ asks: %2$@"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ soruyor: %2$@"
+          }
         }
       }
     },
@@ -400,7 +428,15 @@
       }
     },
     "%@ can't be opened" : {
-      "comment" : "Spoken message: Return on a sidebar item the app won't open, such as a heading; %@ is the item"
+      "comment" : "Spoken message: Return on a sidebar item the app won't open, such as a heading; %@ is the item",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ açılamıyor"
+          }
+        }
+      }
     },
     "%@ can't quit right now. A window may be waiting for an answer." : {
       "comment" : "Spoken message: Alt F4 when the app's Quit is unavailable; the app's name",
@@ -409,6 +445,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ сейчас не может выйти. Возможно, какое-то окно ждёт ответа."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ şu anda çıkamıyor. Bir pencere yanıt bekliyor olabilir."
           }
         }
       }
@@ -537,11 +579,25 @@
             "state" : "new",
             "value" : "%1$@ could not be fetched: %2$@. Nothing was changed."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alınamadı: %2$@. Hiçbir şey değişmedi."
+          }
         }
       }
     },
     "%@ could not be fetched: its download is larger than TurnOver will read, 50 megabytes. Nothing was changed." : {
-      "comment" : "A download was too big; the placeholder is the add-on's name"
+      "comment" : "A download was too big; the placeholder is the add-on's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alınamadı: indirmesi TurnOver'ın okuyacağı sınırdan, 50 megabayttan büyük. Hiçbir şey değişmedi."
+          }
+        }
+      }
     },
     "%@ could not be removed: %@" : {
       "comment" : "A plugin not removed: %1$@ is its name, %2$@ the error",
@@ -567,7 +623,15 @@
       }
     },
     "%@ could not do that." : {
-      "comment" : "Said when a script's command fails; the placeholder is the plugin's name"
+      "comment" : "Said when a script's command fails; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bunu yapamadı."
+          }
+        }
+      }
     },
     "%@ custom key bindings" : {
       "comment" : "Copying VoiceOver's settings",
@@ -621,7 +685,15 @@
       }
     },
     "%@ did not work, and the tool did not say why. Nothing was changed." : {
-      "comment" : "A store step failed with no reason: %@ names the step"
+      "comment" : "A store step failed with no reason: %@ names the step",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ çalışmadı ve araç nedenini söylemedi. Hiçbir şey değişmedi."
+          }
+        }
+      }
     },
     "%@ did not work: %@. Nothing was changed." : {
       "comment" : "A store step failed: %1$@ names the step, %2$@ is the tool's own reason",
@@ -630,6 +702,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ did not work: %2$@. Nothing was changed."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ çalışmadı: %2$@. Hiçbir şey değişmedi."
           }
         }
       }
@@ -641,6 +719,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ не завершает работу"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kapanmıyor"
           }
         }
       }
@@ -703,10 +787,26 @@
       }
     },
     "%@ has a script waiting for approval. It will not run until you approve it in the Plugins menu." : {
-      "comment" : "Said once when an app comes to the front that has a plugin whose script is not approved; the placeholder is the plugin's name"
+      "comment" : "Said once when an app comes to the front that has a plugin whose script is not approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin onay bekleyen bir betiği var. Eklentiler menüsünden onaylayana kadar çalışmaz."
+          }
+        }
+      }
     },
     "%@ has a script. It works in every app you use, not only one, and goes on working whichever app you are in, except in password and permission dialogs and the login window. \"Those apps\" below means every app." : {
-      "comment" : "Said when asking a person to approve a plugin's script that works in every app: the plugin's name"
+      "comment" : "Said when asking a person to approve a plugin's script that works in every app: the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin bir betiği var. Kullandığınız her uygulamada çalışır, yalnız birinde değil; parola ve izin pencereleri ile oturum açma penceresi dışında hangi uygulamada olursanız olun çalışmaya devam eder. Aşağıdaki \"bu uygulamalar\" her uygulama demektir."
+          }
+        }
+      }
     },
     "%@ has a script. It works only in %@, and does nothing while you are in another app." : {
       "comment" : "Said when asking a person to approve a plugin's script: the plugin, then the one app it works in",
@@ -715,6 +815,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ has a script. It works only in %2$@, and does nothing while you are in another app."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ eklentisinin bir betiği var. Yalnızca %2$@ uygulamasında çalışır; başka bir uygulamadayken hiçbir şey yapmaz."
           }
         }
       }
@@ -726,6 +832,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ has a script. It works only in these apps: %2$@, and does nothing while you are in another app."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ eklentisinin bir betiği var. Yalnızca şu uygulamalarda çalışır: %2$@; başka bir uygulamadayken hiçbir şey yapmaz."
           }
         }
       }
@@ -903,6 +1015,12 @@
             "state" : "new",
             "value" : "%1$@ is converted into a draft in %2$@. The translation is not reviewed."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ klasöründe taslak eklentiye dönüştürüldü. Çeviri gözden geçirilmedi."
+          }
         }
       }
     },
@@ -914,11 +1032,25 @@
             "state" : "new",
             "value" : "%1$@ is looked after by %2$@."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ eklentisine %2$@ bakıyor."
+          }
         }
       }
     },
     "%@ is not a key combination TurnOver knows." : {
-      "comment" : "Said to a plugin author; the placeholder is the key"
+      "comment" : "Said to a plugin author; the placeholder is the key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, TurnOver'ın bildiği bir tuş birleşimi değil."
+          }
+        }
+      }
     },
     "%@ is not available" : {
       "comment" : "A system panel could not be opened: %@ is its name",
@@ -972,7 +1104,15 @@
       }
     },
     "%@ is not responding" : {
-      "comment" : "Spoken message: an app has stopped answering"
+      "comment" : "Spoken message: an app has stopped answering",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yanıt vermiyor"
+          }
+        }
+      }
     },
     "%@ is now %@" : {
       "comment" : "A piece of the reading order moved: its name, then its new place (2nd)",
@@ -1077,10 +1217,37 @@
       }
     },
     "%@ is responding again" : {
-      "comment" : "Spoken message: an app that had stopped answering answers again"
+      "comment" : "Spoken message: an app that had stopped answering answers again",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yeniden yanıt veriyor"
+          }
+        }
+      }
+    },
+    "%@ is speaking" : {
+      "comment" : "Zoom: the answer to who is speaking; the value is a person's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konuşuyor"
+          }
+        }
+      }
     },
     "%@ is waiting for approval in the Plugins menu." : {
-      "comment" : "Said when a command of a plugin whose script is not approved is chosen; the placeholder is the plugin's name"
+      "comment" : "Said when a command of a plugin whose script is not approved is chosen; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Eklentiler menüsünde onay bekliyor."
+          }
+        }
+      }
     },
     "%@ isn't available in TurnOver" : {
       "comment" : "A VoiceOver feature TurnOver lacks: %@ is the feature",
@@ -1650,7 +1817,15 @@
       }
     },
     "%@ plugin scripts are on." : {
-      "comment" : "Said once as TurnOver starts: how many plugin scripts may run"
+      "comment" : "Said once as TurnOver starts: how many plugin scripts may run",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklenti betiği açık."
+          }
+        }
+      }
     },
     "%@ plugins loaded" : {
       "comment" : "Plugins reloaded",
@@ -1868,16 +2043,48 @@
       }
     },
     "%@ script is off. It needs your approval to run again." : {
-      "comment" : "Said when a plugin's script is turned off from the menu; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script is turned off from the menu; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ betiği kapalı. Yeniden çalışması için onayınız gerekir."
+          }
+        }
+      }
     },
     "%@ script is on again." : {
-      "comment" : "Said when a plugin's script that was turned off after problems is started again; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script that was turned off after problems is started again; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ betiği yeniden açık."
+          }
+        }
+      }
     },
     "%@ script is on." : {
-      "comment" : "Said when a plugin's script is approved; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script is approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ betiği açık."
+          }
+        }
+      }
     },
     "%@ script reloaded." : {
-      "comment" : "Said in developer mode when a plugin's script was saved and started again; the placeholder is the plugin's name"
+      "comment" : "Said in developer mode when a plugin's script was saved and started again; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ betiği yeniden yüklendi."
+          }
+        }
+      }
     },
     "%@ seconds" : {
       "comment" : "Braille auto scroll's speed: %@ is seconds",
@@ -2169,7 +2376,15 @@
       }
     },
     "%@ was not used: its file is not the one NVDA's store listed, so nothing was read. That is at the store's or its author's end, not yours. Nothing was changed." : {
-      "comment" : "A download's checksum did not match; the placeholder is the add-on's name"
+      "comment" : "A download's checksum did not match; the placeholder is the add-on's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kullanılmadı: dosyası NVDA mağazasının listelediği dosya değil, bu yüzden hiçbir şey okunmadı. Bu sizden değil, mağazadan ya da yapımcısından kaynaklanıyor. Hiçbir şey değişmedi."
+          }
+        }
+      }
     },
     "%@ will not be announced. Saved" : {
       "comment" : "An item silenced: %@ is its name",
@@ -2343,40 +2558,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@ satır, %3$@ sütun"
-          }
-        }
-      }
-    },
-    "%@, 1 row, 1 column" : {
-      "comment" : "A Pages table: its name and size, one row and one column",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, строк: 1, столбцов: 1"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 1 satır, 1 sütun"
-          }
-        }
-      }
-    },
-    "%@, 1 row, %@ columns" : {
-      "comment" : "A Pages table: its name and size, one row",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, строк: 1, столбцов: %2$@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, 1 satır, %2$@ sütun"
           }
         }
       }
@@ -2625,6 +2806,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, yüzde %2$lld"
+          }
+        }
+      }
+    },
+    "%@, 1 row, %@ columns" : {
+      "comment" : "A Pages table: its name and size, one row",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, строк: 1, столбцов: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, 1 satır, %2$@ sütun"
+          }
+        }
+      }
+    },
+    "%@, 1 row, 1 column" : {
+      "comment" : "A Pages table: its name and size, one row and one column",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, строк: 1, столбцов: 1"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 1 satır, 1 sütun"
           }
         }
       }
@@ -2964,16 +3179,48 @@
       }
     },
     "%@, script off until TurnOver starts again" : {
-      "comment" : "A plugin's script in the Plugins menu after a hang; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu after a hang; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, betik TurnOver yeniden başlayana kadar kapalı"
+          }
+        }
+      }
     },
     "%@, script on" : {
-      "comment" : "A plugin's script in the Plugins menu, running; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu, running; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, betik açık"
+          }
+        }
+      }
     },
     "%@, script turned off after problems" : {
-      "comment" : "A plugin's script in the Plugins menu, turned off after problems; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu, turned off after problems; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, betik sorunlardan sonra kapatıldı"
+          }
+        }
+      }
     },
     "%@, script waiting for approval" : {
-      "comment" : "A plugin's script in the Plugins menu that has not been approved; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu that has not been approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, betik onay bekliyor"
+          }
+        }
+      }
     },
     "%@, scroll area" : {
       "comment" : "A scroll area the keyboard lands on: %@ is what it holds",
@@ -3032,7 +3279,15 @@
       }
     },
     "%@, type to filter" : {
-      "comment" : "A list that narrows as you type, opened before all its items are in: its title, with no count yet"
+      "comment" : "A list that narrows as you type, opened before all its items are in: its title, with no count yet",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, süzmek için yazın"
+          }
+        }
+      }
     },
     "%@, unselected" : {
       "comment" : "Text no longer selected in browse mode: %@ is the text",
@@ -3196,6 +3451,12 @@
             "state" : "new",
             "value" : "%1$@. It is now %2$@"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Şimdi: %2$@"
+          }
         }
       }
     },
@@ -3239,6 +3500,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "%1$@: %2$@"
           }
         }
@@ -3397,7 +3664,15 @@
       }
     },
     "%@: the view did not change" : {
-      "comment" : "Notes did not confirm the requested view"
+      "comment" : "Notes did not confirm the requested view",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: görünüm değişmedi"
+          }
+        }
+      }
     },
     "%@: types %@" : {
       "comment" : "Braille help: the dots, then what they type",
@@ -3555,6 +3830,12 @@
             "state" : "new",
             "value" : "%1$lld controls: %2$@"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld kontrol: %2$@"
+          }
         }
       }
     },
@@ -3565,6 +3846,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld fields: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alan: %2$@"
           }
         }
       }
@@ -3658,6 +3945,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld links: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld bağlantı: %2$@"
           }
         }
       }
@@ -3953,7 +4246,15 @@
       }
     },
     ", version %@" : {
-      "comment" : "An add-on's version after its name"
+      "comment" : "An add-on's version after its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", sürüm %@"
+          }
+        }
+      }
     },
     ". Caps Lock pressed twice toggles caps lock" : {
       "comment" : "In the key list, after the speech keys",
@@ -3973,13 +4274,37 @@
       }
     },
     ". Looked at before: can be converted." : {
-      "comment" : "An NVDA add-on an earlier conversion found can be converted"
+      "comment" : "An NVDA add-on an earlier conversion found can be converted",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Daha önce bakıldı: dönüştürülebilir."
+          }
+        }
+      }
     },
     ". Looked at before: needs work." : {
-      "comment" : "An NVDA add-on an earlier conversion found needs a person's work"
+      "comment" : "An NVDA add-on an earlier conversion found needs a person's work",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Daha önce bakıldı: emek gerekiyor."
+          }
+        }
+      }
     },
     ". Not for the Mac%@." : {
-      "comment" : "An NVDA add-on that cannot come across; the placeholder is the reason, with its colon, or empty"
+      "comment" : "An NVDA add-on that cannot come across; the placeholder is the reason, with its colon, or empty",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Mac için değil%@."
+          }
+        }
+      }
     },
     "1 app connection, %@ lines heard." : {
       "comment" : "The speech port's status",
@@ -4288,7 +4613,15 @@
       }
     },
     "1 plugin script is on." : {
-      "comment" : "Said once as TurnOver starts: one plugin script may run"
+      "comment" : "Said once as TurnOver starts: one plugin script may run",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 eklenti betiği açık."
+          }
+        }
+      }
     },
     "1 row" : {
       "comment" : "A table's size",
@@ -4562,10 +4895,26 @@
       }
     },
     "A list has 1 to %lld items." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir listede 1 ile %lld arası öğe olabilir."
+          }
+        }
+      }
     },
     "A list needs a title of at most %lld characters." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste başlığı en çok %lld karakter olabilir."
+          }
+        }
+      }
     },
     "A list of apps for each reader, a mode (TurnOver in its apps, everywhere, or VoiceOver everywhere), and switching between the readers as you change apps. The list is under Tools in the TurnOver menu while this is on. Off, TurnOver reads everywhere while it is on." : {
       "localizations" : {
@@ -4584,31 +4933,103 @@
       }
     },
     "A menu item cannot be pressed like a button. Choose it with menu, which checks it first." : {
-      "comment" : "Said to a plugin author when a script presses an item that is part of a menu"
+      "comment" : "Said to a plugin author when a script presses an item that is part of a menu",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir menü öğesine düğme gibi basılamaz. Önce denetleyen menu komutuyla seçin."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odakta bir parola alanı var, bu yüzden eklenti şimdi size bir şey soramaz."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odakta bir parola alanı var, bu yüzden eklenti şimdi bir şeyi değiştiremez."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odakta bir parola alanı var, bu yüzden eklenti şimdi tuşlara basamaz."
+          }
+        }
+      }
     },
     "A password field is never changed by a plugin." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola alanını hiçbir eklenti değiştirmez."
+          }
+        }
+      }
     },
     "A password field is never read to a plugin." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola alanı hiçbir eklentiye okunmaz."
+          }
+        }
+      }
     },
     "A place in the text is a whole number from 0 (before the first character)." : {
-      "comment" : "Said to a plugin author when a caret or selection place is not a whole number"
+      "comment" : "Said to a plugin author when a caret or selection place is not a whole number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metindeki bir yer, 0'dan (ilk karakterden önce) başlayan bir tam sayıdır."
+          }
+        }
+      }
     },
     "A plugin may keep at most %lld KB in all, and that would be more." : {
-      "comment" : "Said to a plugin author; the placeholder is a number of kilobytes"
+      "comment" : "Said to a plugin author; the placeholder is a number of kilobytes",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir eklenti toplamda en çok %lld KB saklayabilir, bu ise fazlası olurdu."
+          }
+        }
+      }
     },
     "A plugin may not choose that: %@." : {
-      "comment" : "Said to a plugin author when a script's menu path is refused; the placeholder is the reason"
+      "comment" : "Said to a plugin author when a script's menu path is refused; the placeholder is the reason",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir eklenti bunu seçemez: %@."
+          }
+        }
+      }
     },
     "A plugin may not send %@: %@." : {
       "comment" : "Said to a plugin author when a script's key is refused; the placeholders are the key and the reason",
@@ -4617,6 +5038,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "A plugin may not send %1$@: %2$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir eklenti %1$@ gönderemez: %2$@."
           }
         }
       }
@@ -4638,7 +5065,15 @@
       }
     },
     "A question is answered when the person answers it." : {
-      "comment" : "Said to a plugin author when a script's question reaches the wrong door"
+      "comment" : "Said to a plugin author when a script's question reaches the wrong door",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir soru, kişi yanıtladığında yanıtlanmış olur."
+          }
+        }
+      }
     },
     "A report in TurnOver's reports folder, and the problem form on GitHub" : {
       "localizations" : {
@@ -4657,7 +5092,14 @@
       }
     },
     "A script you approve in developer mode starts again by itself when you save it, as long as it asks for no more" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geliştirici kipinde onayladığınız bir betik, daha fazlasını istemediği sürece, kaydettiğinizde kendiliğinden yeniden başlar"
+          }
+        }
+      }
     },
     "A short form opens in your browser, already filled in with %@ and how it is built, never what is in it. You say what happens. Nothing to install; you need a free GitHub account" : {
       "localizations" : {
@@ -4731,7 +5173,15 @@
       }
     },
     "A tone is 100 to 4000 hertz and 10 to 500 milliseconds." : {
-      "comment" : "Said to a plugin author when a tone's pitch or length is out of range"
+      "comment" : "Said to a plugin author when a tone's pitch or length is out of range",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir ton 100 ile 4000 hertz ve 10 ile 500 milisaniye arasındadır."
+          }
+        }
+      }
     },
     "A web game is connected on port %@." : {
       "comment" : "The Steam program's status: %@ is the port",
@@ -4816,7 +5266,15 @@
       }
     },
     "About %@" : {
-      "comment" : "An item that reads out the details of an NVDA add-on; the placeholder is its name"
+      "comment" : "An item that reads out the details of an NVDA add-on; the placeholder is its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hakkında"
+          }
+        }
+      }
     },
     "About TurnOver" : {
       "localizations" : {
@@ -4903,7 +5361,15 @@
       }
     },
     "Activates Claude's focused menu item" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude'da odaktaki menü öğesini etkinleştirir"
+          }
+        }
+      }
     },
     "Activates the element at the caret" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -5106,7 +5572,14 @@
       }
     },
     "All NVDA's add-ons" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA'nın tüm eklentileri"
+          }
+        }
+      }
     },
     "All day" : {
       "comment" : "A field of a Calendar event",
@@ -5224,10 +5697,26 @@
       }
     },
     "An item has no text." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öğenin metni yok."
+          }
+        }
+      }
     },
     "An option of %@" : {
-      "comment" : "A hint under a plugin's option in the Plugins menu: the plugin's name"
+      "comment" : "A hint under a plugin's option in the Plugins menu: the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin bir seçeneği"
+          }
+        }
+      }
     },
     "Another conversation is open, not the one chosen. Press Return again." : {
       "comment" : "Spoken message",
@@ -5247,7 +5736,15 @@
       }
     },
     "Another question is open. Ask when it has been answered." : {
-      "comment" : "Said to a plugin author when a script asks while a question is already open"
+      "comment" : "Said to a plugin author when a script asks while a question is already open",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir soru açık. Yanıtlandığında sorun."
+          }
+        }
+      }
     },
     "App Store" : {
       "comment" : "A group of commands in the key list",
@@ -5350,10 +5847,25 @@
       }
     },
     "Approve" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onayla"
+          }
+        }
+      }
     },
     "Approve it?" : {
-      "comment" : "The question after what a plugin's script can do"
+      "comment" : "The question after what a plugin's script can do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onaylansın mı?"
+          }
+        }
+      }
     },
     "Apps TurnOver reads" : {
       "localizations" : {
@@ -5440,7 +5952,14 @@
       }
     },
     "Ask NVDA's store for its list of add-ons" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasından eklenti listesini iste"
+          }
+        }
+      }
     },
     "Ask TurnOver for the parts" : {
       "localizations" : {
@@ -5508,7 +6027,14 @@
       }
     },
     "Asked again the next time" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sonraki sefer yine sorulur"
+          }
+        }
+      }
     },
     "Asked again the next time it wants to speak" : {
       "localizations" : {
@@ -5527,10 +6053,26 @@
       }
     },
     "Asking NVDA's store" : {
-      "comment" : "Said while NVDA's add-on store is asked"
+      "comment" : "Said while NVDA's add-on store is asked",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasına soruluyor"
+          }
+        }
+      }
     },
     "Asking NVDA's store about %@" : {
-      "comment" : "Said while the store is asked about one add-on; the placeholder is its name"
+      "comment" : "Said while the store is asked about one add-on; the placeholder is its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasına %@ soruluyor"
+          }
+        }
+      }
     },
     "Audio ducking isn't available on this Mac" : {
       "comment" : "Spoken message",
@@ -5567,7 +6109,14 @@
       }
     },
     "Automatic focus mode for caret movement" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin imleci hareketinde otomatik odak kipi"
+          }
+        }
+      }
     },
     "Automatic%@" : {
       "localizations" : {
@@ -5693,6 +6242,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Низкие частоты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bas"
           }
         }
       }
@@ -6182,7 +6737,15 @@
       }
     },
     "By %@." : {
-      "comment" : "An add-on's author"
+      "comment" : "An add-on's author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapan: %@."
+          }
+        }
+      }
     },
     "By keyboard style" : {
       "localizations" : {
@@ -6483,7 +7046,15 @@
       }
     },
     "Changes the Notes view and reads the focus" : {
-      "comment" : "A command"
+      "comment" : "A command",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notlar görünümünü değiştirir ve odağı okur"
+          }
+        }
+      }
     },
     "Changes the slider and says its new value" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -6591,13 +7162,37 @@
       }
     },
     "Choose it to hear what the script can do, and approve it" : {
-      "comment" : "A hint for a plugin's script waiting for approval"
+      "comment" : "A hint for a plugin's script waiting for approval",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin neler yapabildiğini duymak ve onaylamak için seçin"
+          }
+        }
+      }
     },
     "Choose it to start the script again" : {
-      "comment" : "A hint for a plugin's script that was turned off after problems"
+      "comment" : "A hint for a plugin's script that was turned off after problems",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiği yeniden başlatmak için seçin"
+          }
+        }
+      }
     },
     "Choose it to turn the script off and take your approval away" : {
-      "comment" : "A hint for a plugin's script that is on"
+      "comment" : "A hint for a plugin's script that is on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiği kapatmak ve onayınızı geri almak için seçin"
+          }
+        }
+      }
     },
     "Choose the keys you know: VoiceOver's, NVDA's or JAWS's. Command Control Comma, then K, changes the style; the VO keys do what they do in VoiceOver. Command Control M opens the TurnOver menu. Every setting is in the Settings window: Command Control Comma, then S. To bring your VoiceOver voice and speed with you: Command Control Comma, then V." : {
       "comment" : "A welcome page",
@@ -6618,7 +7213,15 @@
       }
     },
     "Chooses a Claude menu item" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Claude menü öğesini seçer"
+          }
+        }
+      }
     },
     "Claude" : {
       "comment" : "A group of commands in the key list",
@@ -7178,10 +7781,25 @@
       }
     },
     "Confirms a Claude session deletion" : {
-      "comment" : "A keyboard command"
+      "comment" : "A keyboard command",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Claude oturumunun silinmesini onaylar"
+          }
+        }
+      }
     },
     "Connect" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlan"
+          }
+        }
+      }
     },
     "Contacts" : {
       "comment" : "A group of commands in the key list",
@@ -7286,13 +7904,35 @@
       }
     },
     "Convert it myself" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendim dönüştüreyim"
+          }
+        }
+      }
     },
     "Convert with %@" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile dönüştür"
+          }
+        }
+      }
     },
     "Converting %@. This can take a while" : {
-      "comment" : "Said while an NVDA add-on is converted; the placeholder is its name"
+      "comment" : "Said while an NVDA add-on is converted; the placeholder is its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dönüştürülüyor. Biraz sürebilir"
+          }
+        }
+      }
     },
     "Copied" : {
       "comment" : "Copied to the clipboard",
@@ -7546,7 +8186,15 @@
       }
     },
     "Could not open the Claude app. The folder is %@." : {
-      "comment" : "Claude could not be opened: %@ is the folder"
+      "comment" : "Claude could not be opened: %@ is the folder",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude uygulaması açılamadı. Klasör: %@."
+          }
+        }
+      }
     },
     "Could not remove it" : {
       "comment" : "Spoken message",
@@ -7647,6 +8295,12 @@
             "state" : "new",
             "value" : "Could not start %1$@: %2$@. The folder is %3$@."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ başlatılamadı: %2$@. Klasör: %3$@."
+          }
         }
       }
     },
@@ -7725,7 +8379,15 @@
       }
     },
     "Credited as %@." : {
-      "comment" : "Said after the credit name is kept; the placeholder is the name"
+      "comment" : "Said after the credit name is kept; the placeholder is the name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ adıyla anılacak."
+          }
+        }
+      }
     },
     "CrossOver is not installed, so Steam in the %@ bottle cannot be started." : {
       "comment" : "Steam speech: %@ is a CrossOver bottle",
@@ -7880,7 +8542,14 @@
       }
     },
     "Deleted text" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silinen metin"
+          }
+        }
+      }
     },
     "Deletes the character after the caret and reads the next" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -8052,10 +8721,26 @@
       }
     },
     "Deleting %@" : {
-      "comment" : "Acknowledges a requested deletion; does not claim success"
+      "comment" : "Acknowledges a requested deletion; does not claim success",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ siliniyor"
+          }
+        }
+      }
     },
     "Deleting %@, 2 sessions" : {
-      "comment" : "Acknowledges a requested deletion; does not claim success"
+      "comment" : "Acknowledges a requested deletion; does not claim success",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ siliniyor, 2 oturum"
+          }
+        }
+      }
     },
     "Describe the image at the cursor" : {
       "localizations" : {
@@ -8217,16 +8902,47 @@
       }
     },
     "Developer mode for scripts" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betikler için geliştirici kipi"
+          }
+        }
+      }
     },
     "Developer mode for scripts could not be changed." : {
-      "comment" : "Said when the developer mode switch could not be saved"
+      "comment" : "Said when the developer mode switch could not be saved",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betikler için geliştirici kipi değiştirilemedi."
+          }
+        }
+      }
     },
     "Developer mode for scripts is on." : {
-      "comment" : "Said once as TurnOver starts when developer mode for plugin scripts is on"
+      "comment" : "Said once as TurnOver starts when developer mode for plugin scripts is on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betikler için geliştirici kipi açık."
+          }
+        }
+      }
     },
     "Developer mode for scripts is on. A script you approve now keeps running when you save changes to it, as long as it asks for no more apps or abilities. TurnOver says so each time it starts." : {
-      "comment" : "Said when developer mode for plugin scripts is turned on"
+      "comment" : "Said when developer mode for plugin scripts is turned on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betikler için geliştirici kipi açık. Şimdi onayladığınız bir betik, daha fazla uygulama ya da yetki istemediği sürece, değişiklikleri kaydettiğinizde çalışmaya devam eder. TurnOver her başlayışında bunu söyler."
+          }
+        }
+      }
     },
     "Developer: %@" : {
       "comment" : "An app's developer",
@@ -8800,7 +9516,15 @@
       }
     },
     "Each item is text of at most %lld characters." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her öğe en çok %lld karakterlik bir metindir."
+          }
+        }
+      }
     },
     "Each item's keyboard shortcut" : {
       "localizations" : {
@@ -8985,7 +9709,15 @@
       }
     },
     "Every plugin is off until TurnOver starts again." : {
-      "comment" : "Said when the person turned off every plugin, rules and scripts, from the Plugins menu"
+      "comment" : "Said when the person turned off every plugin, rules and scripts, from the Plugins menu",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver yeniden başlayana kadar her eklenti kapalı."
+          }
+        }
+      }
     },
     "Every setting, in a window with sections down the side" : {
       "localizations" : {
@@ -9204,7 +9936,14 @@
       }
     },
     "Find an add-on in NVDA's store and convert it into a draft plugin for your own AI tool or you to finish. Asks NVDA's store only after you agree" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasında bir eklenti bulun ve onu kendi yapay zekâ aracınız için ya da sizin tamamlamanız için taslak bir eklentiye dönüştürün. NVDA mağazasına yalnızca siz kabul ettikten sonra sorar"
+          }
+        }
+      }
     },
     "Find commands" : {
       "localizations" : {
@@ -9374,7 +10113,15 @@
       }
     },
     "Fix an item yourself: Fix the item I'm on, in Help improve this app, gives it a name or a key. With VoiceOver keys, VO-Slash does the same. Share your fix, and everyone who uses that app gets it." : {
-      "comment" : "Help make TurnOver: fixing an item"
+      "comment" : "Help make TurnOver: fixing an item",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir öğeyi kendiniz düzeltin: Bu uygulamayı iyileştirmeye yardım et içindeki Üzerinde olduğum öğeyi düzelt, ona bir ad ya da tuş verir. VoiceOver tuşlarıyla VO-Eğik Çizgi aynısını yapar. Düzeltmenizi paylaşın, o uygulamayı kullanan herkes alsın."
+          }
+        }
+      }
     },
     "Fix the item I'm on" : {
       "localizations" : {
@@ -10464,7 +11211,15 @@
       }
     },
     "Help make TurnOver" : {
-      "comment" : "The title of the page about the ways to help TurnOver (a welcome page, and an item in the TurnOver menu's Help)"
+      "comment" : "The title of the page about the ways to help TurnOver (a welcome page, and an item in the TurnOver menu's Help)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ı yapmaya yardım et"
+          }
+        }
+      }
     },
     "Help text" : {
       "comment" : "A piece of an item's announcement, in the reading order",
@@ -10649,7 +11404,15 @@
       }
     },
     "If you've found Discord hard going, it reads better with TurnOver on the Mac." : {
-      "comment" : "Help make TurnOver: Discord reads better with TurnOver"
+      "comment" : "Help make TurnOver: Discord reads better with TurnOver",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord'u zor bulduysanız, Mac'te TurnOver ile daha iyi okunuyor."
+          }
+        }
+      }
     },
     "Ignore" : {
       "localizations" : {
@@ -10685,7 +11448,15 @@
       }
     },
     "In %@ it can only read and speak: passwords, settings, terminals and browsers are like this. It can never press, type or choose anything there, whatever else it is allowed to do." : {
-      "comment" : "Said when asking a person to approve a plugin's script that works in a sensitive app, where scripts may only read and speak; the placeholder is the app names"
+      "comment" : "Said when asking a person to approve a plugin's script that works in a sensitive app, where scripts may only read and speak; the placeholder is the app names",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: yalnızca okuyabilir ve konuşabilir; parolalar, ayarlar, uçbirimler ve tarayıcılar böyledir. Başka ne yapmasına izin verilmiş olursa olsun orada hiçbir şeye basamaz, hiçbir şey yazamaz ve hiçbir şey seçemez."
+          }
+        }
+      }
     },
     "In Steam's Big Picture menu: %@" : {
       "comment" : "A command, as the key list and keyboard help say it: %@ is the key",
@@ -10994,13 +11765,37 @@
       }
     },
     "In a toolbar: back to the window's content" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğunda: pencerenin içeriğine dön"
+          }
+        }
+      }
     },
     "In a toolbar: the next control; the edge sound at the last" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğunda: sonraki kontrol; sonuncuda kenar sesi"
+          }
+        }
+      }
     },
     "In a toolbar: the previous control; the edge sound at the first" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğunda: önceki kontrol; ilkinde kenar sesi"
+          }
+        }
+      }
     },
     "In edit fields" : {
       "localizations" : {
@@ -11019,7 +11814,15 @@
       }
     },
     "In passwords, settings, terminals and browsers it can only read and speak. It can never press, type or choose anything there, hear what TurnOver says there or read your clipboard there, whatever else it is allowed to do." : {
-      "comment" : "Said when asking a person to approve a plugin's script that works in every app: what it can do in the sensitive apps"
+      "comment" : "Said when asking a person to approve a plugin's script that works in every app: what it can do in the sensitive apps",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parolalarda, ayarlarda, uçbirimlerde ve tarayıcılarda yalnızca okuyabilir ve konuşabilir. Başka ne yapmasına izin verilmiş olursa olsun orada hiçbir şeye basamaz, hiçbir şey yazamaz ve hiçbir şey seçemez, TurnOver'ın orada söylediklerini duyamaz ve panonuzu okuyamaz."
+          }
+        }
+      }
     },
     "In text, moves the review cursor to the next character (NVDA+Right Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -11192,13 +11995,37 @@
       }
     },
     "In this app a plugin can only read and speak. It can never press, type or choose anything there." : {
-      "comment" : "Said to a plugin author when a script asks to act in a closed app such as Terminal"
+      "comment" : "Said to a plugin author when a script asks to act in a closed app such as Terminal",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamada bir eklenti yalnızca okuyabilir ve konuşabilir. Orada hiçbir şeye basamaz, hiçbir şey yazamaz ve hiçbir şey seçemez."
+          }
+        }
+      }
     },
     "In this app a plugin can only read and speak. It can never read the clipboard there." : {
-      "comment" : "Said to a plugin author when a script reads the clipboard in a closed app such as a password manager"
+      "comment" : "Said to a plugin author when a script reads the clipboard in a closed app such as a password manager",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamada bir eklenti yalnızca okuyabilir ve konuşabilir. Orada panoyu hiçbir zaman okuyamaz."
+          }
+        }
+      }
     },
     "In this app a plugin can only read and speak. It cannot ask you to type here." : {
-      "comment" : "Said to a plugin author when a script asks for typed text in a closed app such as a password manager"
+      "comment" : "Said to a plugin author when a script asks for typed text in a closed app such as a password manager",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamada bir eklenti yalnızca okuyabilir ve konuşabilir. Sizden buraya bir şey yazmanızı isteyemez."
+          }
+        }
+      }
     },
     "Input Monitoring is on. TurnOver is ready." : {
       "comment" : "Spoken message",
@@ -11384,64 +12211,224 @@
       }
     },
     "It asks to do nothing in those apps. It can only think and keep its own notes." : {
-      "comment" : "Said when asking a person to approve a plugin's script that asks for no abilities"
+      "comment" : "Said when asking a person to approve a plugin's script that asks for no abilities",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda hiçbir şey yapmak istemiyor. Yalnızca düşünebilir ve kendi notlarını tutabilir."
+          }
+        }
+      }
     },
     "It can %@, so one person who is not its author reviews its first version and its author; later versions that ask for nothing new and are signed by the same key need none." : {
-      "comment" : "Why a plugin is at the higher level of review; the placeholder lists what it can do"
+      "comment" : "Why a plugin is at the higher level of review; the placeholder lists what it can do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şunları yapabilir: %@. Bu yüzden yazarı olmayan bir kişi ilk sürümünü ve yazarını inceler; yeni bir şey istemeyen ve aynı anahtarla imzalanmış sonraki sürümlerde buna gerek yoktur."
+          }
+        }
+      }
     },
     "It can %@, which is private, and could send it out another way, so a person who is not its author reads every version." : {
-      "comment" : "Why a plugin is at the highest level of review; the placeholder lists what it can do"
+      "comment" : "Why a plugin is at the highest level of review; the placeholder lists what it can do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şunları yapabilir: %@. Bunlar gizlidir ve başka bir yoldan dışarı gönderilebilir, bu yüzden yazarı olmayan bir kişi her sürümünü okur."
+          }
+        }
+      }
     },
     "It can change the text or value of a field in those apps, and move the cursor or the selection in it." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the edit ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the edit ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda bir alanın metnini ya da değerini değiştirebilir, içindeki imleci ya da seçimi taşıyabilir."
+          }
+        }
+      }
     },
     "It can choose commands from those apps' menus." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the menu ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the menu ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamaların menülerinden komut seçebilir."
+          }
+        }
+      }
     },
     "It can move the keyboard focus to an item in those apps." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the focus ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the focus ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda klavye odağını bir öğeye taşıyabilir."
+          }
+        }
+      }
     },
     "It can never use the internet, read or change your files, see the keys you press, or see a password." : {
-      "comment" : "Said when asking a person to approve a plugin's script that works in every app: what no script can ever do"
+      "comment" : "Said when asking a person to approve a plugin's script that works in every app: what no script can ever do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet kullanamaz, dosyalarınızı okuyamaz ya da değiştiremez, bastığınız tuşları göremez, parola göremez."
+          }
+        }
+      }
     },
     "It can never use the internet, read or change your files, see the keys you press, see a password, or reach any other app." : {
-      "comment" : "Said when asking a person to approve a plugin's script: what no script can ever do"
+      "comment" : "Said when asking a person to approve a plugin's script: what no script can ever do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet kullanamaz, dosyalarınızı okuyamaz ya da değiştiremez, bastığınız tuşları göremez, parola göremez ve başka hiçbir uygulamaya ulaşamaz."
+          }
+        }
+      }
     },
     "It can press buttons and other controls in those apps." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the press ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the press ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda düğmelere ve diğer kontrollere basabilir."
+          }
+        }
+      }
     },
     "It can press keys in those apps for you." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the keys ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the keys ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda sizin yerinize tuşlara basabilir."
+          }
+        }
+      }
     },
     "It can put text on the clipboard. It cannot read what is on it unless it also has the clipboardRead ability, which is said separately." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the clipboard ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the clipboard ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panoya metin koyabilir. clipboardRead yetkisi de yoksa içindekini okuyamaz; o yetki ayrıca söylenir."
+          }
+        }
+      }
     },
     "It can read what is on the screen in those apps, including text you have typed there, the selected text and whole lines, but never a password." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the read ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the read ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda ekranda olanı okuyabilir; orada yazdığınız metni, seçili metni ve satırların tamamını okuyabilir, ama parolayı asla."
+          }
+        }
+      }
     },
     "It can read what you copy: the text on the clipboard, while you are in those apps." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the clipboardRead ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the clipboardRead ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyaladığınızı okuyabilir: o uygulamalardayken panodaki metni."
+          }
+        }
+      }
     },
     "It can speak, change or silence what TurnOver says in those apps, play TurnOver's own sounds and tones, and ask you to choose from a list or type a line." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the say ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the say ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda TurnOver'ın söylediğini söyleyebilir, değiştirebilir ya da susturabilir, TurnOver'ın kendi seslerini ve tonlarını çalabilir, sizden bir listeden seçmenizi ya da bir satır yazmanızı isteyebilir."
+          }
+        }
+      }
     },
     "It has a signature, but the signature does not match its files, so the files were changed after it was signed." : {
-      "comment" : "Said when asking a person to approve a plugin's script"
+      "comment" : "Said when asking a person to approve a plugin's script",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmzası var, ama imza dosyalarıyla uyuşmuyor; yani dosyalar imzalandıktan sonra değiştirilmiş."
+          }
+        }
+      }
     },
     "It hears what TurnOver says to you in those apps, as TurnOver says it, except in password fields. It cannot change it or stop it." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the hearSpeech ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the hearSpeech ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O uygulamalarda TurnOver'ın size söylediğini, TurnOver'ın söylediği gibi duyar; parola alanları hariç. Onu değiştiremez ya da durduramaz."
+          }
+        }
+      }
     },
     "It is signed with the key %@. That says who made it, not that it is safe." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the signing key's fingerprint, in groups of four"
+      "comment" : "Said when asking a person to approve a plugin's script: the signing key's fingerprint, in groups of four",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ anahtarıyla imzalanmış. Bu onu kimin yaptığını söyler, güvenli olduğunu değil."
+          }
+        }
+      }
     },
     "It only reads and speaks in the apps it names, so it has no reviewer: the automatic checks run, and your own approval is the safeguard." : {
-      "comment" : "Why a plugin is at the lowest level of review"
+      "comment" : "Why a plugin is at the lowest level of review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca adını verdiği uygulamalarda okur ve konuşur, bu yüzden inceleyeni yoktur: otomatik denetimler çalışır, güvence sizin kendi onayınızdır."
+          }
+        }
+      }
     },
     "It works in every app except passwords and permission dialogs, and its keys work in every app." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the everywhere ability"
+      "comment" : "Said when asking a person to approve a plugin's script: the everywhere ability",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parolalar ve izin pencereleri dışında her uygulamada çalışır, tuşları da her uygulamada çalışır."
+          }
+        }
+      }
     },
     "It works in every app except passwords and permission dialogs, its keys work in every app, and, because it can also read, it can read what is on the screen wherever you are." : {
-      "comment" : "Said when asking a person to approve a plugin's script: the everywhere ability, for a plugin that can also read"
+      "comment" : "Said when asking a person to approve a plugin's script: the everywhere ability, for a plugin that can also read",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parolalar ve izin pencereleri dışında her uygulamada çalışır, tuşları her uygulamada çalışır ve okuyabildiği için nerede olursanız olun ekranda olanı okuyabilir."
+          }
+        }
+      }
     },
     "Item details" : {
       "comment" : "A section of the Settings window",
@@ -12359,7 +13346,15 @@
       }
     },
     "Left and Right move through the items; Return opens one." : {
-      "comment" : "A hint in the Dock at the bottom of the screen"
+      "comment" : "A hint in the Dock at the bottom of the screen",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sol ve Sağ Ok öğeler arasında gezinir; Return birini açar."
+          }
+        }
+      }
     },
     "Let go of the keys, then press Command Control Period again." : {
       "comment" : "Spoken message",
@@ -12396,7 +13391,15 @@
       }
     },
     "Licence: %@." : {
-      "comment" : "An add-on's licence"
+      "comment" : "An add-on's licence",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisans: %@."
+          }
+        }
+      }
     },
     "Line by line" : {
       "localizations" : {
@@ -12632,7 +13635,14 @@
       }
     },
     "Lower the pitch for deleted text, instead of saying deleted" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silinen metin için perdeyi düşür, silindi demek yerine"
+          }
+        }
+      }
     },
     "Lowers the speech setting (NVDA+Shift+Control+Down Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -12736,7 +13746,15 @@
       }
     },
     "Made the sound set %@. Choose it in Whose sounds." : {
-      "comment" : "Spoken message after Make a starter set in Settings, Sounds; the name is the new folder's"
+      "comment" : "Spoken message after Make a starter set in Settings, Sounds; the name is the new folder's",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ses seti yapıldı. Hangi sesler bölümünden seçin."
+          }
+        }
+      }
     },
     "Mail" : {
       "comment" : "A group of commands in the key list",
@@ -12811,7 +13829,14 @@
       }
     },
     "Make a starter set" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç seti yap"
+          }
+        }
+      }
     },
     "Make one with %@" : {
       "localizations" : {
@@ -12879,10 +13904,24 @@
       }
     },
     "Makes a draft plugin in a new folder in TurnOver Plugins and opens it, with a brief for finishing it yourself. Nothing is installed or approved" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver Eklentileri içinde yeni bir klasörde taslak eklenti yapar ve açar; kendiniz tamamlamanız için bir özetle birlikte. Hiçbir şey kurulmaz ya da onaylanmaz"
+          }
+        }
+      }
     },
     "Makes a draft plugin in a new folder in TurnOver Plugins, and gives it to %@ to finish. Nothing is installed or approved" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver Eklentileri içinde yeni bir klasörde taslak eklenti yapar ve tamamlaması için %@ aracına verir. Hiçbir şey kurulmaz ya da onaylanmaz"
+          }
+        }
+      }
     },
     "Makes the item a window spot of your own (VO-Command-Shift-Right Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -13144,6 +14183,12 @@
             "state" : "translated",
             "value" : "Средние частоты"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orta"
+          }
         }
       }
     },
@@ -13181,10 +14226,25 @@
       }
     },
     "Mouse tracking" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare izleme"
+          }
+        }
+      }
     },
     "Mouse tracking on or off; reads what is under the mouse pointer as it moves (NVDA+M)" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare izlemeyi açar ya da kapatır; fare imleci hareket ederken altındakini okur (NVDA+M)"
+          }
+        }
+      }
     },
     "Move %@ down" : {
       "localizations" : {
@@ -14674,6 +15734,17 @@
         }
       }
     },
+    "Mutes or unmutes your microphone in the meeting, and says which" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplantıda mikrofonunuzu kapatır ya da açar ve hangisini yaptığını söyler"
+          }
+        }
+      }
+    },
     "My changes for %@" : {
       "localizations" : {
         "ru" : {
@@ -14724,10 +15795,26 @@
       }
     },
     "NVDA add-ons" : {
-      "comment" : "A list of every NVDA add-on"
+      "comment" : "A list of every NVDA add-on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA eklentileri"
+          }
+        }
+      }
     },
     "NVDA add-ons matching %@" : {
-      "comment" : "A list of NVDA add-ons; the placeholder is the search words"
+      "comment" : "A list of NVDA add-ons; the placeholder is the search words",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile eşleşen NVDA eklentileri"
+          }
+        }
+      }
     },
     "NVDA and JAWS keys move by groups too" : {
       "localizations" : {
@@ -14779,13 +15866,37 @@
       }
     },
     "NVDA's store did not answer in time, so %@ did not happen. Nothing was changed. Try again later." : {
-      "comment" : "A store step took too long: %@ names the step"
+      "comment" : "A store step took too long: %@ names the step",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazası zamanında yanıt vermedi, bu yüzden %@ gerçekleşmedi. Hiçbir şey değişmedi. Daha sonra yeniden deneyin."
+          }
+        }
+      }
     },
     "NVDA's store gave an answer TurnOver could not read. Nothing was changed." : {
-      "comment" : "The store's answer did not parse"
+      "comment" : "The store's answer did not parse",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazası, TurnOver'ın okuyamadığı bir yanıt verdi. Hiçbir şey değişmedi."
+          }
+        }
+      }
     },
     "NVDA's store list was empty." : {
-      "comment" : "The store list had nothing in it"
+      "comment" : "The store list had nothing in it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağaza listesi boştu."
+          }
+        }
+      }
     },
     "Name" : {
       "comment" : "A piece of an item's announcement, in the reading order",
@@ -14822,10 +15933,26 @@
       }
     },
     "Name to credit for converted add-ons: %@" : {
-      "comment" : "A Plugins menu item; the placeholder is the name"
+      "comment" : "A Plugins menu item; the placeholder is the name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürülen eklentilerde anılacak ad: %@"
+          }
+        }
+      }
     },
     "Name to credit for converted add-ons: not set" : {
-      "comment" : "A Plugins menu item; the name is asked when first needed"
+      "comment" : "A Plugins menu item; the name is asked when first needed",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürülen eklentilerde anılacak ad: ayarlanmadı"
+          }
+        }
+      }
     },
     "Name undescribed pictures by their file name" : {
       "localizations" : {
@@ -15473,7 +16600,15 @@
       }
     },
     "No add-on on NVDA's store matches %@." : {
-      "comment" : "A search of NVDA's add-on store found nothing; the placeholder is the words"
+      "comment" : "A search of NVDA's add-on store found nothing; the placeholder is the words",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasında %@ ile eşleşen eklenti yok."
+          }
+        }
+      }
     },
     "No app has asked to speak through TurnOver yet. A game or another program can ask; it appears here, and you choose whether it may." : {
       "localizations" : {
@@ -15609,7 +16744,26 @@
       }
     },
     "No name given." : {
-      "comment" : "Said when the credit name was left empty"
+      "comment" : "Said when the credit name was left empty",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad verilmedi."
+          }
+        }
+      }
+    },
+    "No one is speaking" : {
+      "comment" : "Zoom: the answer to who is speaking, when Zoom marks nobody",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimse konuşmuyor"
+          }
+        }
+      }
     },
     "No plugin for %@ yet: make one, or ask" : {
       "localizations" : {
@@ -15711,7 +16865,15 @@
       }
     },
     "Nobody has checked this script. Approve it only if you wrote it or trust the person who did." : {
-      "comment" : "Said when asking a person to approve a plugin's script that is not from the reviewed library"
+      "comment" : "Said when asking a person to approve a plugin's script that is not from the reviewed library",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu betiği kimse denetlemedi. Yalnızca kendiniz yazdıysanız ya da yazana güveniyorsanız onaylayın."
+          }
+        }
+      }
     },
     "None" : {
       "localizations" : {
@@ -16023,6 +17185,12 @@
             "state" : "new",
             "value" : "Nothing in %1$@ can come across to the Mac, so no plugin was made. The report is CONVERSION.md in %2$@. Nothing is installed or approved."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ içindekilerin hiçbiri Mac'e geçemez, bu yüzden eklenti yapılmadı. Rapor, %2$@ içindeki CONVERSION.md. Hiçbir şey kurulmadı ya da onaylanmadı."
+          }
         }
       }
     },
@@ -16101,7 +17269,15 @@
       }
     },
     "Nothing was asked of NVDA's store." : {
-      "comment" : "Said after Not now to connecting to NVDA's store"
+      "comment" : "Said after Not now to connecting to NVDA's store",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasına hiçbir şey sorulmadı."
+          }
+        }
+      }
     },
     "Notification Centre" : {
       "comment" : "Spoken message\nThe Mac's Notification Centre",
@@ -16423,7 +17599,14 @@
       }
     },
     "On. Turn it off and TurnOver asks nothing of NVDA's store. Only the request is sent: nothing about you or your Mac" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık. Kapatırsanız TurnOver NVDA mağazasından hiçbir şey istemez. Yalnızca istek gönderilir: sizinle ya da Mac'inizle ilgili hiçbir şey değil"
+          }
+        }
+      }
     },
     "On: TurnOver turns VoiceOver off as it starts and on as it quits, comes on when VoiceOver turns off and steps aside when VoiceOver comes on. Off: each reader has its own switch and neither turns the other on or off, for VoiceOver reading inside a virtual machine such as Parallels. Either way one reader speaks at a time: while VoiceOver is on, TurnOver is quiet." : {
       "localizations" : {
@@ -16510,10 +17693,26 @@
       }
     },
     "Open TurnOver on GitHub" : {
-      "comment" : "The button on the Help make TurnOver page"
+      "comment" : "The button on the Help make TurnOver page",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ı GitHub'da aç"
+          }
+        }
+      }
     },
     "Open TurnOver on GitHub, below, to make a start. This page is in the TurnOver menu, under Help, as Help make TurnOver." : {
-      "comment" : "Help make TurnOver: the last line, before the buttons"
+      "comment" : "Help make TurnOver: the last line, before the buttons",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlamak için aşağıdaki TurnOver'ı GitHub'da aç'ı seçin. Bu sayfa TurnOver menüsünde, Yardım altında, TurnOver'ı yapmaya yardım et adıyla duruyor."
+          }
+        }
+      }
     },
     "Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -16549,7 +17748,14 @@
       }
     },
     "Open the sound sets folder" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses setleri klasörünü aç"
+          }
+        }
+      }
     },
     "Opening %@" : {
       "comment" : "Spoken message",
@@ -16575,6 +17781,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Opening %1$@ in Terminal, in %2$@. Nothing is installed or approved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ klasöründe Terminal'de açılıyor. Hiçbir şey kurulmaz ya da onaylanmaz."
           }
         }
       }
@@ -16603,7 +17815,15 @@
       }
     },
     "Opening Claude Code in %@, with the request typed in: send it. Nothing is installed or approved." : {
-      "comment" : "Handed to Claude: %@ is the folder"
+      "comment" : "Handed to Claude: %@ is the folder",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code, %@ klasöründe, istek yazılı olarak açılıyor: gönderin. Hiçbir şey kurulmaz ya da onaylanmaz."
+          }
+        }
+      }
     },
     "Opening Claude Code in the brief's folder. The request is typed in: finish the sentence with what is wrong in %@, and send. Claude can check and install the plugin itself." : {
       "comment" : "Making a plugin with Claude Code: %@ is the app",
@@ -17440,7 +18660,15 @@
       }
     },
     "Plugin scripts are off until TurnOver starts again." : {
-      "comment" : "Said when a script's command is chosen after a hang\nSaid when a script's menu item is chosen after a hang"
+      "comment" : "Said when a script's command is chosen after a hang\nSaid when a script's menu item is chosen after a hang",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti betikleri TurnOver yeniden başlayana kadar kapalı."
+          }
+        }
+      }
     },
     "Plugins" : {
       "comment" : "A group of commands in the key list",
@@ -18055,7 +19283,15 @@
       }
     },
     "Prompt did not receive the keyboard; the held text was not typed" : {
-      "comment" : "Claude browser return could not safely deliver typing"
+      "comment" : "Claude browser return could not safely deliver typing",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstem alanı klavyeyi almadı; tutulan metin yazılmadı"
+          }
+        }
+      }
     },
     "Punctuation" : {
       "localizations" : {
@@ -18358,6 +19594,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Büyük harfte perdeyi yükselt"
+          }
+        }
+      }
+    },
+    "Raises or lowers your hand in the meeting, and says which" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplantıda elinizi kaldırır ya da indirir ve hangisini yaptığını söyler"
           }
         }
       }
@@ -18696,7 +19943,14 @@
       }
     },
     "Read what is under the mouse pointer as it moves" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare imleci hareket ederken altındakini oku"
+          }
+        }
+      }
     },
     "Readers per app" : {
       "localizations" : {
@@ -18989,7 +20243,15 @@
       }
     },
     "Reads its version, author, licence and source, and whether it can come across" : {
-      "comment" : "Hint for the About item"
+      "comment" : "Hint for the About item",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürümünü, yapımcısını, lisansını ve kaynağını, ayrıca Mac'e geçip geçemeyeceğini okur"
+          }
+        }
+      }
     },
     "Reads the VoiceOver cursor's contents: in text or a page, from the cursor on; elsewhere everything in the item (VO-A)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -19315,7 +20577,15 @@
       }
     },
     "Reads the selected Claude command" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili Claude komutunu okur"
+          }
+        }
+      }
     },
     "Reads the selected item (VO-F6)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -19420,7 +20690,14 @@
       }
     },
     "Reads what is under the mouse pointer as it moves" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare imleci hareket ederken altındakini okur"
+          }
+        }
+      }
     },
     "Rebuilds the page's browse mode view (NVDA+F5)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -19829,7 +21106,14 @@
       }
     },
     "Report a problem with this plugin" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu eklentiyle ilgili sorun bildir"
+          }
+        }
+      }
     },
     "Report saved in TurnOver's reports folder, open in Finder, as %@. It includes what TurnOver said, which may be the text of emails and pages: issues are public, so attach it only if nothing private was read." : {
       "comment" : "Feedback: where the report is, with speech; %@ is its name",
@@ -20868,6 +22152,12 @@
             "state" : "new",
             "value" : "Review level %1$lld. %2$@"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnceleme düzeyi %1$lld. %2$@"
+          }
         }
       }
     },
@@ -20971,7 +22261,14 @@
       }
     },
     "Rules and scripts both, so you can tell whether a fault is TurnOver's or a plugin's" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hem kurallar hem betikler, böylece bir hatanın TurnOver'dan mı eklentiden mi geldiğini anlayabilirsiniz"
+          }
+        }
+      }
     },
     "Run it again whenever you change VoiceOver's settings: the TurnOver menu, Copy VoiceOver settings." : {
       "comment" : "The VoiceOver settings copy done",
@@ -21457,8 +22754,26 @@
         }
       }
     },
+    "Says who is speaking in the meeting" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplantıda kimin konuştuğunu söyler"
+          }
+        }
+      }
+    },
     "Says who looks after it and copies where to write, with its name and version and TurnOver's build" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimin baktığını söyler ve nereye yazılacağını, adı ve sürümüyle ve TurnOver'ın yapı numarasıyla birlikte kopyalar"
+          }
+        }
+      }
     },
     "Screen Curtain" : {
       "comment" : "A braille chord's command, as braille help says it",
@@ -21648,7 +22963,14 @@
       }
     },
     "Search NVDA's add-ons" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA eklentilerinde ara"
+          }
+        }
+      }
     },
     "Search stopped before finishing. Try again." : {
       "comment" : "Spoken message",
@@ -22130,6 +23452,12 @@
             "state" : "translated",
             "value" : "Нажимает в Spotify сочетание «следующий трек» и сообщает: следующий трек"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify'ın sonraki parça kısayolunu gönderir ve sonraki parça der"
+          }
         }
       }
     },
@@ -22140,6 +23468,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нажимает в Spotify сочетание «предыдущий трек» и сообщает: предыдущий трек"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify'ın önceki parça kısayolunu gönderir ve önceki parça der"
           }
         }
       }
@@ -22152,6 +23486,12 @@
             "state" : "translated",
             "value" : "Нажимает в Spotify сочетание «тише» и сообщает: тише"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify'ın ses kısma kısayolunu gönderir ve daha kısık der"
+          }
         }
       }
     },
@@ -22162,6 +23502,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нажимает в Spotify сочетание «громче» и сообщает: громче"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify'ın ses açma kısayolunu gönderir ve daha yüksek der"
+          }
+        }
+      }
+    },
+    "Sends a reaction in the meeting, and says it" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplantıda bir tepki gönderir ve onu söyler"
           }
         }
       }
@@ -22521,7 +23878,15 @@
       }
     },
     "Shows or hides Claude's browser" : {
-      "comment" : "Keyboard command"
+      "comment" : "Keyboard command",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude'un tarayıcısını gösterir ya da gizler"
+          }
+        }
+      }
     },
     "Single-letter keys go round the page" : {
       "localizations" : {
@@ -22749,7 +24114,15 @@
       }
     },
     "Something wrong in one app: This app, then Help improve this app, in the TurnOver menu. A form opens, already filled in for that app." : {
-      "comment" : "Help make TurnOver: reporting a problem with an app"
+      "comment" : "Help make TurnOver: reporting a problem with an app",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir uygulamada bir şey yanlış: Bu uygulama, sonra TurnOver menüsünde Bu uygulamayı iyileştirmeye yardım et. O uygulama için önceden doldurulmuş bir form açılır."
+          }
+        }
+      }
     },
     "Sounds" : {
       "comment" : "A section of the Settings window",
@@ -22785,7 +24158,15 @@
       }
     },
     "Source: %@." : {
-      "comment" : "Where an add-on's source can be read"
+      "comment" : "Where an add-on's source can be read",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaynak: %@."
+          }
+        }
+      }
     },
     "Space opens or closes it." : {
       "comment" : "A hint, said after a pause on an item",
@@ -23234,6 +24615,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeni bir satır başlatır"
+          }
+        }
+      }
+    },
+    "Starts or stops your video in the meeting, and says which" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplantıda videonuzu başlatır ya da durdurur ve hangisini yaptığını söyler"
           }
         }
       }
@@ -23790,7 +25182,15 @@
       }
     },
     "Switches to a recent or new Claude conversation" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakın zamanlı ya da yeni bir Claude konuşmasına geçer"
+          }
+        }
+      }
     },
     "Switches to the first pane" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -24099,10 +25499,26 @@
       }
     },
     "Talk with other people who use TurnOver on its Discord, at %@." : {
-      "comment" : "Help make TurnOver: the Discord server; the argument is its address"
+      "comment" : "Help make TurnOver: the Discord server; the argument is its address",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kullananlarla Discord'unda, %@ adresinde sohbet edin."
+          }
+        }
+      }
     },
     "Teach TurnOver a whole app with your own AI assistant, such as Claude Code or Codex. Help improve this app starts it for you." : {
-      "comment" : "Help make TurnOver: building an app's module with an AI assistant"
+      "comment" : "Help make TurnOver: building an app's module with an AI assistant",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'a bütün bir uygulamayı, Claude Code ya da Codex gibi kendi yapay zekâ yardımcınızla öğretin. Bu uygulamayı iyileştirmeye yardım et bunu sizin için başlatır."
+          }
+        }
+      }
     },
     "Tell the project what's wrong, build %@'s module with your AI or by hand, or ask for something TurnOver needs" : {
       "localizations" : {
@@ -24121,7 +25537,15 @@
       }
     },
     "Tell us how it's going, good or bad: Tools, then Send feedback, in the TurnOver menu. A sentence is enough." : {
-      "comment" : "Help make TurnOver: feedback"
+      "comment" : "Help make TurnOver: feedback",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İyi ya da kötü, nasıl gittiğini bize söyleyin: TurnOver menüsünde Araçlar, sonra Geri bildirim gönder. Bir cümle yeter."
+          }
+        }
+      }
     },
     "Tell us what's wrong in %@" : {
       "localizations" : {
@@ -24224,13 +25648,37 @@
       }
     },
     "That add-on's id is not one TurnOver will use." : {
-      "comment" : "An add-on id with odd characters"
+      "comment" : "An add-on id with odd characters",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu eklentinin kimliğini TurnOver kullanmaz."
+          }
+        }
+      }
     },
     "That command's message was too large to send." : {
-      "comment" : "A plugin command could not be sent to its script"
+      "comment" : "A plugin command could not be sent to its script",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komutun iletisi gönderilemeyecek kadar büyüktü."
+          }
+        }
+      }
     },
     "That is more than %lld requests in a second, which is the most a script may make." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, bir betiğin saniyede yapabileceği en çok istek olan %lld'den fazla."
+          }
+        }
+      }
     },
     "That is more than %lld things said in %lld seconds, which is the most a script may say." : {
       "comment" : "Said to a plugin author",
@@ -24240,32 +25688,102 @@
             "state" : "new",
             "value" : "That is more than %1$lld things said in %2$lld seconds, which is the most a script may say."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, bir betiğin %2$lld saniyede söyleyebileceği en çok şey olan %1$lld'den fazla."
+          }
         }
       }
     },
     "That is not a match TurnOver understands. Use the fields of a match in profile.json: role, title, identifier and so on." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, TurnOver'ın anladığı bir eşleşme değil. profile.json içinde eşleşme alanlarını kullanın: role, title, identifier ve benzerleri."
+          }
+        }
+      }
     },
     "That item could not be pressed." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O öğeye basılamadı."
+          }
+        }
+      }
     },
     "That item has no text to move in." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O öğede içinde gezilecek metin yok."
+          }
+        }
+      }
     },
     "That item is not in one of this plugin's apps." : {
-      "comment" : "Said to a plugin author when a script asks about an item in another app"
+      "comment" : "Said to a plugin author when a script asks about an item in another app",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O öğe bu eklentinin uygulamalarından birinde değil."
+          }
+        }
+      }
     },
     "That item's value could not be changed." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O öğenin değeri değiştirilemedi."
+          }
+        }
+      }
     },
     "That menu item was not found." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O menü öğesi bulunamadı."
+          }
+        }
+      }
     },
     "That message was sent the wrong way." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ileti yanlış yoldan gönderildi."
+          }
+        }
+      }
     },
     "That place is past the end of the text." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O yer metnin sonunu geçiyor."
+          }
+        }
+      }
     },
     "That shortcut isn't on this Mac" : {
       "comment" : "Spoken message",
@@ -24285,10 +25803,26 @@
       }
     },
     "That value cannot be kept." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O değer saklanamaz."
+          }
+        }
+      }
     },
     "That value is larger than %lld KB, which is the most a plugin may store." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O değer, bir eklentinin saklayabileceği en çok değer olan %lld KB'tan büyük."
+          }
+        }
+      }
     },
     "That voice" : {
       "comment" : "A voice with no name",
@@ -24342,16 +25876,48 @@
       }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author when a script asks a question while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks a question while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac, parolada olduğu gibi yazılanı gizliyor, bu yüzden eklenti şimdi size bir şey soramaz."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author when a script asks to edit while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks to edit while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac, parolada olduğu gibi yazılanı gizliyor, bu yüzden eklenti şimdi bir şeyi değiştiremez."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author when a script asks to press keys while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks to press keys while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac, parolada olduğu gibi yazılanı gizliyor, bu yüzden eklenti şimdi tuşlara basamaz."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot read the clipboard now." : {
-      "comment" : "Said to a plugin author when a script reads the clipboard while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script reads the clipboard while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac, parolada olduğu gibi yazılanı gizliyor, bu yüzden eklenti şimdi panoyu okuyamaz."
+          }
+        }
+      }
     },
     "The Mac's default output" : {
       "localizations" : {
@@ -24527,7 +26093,15 @@
       }
     },
     "The add-on" : {
-      "comment" : "Stands for an add-on's name in a failure sentence"
+      "comment" : "Stands for an add-on's name in a failure sentence",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti"
+          }
+        }
+      }
     },
     "The answer has no manifest.json, and no brief was made this session to say which app it is for." : {
       "comment" : "Spoken message",
@@ -24547,7 +26121,15 @@
       }
     },
     "The answer was larger than %lld KB, which is the most a message may be." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt, bir iletinin olabileceği en çok değer olan %lld KB'tan büyüktü."
+          }
+        }
+      }
     },
     "The app could not be moved to the Bin; drag it there yourself. Your settings are kept." : {
       "comment" : "Uninstalling",
@@ -24567,7 +26149,15 @@
       }
     },
     "The app did not answer." : {
-      "comment" : "Said to a plugin author when an app does not answer a question"
+      "comment" : "Said to a plugin author when an app does not answer a question",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama yanıt vermedi."
+          }
+        }
+      }
     },
     "The app in front" : {
       "comment" : "The application in front, when it has no name",
@@ -24587,7 +26177,15 @@
       }
     },
     "The app in front changed, so the keys were not sent." : {
-      "comment" : "Said to a plugin author when the app in front changed while a script's keys were being checked"
+      "comment" : "Said to a plugin author when the app in front changed while a script's keys were being checked",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öndeki uygulama değişti, bu yüzden tuşlar gönderilmedi."
+          }
+        }
+      }
     },
     "The app's button: Open, Get, Update or Re-download; a price needs a second press; while downloading, how far it has got" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -24640,10 +26238,26 @@
       }
     },
     "The approval could not be saved, so the script stays off." : {
-      "comment" : "Said when a plugin script's approval could not be written"
+      "comment" : "Said when a plugin script's approval could not be written",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onay kaydedilemedi, bu yüzden betik kapalı kalıyor."
+          }
+        }
+      }
     },
     "The approval could not be taken away, so no script will run until TurnOver starts again." : {
-      "comment" : "Said when a plugin script's approval could not be removed: every script is stopped for this run"
+      "comment" : "Said when a plugin script's approval could not be removed: every script is stopped for this run",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onay geri alınamadı, bu yüzden TurnOver yeniden başlayana kadar hiçbir betik çalışmaz."
+          }
+        }
+      }
     },
     "The apps TurnOver reads" : {
       "localizations" : {
@@ -24678,16 +26292,48 @@
       }
     },
     "The author gave no description of what it is for." : {
-      "comment" : "Said when asking a person to approve a plugin's script"
+      "comment" : "Said when asking a person to approve a plugin's script",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazar, ne işe yaradığına dair bir açıklama vermemiş."
+          }
+        }
+      }
     },
     "The author of %@ is not named." : {
-      "comment" : "Said when a person asks to report a problem with a plugin whose author is not named; the placeholder is the plugin's name"
+      "comment" : "Said when a person asks to report a problem with a plugin whose author is not named; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin yazarı belirtilmemiş."
+          }
+        }
+      }
     },
     "The author says it uses this to: %@" : {
-      "comment" : "Said when asking a person to approve a plugin's script, after what an ability allows: the author's own reason for it, in their words, not TurnOver's"
+      "comment" : "Said when asking a person to approve a plugin's script, after what an ability allows: the author's own reason for it, in their words, not TurnOver's",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazar bunu şunun için kullandığını söylüyor: %@"
+          }
+        }
+      }
     },
     "The author's own words about it: %@" : {
-      "comment" : "Said when asking a person to approve a plugin's script: the plugin's description, written by its author, not by TurnOver"
+      "comment" : "Said when asking a person to approve a plugin's script: the plugin's description, written by its author, not by TurnOver",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazarın kendi sözleriyle: %@"
+          }
+        }
+      }
     },
     "The board to the left" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -24747,6 +26393,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "The brief is copied, and %1$@ is opening. Paste it and send. When it answers, save the files it gives you into %2$@. Nothing is installed or approved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özet kopyalandı ve %1$@ açılıyor. Yapıştırıp gönderin. Yanıt verince verdiği dosyaları %2$@ klasörüne kaydedin. Hiçbir şey kurulmaz ya da onaylanmaz."
           }
         }
       }
@@ -24843,7 +26495,15 @@
       }
     },
     "The conversion finished but wrote nothing. Nothing was changed." : {
-      "comment" : "A conversion wrote no files"
+      "comment" : "A conversion wrote no files",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürme bitti ama hiçbir şey yazmadı. Hiçbir şey değişmedi."
+          }
+        }
+      }
     },
     "The cursor and panels on screen (VO-Command-F11)" : {
       "comment" : "A VoiceOver feature",
@@ -24914,7 +26574,15 @@
       }
     },
     "The end of a selection cannot be before its start." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir seçimin sonu başından önce olamaz."
+          }
+        }
+      }
     },
     "The event box's next field" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -25002,10 +26670,26 @@
       }
     },
     "The focus could not be moved to that item." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odak o öğeye taşınamadı."
+          }
+        }
+      }
     },
     "The folder is %@, opened in Finder. BRIEF.md is the whole task. Nothing is installed or approved." : {
-      "comment" : "A folder handed to the person: %@ is its path"
+      "comment" : "A folder handed to the person: %@ is its path",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasör %@, Finder'da açıldı. BRIEF.md görevin tamamıdır. Hiçbir şey kurulmaz ya da onaylanmaz."
+          }
+        }
+      }
     },
     "The form is open in your browser, filled in for %@. Add what the app needs, then submit it. Thank you." : {
       "comment" : "Help improve this app: the building block form opened; %@ is the app",
@@ -25616,22 +27300,69 @@
       }
     },
     "The plugin now asks for more than you approved." : {
-      "comment" : "Why a plugin's script does not run: it wants more abilities than were agreed to"
+      "comment" : "Why a plugin's script does not run: it wants more abilities than were agreed to",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti artık onayladığınızdan fazlasını istiyor."
+          }
+        }
+      }
     },
     "The plugin now works in more apps than you approved." : {
-      "comment" : "Why a plugin's script does not run: it names more apps than were agreed to"
+      "comment" : "Why a plugin's script does not run: it names more apps than were agreed to",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti artık onayladığınızdan daha fazla uygulamada çalışıyor."
+          }
+        }
+      }
     },
     "The plugin's app is not in front, so the script is paused and cannot do that now." : {
-      "comment" : "Said to a plugin author when a script asks for something while it is paused"
+      "comment" : "Said to a plugin author when a script asks for something while it is paused",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin uygulaması önde değil, bu yüzden betik duraklatıldı ve şimdi bunu yapamaz."
+          }
+        }
+      }
     },
     "The plugin's files cannot be read to check the signature." : {
-      "comment" : "Said when a signature cannot be checked"
+      "comment" : "Said when a signature cannot be checked",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin dosyaları imzayı denetlemek için okunamıyor."
+          }
+        }
+      }
     },
     "The plugin's files changed since you approved its script." : {
-      "comment" : "Why a plugin's script does not run"
+      "comment" : "Why a plugin's script does not run",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin dosyaları, betiğini onayladığınızdan beri değişti."
+          }
+        }
+      }
     },
     "The pointer is not read while a page or Say All is being read out. If pages read themselves when they open, turn off \"Read a page through as it opens\" in Web pages to keep hearing the pointer." : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfa ya da Tümünü oku okunurken fare imleci okunmaz. Sayfalar açılınca kendiliğinden okunuyorsa, fare imlecini duymaya devam etmek için Web sayfaları bölümünde \"Bir sayfa açılınca baştan sona oku\"yu kapatın."
+          }
+        }
+      }
     },
     "The previous control" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -25938,13 +27669,37 @@
       }
     },
     "The script failed to load." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik yüklenemedi."
+          }
+        }
+      }
     },
     "The script is not running." : {
-      "comment" : "A plugin command could not run because its script is off"
+      "comment" : "A plugin command could not run because its script is off",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik çalışmıyor."
+          }
+        }
+      }
     },
     "The script is too large to send to its program." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik, programına gönderilemeyecek kadar büyük."
+          }
+        }
+      }
     },
     "The script of %@ did not load. %@" : {
       "comment" : "Said once when a plugin's script fails to start; the placeholders are the plugin's name and the first error, with its line, in English",
@@ -25954,35 +27709,113 @@
             "state" : "new",
             "value" : "The script of %1$@ did not load. %2$@"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ eklentisinin betiği yüklenemedi. %2$@"
+          }
         }
       }
     },
     "The script of %@ is not ready yet." : {
-      "comment" : "Said when a command is chosen while its script is still starting; the placeholder is the plugin's name"
+      "comment" : "Said when a command is chosen while its script is still starting; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin betiği henüz hazır değil."
+          }
+        }
+      }
     },
     "The script of %@ is off after problems." : {
-      "comment" : "Said when a command of a script that was turned off is chosen; the placeholder is the plugin's name"
+      "comment" : "Said when a command of a script that was turned off is chosen; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin betiği sorunlardan sonra kapalı."
+          }
+        }
+      }
     },
     "The script of %@ kept going wrong, so it is turned off until TurnOver starts again. You can turn it on again in the Plugins menu." : {
-      "comment" : "Said once when a plugin's script is turned off after three problems in ten minutes; the placeholder is the plugin's name"
+      "comment" : "Said once when a plugin's script is turned off after three problems in ten minutes; the placeholder is the plugin's name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eklentisinin betiği sürekli hata verdi, bu yüzden TurnOver yeniden başlayana kadar kapatıldı. Eklentiler menüsünden yeniden açabilirsiniz."
+          }
+        }
+      }
     },
     "The script stopped before the command finished." : {
-      "comment" : "A plugin command did not finish because its script was stopped"
+      "comment" : "A plugin command did not finish because its script was stopped",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik, komut bitmeden durdu."
+          }
+        }
+      }
     },
     "The script was stopped because it was too slow or too greedy." : {
-      "comment" : "Said to a plugin author; the script took too long, or too much memory or processor time"
+      "comment" : "Said to a plugin author; the script took too long, or too much memory or processor time",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik çok yavaş olduğu ya da çok kaynak tükettiği için durduruldu."
+          }
+        }
+      }
     },
     "The script's program sent far more messages than it may and was stopped." : {
-      "comment" : "Said to a plugin author when the program running its script floods TurnOver with messages"
+      "comment" : "Said to a plugin author when the program running its script floods TurnOver with messages",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin programı izin verilenden çok daha fazla ileti gönderdi ve durduruldu."
+          }
+        }
+      }
     },
     "The script's program stopped listening and was stopped." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin programı dinlemeyi bıraktı ve durduruldu."
+          }
+        }
+      }
     },
     "The script's program stopped unexpectedly." : {
-      "comment" : "Said to a plugin author when the helper that runs a script crashed"
+      "comment" : "Said to a plugin author when the helper that runs a script crashed",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin programı beklenmedik biçimde durdu."
+          }
+        }
+      }
     },
     "The script's requests are taking too much of TurnOver's time just now. Ask for less, or less often." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin istekleri şu anda TurnOver'ın çok fazla zamanını alıyor. Daha az ya da daha seyrek isteyin."
+          }
+        }
+      }
     },
     "The sheet's next table (VO-Command-T)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -26036,7 +27869,15 @@
       }
     },
     "The signature does not match the plugin's files: they changed after it was signed, or it was made with another key." : {
-      "comment" : "Said when a plugin's signature does not fit its files"
+      "comment" : "Said when a plugin's signature does not fit its files",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmza eklentinin dosyalarıyla uyuşmuyor: imzalandıktan sonra değişmişler ya da başka bir anahtarla yapılmış."
+          }
+        }
+      }
     },
     "The speech port could not listen: %@." : {
       "comment" : "The speech port's status: %@ is why (in English)",
@@ -26072,7 +27913,15 @@
       }
     },
     "The starter sound set could not be made." : {
-      "comment" : "Spoken message when Make a starter set in Settings, Sounds failed"
+      "comment" : "Spoken message when Make a starter set in Settings, Sounds failed",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç ses seti yapılamadı."
+          }
+        }
+      }
     },
     "The system keeps switching TurnOver's keyboard off; TurnOver turns it back on each time. If keys are being missed, quit and start TurnOver again." : {
       "comment" : "Spoken message",
@@ -26140,7 +27989,14 @@
       }
     },
     "The ways to help, from telling us what works to writing code, and TurnOver on GitHub" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yardım etmenin yolları, neyin işe yaradığını söylemekten kod yazmaya kadar, ve GitHub'da TurnOver"
+          }
+        }
+      }
     },
     "The welcome pages" : {
       "localizations" : {
@@ -26159,7 +28015,14 @@
       }
     },
     "The whole list, by name. Type the first letters of a name to jump to it" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listenin tamamı, ada göre. Bir ada atlamak için adın ilk harflerini yazın"
+          }
+        }
+      }
     },
     "The window chooser (keypad Slash, as VoiceOver's)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -26262,7 +28125,15 @@
       }
     },
     "There was nothing to search for." : {
-      "comment" : "An empty search of NVDA's add-on store"
+      "comment" : "An empty search of NVDA's add-on store",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aranacak bir şey yoktu."
+          }
+        }
+      }
     },
     "There's nothing to put back: VoiceOver's settings haven't been copied on this Mac." : {
       "comment" : "Reverting the VoiceOver settings copy",
@@ -26355,6 +28226,12 @@
             "state" : "new",
             "value" : "This needs the %1$@ ability. Add \"%2$@\" to abilities in manifest.json, and the person has to agree to it."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, %1$@ yetkisini gerektirir. manifest.json içindeki abilities listesine \"%2$@\" ekleyin; kişinin de bunu kabul etmesi gerekir."
+          }
         }
       }
     },
@@ -26382,10 +28259,26 @@
       }
     },
     "This plugin's id cannot be used to keep data." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu eklentinin kimliği veri saklamak için kullanılamaz."
+          }
+        }
+      }
     },
     "This script has not been approved on this Mac." : {
-      "comment" : "Why a plugin's script does not run"
+      "comment" : "Why a plugin's script does not run",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu betik bu Mac'te onaylanmadı."
+          }
+        }
+      }
     },
     "This was converted from the NVDA add-on %@ by %@, and converted by %@." : {
       "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id, its creator, and who converted it",
@@ -26394,6 +28287,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "This was converted from the NVDA add-on %1$@ by %2$@, and converted by %3$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, %2$@ tarafından yapılan %1$@ NVDA eklentisinden dönüştürüldü ve dönüştürmeyi %3$@ yaptı."
           }
         }
       }
@@ -26406,6 +28305,12 @@
             "state" : "new",
             "value" : "This was converted from the NVDA add-on %1$@ by %2$@. The person who converted it is not named."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, %2$@ tarafından yapılan %1$@ NVDA eklentisinden dönüştürüldü. Dönüştüren kişinin adı belirtilmemiş."
+          }
         }
       }
     },
@@ -26417,11 +28322,25 @@
             "state" : "new",
             "value" : "This was converted from the NVDA add-on %1$@, whose creator is not named, and converted by %2$@."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, yapımcısı belirtilmemiş %1$@ NVDA eklentisinden dönüştürüldü ve dönüştürmeyi %2$@ yaptı."
+          }
         }
       }
     },
     "This was converted from the NVDA add-on %@. Neither its creator nor the person who converted it is named." : {
-      "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id"
+      "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, %@ NVDA eklentisinden dönüştürüldü. Ne yapımcısı ne de dönüştüren kişi belirtilmiş."
+          }
+        }
+      }
     },
     "This will not be announced. Saved" : {
       "comment" : "An item silenced",
@@ -26441,7 +28360,15 @@
       }
     },
     "This works only while one of the plugin's apps is in front." : {
-      "comment" : "Said to a plugin author when a script asks to act while its app is not in front"
+      "comment" : "Said to a plugin author when a script asks to act while its app is not in front",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yalnızca eklentinin uygulamalarından biri önde olduğunda çalışır."
+          }
+        }
+      }
     },
     "Ticks or unticks the check box in the selected row" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -26680,7 +28607,15 @@
       }
     },
     "Translate TurnOver into your language. The Turkish and Russian translations came from people who use it." : {
-      "comment" : "Help make TurnOver: translating"
+      "comment" : "Help make TurnOver: translating",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ı kendi dilinize çevirin. Türkçe ve Rusça çeviriler, onu kullanan kişilerden geldi."
+          }
+        }
+      }
     },
     "Travel time" : {
       "comment" : "A field of a Calendar event",
@@ -26707,6 +28642,12 @@
             "state" : "translated",
             "value" : "Высокие частоты"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiz"
+          }
         }
       }
     },
@@ -26728,7 +28669,14 @@
       }
     },
     "Turn off every plugin until TurnOver starts again" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver yeniden başlayana kadar her eklentiyi kapat"
+          }
+        }
+      }
     },
     "TurnOver" : {
       "comment" : "A group of commands in the key list",
@@ -26944,13 +28892,37 @@
       }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author when a script asks a question and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks a question and the focused item cannot be found",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver neyin odakta olduğunu anlayamıyor, bu yüzden eklenti şimdi size bir şey soramaz."
+          }
+        }
+      }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author when a script asks to edit and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks to edit and the focused item cannot be found",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver neyin odakta olduğunu anlayamıyor, bu yüzden eklenti şimdi bir şeyi değiştiremez."
+          }
+        }
+      }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author when a script asks to press keys and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks to press keys and the focused item cannot be found",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver neyin odakta olduğunu anlayamıyor, bu yüzden eklenti şimdi tuşlara basamaz."
+          }
+        }
+      }
     },
     "TurnOver comes on when VoiceOver turns off, and off when VoiceOver comes on" : {
       "extractionState" : "stale",
@@ -27003,16 +28975,48 @@
       }
     },
     "TurnOver could not do that." : {
-      "comment" : "Said to a plugin author when a request fails for no stated reason"
+      "comment" : "Said to a plugin author when a request fails for no stated reason",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver bunu yapamadı."
+          }
+        }
+      }
     },
     "TurnOver could not keep that." : {
-      "comment" : "Said to a plugin author when the stored data could not be written"
+      "comment" : "Said to a plugin author when the stored data could not be written",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver bunu saklayamadı."
+          }
+        }
+      }
     },
     "TurnOver could not lock the script's program in its sandbox, so scripts do not run." : {
-      "comment" : "Said when the safety sandbox for plugin scripts could not be turned on"
+      "comment" : "Said when the safety sandbox for plugin scripts could not be turned on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver betiğin programını korumalı alanına kilitleyemedi, bu yüzden betikler çalışmıyor."
+          }
+        }
+      }
     },
     "TurnOver could not reach the internet. Check the connection and try again" : {
-      "comment" : "A download had no network"
+      "comment" : "A download had no network",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver internete ulaşamadı. Bağlantıyı denetleyip yeniden deneyin"
+          }
+        }
+      }
     },
     "TurnOver could not start" : {
       "comment" : "An alert's title",
@@ -27032,7 +29036,15 @@
       }
     },
     "TurnOver could not start its script program." : {
-      "comment" : "Said when starting the helper that runs plugin scripts fails"
+      "comment" : "Said when starting the helper that runs plugin scripts fails",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver betik programını başlatamadı."
+          }
+        }
+      }
     },
     "TurnOver counts the characters as you type; Tab moves on" : {
       "comment" : "Said once on reaching a password field",
@@ -27053,10 +29065,26 @@
       }
     },
     "TurnOver does not have that item: it was not given to this plugin, or it was given long ago and has been let go." : {
-      "comment" : "Said to a plugin author when a script uses an item handle TurnOver does not hold"
+      "comment" : "Said to a plugin author when a script uses an item handle TurnOver does not hold",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'da o öğe yok: bu eklentiye verilmemiş ya da çok önce verilip bırakılmış."
+          }
+        }
+      }
     },
     "TurnOver does not know that operation." : {
-      "comment" : "Said to a plugin author when a script asks for something that does not exist"
+      "comment" : "Said to a plugin author when a script asks for something that does not exist",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver o işlemi bilmiyor."
+          }
+        }
+      }
     },
     "TurnOver doesn't read %@ yet. Read it with TurnOver from now on, for %@?" : {
       "comment" : "A plugin's app TurnOver doesn't read: the app, then the plugin",
@@ -27185,10 +29213,26 @@
       }
     },
     "TurnOver has not been told it may ask NVDA's store, so nothing was asked." : {
-      "comment" : "Said when the NVDA add-on store is used without the person having agreed"
+      "comment" : "Said when the NVDA add-on store is used without the person having agreed",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'a NVDA mağazasına sorabileceği söylenmedi, bu yüzden hiçbir şey sorulmadı."
+          }
+        }
+      }
     },
     "TurnOver has not yet dealt with the script's earlier requests. Ask for less, or less often." : {
-      "comment" : "Said to a plugin author when too many of its requests are waiting"
+      "comment" : "Said to a plugin author when too many of its requests are waiting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver betiğin önceki isteklerini henüz ele almadı. Daha az ya da daha seyrek isteyin."
+          }
+        }
+      }
     },
     "TurnOver has stopped again. Press Command Control Period to start it; if VoiceOver is silent in an app, press it again." : {
       "comment" : "TurnOver Key: TurnOver crashed twice",
@@ -27329,7 +29373,15 @@
       }
     },
     "TurnOver is free and open source. It gets better when the people who use it say what works and what doesn't." : {
-      "comment" : "Help make TurnOver: the first line"
+      "comment" : "Help make TurnOver: the first line",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver özgür ve açık kaynaklıdır. Onu kullananlar neyin işe yarayıp neyin yaramadığını söyledikçe daha iyi olur."
+          }
+        }
+      }
     },
     "TurnOver is free, made in spare time; a tip on Ko-fi helps cover its running costs. No account needed" : {
       "localizations" : {
@@ -27687,7 +29739,15 @@
       }
     },
     "TurnOver started again after it stopped responding, so plugin scripts are off until it starts again." : {
-      "comment" : "Said once when TurnOver restarts after a hang and plugin scripts are switched on"
+      "comment" : "Said once when TurnOver restarts after a hang and plugin scripts are switched on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver yanıt vermeyi bıraktıktan sonra yeniden başladı, bu yüzden eklenti betikleri bir sonraki başlayışına kadar kapalı."
+          }
+        }
+      }
     },
     "TurnOver stopped unexpectedly. Restarting it." : {
       "comment" : "TurnOver Key: TurnOver crashed",
@@ -27741,7 +29801,15 @@
       }
     },
     "TurnOver will fetch the list of add-ons from NVDA's store on the internet. Nothing about you or your Mac is sent beyond the request itself. Connect?" : {
-      "comment" : "The question asked once before NVDA's add-on store is used"
+      "comment" : "The question asked once before NVDA's add-on store is used",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver, eklenti listesini internetteki NVDA mağazasından alacak. İsteğin kendisi dışında sizinle ya da Mac'inizle ilgili hiçbir şey gönderilmez. Bağlanılsın mı?"
+          }
+        }
+      }
     },
     "TurnOver will read %@ when it changes. Saved" : {
       "comment" : "An item watched for changes: %@ is its name",
@@ -27794,7 +29862,15 @@
       }
     },
     "TurnOver's keeper of approvals cannot be used, so no script can be approved or taken back in this run. The rest of TurnOver works as usual. (%@)" : {
-      "comment" : "Said when the part of TurnOver that keeps plugin script approvals cannot be reached; the reason in brackets is technical"
+      "comment" : "Said when the part of TurnOver that keeps plugin script approvals cannot be reached; the reason in brackets is technical",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ın onay deposu kullanılamıyor, bu yüzden bu çalışmada hiçbir betik onaylanamaz ya da geri alınamaz. TurnOver'ın geri kalanı her zamanki gibi çalışır. (%@)"
+          }
+        }
+      }
     },
     "TurnOver's keyboard is unavailable. VoiceOver is taking over. Check TurnOver's Accessibility and Input Monitoring permissions before turning TurnOver on again." : {
       "comment" : "Spoken message",
@@ -27831,7 +29907,15 @@
       }
     },
     "TurnOver's plugin tool could not be started, so %@ did not happen." : {
-      "comment" : "A store step could not start: %@ names the step"
+      "comment" : "A store step could not start: %@ names the step",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ın eklenti aracı başlatılamadı, bu yüzden %@ gerçekleşmedi."
+          }
+        }
+      }
     },
     "TurnOver's releases page is open in your browser" : {
       "comment" : "Spoken message",
@@ -27868,7 +29952,15 @@
       }
     },
     "TurnOver's script program is missing, so scripts cannot run." : {
-      "comment" : "Said when the helper that runs plugin scripts is not in the app"
+      "comment" : "Said when the helper that runs plugin scripts is not in the app",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ın betik programı yok, bu yüzden betikler çalışamaz."
+          }
+        }
+      }
     },
     "TurnOver's settings and permissions are removed; the app itself could not be moved to the Bin, so drag it there yourself." : {
       "comment" : "Uninstalling",
@@ -27911,6 +30003,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "TurnOver's view: %1$@%2$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ın görüşü: %1$@%2$@."
           }
         }
       }
@@ -27967,7 +30065,14 @@
       }
     },
     "Turns on Ask NVDA's store for its list of add-ons in this menu, which you can turn off again" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu menüdeki NVDA mağazasından eklenti listesini iste'yi açar; yeniden kapatabilirsiniz"
+          }
+        }
+      }
     },
     "Turns reporting of dynamic content changes on or off" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -28105,7 +30210,14 @@
       }
     },
     "Type some words; TurnOver asks NVDA's store and lists what matches" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birkaç sözcük yazın; TurnOver NVDA mağazasına sorar ve eşleşenleri listeler"
+          }
+        }
+      }
     },
     "Type, or Down for the choices." : {
       "comment" : "A hint, said after a pause on an item",
@@ -28387,7 +30499,15 @@
       }
     },
     "Up and Down move through the items; Return opens one." : {
-      "comment" : "A hint in the Dock on the side of the screen"
+      "comment" : "A hint in the Dock on the side of the screen",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yukarı ve Aşağı Ok öğeler arasında gezinir; Return birini açar."
+          }
+        }
+      }
     },
     "Up and Down move through the mailboxes; Tab goes to the messages." : {
       "comment" : "A hint, said after a pause on an item",
@@ -29369,7 +31489,15 @@
       }
     },
     "Waits for Claude's Prompt to receive the keyboard" : {
-      "comment" : "Keyboard command"
+      "comment" : "Keyboard command",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude'un İstem alanının klavyeyi almasını bekler"
+          }
+        }
+      }
     },
     "Watches hot spot %@ for changes, or stops (VO-Command-Shift-%@)" : {
       "comment" : "A command: %@ is the hot spot's number",
@@ -29776,6 +31904,12 @@
             "state" : "translated",
             "value" : "Пока TurnOver включён, он читает всё, а VoiceOver выключен.\nПри запуске TurnOver выключает VoiceOver, а при выходе включает обратно, так что без речи вы не остаётесь. Чтобы это изменить — «Настройки», «Поведение скринридера».\nCommand Control Shift T оставляет приложение на переднем плане за VoiceOver или возвращает его TurnOver и запоминает выбор."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver açıkken her şeyi okur ve VoiceOver kapalıdır.\nTurnOver başlarken VoiceOver'ı kapatır, çıkarken yeniden açar; böylece hiç konuşmasız kalmazsınız. Bunu değiştirmek için: Ayarlar, Ekran okuyucu davranışı.\nKomut Kontrol Shift T uygulamayı VoiceOver ile öne alır ya da TurnOver'a geri verir ve bunu hatırlar."
+          }
         }
       }
     },
@@ -29895,7 +32029,15 @@
       }
     },
     "With Quick Look open, an arrow says the file the selection moved to" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Look açıkken bir ok, seçimin geçtiği dosyayı söyler"
+          }
+        }
+      }
     },
     "With no conversation open: into the conversations (or the sections, from one of them)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -29982,7 +32124,15 @@
       }
     },
     "Words to search NVDA's add-ons for" : {
-      "comment" : "Asking for a search of NVDA's add-on store"
+      "comment" : "Asking for a search of NVDA's add-on store",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA eklentilerinde aranacak sözcükler"
+          }
+        }
+      }
     },
     "Write a plugin for %@ yourself" : {
       "localizations" : {
@@ -30001,7 +32151,15 @@
       }
     },
     "Write code: TurnOver is on GitHub, and CONTRIBUTING.md there is the place to start." : {
-      "comment" : "Help make TurnOver: contributing code"
+      "comment" : "Help make TurnOver: contributing code",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kod yazın: TurnOver GitHub'da, başlamak için oradaki CONTRIBUTING.md'ye bakın."
+          }
+        }
+      }
     },
     "Writing a message: Command Shift D sends it, and says so" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -30138,7 +32296,15 @@
       }
     },
     "Your name, to credit as the person who converted it. It goes into the plugin and is read at approval" : {
-      "comment" : "Asking who to credit for a conversion"
+      "comment" : "Asking who to credit for a conversion",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adınız; dönüştüren kişi olarak anılacak. Eklentinin içine girer ve onay sırasında okunur"
+          }
+        }
+      }
     },
     "Your next window spot (VO-Command-Right Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -30158,7 +32324,14 @@
       }
     },
     "Your own sound sets: a folder of audio files, one for each event, named for the event. A set's sounds play where it has a file, and TurnOver's own where it has none. Make a starter set to see the names." : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi ses setleriniz: her olay için bir tane, olayın adını taşıyan ses dosyalarından oluşan bir klasör. Bir setin sesleri dosyası olan yerde çalar; olmayan yerde TurnOver'ın kendi sesleri çalar. Adları görmek için Başlangıç seti yap'ı seçin."
+          }
+        }
+      }
     },
     "Your previous window spot (VO-Command-Left Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -30671,10 +32844,26 @@
       }
     },
     "ask needs a prompt of at most %lld characters." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ask, en çok %lld karakterlik bir istem ister."
+          }
+        }
+      }
     },
     "asking NVDA's store" : {
-      "comment" : "A step: asking the store for its list"
+      "comment" : "A step: asking the store for its list",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA mağazasına sorma"
+          }
+        }
+      }
     },
     "asking the catalog; a moment" : {
       "comment" : "Spoken message",
@@ -30694,7 +32883,15 @@
       }
     },
     "attachments browser" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ekler tarayıcısı"
+          }
+        }
+      }
     },
     "auto scroll off" : {
       "comment" : "Spoken message",
@@ -31436,13 +33633,37 @@
       }
     },
     "cannot choose the folder: it is no longer available" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klasör seçilemiyor: artık kullanılamıyor"
+          }
+        }
+      }
     },
     "cannot choose the folder: the app refused selection and activation" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klasör seçilemiyor: uygulama seçimi ve etkinleştirmeyi reddetti"
+          }
+        }
+      }
     },
     "cannot confirm the folder selection" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klasör seçimi onaylanamıyor"
+          }
+        }
+      }
     },
     "cannot find that item on the page now" : {
       "comment" : "Spoken message",
@@ -31462,7 +33683,15 @@
       }
     },
     "cannot leave the attachments browser" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ekler tarayıcısından çıkılamıyor"
+          }
+        }
+      }
     },
     "cannot open or close it" : {
       "comment" : "Spoken message",
@@ -31726,10 +33955,26 @@
       }
     },
     "change text" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metni değiştirmek"
+          }
+        }
+      }
     },
     "change your clipboard" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "panonuzu değiştirmek"
+          }
+        }
+      }
     },
     "characters" : {
       "comment" : "A choice in the TurnOver menu\nA trackpad rotor kind",
@@ -31919,10 +34164,26 @@
       }
     },
     "choose menu items" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menü öğelerini seçmek"
+          }
+        }
+      }
     },
     "choose needs a title and a list of texts." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "choose, bir başlık ve bir metin listesi ister."
+          }
+        }
+      }
     },
     "clear" : {
       "comment" : "Spoken message",
@@ -32356,7 +34617,15 @@
       }
     },
     "converting the add-on" : {
-      "comment" : "A step: converting an add-on"
+      "comment" : "A step: converting an add-on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eklentiyi dönüştürme"
+          }
+        }
+      }
     },
     "copied" : {
       "comment" : "Command C pressed\nSpoken message",
@@ -32461,7 +34730,15 @@
       }
     },
     "copy needs the text to put on the clipboard." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "copy, panoya konacak metni ister."
+          }
+        }
+      }
     },
     "corrected to %@" : {
       "comment" : "Mail corrected a typed word: %@ is the new word",
@@ -33473,7 +35750,15 @@
       }
     },
     "every app" : {
-      "comment" : "A plugin that works in every app, in the Plugins menu: after \"for\""
+      "comment" : "A plugin that works in every app, in the Plugins menu: after \"for\"",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "her uygulama"
+          }
+        }
+      }
     },
     "everywhere" : {
       "comment" : "Where haptics are felt",
@@ -33680,10 +35965,26 @@
       }
     },
     "folders hidden" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klasörler gizli"
+          }
+        }
+      }
     },
     "folders shown" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klasörler gösteriliyor"
+          }
+        }
+      }
     },
     "font change" : {
       "comment" : "A kind of thing to find, after next or previous",
@@ -33822,7 +36123,15 @@
       }
     },
     "gallery view" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "galeri görünümü"
+          }
+        }
+      }
     },
     "gesture control" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
@@ -33960,6 +36269,28 @@
         }
       }
     },
+    "hand lowered" : {
+      "comment" : "Zoom: your hand after the raise hand key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el indirildi"
+          }
+        }
+      }
+    },
+    "hand raised" : {
+      "comment" : "Zoom: your hand after the raise hand key, and in the state command",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el kaldırıldı"
+          }
+        }
+      }
+    },
     "handle" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
@@ -34080,7 +36411,15 @@
       }
     },
     "hear what TurnOver says to you" : {
-      "comment" : "Part of the reason a plugin needs the highest review"
+      "comment" : "Part of the reason a plugin needs the highest review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver'ın size söylediğini duymak"
+          }
+        }
+      }
     },
     "help" : {
       "comment" : "A braille chord's command, as braille help says it",
@@ -34452,7 +36791,15 @@
       }
     },
     "it would not be fetched safely, because its address is not a secure one" : {
-      "comment" : "A download was not over https"
+      "comment" : "A download was not over https",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "güvenle alınamadı, çünkü adresi güvenli değil"
+          }
+        }
+      }
     },
     "italic" : {
       "comment" : "Text formatting",
@@ -34574,19 +36921,59 @@
       }
     },
     "its download address no longer exists. That is at its author's end, not yours" : {
-      "comment" : "A download address gave 404 or 410"
+      "comment" : "A download address gave 404 or 410",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme adresi artık yok. Bu sizden değil, yapımcısından kaynaklanıyor"
+          }
+        }
+      }
     },
     "its download server answered %lld, not the file. Try again later" : {
-      "comment" : "A download gave another status: the placeholder is the number"
+      "comment" : "A download gave another status: the placeholder is the number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme sunucusu dosya yerine %lld yanıtı verdi. Daha sonra yeniden deneyin"
+          }
+        }
+      }
     },
     "its download server could not be found. That may be no internet connection, or an address that no longer exists" : {
-      "comment" : "A download's host did not resolve"
+      "comment" : "A download's host did not resolve",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme sunucusu bulunamadı. İnternet bağlantısı olmayabilir ya da adres artık yok olabilir"
+          }
+        }
+      }
     },
     "its download server had a problem (%lld). Try again later" : {
-      "comment" : "A download gave a server error: the placeholder is the number"
+      "comment" : "A download gave a server error: the placeholder is the number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme sunucusunda bir sorun oldu (%lld). Daha sonra yeniden deneyin"
+          }
+        }
+      }
     },
     "its download server refused the request (%lld). That is at its author's end, not yours" : {
-      "comment" : "A download gave 401 or 403: the placeholder is the number"
+      "comment" : "A download gave 401 or 403: the placeholder is the number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme sunucusu isteği reddetti (%lld). Bu sizden değil, yapımcısından kaynaklanıyor"
+          }
+        }
+      }
     },
     "its usual voice" : {
       "comment" : "TurnOver's usual voice, when it has no name",
@@ -35853,7 +38240,15 @@
       }
     },
     "keys needs a key, such as \"command+k\"." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keys, \"command+k\" gibi bir tuş ister."
+          }
+        }
+      }
     },
     "label" : {
       "comment" : "A role, spoken after an item's name",
@@ -36134,7 +38529,15 @@
       }
     },
     "limit must be a number." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "limit bir sayı olmalı."
+          }
+        }
+      }
     },
     "line %@" : {
       "comment" : "Where the caret is: the line number",
@@ -36409,7 +38812,15 @@
       }
     },
     "list view" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "liste görünümü"
+          }
+        }
+      }
     },
     "list with %@ items" : {
       "comment" : "A list on a page, entered: how many items",
@@ -36521,6 +38932,12 @@
             "state" : "translated",
             "value" : "громче"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "daha yüksek"
+          }
         }
       }
     },
@@ -36593,7 +39010,15 @@
       }
     },
     "main.js is larger than %lld KB, which is the most a script may be." : {
-      "comment" : "Said to a plugin author when a script is too large; the number is kilobytes"
+      "comment" : "Said to a plugin author when a script is too large; the number is kilobytes",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "main.js, bir betiğin olabileceği en çok değer olan %lld KB'tan büyük."
+          }
+        }
+      }
     },
     "marked" : {
       "comment" : "A moment marked for feedback",
@@ -36766,7 +39191,15 @@
       }
     },
     "menu needs a path of menu names, such as [\"Edit\", \"Copy\"]." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menu, [\"Edit\", \"Copy\"] gibi menü adlarından oluşan bir yol ister."
+          }
+        }
+      }
     },
     "message body" : {
       "comment" : "A Mail message's text, when it has no name",
@@ -37024,7 +39457,15 @@
       }
     },
     "mouse tracking %@" : {
-      "comment" : "Mouse tracking turned on or off"
+      "comment" : "Mouse tracking turned on or off",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fare izleme %@"
+          }
+        }
+      }
     },
     "mouse up" : {
       "comment" : "Spoken message",
@@ -37061,7 +39502,15 @@
       }
     },
     "move the focus" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "odağı taşımak"
+          }
+        }
+      }
     },
     "move up" : {
       "comment" : "A braille chord's command, as braille help says it",
@@ -37127,6 +39576,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "çok satırlı"
+          }
+        }
+      }
+    },
+    "muted" : {
+      "comment" : "Zoom: your microphone after the mute key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sessize alındı"
           }
         }
       }
@@ -37240,6 +39700,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "следующий трек"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sonraki parça"
           }
         }
       }
@@ -37517,7 +39983,15 @@
       }
     },
     "no conversation %lld" : {
-      "comment" : "Spoken when Claude has no conversation at this shortcut number"
+      "comment" : "Spoken when Claude has no conversation at this shortcut number",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld numaralı konuşma yok"
+          }
+        }
+      }
     },
     "no conversation open" : {
       "comment" : "Spoken message",
@@ -38574,7 +41048,15 @@
       }
     },
     "no window spots" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pencere noktası yok"
+          }
+        }
+      }
     },
     "no window spots of your own" : {
       "comment" : "Spoken message",
@@ -38781,7 +41263,15 @@
       }
     },
     "not given" : {
-      "comment" : "A licence the store does not give"
+      "comment" : "A licence the store does not give",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "belirtilmemiş"
+          }
+        }
+      }
     },
     "not in a container" : {
       "comment" : "Spoken message",
@@ -39005,7 +41495,15 @@
       }
     },
     "notes view" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "notlar görünümü"
+          }
+        }
+      }
     },
     "notes, %@" : {
       "comment" : "A Keynote slide's presenter notes: their words",
@@ -39484,7 +41982,15 @@
       }
     },
     "nth counts from 1 (the first) or from -1 (the last); it cannot be 0." : {
-      "comment" : "Said to a plugin author when a match's nth is zero or out of reach"
+      "comment" : "Said to a plugin author when a match's nth is zero or out of reach",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nth, 1'den (ilk) ya da -1'den (son) sayar; 0 olamaz."
+          }
+        }
+      }
     },
     "object mode" : {
       "comment" : "Spoken message",
@@ -39674,7 +42180,15 @@
       }
     },
     "opening" : {
-      "comment" : "Spoken message"
+      "comment" : "Spoken message",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "açılıyor"
+          }
+        }
+      }
     },
     "opening %@" : {
       "comment" : "An app being opened: %@ is its name\nSpoken message",
@@ -40397,10 +42911,26 @@
       }
     },
     "press keys" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tuşlara basmak"
+          }
+        }
+      }
     },
     "press things" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "öğelere basmak"
+          }
+        }
+      }
     },
     "pressed" : {
       "comment" : "A state, spoken after an item's role\nSpoken acknowledgement that an activation was sent, not that a form was submitted",
@@ -40460,6 +42990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "предыдущий трек"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "önceki parça"
           }
         }
       }
@@ -40573,6 +43109,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "тише"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "daha kısık"
           }
         }
       }
@@ -40765,10 +43307,26 @@
       }
     },
     "read what you copy" : {
-      "comment" : "Part of the reason a plugin needs the highest review"
+      "comment" : "Part of the reason a plugin needs the highest review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kopyaladığınızı okumak"
+          }
+        }
+      }
     },
     "reading on" : {
-      "comment" : "Spoken message: the bottom of a long page is being read on before it is said"
+      "comment" : "Spoken message: the bottom of a long page is being read on before it is said",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "okumaya devam ediliyor"
+          }
+        }
+      }
     },
     "reading the screen's controls" : {
       "comment" : "Spoken message",
@@ -41926,6 +44484,17 @@
         }
       }
     },
+    "sent %@" : {
+      "comment" : "Zoom: a reaction was sent; the value is the reaction, such as a thumbs up",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gönderildi"
+          }
+        }
+      }
+    },
     "separator" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
@@ -41944,7 +44513,15 @@
       }
     },
     "setValue needs a string or a number." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "setValue bir metin ya da sayı ister."
+          }
+        }
+      }
     },
     "settings pane" : {
       "comment" : "A part of the System Settings window",
@@ -42100,7 +44677,15 @@
       }
     },
     "signature.json is not a signature TurnOver can read." : {
-      "comment" : "Said about a plugin's signature file that is damaged"
+      "comment" : "Said about a plugin's signature file that is damaged",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "signature.json, TurnOver'ın okuyabileceği bir imza değil."
+          }
+        }
+      }
     },
     "single letter navigation off" : {
       "comment" : "Spoken message",
@@ -42239,7 +44824,15 @@
       }
     },
     "sorted by %@" : {
-      "comment" : "Spoken message after choosing an order in Finder's View, Sort By menu: %@ is the order's name, such as Date Created"
+      "comment" : "Spoken message after choosing an order in Finder's View, Sort By menu: %@ is the order's name, such as Date Created",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sıralama: %@"
+          }
+        }
+      }
     },
     "space" : {
       "comment" : "Spoken message",
@@ -42769,7 +45362,15 @@
       }
     },
     "storage needs a key: a short word." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "storage bir anahtar ister: kısa bir sözcük."
+          }
+        }
+      }
     },
     "strikethrough" : {
       "comment" : "Text formatting",
@@ -44566,7 +47167,15 @@
       }
     },
     "text needs a unit: \"selection\", \"line\" or \"all\"." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "text bir birim ister: \"selection\", \"line\" ya da \"all\"."
+          }
+        }
+      }
     },
     "that was wrong" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
@@ -44722,10 +47331,26 @@
       }
     },
     "the download did not work" : {
-      "comment" : "A download failed with no reason"
+      "comment" : "A download failed with no reason",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme çalışmadı"
+          }
+        }
+      }
     },
     "the download took too long. Try again later" : {
-      "comment" : "A download timed out"
+      "comment" : "A download timed out",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "indirme çok uzun sürdü. Daha sonra yeniden deneyin"
+          }
+        }
+      }
     },
     "the log can't be read" : {
       "comment" : "Spoken message",
@@ -44745,10 +47370,26 @@
       }
     },
     "the page is not responding" : {
-      "comment" : "Spoken message: a web page has stopped answering"
+      "comment" : "Spoken message: a web page has stopped answering",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayfa yanıt vermiyor"
+          }
+        }
+      }
     },
     "the page is responding again" : {
-      "comment" : "Spoken message: a web page that had stopped answering answers again"
+      "comment" : "Spoken message: a web page that had stopped answering answers again",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayfa yeniden yanıt veriyor"
+          }
+        }
+      }
     },
     "the picture could not be captured. TurnOver needs Screen Recording, in System Settings, Privacy and Security" : {
       "comment" : "Spoken message",
@@ -45532,6 +48173,28 @@
         }
       }
     },
+    "unlabelled control" : {
+      "comment" : "Spoken when the keyboard is on a control that the browser hides inside a button and that has no name TurnOver can read",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "adsız kontrol"
+          }
+        }
+      }
+    },
+    "unmuted" : {
+      "comment" : "Zoom: your microphone after the mute key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sessizden çıkarıldı"
+          }
+        }
+      }
+    },
     "unread" : {
       "comment" : "A Mail message not yet read",
       "localizations" : {
@@ -45733,6 +48396,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sürüm bilinmiyor"
+          }
+        }
+      }
+    },
+    "video off" : {
+      "comment" : "Zoom: your camera after the video key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "video kapalı"
+          }
+        }
+      }
+    },
+    "video on" : {
+      "comment" : "Zoom: your camera after the video key",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "video açık"
           }
         }
       }
@@ -46058,7 +48743,15 @@
       }
     },
     "work in every app" : {
-      "comment" : "Part of the reason a plugin needs a higher review"
+      "comment" : "Part of the reason a plugin needs a higher review",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "her uygulamada çalışmak"
+          }
+        }
+      }
     },
     "wrapped to the bottom" : {
       "comment" : "Spoken message",
@@ -46173,48 +48866,6 @@
           }
         }
       }
-    },
-    "Mutes or unmutes your microphone in the meeting, and says which" : {
-      "comment" : "A command, as the key list and keyboard help say it"
-    },
-    "Starts or stops your video in the meeting, and says which" : {
-      "comment" : "A command, as the key list and keyboard help say it"
-    },
-    "Raises or lowers your hand in the meeting, and says which" : {
-      "comment" : "A command, as the key list and keyboard help say it"
-    },
-    "Sends a reaction in the meeting, and says it" : {
-      "comment" : "A command, as the key list and keyboard help say it"
-    },
-    "muted" : {
-      "comment" : "Zoom: your microphone after the mute key"
-    },
-    "unmuted" : {
-      "comment" : "Zoom: your microphone after the mute key"
-    },
-    "video off" : {
-      "comment" : "Zoom: your camera after the video key"
-    },
-    "video on" : {
-      "comment" : "Zoom: your camera after the video key"
-    },
-    "hand raised" : {
-      "comment" : "Zoom: your hand after the raise hand key, and in the state command"
-    },
-    "hand lowered" : {
-      "comment" : "Zoom: your hand after the raise hand key"
-    },
-    "sent %@" : {
-      "comment" : "Zoom: a reaction was sent; the value is the reaction, such as a thumbs up"
-    },
-    "Says who is speaking in the meeting" : {
-      "comment" : "A command, as the key list and keyboard help say it"
-    },
-    "%@ is speaking" : {
-      "comment" : "Zoom: the answer to who is speaking; the value is a person's name"
-    },
-    "No one is speaking" : {
-      "comment" : "Zoom: the answer to who is speaking, when Zoom marks nobody"
     }
   },
   "version" : "1.0"
