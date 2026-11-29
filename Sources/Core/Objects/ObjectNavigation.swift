@@ -481,11 +481,13 @@ public final class ObjectNavigator {
 
     /// Where the cursor goes when its item went, in this order (review of #392, 27 Nov 2026): the same item found
     /// again; the keyboard focus, when it is in the same window (Reddit re-creates its pop-up buttons, and the window's
-    /// first item, the close button, lost the place on the page); the window's first item; the focus of the item's app
-    /// elsewhere; the focus of the app in front; the system-wide focus (a status menu of an app in the background
-    /// closed, and that app had no window).
+    /// first item, the close button, lost the place on the page); for an item that was in the page read in browse mode,
+    /// the page's reading position, else its web area (Safari's focus on a busy page can be a dead element itself,
+    /// so the step before it finds nothing; review of #392, 27 Nov 2026); the window's first item; the focus of the
+    /// item's app elsewhere; the focus of the app in front; the system-wide focus (a status menu of an app in the
+    /// background closed, and that app had no window).
     nonisolated package enum RecoveryStep: String, CaseIterable, Sendable {
-        case foundAgain, focusInWindow, windowFirstItem, appFocus, frontAppFocus, systemFocus
+        case foundAgain, focusInWindow, pageReadingPosition, windowFirstItem, appFocus, frontAppFocus, systemFocus
     }
     package static let recoveryOrder: [RecoveryStep] = RecoveryStep.allCases
 
@@ -498,6 +500,23 @@ public final class ObjectNavigator {
             return a.element(kAXFocusedUIElementAttribute)
         }
         return (front, AXUIElementCreateSystemWide().element(kAXFocusedUIElementAttribute))
+    }
+
+    /// The page read in browse mode, for a cursor lost inside it: the element at its reading position, and its web
+    /// area. Tests replace it: a browse mode document needs a real page.
+    package static var browsePage: () -> (position: AXUIElement?, webArea: AXUIElement)? = {
+        guard let d = API.focusTreeInterceptor else { return nil }
+        return (d.elementAtPosition(), d.webArea)
+    }
+
+    /// Whether the lost item was in `area`: its parent, when that still answers, leads there; else the middle of its
+    /// last frame is inside the area's frame. Without either, it is not taken to have been in the page.
+    private static func wasIn(_ area: AXUIElement, parent: AXUIElement?, frame: CGRect?) -> Bool {
+        if let p = parent, leadsTo(area, from: p) { return true }
+        guard let f = frame else { return false }
+        let a = area.attributesResult([kAXPositionAttribute, kAXSizeAttribute])
+        guard let box = Self.frame(position: a.attributes[kAXPositionAttribute]?.value, size: a.attributes[kAXSizeAttribute]?.value) else { return false }
+        return box.contains(CGPoint(x: f.midX, y: f.midY))
     }
 
     /// The whole recovery is kept short on the main thread, where it runs because the key's command carries on from
@@ -557,8 +576,16 @@ public final class ObjectNavigator {
                 }
             case .focusInWindow:
                 if let w = window, let f = focus(), Self.isIn(f, window: w) { return go(f, "to the focus in its window") }
+            case .pageReadingPosition:
+                guard let m, let w = window, let page = Self.browsePage(), let area = alive(page.webArea), Self.isIn(area, window: w),
+                      Self.wasIn(area, parent: alive(m.parent), frame: m.facts.frame) else { continue }
+                if let p = alive(page.position), !p.isSame(area), Self.leadsTo(area, from: p) { return go(p, "to the page's reading position") }
+                return go(area, "to the page")
             case .windowFirstItem:
-                if let w = window, let first = Self.groupItems(w).first { return go(first, "to the window's first item") }
+                if let w = window, let first = Self.groupItems(w).first {
+                    // Why the app's focus could not take it, for the log only (27 Nov 2026: the log did not say).
+                    return go(first, "to the window's first item (the app's focus: \(Self.whyFocusUnusable(app.element(kAXFocusedUIElementAttribute), lost: lost, window: w)))")
+                }
             case .appFocus:
                 if let f = focus() { return go(f, "to its app's focus") }
             case .frontAppFocus:
@@ -569,6 +596,20 @@ public final class ObjectNavigator {
         }
         Log.io("review: the cursor's \(was) went, and nothing was found in its place (\(ms()) ms)")
         return .nothing
+    }
+
+    /// Why the app's focus could not take the lost cursor, in words for the log (27 Nov 2026: after a silent Tab in a
+    /// page the cursor went to the window's close button, and the log did not say which of these it was).
+    private static func whyFocusUnusable(_ x: AXUIElement?, lost: AXUIElement, window: AXUIElement) -> String {
+        guard let x else { return "the app reported none" }
+        if x.isSame(lost) { return "the lost item itself" }
+        switch liveness(x) {
+        case .gone: return "\(x.role), cut loose from its parent"
+        case .noAnswer: return "no answer"
+        case .live: break
+        }
+        if !isIn(x, window: window) { return "\(x.role), in another window or none" }
+        return "\(x.role), usable when asked again"
     }
 
     /// Whether `e` is in `window`: its own AXWindow, or its parents.

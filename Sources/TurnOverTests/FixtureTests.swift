@@ -304,8 +304,62 @@ func fixtureTests() {
         navigator.next()
         expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 1, "no focus at all: the window's first item")
 
-        expect(ObjectNavigator.recoveryOrder, [.foundAgain, .focusInWindow, .windowFirstItem, .appFocus, .frontAppFocus, .systemFocus],
+        expect(ObjectNavigator.recoveryOrder, [.foundAgain, .focusInWindow, .pageReadingPosition, .windowFirstItem, .appFocus, .frontAppFocus, .systemFocus],
                "the order recovery tries")
+    }
+    // Reddit in Safari again (27 Nov 2026, the log of the trial build): Safari gave a dead element as its focus, so the
+    // focus step found nothing and recovery went to the close button. Lost inside the page read in browse mode, the
+    // cursor goes to the page's reading position, else the page itself (review of #392).
+    test("navigation: an item lost inside a page goes to the page's reading position, else the page, before the window's first item") {
+        let saved = config, sink = Speech.sink, outside = ObjectNavigator.outsideFocus, page = ObjectNavigator.browsePage
+        config.general.focusFollowsCursor = "off"
+        var said: [String] = []
+        Speech.sink = { said.append($0) }
+        API.setFocusObject(nil, ancestors: [])
+        ObjectNavigator.outsideFocus = { (nil, nil) }
+        defer { AXReplay.unload(); config = saved; Speech.sink = sink; ObjectNavigator.outsideFocus = outside; ObjectNavigator.browsePage = page }
+        func n(_ id: Int, _ role: String, parent: Int, x: Double, y: Double, _ extra: [String: AXFixture.Value] = [:]) -> AXFixture.Node {
+            var a: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent), "AXWindow": .element(0),
+                                                "AXPosition": .point(x, y), "AXSize": .size(80, 20)]
+            for (k, v) in extra { a[k] = v }
+            return .init(id: id, attrs: a)
+        }
+        let nodes: [AXFixture.Node] = [
+            .init(id: 0, attrs: ["AXRole": .string("AXWindow"), "AXPosition": .point(0, 0), "AXSize": .size(800, 600), "AXChildren": .elements([1, 3, 5])]),
+            n(1, "AXButton", parent: 0, x: 0, y: 10, ["AXDescription": .string("close button")]),
+            n(3, "AXPopUpButton", parent: 0, x: 200, y: 10, ["AXDescription": .string("Bookmarks")]),
+            n(5, "AXWebArea", parent: 0, x: 0, y: 50, ["AXSize": .size(800, 550), "AXDescription": .string("Reddit"), "AXChildren": .elements([2, 6])]),
+            n(2, "AXPopUpButton", parent: 5, x: 200, y: 100, ["AXDescription": .string("Sort by")]),
+            n(6, "AXLink", parent: 5, x: 400, y: 300, ["AXDescription": .string("Comments")]),
+        ]
+        func load(without id: Int) {
+            AXReplay.load(AXFixture(app: "Safari", bundle: "com.apple.Safari", recorded: "", root: 0, application: nil, focus: nil, nodes: nodes.filter { $0.id != id }))
+        }
+        let navigator = ObjectNavigator.shared
+
+        AXReplay.load(AXFixture(app: "Safari", bundle: "com.apple.Safari", recorded: "", root: 0, application: nil, focus: nil, nodes: nodes))
+        navigator.place(AXReplay.element(2))
+        load(without: 2)
+        ObjectNavigator.browsePage = { (AXReplay.element(6), AXReplay.element(5)) }
+        said = []
+        navigator.next()
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 6, "the page's reading position")
+        check(said.contains { $0.contains("Comments") }, "and it is said: \(said)")
+
+        AXReplay.load(AXFixture(app: "Safari", bundle: "com.apple.Safari", recorded: "", root: 0, application: nil, focus: nil, nodes: nodes))
+        navigator.place(AXReplay.element(2))
+        load(without: 2)
+        ObjectNavigator.browsePage = { (nil, AXReplay.element(5)) }
+        navigator.next()
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 5, "no reading position: the page itself")
+
+        // An item outside the page (the toolbar) still goes to the window's first item.
+        AXReplay.load(AXFixture(app: "Safari", bundle: "com.apple.Safari", recorded: "", root: 0, application: nil, focus: nil, nodes: nodes))
+        navigator.place(AXReplay.element(3))
+        load(without: 3)
+        ObjectNavigator.browsePage = { (AXReplay.element(6), AXReplay.element(5)) }
+        navigator.next()
+        expect(navigator.reviewElement.flatMap { AXReplay.id(of: $0) }, 1, "an item outside the page: the window's first item")
     }
     test("navigation: an item with no window that went (a status menu) goes to the focus of the app in front") {
         let saved = config, sink = Speech.sink, outside = ObjectNavigator.outsideFocus
