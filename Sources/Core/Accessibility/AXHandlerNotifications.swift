@@ -281,10 +281,6 @@ extension AXHandler {
         }
     }
 
-    /// Whether an app's announcement cuts off what is being said: only one posted at high priority
-    /// (NSAccessibilityPriorityHigh, 90, under "AXPriorityKey"), as VoiceOver does. Medium and low, and an
-    /// announcement with no priority, wait their turn as before. DAW tools such as OSARA in REAPER post their
-    /// feedback at high priority so it is heard at once, not after the last thing finishes (25 Nov 2026).
     /// The priority an announcement was posted at, for the log: "high (90)", "medium (50)", "low (10)", or "none".
     public nonisolated static func announcementPriorityName(_ info: [String: Any]?) -> String {
         guard let level = (info?[NSAccessibility.NotificationUserInfoKey.priority.rawValue] as? NSNumber)?.intValue else { return "none" }
@@ -292,6 +288,10 @@ extension AXHandler {
         return "\(word) (\(level))"
     }
 
+    /// Whether an app's announcement cuts off what is being said: only one posted at high priority
+    /// (NSAccessibilityPriorityHigh, 90, under "AXPriorityKey"), as VoiceOver does. Medium and low, and an
+    /// announcement with no priority, wait their turn as before. DAW tools such as OSARA in REAPER post their
+    /// feedback at high priority so it is heard at once, not after the last thing finishes (25 Nov 2026).
     public nonisolated static func announcementInterrupts(_ info: [String: Any]?) -> Bool {
         guard let level = (info?[NSAccessibility.NotificationUserInfoKey.priority.rawValue] as? NSNumber)?.intValue else { return false }
         return level >= NSAccessibilityPriorityLevel.high.rawValue
