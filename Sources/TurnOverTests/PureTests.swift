@@ -1230,6 +1230,25 @@ func pureTests() {
         expect(Games.bridgeAction("X", speakerInFront: false), .dropped, "in the background: doesn't stop TurnOver")
         expect(Games.bridgeAction("nonsense", speakerInFront: true), .ignored, "anything else: ignored")
     }
+    test("speech port: a program that started the app in front counts as in front") {
+        // 30 Nov 2026: mk8-speak (a Python script) starts nxnative, whose child dmhost is the app in front.
+        let parents: [pid_t: pid_t] = [300: 200, 200: 100, 100: 1, 400: 1]
+        let parent: (pid_t) -> pid_t? = { parents[$0] }
+        check(SpeechPortSender.descends(300, from: 100, parent: parent), "the game's window process: a grandchild of the script")
+        check(SpeechPortSender.descends(100, from: 100, parent: parent), "the script itself")
+        check(!SpeechPortSender.descends(400, from: 100, parent: parent), "an app started elsewhere")
+        check(!SpeechPortSender.descends(300, from: 1, parent: parent), "launchd is nobody's speaker")
+        check(!SpeechPortSender.descends(5, from: 100, parent: { _ in 5 }), "a process that is its own parent ends the walk")
+    }
+    test("speech port: a script is known by its own path, not its interpreter's") {
+        check(SpeechPortSender.isInterpreter("Python") && SpeechPortSender.isInterpreter("python3.15") && SpeechPortSender.isInterpreter("zsh"), "interpreters")
+        check(!SpeechPortSender.isInterpreter("godot") && !SpeechPortSender.isInterpreter("dmhost"), "apps")
+        expect(SpeechPortSender.script(arguments: ["/opt/homebrew/bin/python3", "/Users/a/tools/mk8-speak"], workingFolder: "/"), "/Users/a/tools/mk8-speak", "an absolute path")
+        expect(SpeechPortSender.script(arguments: ["Python", "-I", "./acnh-speak", "--test", "x"], workingFolder: "/Users/a/ACNH"), "/Users/a/ACNH/acnh-speak", "options skipped; relative to the working folder")
+        expect(SpeechPortSender.script(arguments: ["python3", "-c", "print(1)"], workingFolder: "/"), nil, "inline code: no script")
+        expect(SpeechPortSender.script(arguments: ["python3", "-m", "speaker"], workingFolder: "/"), "module:speaker", "a module")
+        expect(SpeechPortSender.script(arguments: ["python3"], workingFolder: "/"), nil, "none")
+    }
     test("spelling corrections: the word at the caret, or the one just typed before it") {
         let t = "Dinner with mastacation crew" as NSString
         expect(SpellingCorrections.wordRange(in: t, at: 14).map { t.substring(with: $0) }, "mastacation", "the caret inside the word")
