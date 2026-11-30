@@ -17,7 +17,7 @@ ASK = """
 
 ## Support TurnOver
 
-TurnOver is free, and it always will be. It's looked after by a blind developer who uses it every day, with help from its contributors. If TurnOver makes your Mac easier to use, you can support its upkeep on Ko-fi: https://ko-fi.com/oliverkennett
+TurnOver is free, and it always will be. It's looked after by a blind developer who uses it every day, with help from its contributors. If TurnOver makes your Mac easier to use, you can support its upkeep with a monthly sponsorship on GitHub: https://github.com/sponsors/TurnOver-For-Mac. If you'd rather give once, or you don't have a GitHub account, you can use Ko-fi: https://ko-fi.com/oliverkennett
 """
 def add_ask(build, dest):
     text = open(dest, encoding="utf-8").read()
