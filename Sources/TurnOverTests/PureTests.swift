@@ -1320,6 +1320,22 @@ func pureTests() {
             expect(Edition.experimentalApps.contains("com.apple.iWork.\(app)"), true, "\(app): marked experimental under either")
         }
     }
+    test("Pages: VO-Shift-Down at the end of the text finds the table its line was read from") {
+        // Pages 14.5, macOS 26.7.3 (27 Nov 2026): "Table test", a line break, then Table 1's placeholder (offset 11),
+        // the caret after it at 12, the end. Pages' own answers: offsets 0 to 10 are line 0, 11 is line 1, the end (12)
+        // is line 2, which has no characters. The line was read as "Table 1, 5 rows, 4 columns"; interact asked about
+        // the empty line 2 and said "no items inside".
+        let lines = [CFRange(location: 0, length: 11), CFRange(location: 11, length: 1), CFRange(location: 12, length: 0)]
+        let lineOf: (Int) -> Int? = { $0 <= 10 ? 0 : $0 == 11 ? 1 : 2 }
+        let rangeOf: (Int) -> CFRange? = { lines.indices.contains($0) ? lines[$0] : nil }
+        func line(_ caret: Int, last: Character? = "\u{FFFC}") -> [Int]? {
+            PagesLines.lineRange(caret: caret, length: 12, lastCharacter: last, lineForIndex: lineOf, rangeForLine: rangeOf).map { [$0.location, $0.length] }
+        }
+        expect(line(12), [11, 1], "at the end of the text: the table's line, as it was read")
+        expect(line(11), [11, 1], "just before the placeholder: the table's line")
+        expect(line(4), [0, 11], "in the text above: its own line")
+        expect(line(12, last: "\n"), [12, 0], "after a line break at the end: the empty last line, no table")
+    }
     test("spelling: Word keeps its dictionary's marks in shared editing controls") {
         BuiltInModules.register()
         guard let type = AppModuleHandler.shared.moduleType(for: "com.microsoft.Word") else { return Harness.fail("Word's module is registered") }
