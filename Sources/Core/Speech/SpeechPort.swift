@@ -15,6 +15,16 @@
 // An allowed app is heard only while it is the app in front (a game's words while you read Mail are not wanted, and
 // a program in the background mustn't speak, or stop TurnOver speaking, unseen). It can do nothing else: no settings,
 // no keys. TurnOver's own programs use the control channel instead (TurnOverControl).
+//
+// A program that starts the app in front counts as in front too (30 Nov 2026: the game access scripts mk8-speak and
+// acnh-speak are Python scripts that start a game, nxnative, whose child dmhost owns the window; the script is never
+// in front, so every line was dropped). The app in front's parent processes are walked up to launchd. A script run by
+// an interpreter (python3, perl, a shell...) is known by its script's path, not the interpreter's, so allowing one
+// Python script doesn't allow every Python script.
+//
+// A line "R" asks for a reply to each later line: "ok" (said or stopped) or "dropped: <why>" (not in front,
+// TurnOver is off, not allowed, asking, unknown, unidentified, not understood). It is answered "replies on". Without
+// it nothing is sent but the standing words above, as before, so older apps are unchanged.
 import Foundation
 import AppKit
 import Network
@@ -108,9 +118,10 @@ final class SpeechPort {
                 let speaker = Self.identify(remotePort: remotePort, ourPort: ourPort)
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     box.speaker = speaker
+                    box.identified = true
                     if let speaker { self.tell(conn, self.standing(of: speaker.id)); self.open[speaker.id, default: []].append(conn) }
                     Log.info("speech port: \(speaker.map { "\($0.name) (\($0.id)) connected" } ?? "a program connected that couldn't be identified; it won't be heard")")
-                    for line in box.held { self.handle(line, box) }
+                    for line in box.held { self.handle(line, box, conn) }
                     box.held.removeAll()
                 } }
             }
@@ -127,7 +138,7 @@ final class SpeechPort {
             while let nl = buffer.data.firstIndex(of: 0x0A) {
                 let line = String(decoding: buffer.data[buffer.data.startIndex..<nl], as: UTF8.self)
                 buffer.data.removeSubrange(buffer.data.startIndex...nl)
-                if box.speaker == nil { box.held = Array((box.held + [line]).suffix(5)) } else { self.handle(line, box) }
+                if !box.identified { box.held = Array((box.held + [line]).suffix(5)) } else { self.handle(line, box, conn) }
             }
             if done || error != nil {
                 self.connections = max(0, self.connections - 1)
@@ -141,22 +152,32 @@ final class SpeechPort {
 
     // MARK: A line
 
-    private func handle(_ line: String, _ box: SpeakerBox) {
+    private func handle(_ line: String, _ box: SpeakerBox, _ conn: NWConnection) {
         lines += 1
-        guard let speaker = box.speaker else { return }
+        let trimmed = line.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
+        if trimmed == "R" { box.replies = true; tell(conn, "replies on"); return }
+        let command = Games.bridgeCommand(line)
+        // The reply asked for with "R": nothing for an empty line, as nothing was asked.
+        let reply: (String) -> Void = { word in if box.replies, !trimmed.isEmpty { self.tell(conn, word) } }
+        if case .ignored = command { reply("dropped: not understood") }
+        guard let speaker = box.speaker else { if command != .ignored { reply("dropped: unidentified") }; return }
         let front = inFront(speaker)
         switch decisions[speaker.id]?.allowed {
         case false?:
+            if command != .ignored { reply("dropped: not allowed") }
             return
         case nil:
             // Asked only while the app is in front and TurnOver is reading, so the user knows which app it is.
-            if front, Core.active, case .speak = Games.bridgeCommand(line) { ask(speaker, then: line) }
+            if front, Core.active, case .speak = command { ask(speaker, then: line) }
+            guard command != .ignored else { return }
+            reply(asking.contains(speaker.id) ? "dropped: asking" : !Core.active ? "dropped: TurnOver is off" : !front ? "dropped: not in front" : "dropped: unknown")
             return
         case true?:
             switch Games.bridgeAction(line, speakerInFront: front && Core.active) {
-            case .stop: Speech.cancel()
-            case .speak(let text): say(text, from: speaker)
+            case .stop: Speech.cancel(); reply("ok")
+            case .speak(let text): say(text, from: speaker); reply("ok")
             case .dropped:
+                reply(Core.active ? "dropped: not in front" : "dropped: TurnOver is off")
                 droppedBackground += 1
                 if droppedBackground == 1 || droppedBackground % 50 == 0 { Log.io("speech port: \(speaker.name) isn't in front; not said (\(droppedBackground) so far)") }
             case .ignored: if !line.isEmpty { Log.io("speech port: a line that isn't S or X from \(speaker.name)") }
@@ -164,10 +185,13 @@ final class SpeechPort {
         }
     }
 
-    /// Whether the speaker is the app in front (a Wine game: any game is, as CrossOver's processes come and go).
+    /// Whether the speaker is the app in front, or started it (a script that starts a game, whose child owns the
+    /// window), or (a Wine game) any game is in front, as CrossOver's processes come and go.
     private func inFront(_ speaker: Speaker) -> Bool {
-        let front = NSWorkspace.shared.frontmostApplication
-        return front?.processIdentifier == speaker.pid || (speaker.isWine && (front.map { Games.isGame($0) } ?? false))
+        guard let front = NSWorkspace.shared.frontmostApplication else { return false }
+        let pid = front.processIdentifier
+        return pid == speaker.pid || (speaker.isWine && Games.isGame(front))
+            || SpeechPortSender.descends(pid, from: speaker.pid, parent: SpeechPortSender.parent(of:))
     }
 
     private func say(_ text: String, from speaker: Speaker) {
@@ -183,10 +207,20 @@ final class SpeechPort {
         guard !asking.contains(found.id), !TurnOverMenu.shared.isOpen else { return }
         // A program's own name can say little ("godot" for every Godot game): its window's title too ("godot,
         // SubCities"), asked briefly.
+        // A program in front only because it started the app in front (a script that starts a game): that app's name.
+        let front = NSWorkspace.shared.frontmostApplication
+        if let front, front.processIdentifier != found.pid, !found.isWine {
+            let what = front.localizedName ?? front.executableURL?.lastPathComponent ?? ""
+            let titled = Speaker(id: found.id, name: what.isEmpty || what == found.name ? found.name : "\(found.name), for \(what)", pid: found.pid, isWine: false)
+            return askNamed(titled, then: line)
+        }
         let app = AXUIElementCreateApplication(found.pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         let title = app.element(kAXFocusedWindowAttribute)?.string(kAXTitleAttribute).map { $0.replacingOccurrences(of: " (DEBUG)", with: "") }
-        let speaker = Speaker(id: found.id, name: title.map { $0.isEmpty || $0 == found.name ? found.name : "\(found.name), \($0)" } ?? found.name, pid: found.pid, isWine: found.isWine)
+        askNamed(Speaker(id: found.id, name: title.map { $0.isEmpty || $0 == found.name ? found.name : "\(found.name), \($0)" } ?? found.name, pid: found.pid, isWine: found.isWine), then: line)
+    }
+
+    private func askNamed(_ speaker: Speaker, then line: String) {
         asking.insert(speaker.id)
         tellAll(speaker.id)
         Log.info("speech port: asking whether \(speaker.name) may speak through TurnOver")
@@ -261,6 +295,12 @@ final class SpeechPort {
         let length = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
         let path = length > 0 ? String(decoding: pathBuffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self) : ""
         let exe = URL(fileURLWithPath: path).lastPathComponent
+        // A script: known by its own path (allowing one Python script mustn't allow them all).
+        if SpeechPortSender.isInterpreter(exe),
+           let script = SpeechPortSender.script(arguments: SpeechPortSender.arguments(of: pid), workingFolder: SpeechPortSender.workingFolder(of: pid)) {
+            let scriptName = script.hasPrefix("module:") ? String(script.dropFirst(7)) : URL(fileURLWithPath: script).lastPathComponent
+            return Speaker(id: "script:\(script)", name: scriptName, pid: pid, isWine: false)
+        }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? (exe.isEmpty ? String(localized: "a program", comment: "A program with no name") : exe)
         var id = "path:\(path)"
         var code: SecCode?
@@ -307,5 +347,88 @@ final class SpeechPort {
 /// A connection's speaker, once known, and the lines that came before it was.
 final class SpeakerBox {
     var speaker: SpeechPort.Speaker?
+    /// The look-up has finished, found or not (lines before it are held).
+    var identified = false
+    /// The app asked for a reply to each line ("R").
+    var replies = false
     var held: [String] = []
+}
+
+/// The pure parts of telling who is speaking, for the tests.
+nonisolated public enum SpeechPortSender {
+    /// Programs that run a script named in their arguments; the script, not the interpreter, is who speaks.
+    public static func isInterpreter(_ executable: String) -> Bool {
+        let e = executable.lowercased()
+        return e.hasPrefix("python") || e.hasPrefix("perl") || e.hasPrefix("ruby")
+            || ["node", "bash", "sh", "zsh", "dash", "fish", "osascript", "php", "lua", "tclsh"].contains(e)
+    }
+
+    /// The script an interpreter runs, from its arguments (the first is the interpreter): the first argument that is not
+    /// an option, made absolute against the working folder. Nil when it runs code given inline ("-c", "-e") or none.
+    public static func script(arguments: [String], workingFolder: String?) -> String? {
+        var i = 1
+        while i < arguments.count {
+            let a = arguments[i]
+            if a == "-c" || a == "-e" || a == "--eval" || a == "-" { return nil }
+            if a == "-m" { return i + 1 < arguments.count ? "module:" + arguments[i + 1] : nil }
+            if a == "-W" || a == "-X" { i += 2; continue }   // Python's options that take a value
+            if a == "--" { i += 1; continue }
+            if a.hasPrefix("-") { i += 1; continue }
+            if a.hasPrefix("/") { return URL(fileURLWithPath: a).standardizedFileURL.path }
+            guard let workingFolder, !workingFolder.isEmpty else { return a }
+            return URL(fileURLWithPath: a, relativeTo: URL(fileURLWithPath: workingFolder, isDirectory: true)).standardizedFileURL.path
+        }
+        return nil
+    }
+
+    /// Whether `pid` is `ancestor` or one of its descendants, following `parent` up to launchd (at most 64 steps).
+    public static func descends(_ pid: pid_t, from ancestor: pid_t, parent: (pid_t) -> pid_t?) -> Bool {
+        guard ancestor > 1 else { return false }
+        var p = pid
+        for _ in 0..<64 {
+            if p == ancestor { return true }
+            guard p > 1, let up = parent(p), up != p else { return false }
+            p = up
+        }
+        return false
+    }
+
+    /// A process's parent, from the kernel.
+    public static func parent(of pid: pid_t) -> pid_t? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return pid_t(info.pbi_ppid)
+    }
+
+    /// A process's arguments (KERN_PROCARGS2: the argument count, the executable's path, then the arguments).
+    public static func arguments(of pid: pid_t) -> [String] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return [] }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return [] }
+        let argc = buffer.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        var i = MemoryLayout<Int32>.size
+        while i < size, buffer[i] != 0 { i += 1 }        // the executable's path
+        while i < size, buffer[i] == 0 { i += 1 }        // its padding
+        var args: [String] = []
+        while i < size, args.count < Int(argc) {
+            let start = i
+            while i < size, buffer[i] != 0 { i += 1 }
+            args.append(String(decoding: buffer[start..<i], as: UTF8.self))
+            i += 1
+        }
+        return args
+    }
+
+    /// A process's working folder.
+    public static func workingFolder(of pid: pid_t) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        return withUnsafeBytes(of: info.pvi_cdir.vip_path) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
 }
