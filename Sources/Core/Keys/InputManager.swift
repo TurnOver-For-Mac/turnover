@@ -160,6 +160,7 @@ public enum InputManager {
         }
         lastKeyIdentifier = gesture.identifier
         lastKeyGesture = gesture
+        SilentArrowWatch.keyDown(gesture.identifier)
         // A browser's Back or Forward: the page coming back resumes where it was read (BrowseModeDocument).
         if ["kb:command+[", "kb:command+]"].contains(gesture.identifier) { BrowseModeHandler.historyKeyAt = Date() }
         if passNextKey, !gesture.isRepeat {
