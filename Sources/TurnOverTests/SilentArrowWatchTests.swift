@@ -35,7 +35,7 @@ func silentArrowWatchTests() {
         withFocus(fixture(level: "Extra High")) { said in
             SilentArrowWatch.focusEntered(AXReplay.element(2))
             settle()
-            check(said.value.contains("Extra High"), "the level is said when the item takes the focus, got \(said.value)")
+            check(said.value.isEmpty, "nothing more is said when the item takes the focus, got \(said.value)")
             said.value = []
             SilentArrowWatch.keyArrived(at: Date(), delays: [0.05])
             AXReplay.load(fixture(level: "Medium"))
