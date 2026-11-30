@@ -32,6 +32,12 @@ func menuWrapTests() {
         check(!MenuWrap.isEnd(enabledShowing: [false], index: 0, down: true), "nothing to stop on")
     }
 
+    test("menu wrap: the edge sound is for the real end only (Safari's History menu, 30 Nov 2026)") {
+        check(MenuWrap.mayPlayEdge(startedAtEnd: true, highlightFound: false), "last item, nothing further: the edge")
+        check(!MenuWrap.mayPlayEdge(startedAtEnd: false, highlightFound: false), "mid-menu, highlight late: no edge sound")
+        check(!MenuWrap.mayPlayEdge(startedAtEnd: true, highlightFound: true), "a highlight did arrive: no edge sound")
+    }
+
     test("menu wrap: submenus found by looking after the highlighted menu close, deepest first") {
         // root (looked, not a submenu), submenu, deeper submenu.
         expect(MenuWrap.submenusToClose(looked: [false, true, true], highlightedIn: 0), [2, 1], "the root has the highlight")
