@@ -6,6 +6,24 @@ import TurnOverAX
 import AXFixtures
 
 func activationFeedbackTests() {
+    test("activation feedback: a button that renamed itself says its new name, not pressed") {
+        func state(_ title: String) -> AXUIElement {
+            AXReplay.load(.init(app: "Public sample", bundle: "test.rename", recorded: "synthetic", root: 0, application: 0, focus: 1, nodes: [
+                .init(id: 0, attrs: ["AXRole": .string("AXApplication")]),
+                .init(id: 1, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string(title)]),
+            ]))
+            return AXReplay.element(1)
+        }
+        defer { AXReplay.unload() }
+        let play = BrowseModeDocument.ControlState(state("play"))
+        let pause = BrowseModeDocument.ControlState(state("pause"))
+        check(BrowseModeDocument.ControlState.renamedSpeech(before: play, now: pause) == "pause", "play to pause says pause")
+        check(BrowseModeDocument.ControlState.renamedSpeech(before: play, now: play) == nil, "same name says nothing here")
+        var toggled = pause
+        toggled.value = 1
+        check(BrowseModeDocument.ControlState.renamedSpeech(before: play, now: toggled) == nil, "a state change is said as a state")
+    }
+
     test("activation feedback: recovery uses the app's reported focus after OK") {
         func load(focused: Int, window: Int) {
             AXReplay.load(.init(app: "Public sample", bundle: "test.activation-feedback", recorded: "synthetic",
