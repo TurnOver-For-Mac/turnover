@@ -65,12 +65,12 @@ public enum SilentArrowWatch {
         return element.element(kAXParentAttribute)?.role != "AXMenu"
     }
 
-    /// The focus came to an item: remember its words, and say its level after its name.
+    /// The focus came to an item: remember its words. Nothing more is said here: in web menus the item's focus speech
+    /// already gives its description, and saying the extras again doubled it (30 Nov 2026 review).
     public static func focusEntered(_ element: AXUIElement) {
         guard watches(element) else { baseline = nil; return }
         let w = words(of: element)
         baseline = (element, w)
-        if !w.extras.isEmpty { Speech.speakMessage(w.extras.joined(separator: ", ")) }
     }
 
     /// News of a changed value on the focus came through the usual route: that is the news, not this.
