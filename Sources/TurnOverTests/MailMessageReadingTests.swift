@@ -108,18 +108,13 @@ func mailMessageReadingTests() {
         check(MailAppModule.readsOnOpen(setting: ""), "an unknown value keeps the default, which reads")
         check(!MailAppModule.readsOnOpen(setting: "off"), "off does not read")
     }
-    test("Mail message focus route: a nameless AXUnknown over a message's page is found, a compose body is not") {
-        load([
-            .init(id: 0, attrs: ["AXRole": .string("AXUnknown"), "AXChildren": .elements([1])]),
-            .init(id: 1, attrs: ["AXRole": .string("AXGroup"), "AXChildren": .elements([2])]),
-            .init(id: 2, attrs: ["AXRole": .string("AXWebArea")]),
-        ])
-        defer { AXReplay.unload() }
-        let root = AXReplay.root!
-        expect(AXReplay.id(of: MailAppModule.messageWeb(reportedOn: root, isEditable: { _ in false })), 2)
-        check(MailAppModule.messageWeb(reportedOn: root, isEditable: { _ in true }) == nil, "an editable page is not a received message")
-        let web = root.elements(kAXChildrenAttribute)[0].elements(kAXChildrenAttribute)[0]
-        expect(AXReplay.id(of: MailAppModule.messageWeb(reportedOn: web, isEditable: { _ in false })), 2)
-        check(MailAppModule.messageWeb(reportedOn: root.elements(kAXChildrenAttribute)[0], isEditable: { _ in false }) == nil, "a group is not a route")
+    test("Mail: a page's first line is silenced only for Mail's own read-only page with the setting off") {
+        let mail = "com.apple.mail"
+        check(MailAppModule.silencesOpening(bundleID: mail, setting: "off", isEditable: false), "off silences a message")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "on", isEditable: false), "on reads as before")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "", isEditable: false), "the default reads")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "off", isEditable: true), "a compose body is not silenced")
+        check(!MailAppModule.silencesOpening(bundleID: "com.apple.Safari", setting: "off", isEditable: false), "another app is not silenced")
+        check(!MailAppModule.silencesOpening(bundleID: nil, setting: "off", isEditable: false), "an unknown app is not silenced")
     }
 }

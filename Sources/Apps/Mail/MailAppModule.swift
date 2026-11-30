@@ -130,6 +130,17 @@ package final class MailAppModule: AppModule {
     static var readsOnOpen: Bool { readsOnOpen(setting: config.appSetting(bundleID, "readOnOpen", default: "on")) }
     nonisolated package static func readsOnOpen(setting: String) -> Bool { setting != "off" }
 
+    /// 30 Nov 2026 (issue 412): whether a page arriving in this process is a Mail message that must not be read as it
+    /// opens: Mail's own page (by the owning app, as the web area's events come from the WebContent process), not an
+    /// editable compose body, with reading on open off. Browse mode asks this where it says a page's first line.
+    @MainActor static func silencesOpening(pid: pid_t, isEditable: Bool) -> Bool {
+        silencesOpening(bundleID: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+                        setting: config.appSetting(Self.bundleID, "readOnOpen", default: "on"), isEditable: isEditable)
+    }
+    nonisolated package static func silencesOpening(bundleID: String?, setting: String, isEditable: Bool) -> Bool {
+        bundleID == "com.apple.mail" && !isEditable && !readsOnOpen(setting: setting)
+    }
+
     package override func menuItems() -> [MenuItem] {
         [MenuItem("Read a message when it opens", .toggle(get: { MailAppModule.readsOnOpen },
             set: { config.setAppSetting(MailAppModule.bundleID, "readOnOpen", $0 ? "on" : "off"); config.save() }),
@@ -146,21 +157,6 @@ package final class MailAppModule: AppModule {
         API.setFocusObject(obj, ancestors: ancestors, interceptor: document)
         ObjectNavigator.shared.focusMoved(to: web, pid: pid)
         Log.io("mail: a message opened with reading on open off; the position is at its top")
-    }
-
-    /// 30 Nov 2026 (issue 412): the message's web area when a focus report names one. With reading on open off, a message
-    /// opened in its own window by Return reached the generic route: Mail reported focus on a nameless AXUnknown, the focus
-    /// rule followed it to its web area (FocusChanges.swift, "following it to its web area"), browse mode resumed and read
-    /// the first line. Neither of the two routes above saw it. Only a read-only web area counts: never a compose body.
-    package static func messageWeb(reportedOn element: AXUIElement,
-                                   isEditable: @MainActor (AXUIElement) -> Bool = EditableWebArea.isEditable) -> AXUIElement? {
-        switch element.role {
-        case "AXWebArea": return isEditable(element) ? nil : element
-        case "AXUnknown":
-            guard let web = element.firstDescendant(role: "AXWebArea", maxVisited: 300), !isEditable(web) else { return nil }
-            return web
-        default: return nil
-        }
     }
 
     private func openMessage(_ web: AXUIElement) {
@@ -379,15 +375,6 @@ package final class MailAppModule: AppModule {
         // when a message opens in its own window.
         if event.kind == .gainFocus, Self.isInMailsOwnContent, event.obj.element.role == "AXScrollArea", let web = Self.messageIn(event.obj.element) {
             Log.io("mail: focus on the message's scroll area; reading starts in the message")
-            DispatchQueue.main.async { [weak self] in self?.openMessage(web) }
-            return
-        }
-        // A message that opens through a plain focus on its (nameless) page, with reading on open off (issue 412, 30 Nov 2026):
-        // the position goes to the top and nothing is read. Not while the message list or a compose window has the keys.
-        if event.kind == .gainFocus, !Self.readsOnOpen, Self.isInMailsOwnContent, !Self.place.hasPrefix("compose:"),
-           API.focusObject?.element.string(kAXDescriptionAttribute) != "messages",
-           let web = Self.messageWeb(reportedOn: event.obj.element), !(API.focusObject?.element.isSame(web) ?? false) {
-            Log.io("mail: a message opened by a focus on its page with reading on open off; reading waits at its top")
             DispatchQueue.main.async { [weak self] in self?.openMessage(web) }
             return
         }
