@@ -116,6 +116,9 @@ func retiredPlayerTests() {
         p.endOutputWarmupForTesting()
         check(drain(p), "the queue drained after the release")
         check(p.audioCalls.withLock { $0 } > calls, "the held speech went to the player once the output played")
+        // Retired, so kept alive for good: the released speech started a synthesizer write, and a player freed while
+        // its synthesizer still writes crashes TextToSpeech on main later (objc_retain; issue 350, and 30 Nov 2026 here).
+        p.retire()
     }
 
     test("unheard speech: kept for a replacement player until it finishes or is cut") {
@@ -133,5 +136,6 @@ func retiredPlayerTests() {
         expect(p.unheard.requests.map(\.text).contains("x"), false, "a source's cancel forgets that source's requests")
         p.cancel()
         check(drain(p), "the queue drained again")
+        p.retire()   // kept alive while its synthesizer may still be writing (see the warm-up test)
     }
 }
