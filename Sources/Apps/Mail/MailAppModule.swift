@@ -123,6 +123,35 @@ package final class MailAppModule: AppModule {
     nonisolated static var readsAhead: Bool { UserDefaults.standard.object(forKey: "mailReadAhead") as? Bool ?? true }
     private var ahead = MailReadAhead()
 
+    /// 30 Nov 2026 (issue 412, a JAWS user's "Messages Automatically Read" switched off): whether a message starts being
+    /// read when it opens, in its own window or in the viewer. On unless the person turns it off in Mail's section of the
+    /// TurnOver menu. Off, the window or subject is said as a window change says it, the reading position waits at the
+    /// top of the message, and the arrows or say-all read from there.
+    static var readsOnOpen: Bool { readsOnOpen(setting: config.appSetting(bundleID, "readOnOpen", default: "on")) }
+    nonisolated package static func readsOnOpen(setting: String) -> Bool { setting != "off" }
+
+    package override func menuItems() -> [MenuItem] {
+        [MenuItem("Read a message when it opens", .toggle(get: { MailAppModule.readsOnOpen },
+            set: { config.setAppSetting(MailAppModule.bundleID, "readOnOpen", $0 ? "on" : "off"); config.save() }),
+            hint: "Off: opening a message says only where you are, and the arrows or say all read it from the top")]
+    }
+
+    /// Puts the reading position at the top of a message without saying anything.
+    private func placeAtTop(of web: AXUIElement) {
+        let obj = ObjectFactory.make(web)
+        let ancestors = obj.ancestors
+        guard let document = BrowseModeHandler.shared.document(for: obj, ancestors: ancestors) else { return }
+        document.position = 0
+        document.announcedURL = document.lastURL
+        API.setFocusObject(obj, ancestors: ancestors, interceptor: document)
+        ObjectNavigator.shared.focusMoved(to: web, pid: pid)
+        Log.io("mail: a message opened with reading on open off; the position is at its top")
+    }
+
+    private func openMessage(_ web: AXUIElement) {
+        if Self.readsOnOpen { AXHandler.shared.focusChanged(web, pid: pid) } else { placeAtTop(of: web) }
+    }
+
     /// The list's own script for this key: the edges, an empty list, several rows selected, anything not plain.
     private func listsOwn(_ g: KeyboardGesture) {
         if let script = API.focusObject?.script(named: "list_\(g.keyName)") { script.handler(g) } else { g.send() }
@@ -256,7 +285,7 @@ package final class MailAppModule: AppModule {
             }
             guard !hasList, let web else { return }
             Log.io("mail: a message in its own window; reading starts in the message")
-            AXHandler.shared.focusChanged(web, pid: self.pid)
+            self.openMessage(web)
         }
     }
 
@@ -335,7 +364,7 @@ package final class MailAppModule: AppModule {
         // when a message opens in its own window.
         if event.kind == .gainFocus, Self.isInMailsOwnContent, event.obj.element.role == "AXScrollArea", let web = Self.messageIn(event.obj.element) {
             Log.io("mail: focus on the message's scroll area; reading starts in the message")
-            DispatchQueue.main.async { [pid] in AXHandler.shared.focusChanged(web, pid: pid) }
+            DispatchQueue.main.async { [weak self] in self?.openMessage(web) }
             return
         }
         // Another mailbox by Command and a number: the list takes the focus before Mail has filled it with the new
