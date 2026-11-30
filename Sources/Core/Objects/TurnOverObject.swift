@@ -133,6 +133,40 @@ open class TurnOverObject: ScriptableObject {
     }
 
     /// The static text, values and descriptions inside this element, in order, bounded.
+    /// A progress indicator's value as speech ("55 percent"); nil for no value. Values up to 1 are fractions.
+    public static func progressSpeech(_ value: AnyObject?) -> String? {
+        guard let n = (value as? NSNumber)?.doubleValue, n >= 0, n.isFinite else { return nil }
+        let pct = Int((n <= 1 ? n * 100 : n).rounded())
+        return pct <= 100 ? String(localized: "\(pct) percent", comment: "Spoken progress of a progress bar") : nil
+    }
+
+    /// Texts and progress values held inside a cell that already has a description, in order, leaving out text the
+    /// description contains (its name again). Looks a few levels down and at no more than 30 elements.
+    static func describedCellExtras(description: String, children: [AXUIElement]) -> [String] {
+        var out: [String] = [], queue = children, visited = 0
+        while !queue.isEmpty, visited < 30 {
+            let e = queue.removeFirst(); visited += 1
+            let a = e.attrs([kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+            switch (a[kAXRoleAttribute] as? String) ?? "" {
+            case "AXStaticText":
+                if let t = (a[kAXValueAttribute] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) { out.append(String(t.prefix(300))) }
+            case "AXProgressIndicator":
+                if let p = progressSpeech(a[kAXValueAttribute]) { out.append(p) }
+            case "AXButton", "AXCheckBox", "AXImage": break
+            default: queue.append(contentsOf: (a[kAXChildrenAttribute] as? [AXUIElement]) ?? [])
+            }
+        }
+        return filterExtras(description: description, texts: out)
+    }
+
+    public static func filterExtras(description: String, texts: [String]) -> [String] {
+        var seen: [String] = []
+        return texts.filter { t in
+            guard !t.isEmpty, !description.contains(t), !seen.contains(t) else { return false }
+            seen.append(t); return true
+        }
+    }
+
     public func contentText(limit: Int) -> String {
         var parts: [String] = []
         var images: [String] = []
@@ -167,6 +201,11 @@ open class TurnOverObject: ScriptableObject {
             } else if (r == "AXCell" || r == "AXGroup"), let d = desc {
                 // A cell that describes itself (Safari's Reading List: "Boson, en.wikipedia.org") says it once.
                 parts.append(String(d.prefix(300)))
+                // ...then what else it holds that its description does not already say: a progress bar's value and a
+                // status line (Safari's Downloads: "55 percent, 3.79 GB of 6.9 GB, 30 minutes remaining", 30 Nov 2026).
+                parts.append(contentsOf: Self.describedCellExtras(description: d, children: kids()))
+            } else if r == "AXProgressIndicator", let p = Self.progressSpeech(value) {
+                parts.append(p)
             } else if r == "AXHeading", let d = desc ?? title ?? trimmed(value) {
                 // System Settings' Automation list: each app's name is a heading in its row (only "collapsed, 1 of
                 // 13" was heard, 7 Oct 2026).
