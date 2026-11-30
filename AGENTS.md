@@ -93,3 +93,7 @@ History uses descriptive subjects, often prefixed by an area, such as `CI: check
 Keep each PR to one change; describe the fix and verification. Link a relevant issue. Open an issue before larger features or changes to focus, speech, keys, or VoiceOver handover. Follow `CONTRIBUTING.md`.
 
 Say what was checked and the result: build/test commands, named regression tests or recorded windows, and what was heard for speech changes. For live checks, name the apps and macOS version, keyboard style, and relevant modes (for example browse/focus mode or which reader leads with VoiceOver on). Name the display and USB/Bluetooth connection for braille changes. State anything untested; a passing build does not establish how speech sounds or a handover behaves. For documentation-only changes, say so and describe the checks that apply.
+
+## Release notes: the donation ask
+
+Every full build (a whole number: 25, 26, 27, the builds that bring new things) ends its release notes with the "Support TurnOver" section, word for word as `ASK` in `make-changes.py`. Point builds such as 25.1 and 25.2 never carry it. `make-changes.py notes` adds it for whole-number builds, so notes made from CHANGELOG.md get it by themselves; a hand-written `release-notes.md` must be passed through `make-changes.py ask CHANGELOG.md <build> <notes file>` before publishing. The notes reach the update window, the update feed and the GitHub release from the same file. Change the wording only on the maintainer's word.
