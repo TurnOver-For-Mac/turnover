@@ -4,11 +4,25 @@
 update notes for Sparkle. The release tooling runs it on publish.
   make-changes.py page CHANGELOG.md changes.html [build]   (with a build: nothing newer than it is shown)
   make-changes.py notes CHANGELOG.md <build> notes.md     (the section for that build; nothing if there is none)
+  make-changes.py ask CHANGELOG.md <build> notes.md       (adds the Support TurnOver ask to notes.md if <build> is a whole number)
   make-changes.py try CHANGELOG.md new-to-try.json        (each build's "### New to try" list, for the app)
 
 A build's section may have "### New to try" (new things for testers to try: features, apps, settings) and
 "### Fixed" (everything else); a section with neither is all one list."""
 import html, re, sys
+
+# The donation ask: every full build (a whole number: 25, 26 ...) ends its release notes with it, point builds (25.1)
+# never do (Oliver, 30 Nov 2026). Word for word; change it only on his word.
+ASK = """
+
+## Support TurnOver
+
+TurnOver is free, and it always will be. It's looked after by a blind developer who uses it every day, with help from its contributors. If TurnOver makes your Mac easier to use, you can support its upkeep on Ko-fi: https://ko-fi.com/oliverkennett
+"""
+def add_ask(build, dest):
+    text = open(dest, encoding="utf-8").read()
+    if re.fullmatch(r"\d+", build.strip()) and "## Support TurnOver" not in text:
+        open(dest, "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + ASK)
 
 def sections(text):
     out, title, body = [], None, []
@@ -43,6 +57,10 @@ if mode == "notes":
     for title, body in sections(src):
         if re.search(rf"\bbuild {re.escape(build)}\b", title):
             open(dest, "w", encoding="utf-8").write(f"# TurnOver {title}\n\n" + "\n".join(body).strip() + "\n")
+            add_ask(build, dest)
+    sys.exit(0)
+if mode == "ask":   # for a hand-written release-notes.md that bypasses "notes"
+    add_ask(sys.argv[3], sys.argv[4])
     sys.exit(0)
 
 # Only what has been published (6 Nov 2026; staged by hand for 22.5 on 1 Nov, when the changelog already held build
