@@ -132,7 +132,6 @@ open class TurnOverObject: ScriptableObject {
         return (left ?? above).map { $0.0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")) }
     }
 
-    /// The static text, values and descriptions inside this element, in order, bounded.
     /// A progress indicator's value as speech ("55 percent"); nil for no value. Values up to 1 are fractions.
     public static func progressSpeech(_ value: AnyObject?) -> String? {
         guard let n = (value as? NSNumber)?.doubleValue, n >= 0, n.isFinite else { return nil }
@@ -167,6 +166,7 @@ open class TurnOverObject: ScriptableObject {
         }
     }
 
+    /// The static text, values and descriptions inside this element, in order, bounded.
     public func contentText(limit: Int) -> String {
         var parts: [String] = []
         var images: [String] = []
@@ -203,7 +203,8 @@ open class TurnOverObject: ScriptableObject {
                 parts.append(String(d.prefix(300)))
                 // ...then what else it holds that its description does not already say: a progress bar's value and a
                 // status line (Safari's Downloads: "55 percent, 3.79 GB of 6.9 GB, 30 minutes remaining", 30 Nov 2026).
-                parts.append(contentsOf: Self.describedCellExtras(description: d, children: kids()))
+                // Cells only: a web page's labelled group says its label and is read inside by browse mode.
+                if r == "AXCell" { parts.append(contentsOf: Self.describedCellExtras(description: d, children: kids())) }
             } else if r == "AXProgressIndicator", let p = Self.progressSpeech(value) {
                 parts.append(p)
             } else if r == "AXHeading", let d = desc ?? title ?? trimmed(value) {
