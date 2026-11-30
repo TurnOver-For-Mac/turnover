@@ -161,6 +161,10 @@ public enum MenuWrap {
     public static func shouldWrap(isRepeat: Bool, hasBefore: Bool, inMenuBar: Bool, stoppableCount: Int) -> Bool {
         !isRepeat && hasBefore && !inMenuBar && stoppableCount >= 2
     }
+    /// Whether Up or Down may play the edge sound: only when the item it started on was the last (Down) or first (Up)
+    /// one that can be stopped on and no new highlight showed. A highlight that is merely late (a long menu such as
+    /// Safari's History scrolls, 30 Nov 2026) is not an end.
+    public static func mayPlayEdge(startedAtEnd: Bool, highlightFound: Bool) -> Bool { startedAtEnd && !highlightFound }
     /// Whether `index` is already the end the key runs into (the last stoppable item for Down, the first for Up).
     public static func isEnd(enabledShowing: [Bool], index: Int, down: Bool) -> Bool {
         guard let end = down ? enabledShowing.lastIndex(of: true) : enabledShowing.firstIndex(of: true) else { return false }
