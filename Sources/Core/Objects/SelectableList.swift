@@ -138,8 +138,11 @@ open class SelectableList: TurnOverObject {
             }
             return
         }
+        // The rows are asked for once before the key goes, not afresh at each check below (30 Nov 2026: 139 accessibility
+        // calls for one arrow in a Finder list); the checks after the key look again, as the list may have changed.
+        let before = rowsAndKey
         // Nothing selected yet: either arrow starts at the top, not at the far end where Mail puts Up.
-        if (key == "upArrow" || key == "downArrow"), g.modifiers.isEmpty, element.elements(rowsAndKey.1).isEmpty, selectEnd(first: true) {
+        if (key == "upArrow" || key == "downArrow"), g.modifiers.isEmpty, element.elements(before.1).isEmpty, selectEnd(first: true) {
             if !waitForSelection() { readSelection() }
             return
         }
@@ -147,7 +150,7 @@ open class SelectableList: TurnOverObject {
         // and Down waited 300 ms for a selection that could not come, and "empty" was said after the next key
         // (13 Nov 2026).
         let plainUpOrDown = g.modifiers.isEmpty && (key == "upArrow" || key == "downArrow")
-        if plainUpOrDown, rowsAndKey.0.isEmpty {
+        if plainUpOrDown, before.0.isEmpty {
             g.send()
             // Finder only (17 Nov 2026): a list that is reloading has no rows for a moment, and "empty" was said just
             // before the row it came to (175 ms key, rows back about 90 ms later). Its own selection or focus event, or
@@ -166,7 +169,7 @@ open class SelectableList: TurnOverObject {
         // Already on the first or last row: the key goes on to the application (the system plays its own bump) without
         // waiting for a change that will not come; each wait held up the keys behind it (up to the top fast, then down
         // fast, was silent, 3 Oct 2026).
-        if g.modifiers.isEmpty, key == "upArrow" || key == "downArrow", atEnd(top: key == "upArrow") {
+        if g.modifiers.isEmpty, key == "upArrow" || key == "downArrow", atEnd(top: key == "upArrow", rows: before.0, key: before.1) {
             g.send()
             Log.io("list: at the \(key == "upArrow" ? "top" : "bottom")")
             // Mail only (18 Nov 2026): its message list gave the bump and no word, 14 times in one log (17 Nov 2026), where
@@ -194,6 +197,8 @@ open class SelectableList: TurnOverObject {
         // Not at an end, but nothing yet: the application is slow (Mail fetching a message); its event reads the row
         // when it comes. In a grid, Up and Down at the top or bottom row do nothing: the edge (Freeform's boards).
         Log.io("list: no selection change yet after \(g.keyName) (VoiceOver process \(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").isEmpty ? "absent" : "running"), VoiceOver flag \(NSWorkspace.shared.isVoiceOverEnabled ? "on" : "off"))")
+        // A selection that is merely late is not an edge (30 Nov 2026): wait once more, and the sound only after that.
+        if Poll.pumping(limit: 0.5, { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }) { return }
         if axSubrole == "AXCollectionList" { Tones.edge(keySent: true) }
     }
 
@@ -238,8 +243,7 @@ open class SelectableList: TurnOverObject {
         return key == "upArrow" ? String(localized: "top", comment: "Spoken message") : String(localized: "bottom", comment: "Spoken message")
     }
 
-    private func atEnd(top: Bool) -> Bool {
-        let (rows, key) = rowsAndKey
+    private func atEnd(top: Bool, rows: [AXUIElement], key: String) -> Bool {
         guard let end = top ? rows.first : rows.last, let selected = element.elements(key).first else { return false }
         return selected.isSame(end)
     }
