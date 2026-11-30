@@ -16321,6 +16321,9 @@
         }
       }
     },
+    "Off: opening a message says only where you are, and the arrows or say all read it from the top" : {
+      "extractionState" : "manual"
+    },
     "On a button in a window with a different default button: presses the button you are on" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -18500,6 +18503,9 @@
           }
         }
       }
+    },
+    "Read a message when it opens" : {
+      "extractionState" : "manual"
     },
     "Read a page through as it opens" : {
       "localizations" : {
