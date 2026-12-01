@@ -31878,6 +31878,12 @@
     "browser" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31935,6 +31941,12 @@
     "busy indicator" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitätsanzeige"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32539,6 +32551,12 @@
     "check menu item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl-Menüeintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33862,6 +33880,12 @@
     "dock item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34078,6 +34102,12 @@
     "drawer" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schublade"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34215,6 +34245,12 @@
     "embedded object" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebettetes Objekt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34898,6 +34934,12 @@
     "handle" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anfasser"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36980,6 +37022,12 @@
     "layout area" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layoutbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36997,6 +37045,12 @@
     "layout item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layoutelement"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37145,6 +37199,12 @@
     "level indicator" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegelanzeige"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37711,6 +37771,12 @@
     "math" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mathematischer Ausdruck"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37728,6 +37794,12 @@
     "matte" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abdeckung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41919,6 +41991,12 @@
     "radio menu item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalt-Menüeintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42675,6 +42753,12 @@
     "ruler" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineal"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45926,6 +46010,12 @@
     "terminal" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45943,6 +46033,12 @@
     "text" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46051,6 +46147,12 @@
     "text frame" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textrahmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46831,6 +46933,12 @@
     "tree view button" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baumansichtstaste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47107,6 +47215,12 @@
       "comment" : "A role, spoken after an item's name",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47318,6 +47432,12 @@
     "value indicator" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wertanzeige"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
