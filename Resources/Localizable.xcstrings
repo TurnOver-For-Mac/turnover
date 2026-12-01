@@ -32257,6 +32257,12 @@
     "context menu" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontextmenü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36724,6 +36730,12 @@
     "menu bar" : {
       "comment" : "A braille chord's command, as braille help says it\nA role, spoken after an item's name\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36741,6 +36753,12 @@
     "menu button" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menütaste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
