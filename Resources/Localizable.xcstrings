@@ -9533,6 +9533,12 @@
     "First item" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12490,6 +12496,12 @@
     "Last item" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15487,6 +15499,12 @@
     "Next item" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15504,6 +15522,12 @@
     "Next item (VO-Right)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element (VO-Right)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15691,6 +15715,12 @@
     "Next word (Command keypad 8)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Wort (Command keypad 8)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18069,6 +18099,12 @@
     "Previous area" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18159,6 +18195,12 @@
     "Previous item" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18176,6 +18218,12 @@
     "Previous item (VO-Left)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Element (VO-Left)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18329,6 +18377,12 @@
     "Previous word (Command keypad 7)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Wort (Command keypad 7)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31685,6 +31739,12 @@
     "bottom" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ende"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34356,6 +34416,12 @@
     "end of document" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumentende"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34373,6 +34439,12 @@
     "end of the book" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buchende"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34547,6 +34619,12 @@
     "first item" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37072,6 +37150,12 @@
     "last item" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38503,6 +38587,12 @@
     "next item" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39226,6 +39316,12 @@
     "no next different item" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein weiteres andersartiges Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39243,6 +39339,12 @@
     "no next heading" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine weitere Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39260,6 +39362,12 @@
     "no next spelling error" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein weiterer Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39277,6 +39385,12 @@
     "no next style change" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein weiterer Formatierungswechsel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39294,6 +39408,12 @@
     "no next table" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine weitere Tabelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39396,6 +39516,12 @@
     "no previous different item" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein vorheriges andersartiges Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39413,6 +39539,12 @@
     "no previous heading" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine vorherige Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39430,6 +39562,12 @@
     "no previous page" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine vorherige Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39447,6 +39585,12 @@
     "no previous spelling error" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein vorheriger Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39464,6 +39608,12 @@
     "no previous style change" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein vorheriger Formatierungswechsel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39481,6 +39631,12 @@
     "no previous table" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine vorherige Tabelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41855,6 +42011,12 @@
     "previous item" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44228,6 +44390,12 @@
     "start of the book" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buchanfang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46867,6 +47035,12 @@
     "top" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anfang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46918,6 +47092,12 @@
     "top level" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oberste Ebene"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
