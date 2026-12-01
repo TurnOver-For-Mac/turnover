@@ -9207,6 +9207,12 @@
     },
     "Find" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9226,6 +9232,12 @@
     },
     "Find commands" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehle suchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10307,6 +10319,12 @@
     "Goes to the search field" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Suchfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21682,6 +21700,12 @@
       "comment" : "The App Store's search field",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21754,6 +21778,12 @@
     "Searches, then reads the results" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht und liest die Ergebnisse vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24037,6 +24067,12 @@
     "Tab goes to the results." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der Tabulatortaste gelangst du zu den Ergebnissen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32854,6 +32890,12 @@
     "could not reach the search field" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchfeld konnte nicht erreicht werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33829,6 +33871,12 @@
     "find" : {
       "comment" : "A braille chord's command, as braille help says it\nFind opened",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33846,6 +33894,12 @@
     "find cancelled" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche abgebrochen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38308,6 +38362,12 @@
     "no match for %@" : {
       "comment" : "Typing to filter a list found nothing: %@ is what was typed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Treffer für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38716,6 +38776,12 @@
     "no results" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Ergebnisse"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38767,6 +38833,12 @@
     "no search field" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Suchfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42194,6 +42266,12 @@
     "search" : {
       "comment" : "A part of the System Settings window\nA role, spoken after an item's name\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42211,6 +42289,12 @@
     "search field" : {
       "comment" : "A role: a search field",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
