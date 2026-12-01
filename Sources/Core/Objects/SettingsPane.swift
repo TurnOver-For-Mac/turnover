@@ -81,23 +81,37 @@ public final class SettingsPanePlugin: GlobalPlugin {
     private func trapMove(_ g: KeyboardGesture, forward: Bool) {
         // From TurnOver's held place when the app's buttons do not take the focus, else from the focus.
         Self.dropDeadHold()
-        guard let current = Self.virtual ?? API.focusObject?.element, let window = Self.windowOf(current) else { g.send(); return }
+        guard let current = Self.virtual ?? API.focusObject?.element, let window = Self.windowOf(current) else {
+            Log.io("tab trap: no control or no window to move from; the key goes to the app"); g.send(); return
+        }
         var all: [AXUIElement]
         if let c = Self.trapList, c.window.isSame(window), Date().timeIntervalSince(c.at) < 5 { all = c.controls }
         else { all = Self.controls(in: window, toolbars: true); Self.trapList = (window, all, Date()) }
         var here = all.firstIndex { $0.isSame(current) }
         if here == nil { all = Self.controls(in: window, toolbars: true); Self.trapList = (window, all, Date()); here = all.firstIndex { $0.isSame(current) } }
-        guard var i = here, !all.isEmpty else { g.send(); return }
+        guard var i = here, !all.isEmpty else {
+            Log.io("tab trap: the control is not among the window's \(all.count) controls; the key goes to the app"); g.send(); return
+        }
         var n = ((forward ? i + 1 : i - 1) + all.count) % all.count   // round, as the app's own Tab goes
         // The list kept from a moment ago can name controls the app has since thrown away: TurnOver Settings rebuilds
         // its pane on a new section, and Tab from the sidebar went to a dead check box, held it, and was silent from
         // then on (21 Oct 2026). Walk the window again.
         if all[n].role == "?" {
             all = Self.controls(in: window, toolbars: true); Self.trapList = (window, all, Date())
-            guard let j = all.firstIndex(where: { $0.isSame(current) }), !all.isEmpty else { g.send(); return }
+            guard let j = all.firstIndex(where: { $0.isSame(current) }), !all.isEmpty else {
+                Log.io("tab trap: the control is gone from the window's list, read again; the key goes to the app"); g.send(); return
+            }
             i = j; n = ((forward ? i + 1 : i - 1) + all.count) % all.count
         }
         Self.trapList = (window, all, Date())
+        // The only control there is: moving the focus to where it already is brings no news, and Tab was silent
+        // (NS Port Builder, "AXButton 1 of 1", 30 Nov 2026). Say it again, as a Tab that comes round does.
+        if all[n].isSame(current) {
+            Log.io("tab trap: the only control of \(all.count); said again")
+            Speech.cancel(); Speech.speakObject(ObjectFactory.make(current), reason: .focus)
+            return
+        }
+        Log.io("tab trap: \(forward ? "Tab" : "Shift+Tab") to \(all[n].role) \(n + 1) of \(all.count)")
         Self.focus(all[n])
         Self.setTrapState(for: all[n])
     }
@@ -339,10 +353,12 @@ public final class SettingsPanePlugin: GlobalPlugin {
 
     private func move(_ g: KeyboardGesture, forward: Bool) {
         Self.dropDeadHold()
-        guard let focus = API.focusObject, let window = Self.windowOf(focus.element) else { g.send(); return }
+        guard let focus = API.focusObject, let window = Self.windowOf(focus.element) else {
+            Log.io("settings: no focus or no window to move from; the key goes to the app"); g.send(); return
+        }
         let commands = Self.ribbonCommands(of: focus.element)
         let all = Self.controls(in: commands ?? window)
-        guard !all.isEmpty else { g.send(); return }
+        guard !all.isEmpty else { Log.io("settings: no controls found; the key goes to the app"); g.send(); return }
         // Where the focus is: the control itself, or the control it is inside (a cell in a table).
         var here: Int?
         var p: AXUIElement? = focus.element; var hops = 0
@@ -360,6 +376,6 @@ public final class SettingsPanePlugin: GlobalPlugin {
         } else if let tab = PreferenceTab.selectedTab(in: window) {
             _ = tab.set(kAXFocusedAttribute, kCFBooleanTrue)
             Log.io("settings: \(forward ? "Tab" : "Shift+Tab") back to the tab")
-        } else { g.send() }
+        } else { Log.io("settings: past the end and no tab to go back to; the key goes to the app"); g.send() }
     }
 }

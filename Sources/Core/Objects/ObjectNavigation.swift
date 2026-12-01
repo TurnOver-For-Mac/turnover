@@ -52,7 +52,7 @@ public final class ObjectNavigator {
         // with it (22 Nov 2026, issue 351: PS Remote Play's window came forward and TurnOver Right still read the app
         // left behind, and even moved its keyboard focus). `currentPid` is set wherever `current` is, bar the two places
         // that clear `current` to nil; with no cursor there is nothing to keep, so it is not asked then.
-        if let f = followed, Date().timeIntervalSince(f.at) < 1.5, !CFEqual(f.element, e) {
+        if let f = followed, Date().timeIntervalSince(f.at) < 1.5, !Self.sameControl(f.element, e) {
             var p: AXUIElement? = e; var hops = 0; var inside = false
             while let x = p, hops < 10 { if x.isSame(f.element) { inside = true; break }; p = x.element(kAXParentAttribute); hops += 1 }
             if !inside { Log.io("review: the focus moved on to \(e.role) after following the cursor; the cursor stays"); return }
@@ -73,7 +73,19 @@ public final class ObjectNavigator {
     package var followed: (element: AXUIElement, at: Date)?   // package, not private: the tests set it (22 Nov 2026)
     public func isFollowedFocus(_ e: AXUIElement) -> Bool {
         guard let f = followed, Date().timeIntervalSince(f.at) < 1.5 else { return false }
-        return CFEqual(f.element, e)
+        return Self.sameControl(f.element, e)
+    }
+
+    /// Whether the focus an app reports is the control TurnOver put the focus on. Some apps answer with another
+    /// reference to the same control, which is not equal to the one asked: a switch reached with the cursor was said,
+    /// then said again as a new focus (System Settings' Background App Activity and NS Port Builder, 30 Nov 2026).
+    /// The same kind of control in the same place is the same control.
+    static func sameControl(_ asked: AXUIElement, _ reported: AXUIElement) -> Bool {
+        if CFEqual(asked, reported) { return true }
+        guard asked.role == reported.role, let a = TurnOverObject.frame(asked), let b = TurnOverObject.frame(reported),
+              a.width > 0, a.height > 0, a == b else { return false }
+        Log.io("review: the focus reported is another reference to the \(reported.role) the cursor is on (same place); the same control")
+        return true
     }
 
     /// The keyboard focus follows the cursor, as VoiceOver's and Narrator's do by default: landing on the sidebar (or
