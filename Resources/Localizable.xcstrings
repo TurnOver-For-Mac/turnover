@@ -7090,6 +7090,12 @@
     },
     "Commands" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7106,6 +7112,12 @@
     },
     "Commands here" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier verfügbare Befehle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10103,6 +10115,12 @@
     "General" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10553,6 +10571,12 @@
     },
     "Help" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10589,6 +10613,12 @@
     "Help text" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfetext"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10605,6 +10635,12 @@
     },
     "Help text of items" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfetexte der Elemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11892,6 +11928,12 @@
     "Keyboard" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11925,6 +11967,12 @@
     },
     "Keyboard help" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturhilfe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11958,6 +12006,12 @@
     },
     "Keyboard layout" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturlayout"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11992,6 +12046,12 @@
     "Keyboard shortcut" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkombination"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12008,6 +12068,12 @@
     },
     "Keyboard style" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturstil"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22494,6 +22560,12 @@
     "Settings" : {
       "comment" : "A group of commands in the key list\nTurnOver's Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22510,6 +22582,12 @@
     },
     "Settings sections" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungskategorien"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22609,6 +22687,12 @@
     "Shortcuts" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkombinationen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34743,6 +34827,12 @@
     "help" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35005,6 +35095,12 @@
     "input help off" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabehilfe aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35022,6 +35118,12 @@
     "input help on" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabehilfe ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36481,6 +36583,12 @@
     "keyboard help" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturhilfe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
