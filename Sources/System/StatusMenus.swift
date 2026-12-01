@@ -240,7 +240,48 @@ public enum StatusMenus {
             mine.append(Extra(element: item, pid: app.processIdentifier, name: name(of: item, app: app), x: x,
                               identifier: identifier, overflow: overflow))
         }
+        if app.bundleIdentifier == "com.apple.MenuBarAgent" { mine += agentItems(of: ax, app: app, existing: mine) }
         return mine
+    }
+
+    /// 1 Dec 2026, measured live on macOS 27.2: MenuBarAgent's extras bar holds only the system's own items and the
+    /// overflow toggle. Every other app's item, shown or hidden, is a button in one of the agent's two dialog windows
+    /// (the first holds pressable buttons, the second the same items with their names as titles). Hidden items sit
+    /// stacked under the toggle (x 830 to 868 with the toggle at 851) and move to the left of it, into view, when it is
+    /// pressed. Until now the list never held any of these, so pressing "Show Hidden Menu Bar Items" only flipped the
+    /// toggle and the list stayed at seven items. The items are added here, minus those still hidden.
+    nonisolated static func agentItems(of ax: AXUIElement, app: NSRunningApplication, existing: [Extra]) -> [Extra] {
+        func frame(_ e: AXUIElement) -> CGRect? {
+            guard let p = e.attr(kAXPositionAttribute), CFGetTypeID(p as CFTypeRef) == AXValueGetTypeID(),
+                  let s = e.attr(kAXSizeAttribute), CFGetTypeID(s as CFTypeRef) == AXValueGetTypeID() else { return nil }
+            var point = CGPoint.zero, size = CGSize.zero
+            axValue(p, .cgPoint, &point); axValue(s, .cgSize, &size)
+            return CGRect(origin: point, size: size)
+        }
+        let dialogs = ax.elements(kAXWindowsAttribute).filter { $0.string(kAXSubroleAttribute) == "AXDialog" }
+        guard !dialogs.isEmpty else { return [] }
+        // The names by left edge, from the window whose items carry them as titles.
+        var titles: [Int: String] = [:]
+        for dialog in dialogs.dropFirst() {
+            for group in dialog.elements(kAXChildrenAttribute) {
+                guard let inner = group.elements(kAXChildrenAttribute).first, inner.string(kAXRoleAttribute) == "AXApplication",
+                      let title = inner.string(kAXTitleAttribute), !title.isEmpty, let f = frame(group) else { continue }
+                titles[Int(f.minX.rounded())] = title
+            }
+        }
+        // While the toggle says "show", the items under it are hidden; they are not in the menu bar.
+        let toggle = existing.first { $0.overflow != nil }
+        let toggleFrame = toggle.flatMap { frame($0.element) }
+        var found: [Extra] = []
+        for group in dialogs[0].elements(kAXChildrenAttribute) {
+            guard let button = group.elements(kAXChildrenAttribute).first, button.string(kAXRoleAttribute) == "AXButton",
+                  let f = frame(group) else { continue }
+            if toggle?.overflow == .show, let toggleFrame, f.minX < toggleFrame.maxX { continue }
+            var name = name(of: button, app: app)
+            if name == "System item" { name = titles[Int(f.minX.rounded())] ?? name }
+            found.append(Extra(element: button, pid: app.processIdentifier, name: name, x: f.minX, identifier: nil, overflow: nil))
+        }
+        return found
     }
 
     /// A spoken name: the item's label, else its owner's name, with the tooltip when it says more ("a Bluetooth device, Disconnected").
@@ -348,9 +389,13 @@ public enum StatusMenus {
 
     public static func openList() {
         let extras = gather()
-        Log.io("status menus: \(extras.count) items")
+        // 1 Dec 2026: how many of the row came from the agent's windows (apps' own items), so a list without them shows in the log.
+        let fromWindows = extras.filter { $0.identifier == nil && $0.overflow == nil && $0.pid == systemHostPID(extras) }.count
+        Log.io("status menus: \(extras.count) items, \(fromWindows) from the menu bar agent's windows")
         TurnOverMenu.shared.openList("Status menus", items: listItems(extras))
     }
+
+    private static func systemHostPID(_ extras: [Extra]) -> pid_t? { extras.first { $0.overflow != nil }?.pid }
 
     private static func listItems(_ extras: [Extra]) -> [MenuItem] {
         var items = extras.map { e in
