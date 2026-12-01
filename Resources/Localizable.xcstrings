@@ -6162,6 +6162,12 @@
     "Browse mode" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesemodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16601,6 +16607,12 @@
     "Object navigation" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objektnavigation"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19283,6 +19295,12 @@
     "Reads a link's address (VO-Shift-U)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Linkadresse vor (VO-Shift-U)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19351,6 +19369,12 @@
     "Reads everything in the window (VO-Shift-W)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den gesamten Fensterinhalt vor (VO-Shift-W)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19385,6 +19409,12 @@
     "Reads from the beginning to here (VO-B)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest vom Anfang bis hierher vor (VO-B)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19402,6 +19432,12 @@
     "Reads from the caret to the end of the text" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest ab der Cursorposition bis zum Textende vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19490,6 +19526,12 @@
     "Reads the hint for the item (VO-Shift-N)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den Hinweis zum Element vor (VO-Shift-N)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19507,6 +19549,12 @@
     "Reads the item's help tag (VO-Shift-H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den Hilfetext des Elements vor (VO-Shift-H)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19541,6 +19589,12 @@
     "Reads the line (VO-L)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die aktuelle Zeile vor (VO-L)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19677,6 +19731,12 @@
     "Reads the paragraph (VO-P)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Absatz vor (VO-P)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19765,6 +19825,12 @@
     "Reads the selected item (VO-F6)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest das ausgewählte Element vor (VO-F6)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19782,6 +19848,12 @@
     "Reads the sentence (VO-S)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Satz vor (VO-S)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19799,6 +19871,12 @@
     "Reads the text attributes (VO-T)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Textattribute vor (VO-T)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21331,6 +21409,12 @@
     "Review modes" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesecursormodi"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21784,6 +21868,12 @@
     },
     "Say all voice" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme für kontinuierliches Lesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31951,6 +32041,12 @@
     "browse mode" : {
       "comment" : "NVDA's browse mode\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesemodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34688,6 +34784,12 @@
     "focus mode" : {
       "comment" : "NVDA's focus mode\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusmodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41312,6 +41414,12 @@
     "object mode" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objektmodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42683,6 +42791,12 @@
     "read from the top" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab Anfang vorlesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42723,6 +42837,12 @@
     "read the current item" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuelles Element vorlesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43087,6 +43207,12 @@
     "review cursor follows system caret" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesecursor folgt dem Systemcursor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43104,6 +43230,12 @@
     "review cursor follows system focus" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesecursor folgt dem Systemfokus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44686,6 +44818,12 @@
     "start interacting" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktion beginnen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44891,6 +45029,12 @@
     "stop interacting" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktion beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
