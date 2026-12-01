@@ -13728,6 +13728,12 @@
     "Moves the caret by a character and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt den Cursor um ein Zeichen und liest es vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13745,6 +13751,12 @@
     "Moves the caret by a line and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt den Cursor um eine Zeile und liest sie vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13762,6 +13774,12 @@
     "Moves the caret by a paragraph and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt den Cursor um einen Absatz und liest ihn vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13779,6 +13797,12 @@
     "Moves the caret by a word and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt den Cursor um ein Wort und liest es vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14136,6 +14160,12 @@
     "Moves to the bottom of the document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Dokumentende"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14170,6 +14200,12 @@
     "Moves to the end of the line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Zeilenende"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14272,6 +14308,12 @@
     "Moves to the next character" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14357,6 +14399,12 @@
     "Moves to the next line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14374,6 +14422,12 @@
     "Moves to the next page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14391,6 +14445,12 @@
     "Moves to the next paragraph" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Absatz"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14408,6 +14468,12 @@
     "Moves to the next paragraph (NVDA's Control Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Absatz (NVDA: Strg+Pfeil nach unten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14442,6 +14508,12 @@
     "Moves to the next sentence (Windows style: Alt Down Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Satz (Windows-Stil: Alt+Pfeil nach unten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14510,6 +14582,12 @@
     "Moves to the next word" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Wort"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14561,6 +14639,12 @@
     "Moves to the previous character" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14663,6 +14747,12 @@
     "Moves to the previous line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14680,6 +14770,12 @@
     "Moves to the previous page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14697,6 +14793,12 @@
     "Moves to the previous paragraph" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Absatz"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14714,6 +14816,12 @@
     "Moves to the previous paragraph (NVDA's Control Up)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Absatz (NVDA: Strg+Pfeil nach oben)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14748,6 +14856,12 @@
     "Moves to the previous sentence (Windows style: Alt Up Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Satz (Windows-Stil: Alt+Pfeil nach oben)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14816,6 +14930,12 @@
     "Moves to the previous word" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Wort"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14833,6 +14953,12 @@
     "Moves to the start of the line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Zeilenanfang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14867,6 +14993,12 @@
     "Moves to the top of the document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Dokumentanfang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20497,6 +20629,12 @@
     "Reports the current character. Pressed twice, says its name" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest das aktuelle Zeichen vor. Bei zweimaligem Drücken wird der Zeichenname angesagt."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20531,6 +20669,12 @@
     "Reports the current line. Pressed twice, spells it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die aktuelle Zeile vor. Bei zweimaligem Drücken wird sie buchstabiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20548,6 +20692,12 @@
     "Reports the current paragraph" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Absatz vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20565,6 +20715,12 @@
     "Reports the current sentence" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Satz vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20582,6 +20738,12 @@
     "Reports the current word. Pressed twice, spells it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest das aktuelle Wort vor. Bei zweimaligem Drücken wird es buchstabiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20701,6 +20863,12 @@
     "Reports the selected text" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den ausgewählten Text vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
