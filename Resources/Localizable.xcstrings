@@ -5940,6 +5940,12 @@
     "Braille auto scroll faster (NVDA+Alt+L)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisches Braillescrollen beschleunigen (NVDA+Alt+L)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5957,6 +5963,12 @@
     "Braille auto scroll on or off (NVDA+Alt+K)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisches Braillescrollen ein- oder ausschalten (NVDA+Alt+K)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5974,6 +5986,12 @@
     "Braille auto scroll slower (NVDA+Alt+J)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisches Braillescrollen verlangsamen (NVDA+Alt+J)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5990,6 +6008,12 @@
     },
     "Braille chords (space with dots), %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braille-Tastenkombinationen (Leertaste mit Punkttasten), %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6006,6 +6030,12 @@
     },
     "Braille display keys, %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeilentasten, %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14730,6 +14760,12 @@
     "Moving the braille panel (VO-Shift-F9)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brailleanzeige verschieben (VO-Shift-F9)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17327,6 +17363,12 @@
     "Pan left key" : {
       "comment" : "A braille display key, as VoiceOver names it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste zum Zurückscrollen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17344,6 +17386,12 @@
     "Pan right key" : {
       "comment" : "A braille display key, as VoiceOver names it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste zum Weiterscrollen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24972,6 +25020,12 @@
     "The braille panel (VO-Command-F9)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brailleanzeige (VO-Command-F9)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32729,6 +32783,12 @@
     "contracted or uncontracted braille" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischen Kurzschrift und Vollschrift wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40736,6 +40796,12 @@
     "pan left" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeile nach links scrollen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40753,6 +40819,12 @@
     "pan right" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeile nach rechts scrollen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
