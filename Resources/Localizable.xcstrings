@@ -4,6 +4,12 @@
     " and " : {
       "comment" : "Between names in a list, with its spaces",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " und "
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19,11 +25,25 @@
       }
     },
     "%@" : {
-      "comment" : "The list for one NVDA add-on; the placeholder is its name"
+      "comment" : "The list for one NVDA add-on; the placeholder is its name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
     },
     "%@\n\nVoiceOver is still on. Check for an update from the TurnOver menu next time, or send feedback." : {
       "comment" : "An alert: %@ is the error",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n\nVoiceOver ist weiterhin aktiviert. Suche beim nächsten Mal im TurnOver-Menü nach einem Update oder sende Feedback."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41,6 +61,12 @@
     "%@ %@" : {
       "comment" : "A battery's time: the hours, then the minutes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -64,6 +90,12 @@
     "%@ %@, for %@" : {
       "comment" : "A plugin: its name, version and apps",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@, für %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -87,6 +119,12 @@
     "%@ %@. The harbour opens at nine." : {
       "comment" : "The EQ changed: %1$@ is bass, middle or treble, %2$@ the decibels",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@. Der Hafen öffnet um neun."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -108,11 +146,25 @@
       }
     },
     "%@ It gives no address for problems. The plugin's name and version and TurnOver's build are on the clipboard." : {
-      "comment" : "Said after Report a problem with a plugin that has no address: the first sentence says who looks after it"
+      "comment" : "Said after Report a problem with a plugin that has no address: the first sentence says who looks after it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Es ist keine Adresse für Problemmeldungen angegeben. Der Name und die Version des Plugins sowie der TurnOver-Build befinden sich in der Zwischenablage."
+          }
+        }
+      }
     },
     "%@ Report the problem at github.com/TurnOver-For-Mac/turnover/issues." : {
       "comment" : "Feedback: %@ says where the report is",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Melde das Problem unter github.com/TurnOver-For-Mac/turnover/issues."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -130,6 +182,12 @@
     "%@ To report a problem, write to %@. The address, the plugin's name and version and TurnOver's build are on the clipboard." : {
       "comment" : "Said after Report a problem with a plugin: the first sentence says who looks after it, then the address",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Melde das Problem an %@. Die Adresse, der Name und die Version des Plugins sowie der TurnOver-Build befinden sich in der Zwischenablage."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -141,6 +199,12 @@
     "%@ TurnOver's problem form is open in your browser: say what happened, and drag the report in if you like." : {
       "comment" : "Feedback: %@ says where the report is",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ TurnOvers Formular für Problemmeldungen ist im Browser geöffnet. Beschreibe, was passiert ist, und füge bei Bedarf den Bericht hinzu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -158,6 +222,12 @@
     "%@ already does: %@. Not given; choose another key" : {
       "comment" : "A key already taken: %1$@ is the key, %2$@ its command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist bereits belegt mit: %@. Nicht zugewiesen. Wähle eine andere Tastenkombination."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -181,6 +251,12 @@
     "%@ and a half stars" : {
       "comment" : "An app's rating in the catalog: %@ is the whole number of stars, in words",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ und ein halber Stern"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -198,6 +274,12 @@
     "%@ and a quarter stars" : {
       "comment" : "An app's rating in the catalog: %@ is the whole number of stars, in words",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ und ein Viertel Stern"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -215,6 +297,12 @@
     "%@ and others" : {
       "comment" : "Some of many keys: %@ is the first eight",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ und weitere"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -232,6 +320,12 @@
     "%@ and three quarter stars" : {
       "comment" : "An app's rating in the catalog: %@ is the whole number of stars, in words",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ und drei Viertel Sterne"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -249,6 +343,12 @@
     "%@ app connections, %@ lines heard." : {
       "comment" : "The speech port's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Anwendungsverbindungen, %@ Zeilen empfangen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -272,6 +372,12 @@
     "%@ asks: %@" : {
       "comment" : "A plugin's question for a typed answer: the plugin's name, then the words its author gave it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fragt: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -283,6 +389,12 @@
     "%@ buttons" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -300,6 +412,12 @@
     "%@ by %@" : {
       "comment" : "A size in pixels: width by height",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mal %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -323,6 +441,12 @@
     "%@ by %@ pixels, %@ of the screen" : {
       "comment" : "An item's size and where it is: %3$@ is a part of the screen (top left)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mal %@ Pixel, %@ des Bildschirms"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -346,6 +470,12 @@
     "%@ by %@: %@" : {
       "comment" : "A tracked change: its kind (from Word), author and text",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -368,6 +498,12 @@
     },
     "%@ can make TurnOver say anything while it is the app in front, and nothing else" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann TurnOver beliebige Texte sprechen lassen, solange die Anwendung im Vordergrund ist, und sonst nichts."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -385,6 +521,12 @@
     "%@ can speak through TurnOver." : {
       "comment" : "An app allowed to speak: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann über TurnOver sprechen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -400,11 +542,25 @@
       }
     },
     "%@ can't be opened" : {
-      "comment" : "Spoken message: Return on a sidebar item the app won't open, such as a heading; %@ is the item"
+      "comment" : "Spoken message: Return on a sidebar item the app won't open, such as a heading; %@ is the item",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann nicht geöffnet werden"
+          }
+        }
+      }
     },
     "%@ can't quit right now. A window may be waiting for an answer." : {
       "comment" : "Spoken message: Alt F4 when the app's Quit is unavailable; the app's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann derzeit nicht beendet werden. Möglicherweise wartet ein Fenster auf eine Antwort."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -416,6 +572,12 @@
     "%@ cannot be pressed" : {
       "comment" : "A dialog's choice could not be pressed: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann nicht gedrückt werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -433,6 +595,12 @@
     "%@ catalog results for %@" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Katalogergebnisse für %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -456,6 +624,12 @@
     "%@ characters" : {
       "comment" : "A count of characters (a password's, a long text's)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -473,6 +647,12 @@
     "%@ choices: %@" : {
       "comment" : "A dialog's choices: how many, then their names",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Auswahlmöglichkeiten: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -497,6 +677,12 @@
       "comment" : "Speech settings",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ für VO-Command-Shift ausgewählt."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -515,6 +701,12 @@
       "comment" : "A table's size",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Spalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -532,6 +724,12 @@
     "%@ could not be fetched: %@. Nothing was changed." : {
       "comment" : "A download failed: the placeholders are the add-on's name and the reason, which has no full stop",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht abgerufen werden: %@. Es wurde nichts geändert."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -541,11 +739,25 @@
       }
     },
     "%@ could not be fetched: its download is larger than TurnOver will read, 50 megabytes. Nothing was changed." : {
-      "comment" : "A download was too big; the placeholder is the add-on's name"
+      "comment" : "A download was too big; the placeholder is the add-on's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht abgerufen werden: Der Download überschreitet die von TurnOver unterstützte Größe von 50 Megabyte. Es wurde nichts geändert."
+          }
+        }
+      }
     },
     "%@ could not be removed: %@" : {
       "comment" : "A plugin not removed: %1$@ is its name, %2$@ the error",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht entfernt werden: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -567,11 +779,25 @@
       }
     },
     "%@ could not do that." : {
-      "comment" : "Said when a script's command fails; the placeholder is the plugin's name"
+      "comment" : "Said when a script's command fails; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte die Aktion nicht ausführen."
+          }
+        }
+      }
     },
     "%@ custom key bindings" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eigene Tastenzuweisungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -589,6 +815,12 @@
     "%@ decibels" : {
       "comment" : "An EQ slider's value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Dezibel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -606,6 +838,12 @@
     "%@ dialog" : {
       "comment" : "A dialog in front: %@ is its app (Windows style)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Dialog"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -621,11 +859,25 @@
       }
     },
     "%@ did not work, and the tool did not say why. Nothing was changed." : {
-      "comment" : "A store step failed with no reason: %@ names the step"
+      "comment" : "A store step failed with no reason: %@ names the step",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist fehlgeschlagen und das Werkzeug hat keinen Grund angegeben. Es wurde nichts geändert."
+          }
+        }
+      }
     },
     "%@ did not work: %@. Nothing was changed." : {
       "comment" : "A store step failed: %1$@ names the step, %2$@ is the tool's own reason",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist fehlgeschlagen: %@. Es wurde nichts geändert."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -637,6 +889,12 @@
     "%@ doesn't quit" : {
       "comment" : "Spoken message: Alt F4 in Finder, which can't be quit; the app's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lässt sich nicht beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -648,6 +906,12 @@
     "%@ doesn't speak in TurnOver, so TurnOver is back to %@. Choose another in the TurnOver menu, Settings, Speech." : {
       "comment" : "A silent voice replaced: the voice, then the one used instead",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spricht in TurnOver nicht. TurnOver verwendet wieder %@. Wähle eine andere Stimme im TurnOver-Menü unter Einstellungen, Sprachausgabe."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -671,6 +935,12 @@
     "%@ events" : {
       "comment" : "A day's events",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Ereignisse"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -688,6 +958,12 @@
     "%@ force quit" : {
       "comment" : "An app force quit: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zwangsweise beendet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -703,14 +979,36 @@
       }
     },
     "%@ has a script waiting for approval. It will not run until you approve it in the Plugins menu." : {
-      "comment" : "Said once when an app comes to the front that has a plugin whose script is not approved; the placeholder is the plugin's name"
+      "comment" : "Said once when an app comes to the front that has a plugin whose script is not approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält ein Skript, das auf deine Genehmigung wartet. Es wird erst ausgeführt, wenn du es im Plugin-Menü genehmigst."
+          }
+        }
+      }
     },
     "%@ has a script. It works in every app you use, not only one, and goes on working whichever app you are in, except in password and permission dialogs and the login window. \"Those apps\" below means every app." : {
-      "comment" : "Said when asking a person to approve a plugin's script that works in every app: the plugin's name"
+      "comment" : "Said when asking a person to approve a plugin's script that works in every app: the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält ein Skript. Es funktioniert in allen Anwendungen und bleibt beim Anwendungswechsel aktiv, außer in Passwort- und Berechtigungsdialogen sowie im Anmeldefenster. „Diese Anwendungen“ bezeichnet im Folgenden alle Anwendungen."
+          }
+        }
+      }
     },
     "%@ has a script. It works only in %@, and does nothing while you are in another app." : {
       "comment" : "Said when asking a person to approve a plugin's script: the plugin, then the one app it works in",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält ein Skript. Es funktioniert ausschließlich in %@ und ist in anderen Anwendungen inaktiv."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -722,6 +1020,12 @@
     "%@ has a script. It works only in these apps: %@, and does nothing while you are in another app." : {
       "comment" : "Said when asking a person to approve a plugin's script: the plugin, then the apps it works in",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält ein Skript. Es funktioniert ausschließlich in diesen Anwendungen: %@. In anderen Anwendungen ist es inaktiv."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -733,6 +1037,12 @@
     "%@ headings" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Überschriften"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -749,6 +1059,12 @@
     },
     "%@ helps you make the fix for %@, one step at a time, and checks with you before anything is sent. You need Xcode, Apple's free tool for building apps, and a free GitHub account; %@ helps you set them up. For three hours it may also try keys in %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hilft dir Schritt für Schritt bei der Korrektur für %@ und fragt dich, bevor etwas gesendet wird. Du benötigst Xcode, Apples kostenloses Werkzeug zur Anwendungsentwicklung, und ein kostenloses GitHub-Konto. %@ hilft dir bei der Einrichtung. Drei Stunden lang darf es auch Tastenkombinationen in %@ ausprobieren."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -773,6 +1089,12 @@
       "comment" : "A battery's time: hours",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Stunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -791,6 +1113,12 @@
       "comment" : "When a notification came",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor %@ Stunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -808,6 +1136,12 @@
     "%@ images" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bilder"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -825,6 +1159,12 @@
     "%@ installed" : {
       "comment" : "An app finished installing",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ installiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -842,6 +1182,12 @@
     "%@ installed." : {
       "comment" : "A library plugin installed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ installiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -859,6 +1205,12 @@
     "%@ is back to TurnOver's own" : {
       "comment" : "A key of your own removed: %@ is the key",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verwendet wieder die TurnOver-Standardbelegung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -875,6 +1227,12 @@
     },
     "%@ is built with %@. TurnOver has the parts for it, so anyone can make its plugin" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde mit %@ entwickelt. TurnOver bietet die nötigen Bestandteile, sodass jeder ein Plugin dafür erstellen kann."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -898,6 +1256,12 @@
     "%@ is converted into a draft in %@. The translation is not reviewed." : {
       "comment" : "An add-on was converted; the placeholders are its name and the folder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde in einen Entwurf in %@ umgewandelt. Die Übersetzung wurde noch nicht geprüft."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -909,6 +1273,12 @@
     "%@ is looked after by %@." : {
       "comment" : "Said when a person asks to report a problem with a plugin; the placeholders are the plugin's name and its author",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird von %@ betreut."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -918,11 +1288,25 @@
       }
     },
     "%@ is not a key combination TurnOver knows." : {
-      "comment" : "Said to a plugin author; the placeholder is the key"
+      "comment" : "Said to a plugin author; the placeholder is the key",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist keine TurnOver bekannte Tastenkombination."
+          }
+        }
+      }
     },
     "%@ is not available" : {
       "comment" : "A system panel could not be opened: %@ is its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -940,6 +1324,12 @@
     "%@ is not installed" : {
       "comment" : "An app is not installed: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht installiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -957,6 +1347,12 @@
     "%@ is not on screen" : {
       "comment" : "Spoken message: %@ is a part of the window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht auf dem Bildschirm"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -972,11 +1368,25 @@
       }
     },
     "%@ is not responding" : {
-      "comment" : "Spoken message: an app has stopped answering"
+      "comment" : "Spoken message: an app has stopped answering",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reagiert nicht"
+          }
+        }
+      }
     },
     "%@ is now %@" : {
       "comment" : "A piece of the reading order moved: its name, then its new place (2nd)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist jetzt %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1000,6 +1410,12 @@
     "%@ is one of TurnOver's essential keys and can't be changed" : {
       "comment" : "Spoken message: %@ is the command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist eine wesentliche TurnOver-Tastenkombination und kann nicht geändert werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1017,6 +1433,12 @@
     "%@ is open, not the one chosen. Press Return again." : {
       "comment" : "Spoken message: %@ is the conversation open",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist geöffnet. Das ist nicht die ausgewählte Unterhaltung. Drücke erneut die Eingabetaste."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1034,6 +1456,12 @@
     "%@ is opening in Terminal, with a folder about %@. It will ask you what goes wrong, and take you through the rest, one step at a time." : {
       "comment" : "Help improve this app: an AI tool opened; the tool, then the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird im Terminal mit einem Ordner zu %@ geöffnet. Es fragt dich, was nicht funktioniert, und führt dich Schritt für Schritt durch den Rest."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1056,6 +1484,12 @@
     },
     "%@ is read by %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird von %@ vorgelesen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1077,14 +1511,36 @@
       }
     },
     "%@ is responding again" : {
-      "comment" : "Spoken message: an app that had stopped answering answers again"
+      "comment" : "Spoken message: an app that had stopped answering answers again",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reagiert wieder"
+          }
+        }
+      }
     },
     "%@ is waiting for approval in the Plugins menu." : {
-      "comment" : "Said when a command of a plugin whose script is not approved is chosen; the placeholder is the plugin's name"
+      "comment" : "Said when a command of a plugin whose script is not approved is chosen; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wartet im Plugin-Menü auf Genehmigung."
+          }
+        }
+      }
     },
     "%@ isn't available in TurnOver" : {
       "comment" : "A VoiceOver feature TurnOver lacks: %@ is the feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist in TurnOver nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1102,6 +1558,12 @@
     "%@ isn't available in TurnOver yet" : {
       "comment" : "A VoiceOver feature TurnOver lacks: %@ is the feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist in TurnOver noch nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1119,6 +1581,12 @@
     "%@ isn't what the library's list says; nothing was installed." : {
       "comment" : "A library plugin failed its check",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stimmt nicht mit dem Eintrag in der Bibliothek überein. Es wurde nichts installiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1136,6 +1604,12 @@
     "%@ items" : {
       "comment" : "A count of items in a list or table",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Elemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1153,6 +1627,12 @@
     "%@ learnt" : {
       "comment" : "A word added to the dictionary",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gelernt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1170,6 +1650,12 @@
     "%@ left" : {
       "comment" : "The battery: %@ is how long it will last",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verbleibend"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1187,6 +1673,12 @@
     "%@ lines, %@ visible" : {
       "comment" : "A text's lines, and how many show",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Zeilen, %@ sichtbar"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1210,6 +1702,12 @@
     "%@ links" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Links"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1227,6 +1725,12 @@
     "%@ lists" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Listen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1244,6 +1748,12 @@
     "%@ locked" : {
       "comment" : "A modifier key locked from the braille keyboard: %@ is the key",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gesperrt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1261,6 +1771,12 @@
     "%@ matching" : {
       "comment" : "A filtered list: how many items match",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Treffer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1278,6 +1794,12 @@
     "%@ menu" : {
       "comment" : "A menu bar item: %@ is its name (View menu)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Menü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1295,6 +1817,12 @@
     "%@ messages marked read" : {
       "comment" : "Mail messages marked read: how many",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten als gelesen markiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1312,6 +1840,12 @@
     "%@ messages marked unread" : {
       "comment" : "Mail messages marked unread: how many",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Nachrichten als ungelesen markiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1329,6 +1863,12 @@
     "%@ milliseconds" : {
       "comment" : "A time",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Millisekunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1347,6 +1887,12 @@
       "comment" : "A battery's time: minutes",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Minuten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1365,6 +1911,12 @@
       "comment" : "When a notification came",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor %@ Minuten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1382,6 +1934,12 @@
     "%@ module, loaded for %@, %@, version %@" : {
       "comment" : "NVDA+Control+F1: the module, the app, its identifier and version",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Modul, geladen für %@, %@, Version %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1405,6 +1963,12 @@
     "%@ moves to %@ in %@. Saved" : {
       "comment" : "A key given to an item: the key, the item, the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ springt zu %@ in %@. Gespeichert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1428,6 +1992,12 @@
     "%@ no longer used for %@" : {
       "comment" : "A settings profile and an app: the profile, then the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird nicht mehr für %@ verwendet"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1451,6 +2021,12 @@
     "%@ not found" : {
       "comment" : "Find found nothing: %@ is what was searched for",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nicht gefunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1468,6 +2044,12 @@
     "%@ now goes to the application" : {
       "comment" : "A key taken away: %@ is the key",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird jetzt an die Anwendung weitergegeben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1485,6 +2067,12 @@
     "%@ now goes to the application; it was: %@" : {
       "comment" : "A key taken away: %1$@ is the key, %2$@ what it did",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird jetzt an die Anwendung weitergegeben. Vorherige Funktion: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1508,6 +2096,12 @@
     "%@ now opens %@" : {
       "comment" : "A key given to an app: %1$@ is the key, %2$@ the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnet jetzt %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1531,6 +2125,12 @@
     "%@ now: %@" : {
       "comment" : "A key given to a command: %1$@ is the key, %2$@ the command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jetzt: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1554,6 +2154,12 @@
     "%@ of %@" : {
       "comment" : "An item's position among the others: 3 of 9",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1577,6 +2183,12 @@
     "%@ off" : {
       "comment" : "A modifier key unlocked from the braille keyboard: %@ is the key",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1594,6 +2206,12 @@
     "%@ on its own types in %@. Not given; try again with a modifier" : {
       "comment" : "A key that types can't be given: %1$@ is the key, %2$@ the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ allein erzeugt eine Eingabe in %@. Nicht zugewiesen. Versuche es mit einer Modifikatortaste."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1617,6 +2235,12 @@
     "%@ page" : {
       "comment" : "An area of the Music, Podcasts or TV window: %@ is the page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1635,6 +2259,12 @@
       "comment" : "A percentage: 45 percent\nA slider's value",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Prozent"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1650,11 +2280,25 @@
       }
     },
     "%@ plugin scripts are on." : {
-      "comment" : "Said once as TurnOver starts: how many plugin scripts may run"
+      "comment" : "Said once as TurnOver starts: how many plugin scripts may run",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Plugin-Skripte sind aktiviert."
+          }
+        }
+      }
     },
     "%@ plugins loaded" : {
       "comment" : "Plugins reloaded",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Plugins geladen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1672,6 +2316,12 @@
     "%@ point" : {
       "comment" : "A font size: 12 point",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Punkt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1689,6 +2339,12 @@
     "%@ presses %@ in %@. Saved" : {
       "comment" : "A key given to an item: the key, the item, the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ drückt %@ in %@. Gespeichert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1712,6 +2368,12 @@
     "%@ profile" : {
       "comment" : "A settings profile switched on for an app: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1729,6 +2391,12 @@
     "%@ profile made and on. Changes to speech, verbosity, web pages and braille now go into it." : {
       "comment" : "A settings profile made: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil %@ erstellt und aktiviert. Änderungen an Sprachausgabe, Ausführlichkeit, Webseiten und Braille werden jetzt darin gespeichert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1746,6 +2414,12 @@
     "%@ profile on" : {
       "comment" : "A settings profile switched on",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil %@ aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1762,6 +2436,12 @@
     },
     "%@ rate" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sprechgeschwindigkeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1779,6 +2459,12 @@
     "%@ ratings" : {
       "comment" : "How many ratings an app has: %@ is the count as the App Store shows it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bewertungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1796,6 +2482,12 @@
     "%@ reads %@ in %@. Saved" : {
       "comment" : "A key given to an item: the key, the item, the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liest %@ in %@ vor. Gespeichert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -1819,6 +2511,12 @@
     "%@ removed" : {
       "comment" : "A settings profile removed: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1836,6 +2534,12 @@
     "%@ removed. It is in the Trash." : {
       "comment" : "A plugin removed: %@ is its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernt. Es befindet sich im Papierkorb."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1853,6 +2557,12 @@
     "%@ rows" : {
       "comment" : "A table's size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Zeilen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1868,20 +2578,58 @@
       }
     },
     "%@ script is off. It needs your approval to run again." : {
-      "comment" : "Said when a plugin's script is turned off from the menu; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script is turned off from the menu; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skript %@ ist deaktiviert. Zur erneuten Ausführung ist deine Genehmigung erforderlich."
+          }
+        }
+      }
     },
     "%@ script is on again." : {
-      "comment" : "Said when a plugin's script that was turned off after problems is started again; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script that was turned off after problems is started again; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skript %@ ist wieder aktiviert."
+          }
+        }
+      }
     },
     "%@ script is on." : {
-      "comment" : "Said when a plugin's script is approved; the placeholder is the plugin's name"
+      "comment" : "Said when a plugin's script is approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skript %@ ist aktiviert."
+          }
+        }
+      }
     },
     "%@ script reloaded." : {
-      "comment" : "Said in developer mode when a plugin's script was saved and started again; the placeholder is the plugin's name"
+      "comment" : "Said in developer mode when a plugin's script was saved and started again; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skript %@ erneut geladen."
+          }
+        }
+      }
     },
     "%@ seconds" : {
       "comment" : "Braille auto scroll's speed: %@ is seconds",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sekunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1899,6 +2647,12 @@
     "%@ selected" : {
       "comment" : "A long selection: %@ is the count of characters",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1916,6 +2670,12 @@
     "%@ stars" : {
       "comment" : "An app's rating in the catalog: %@ is the number of stars, in words",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sterne"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1933,6 +2693,12 @@
     "%@ submenu" : {
       "comment" : "A submenu opened: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Untermenü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1950,6 +2716,12 @@
     "%@ tables" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tabellen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1967,6 +2739,12 @@
     "%@ tells the Mac almost nothing about its window" : {
       "comment" : "Why an app can't be tuned yet: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liefert macOS fast keine Informationen über sein Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1984,6 +2762,12 @@
     "%@ text" : {
       "comment" : "The text's colour: %@ is the colour (red text)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2001,6 +2785,12 @@
     "%@ text fields" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Eingabefelder"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2018,6 +2808,12 @@
     "%@ ticked for VO-Command-Shift." : {
       "comment" : "Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ für VO-Command-Shift aktiviert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2035,6 +2831,12 @@
     "%@ to %@" : {
       "comment" : "A run of letter keys: a to z",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bis %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2058,6 +2860,12 @@
     "%@ to full" : {
       "comment" : "The battery: %@ is how long until it is full",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bis vollständig geladen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2075,6 +2883,12 @@
     "%@ unselected" : {
       "comment" : "Text no longer selected: %@ is the text",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nicht mehr ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2092,6 +2906,12 @@
     "%@ used for %@" : {
       "comment" : "A settings profile and an app: the profile, then the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird für %@ verwendet"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2114,6 +2934,12 @@
     },
     "%@ voice" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Stimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2131,6 +2957,12 @@
     "%@ waits until you hand %@ to TurnOver: Command Control Comma, then T, in the app." : {
       "comment" : "A plugin waiting for its app: the plugin, then the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wartet, bis du %@ an TurnOver übergibst: Command+Control+Komma, dann T in der Anwendung."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2154,6 +2986,12 @@
     "%@ wants TurnOver to speak for it. Do you trust it?" : {
       "comment" : "An app asking to speak through TurnOver: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ möchte TurnOver zur Sprachausgabe verwenden. Vertraust du der Anwendung?"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2169,11 +3007,25 @@
       }
     },
     "%@ was not used: its file is not the one NVDA's store listed, so nothing was read. That is at the store's or its author's end, not yours. Nothing was changed." : {
-      "comment" : "A download's checksum did not match; the placeholder is the add-on's name"
+      "comment" : "A download's checksum did not match; the placeholder is the add-on's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde nicht verwendet: Die Datei entspricht nicht der Angabe im NVDA-Store. Daher wurde nichts gelesen. Das Problem liegt beim Store oder beim Autor. Es wurde nichts geändert."
+          }
+        }
+      }
     },
     "%@ will not be announced. Saved" : {
       "comment" : "An item silenced: %@ is its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird nicht angesagt. Gespeichert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2191,6 +3043,12 @@
     "%@ window" : {
       "comment" : "A window in front: %@ is its app (Windows style)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2208,6 +3066,12 @@
     "%@ windows" : {
       "comment" : "How many windows an app has",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2225,6 +3089,12 @@
     "%@ won't be heard." : {
       "comment" : "An app not allowed to speak: its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird nicht gesprochen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2241,6 +3111,12 @@
     },
     "%@ won't be heard; you can change this in Settings, Apps that speak through TurnOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird nicht gesprochen. Du kannst dies unter Einstellungen, Anwendungen mit TurnOver-Sprachausgabe ändern."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2257,6 +3133,12 @@
     },
     "%@, %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2281,6 +3163,12 @@
       "comment" : "A download's progress: the app, then the percentage",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Prozent"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2304,6 +3192,12 @@
     "%@, %@ ratings" : {
       "comment" : "An app's rating in the catalog: %1$@ the stars, %2$@ how many ratings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Bewertungen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2327,6 +3221,12 @@
     "%@, %@ rows, %@ columns" : {
       "comment" : "A Pages table: its name and size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Zeilen, %@ Spalten"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2350,6 +3250,12 @@
     "%@, 1 row, 1 column" : {
       "comment" : "A Pages table: its name and size, one row and one column",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 1 Zeile, 1 Spalte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2367,6 +3273,12 @@
     "%@, 1 row, %@ columns" : {
       "comment" : "A Pages table: its name and size, one row",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 1 Zeile, %@ Spalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2384,6 +3296,12 @@
     "%@, %@ rows, 1 column" : {
       "comment" : "A Pages table: its name and size, one column",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Zeilen, 1 Spalte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2401,6 +3319,12 @@
     "%@, %@ shelves" : {
       "comment" : "An App Store page: its title, then how many shelves",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Bereiche"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2424,6 +3348,12 @@
     "%@, %@ to %@ selected" : {
       "comment" : "Excel: the cell reached, then the range selected: A1 to C4",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ bis %@ ausgewählt"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2447,6 +3377,12 @@
     "%@, %@ windows" : {
       "comment" : "An application and how many windows it has",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ Fenster"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2470,6 +3406,12 @@
     "%@, %@ with problems" : {
       "comment" : "Plugins reloaded: %1$@ says how many loaded, %2$@ how many have problems",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ mit Problemen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2493,6 +3435,12 @@
     "%@, %@, enhanced" : {
       "comment" : "A voice: its name, language and quality",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@, erweitert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2516,6 +3464,12 @@
     "%@, %@, premium" : {
       "comment" : "A voice: its name, language and quality",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@, Premium"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2539,6 +3493,12 @@
     "%@, %@, type to filter" : {
       "comment" : "A list that narrows as you type: its title, then the count of items",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@, zum Filtern tippen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2562,6 +3522,12 @@
     "%@, %@. Delete cancels the download." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@. Entf bricht den Download ab."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2585,6 +3551,12 @@
     "%@, %lld percent" : {
       "comment" : "A download's progress: the app, then the percentage",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld Prozent"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2632,6 +3604,12 @@
     "%@, 1 window" : {
       "comment" : "An application and how many windows it has",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 1 Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2649,6 +3627,12 @@
     "%@, American" : {
       "comment" : "A natural voice: its name and accent",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, amerikanisch"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2666,6 +3650,12 @@
     "%@, British" : {
       "comment" : "A natural voice: its name and accent",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, britisch"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2683,6 +3673,12 @@
     "%@, active" : {
       "comment" : "A settings profile in use",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, aktiv"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2700,6 +3696,12 @@
     "%@, current" : {
       "comment" : "The braille table in use",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, aktuell"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2717,6 +3719,12 @@
     "%@, dialog" : {
       "comment" : "A dialog in front: %@ is its app (Mac style)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Dialog"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2734,6 +3742,12 @@
     "%@, frame" : {
       "comment" : "A web page's frame: %@ is its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Rahmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2751,6 +3765,12 @@
     "%@, hex %@" : {
       "comment" : "A character's code: decimal, then hexadecimal",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, hexadezimal %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2774,6 +3794,12 @@
     "%@, in front" : {
       "comment" : "The app in front, in the force quit list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, im Vordergrund"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2791,6 +3817,12 @@
     "%@, misspelled" : {
       "comment" : "A misspelled word reached: %@ is the word",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2807,6 +3839,12 @@
     },
     "%@, misspelled, no suggestions" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Rechtschreibfehler, keine Vorschläge"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2824,6 +3862,12 @@
     "%@, natural" : {
       "comment" : "A natural voice in the voice list: its name and accent",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, natürlich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2841,6 +3885,12 @@
     "%@, no matches" : {
       "comment" : "Typing in a menu found nothing: %@ is what was typed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, keine Treffer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2858,6 +3908,12 @@
     "%@, not yet checked" : {
       "comment" : "An app not yet checked with TurnOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, noch nicht geprüft"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2875,6 +3931,12 @@
     "%@, nothing selected" : {
       "comment" : "A list or table reached: %@ is the count of items",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nichts ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2892,6 +3954,12 @@
     "%@, on %@" : {
       "comment" : "A comment and the words it is on: the comment, then the words",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, zu %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -2915,6 +3983,12 @@
     "%@, preview" : {
       "comment" : "An app TurnOver reads as a preview",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Vorschau"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2932,6 +4006,12 @@
     "%@, review cursor. Keyboard focus is elsewhere" : {
       "comment" : "Spoken message: %@ is a part of System Settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Lesecursor. Der Tastaturfokus befindet sich an einer anderen Stelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2949,6 +4029,12 @@
     "%@, same as the main voice" : {
       "comment" : "A language's speech rate, when it is the main voice's",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, wie die Hauptstimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2964,20 +4050,58 @@
       }
     },
     "%@, script off until TurnOver starts again" : {
-      "comment" : "A plugin's script in the Plugins menu after a hang; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu after a hang; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Skript bis zum nächsten Start von TurnOver deaktiviert"
+          }
+        }
+      }
     },
     "%@, script on" : {
-      "comment" : "A plugin's script in the Plugins menu, running; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu, running; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Skript aktiviert"
+          }
+        }
+      }
     },
     "%@, script turned off after problems" : {
-      "comment" : "A plugin's script in the Plugins menu, turned off after problems; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu, turned off after problems; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Skript nach Problemen deaktiviert"
+          }
+        }
+      }
     },
     "%@, script waiting for approval" : {
-      "comment" : "A plugin's script in the Plugins menu that has not been approved; the placeholder is the plugin's name"
+      "comment" : "A plugin's script in the Plugins menu that has not been approved; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Skript wartet auf Genehmigung"
+          }
+        }
+      }
     },
     "%@, scroll area" : {
       "comment" : "A scroll area the keyboard lands on: %@ is what it holds",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Scrollbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2995,6 +4119,12 @@
     "%@, selected" : {
       "comment" : "Text selected in browse mode: %@ is the text\nThe folder just selected in Notes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3011,6 +4141,12 @@
     },
     "%@, the app in front: read by %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Anwendung im Vordergrund: vorgelesen von %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3032,11 +4168,25 @@
       }
     },
     "%@, type to filter" : {
-      "comment" : "A list that narrows as you type, opened before all its items are in: its title, with no count yet"
+      "comment" : "A list that narrows as you type, opened before all its items are in: its title, with no count yet",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, zum Filtern tippen"
+          }
+        }
+      }
     },
     "%@, unselected" : {
       "comment" : "Text no longer selected in browse mode: %@ is the text",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nicht mehr ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3071,6 +4221,12 @@
     "%@, window" : {
       "comment" : "A window in front: %@ is its app (Mac style)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3088,6 +4244,12 @@
     "%@. %@ labels, %@ keys, %@ watched." : {
       "comment" : "About a plugin: its description, then what it has",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@ Beschriftungen, %@ Tasten, %@ überwacht."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3111,6 +4273,12 @@
     "%@. %@, not said" : {
       "comment" : "A piece of an item's announcement in the reading order: its place and name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, wird nicht angesagt"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3134,6 +4302,12 @@
     "%@. %@, said" : {
       "comment" : "A piece of an item's announcement in the reading order: its place and name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, wird angesagt"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3157,6 +4331,12 @@
     "%@. Arrows, Shift for small steps. Escape stops" : {
       "comment" : "Moving or resizing with the arrows: %@ says which",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Pfeiltasten, Umschalt für kleine Schritte. Escape beendet den Vorgang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3174,6 +4354,12 @@
     "%@. Escape to cancel" : {
       "comment" : "Waiting for a key: %@ says which",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Escape zum Abbrechen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3191,6 +4377,12 @@
     "%@. It is now %@" : {
       "comment" : "Asking for a plugin's text option: the author's label for it, then its value now",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Aktueller Wert: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3202,6 +4394,12 @@
     "%@. Or Down Arrow for a list" : {
       "comment" : "The TurnOver layer's letters, then the list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Oder Pfeil nach unten für eine Liste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3219,6 +4417,12 @@
     "%@. Type it, then Return. Escape cancels" : {
       "comment" : "Waiting for typed words: %@ says what for",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Gib den Text ein und drücke die Eingabetaste. Escape bricht ab"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3236,6 +4440,12 @@
     "%@: %@" : {
       "comment" : "A plugin's list to choose from: the plugin's name, then the title its author gave it\nSaid in developer mode when a script's command fails; the placeholders are the plugin's name and the script's own error",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3247,6 +4457,12 @@
     "%@: %@ reads it now" : {
       "comment" : "An app moved to a reader: %1$@ is the app, %2$@ TurnOver or VoiceOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: jetzt von %@ vorgelesen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3269,6 +4485,12 @@
     },
     "%@: %@. Return to remove" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@. Eingabetaste zum Entfernen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3291,6 +4513,12 @@
     },
     "%@: does not load. %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: kann nicht geladen werden. %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3314,6 +4542,12 @@
     "%@: download stopped" : {
       "comment" : "An app's download stopped",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Download gestoppt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3331,6 +4565,12 @@
     "%@: none" : {
       "comment" : "A list with nothing in it: %@ is its title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: keine"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3348,6 +4588,12 @@
     "%@: not in TurnOver yet" : {
       "comment" : "A VoiceOver feature TurnOver lacks: %@ is the feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: noch nicht in TurnOver verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3365,6 +4611,12 @@
     "%@: nothing" : {
       "comment" : "Braille help: dots that type nothing",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: keine Eingabe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3382,6 +4634,12 @@
     "%@: pages don't offer it to TurnOver" : {
       "comment" : "A VoiceOver feature pages don't give TurnOver: %@ is the feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Webseiten stellen diese Funktion TurnOver nicht bereit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3397,11 +4655,25 @@
       }
     },
     "%@: the view did not change" : {
-      "comment" : "Notes did not confirm the requested view"
+      "comment" : "Notes did not confirm the requested view",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Die Ansicht wurde nicht geändert"
+          }
+        }
+      }
     },
     "%@: types %@" : {
       "comment" : "Braille help: the dots, then what they type",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: gibt %@ ein"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3425,6 +4697,12 @@
     "%@nd" : {
       "comment" : "An ordinal number: 2nd, 22nd",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3442,6 +4720,12 @@
     "%@rd" : {
       "comment" : "An ordinal number: 3rd, 23rd",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3459,6 +4743,12 @@
     "%@st" : {
       "comment" : "An ordinal number: 1st, 21st",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3476,6 +4766,12 @@
     "%@th" : {
       "comment" : "An ordinal number: 4th, 11th",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3492,6 +4788,12 @@
     },
     "%lld characters" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3509,6 +4811,12 @@
     "%lld columns" : {
       "comment" : "A table's size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Spalten"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3550,6 +4858,12 @@
     "%lld controls: %@" : {
       "comment" : "VO-Space on a line holding several controls, none pressed: how many, then their names",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Bedienelemente: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3561,6 +4875,12 @@
     "%lld fields: %@" : {
       "comment" : "VO-Space on a label for several fields, none acted on: how many, then their names",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Felder: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3572,6 +4892,12 @@
     "%lld hours" : {
       "comment" : "A battery's time: hours",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Stunden"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3613,6 +4939,12 @@
     "%lld hours ago" : {
       "comment" : "When a notification came",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor %lld Stunden"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3654,6 +4986,12 @@
     "%lld links: %@" : {
       "comment" : "VO-Space on a line holding several links, none pressed: how many, then their names",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Links: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -3665,6 +5003,12 @@
     "%lld minutes" : {
       "comment" : "A battery's time: minutes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Minuten"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3706,6 +5050,12 @@
     "%lld minutes ago" : {
       "comment" : "When a notification came",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor %lld Minuten"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3747,6 +5097,12 @@
     "%lld percent" : {
       "comment" : "A percentage: 45 percent\nA slider's value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Prozent"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3788,6 +5144,12 @@
     "%lld rows" : {
       "comment" : "A table's size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Zeilen"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3829,6 +5191,12 @@
     "%lld seconds" : {
       "comment" : "A time",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Sekunden"
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -3870,6 +5238,12 @@
     ", a %@ view" : {
       "comment" : "A plugin's kind of view (chat, media)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Ansicht für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3887,6 +5261,12 @@
     ", by %@" : {
       "comment" : "A plugin's author, after its name\nAn NVDA add-on in a list: its author, after its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", von %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3904,6 +5284,12 @@
     ", comes with TurnOver" : {
       "comment" : "A plugin that ships inside TurnOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", in TurnOver enthalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3921,6 +5307,12 @@
     ", for %@" : {
       "comment" : "The apps a settings profile is for",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3938,6 +5330,12 @@
     ", plugins: %@" : {
       "comment" : "The plugins an app has, after its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Plugins: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3953,11 +5351,25 @@
       }
     },
     ", version %@" : {
-      "comment" : "An add-on's version after its name"
+      "comment" : "An add-on's version after its name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Version %@"
+          }
+        }
+      }
     },
     ". Caps Lock pressed twice toggles caps lock" : {
       "comment" : "In the key list, after the speech keys",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Zweimaliges Drücken der Feststelltaste schaltet die Feststellfunktion um"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3973,17 +5385,47 @@
       }
     },
     ". Looked at before: can be converted." : {
-      "comment" : "An NVDA add-on an earlier conversion found can be converted"
+      "comment" : "An NVDA add-on an earlier conversion found can be converted",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Bereits geprüft: kann umgewandelt werden."
+          }
+        }
+      }
     },
     ". Looked at before: needs work." : {
-      "comment" : "An NVDA add-on an earlier conversion found needs a person's work"
+      "comment" : "An NVDA add-on an earlier conversion found needs a person's work",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Bereits geprüft: muss überarbeitet werden."
+          }
+        }
+      }
     },
     ". Not for the Mac%@." : {
-      "comment" : "An NVDA add-on that cannot come across; the placeholder is the reason, with its colon, or empty"
+      "comment" : "An NVDA add-on that cannot come across; the placeholder is the reason, with its colon, or empty",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ". Nicht für den Mac%@."
+          }
+        }
+      }
     },
     "1 app connection, %@ lines heard." : {
       "comment" : "The speech port's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Anwendungsverbindung, %@ Zeilen empfangen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4001,6 +5443,12 @@
     "1 button" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Taste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4018,6 +5466,12 @@
     "1 character" : {
       "comment" : "A count of characters (a password's, a long text's)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4035,6 +5489,12 @@
     "1 choice: %@" : {
       "comment" : "A dialog's one choice",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Auswahlmöglichkeit: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4052,6 +5512,12 @@
     "1 column" : {
       "comment" : "A table's size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Spalte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4069,6 +5535,12 @@
     "1 custom key binding" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 eigene Tastenzuweisung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4086,6 +5558,12 @@
     "1 event" : {
       "comment" : "A day's events",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Ereignis"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4103,6 +5581,12 @@
     "1 heading" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4120,6 +5604,12 @@
     "1 hour" : {
       "comment" : "A battery's time: hours",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Stunde"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4137,6 +5627,12 @@
     "1 hour ago" : {
       "comment" : "When a notification came",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor 1 Stunde"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4154,6 +5650,12 @@
     "1 image" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Bild"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4171,6 +5673,12 @@
     "1 item" : {
       "comment" : "A count of items in a list or table",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4188,6 +5696,12 @@
     "1 line, %@ visible" : {
       "comment" : "A text's lines, and how many show",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile, %@ sichtbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4205,6 +5719,12 @@
     "1 link" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Link"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4222,6 +5742,12 @@
     "1 list" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Liste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4239,6 +5765,12 @@
     "1 minute" : {
       "comment" : "A battery's time: minutes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Minute"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4256,6 +5788,12 @@
     "1 minute ago" : {
       "comment" : "When a notification came",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vor 1 Minute"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4273,6 +5811,12 @@
     "1 plugin loaded" : {
       "comment" : "Plugins reloaded",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Plugin geladen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4288,11 +5832,25 @@
       }
     },
     "1 plugin script is on." : {
-      "comment" : "Said once as TurnOver starts: one plugin script may run"
+      "comment" : "Said once as TurnOver starts: one plugin script may run",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Plugin-Skript ist aktiviert."
+          }
+        }
+      }
     },
     "1 row" : {
       "comment" : "A table's size",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4310,6 +5868,12 @@
     "1 second" : {
       "comment" : "A time",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Sekunde"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4327,6 +5891,12 @@
     "1 table" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Tabelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4344,6 +5914,12 @@
     "1 text field" : {
       "comment" : "A count on a page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Eingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4361,6 +5937,12 @@
     "1.5 line spacing" : {
       "comment" : "Paragraph line spacing",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1,5-facher Zeilenabstand"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4378,6 +5960,12 @@
     "100 percent" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 Prozent"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4394,6 +5982,12 @@
     },
     "25 English voices made on your Mac. They download once, from Hugging Face; nothing you read or type leaves your Mac." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "25 englische Stimmen, die auf deinem Mac erzeugt werden. Sie werden einmalig von Hugging Face heruntergeladen. Nichts, was du liest oder eingibst, verlässt deinen Mac."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4411,6 +6005,12 @@
     "A TurnOver update has downloaded. It installs when TurnOver next quits, or now from the TurnOver menu, About and updates, Updates." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein TurnOver-Update wurde heruntergeladen. Es wird beim nächsten Beenden von TurnOver installiert. Du kannst es auch jetzt über das TurnOver-Menü unter Über und Updates, Updates installieren."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4428,6 +6028,12 @@
     "A TurnOver update is available: build %@. The update window is open." : {
       "comment" : "An update found: %@ is its build",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein TurnOver-Update ist verfügbar: Build %@. Das Updatefenster ist geöffnet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4445,6 +6051,12 @@
     "A ask for this app" : {
       "comment" : "A letter's command, as the TurnOver layer lists them",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Unterstützung für diese Anwendung anfragen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4462,6 +6074,12 @@
     "A braille display was found, but TurnOver couldn't open it." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Braillezeile wurde gefunden, aber TurnOver konnte sie nicht öffnen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4480,6 +6098,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige kurze Seiten mit Neuerungen und Hinweisen zum Testen. Mit Weiter und Zurück wechselst du zwischen den Seiten. Überspringen schließt sie. Details findest du im TurnOver-Menü (Command+Control+Komma, dann M) unter Was in Build %@ zu testen ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4497,6 +6121,12 @@
     "A few short pages: what's new, and what to test.\nRead each page with the Up and Down arrows. Return goes to the next page, Escape skips the rest.\nThe details are in the TurnOver menu (Command Control Comma, then M), under What to test in build %@." : {
       "comment" : "A welcome page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige kurze Seiten mit Neuerungen und Hinweisen zum Testen.\nLies jede Seite mit den Pfeiltasten nach oben und unten. Die Eingabetaste führt zur nächsten Seite, Escape überspringt den Rest.\nDetails findest du im TurnOver-Menü (Command+Control+Komma, dann M) unter Was in Build %@ zu testen ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4514,6 +6144,12 @@
     "A folder about %@ is open in Finder, and the guide to writing a module is open in your browser." : {
       "comment" : "Help improve this app: by hand; %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordner zu %@ ist im Finder geöffnet. Die Anleitung zum Schreiben eines Moduls ist im Browser geöffnet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4530,6 +6166,12 @@
     },
     "A folder describing %@ opens in Finder, and the guide to writing a module opens in your browser. You need Xcode and a free GitHub account" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordner mit Informationen zu %@ wird im Finder geöffnet. Die Anleitung zum Schreiben eines Moduls wird im Browser geöffnet. Du benötigst Xcode und ein kostenloses GitHub-Konto."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4547,6 +6189,12 @@
     "A key that would type, with no command in browse mode: nothing" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Taste für die Texteingabe ohne zugewiesenen Befehl im Lesemodus: keine Aktion"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4562,13 +6210,35 @@
       }
     },
     "A list has 1 to %lld items." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Liste umfasst 1 bis %lld Elemente."
+          }
+        }
+      }
     },
     "A list needs a title of at most %lld characters." : {
-      "comment" : "Said to a plugin author; the placeholder is a number"
+      "comment" : "Said to a plugin author; the placeholder is a number",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Liste benötigt einen Titel mit höchstens %lld Zeichen."
+          }
+        }
+      }
     },
     "A list of apps for each reader, a mode (TurnOver in its apps, everywhere, or VoiceOver everywhere), and switching between the readers as you change apps. The list is under Tools in the TurnOver menu while this is on. Off, TurnOver reads everywhere while it is on." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Liste der Anwendungen für jeden Screenreader, ein Modus (TurnOver in seinen Anwendungen, überall oder VoiceOver überall) und der Wechsel zwischen den Screenreadern beim Anwendungswechsel. Wenn diese Einstellung aktiviert ist, findest du die Liste im TurnOver-Menü unter Werkzeuge. Ist sie deaktiviert, liest TurnOver überall, solange es aktiviert ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4584,35 +6254,113 @@
       }
     },
     "A menu item cannot be pressed like a button. Choose it with menu, which checks it first." : {
-      "comment" : "Said to a plugin author when a script presses an item that is part of a menu"
+      "comment" : "Said to a plugin author when a script presses an item that is part of a menu",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Menüeintrag kann nicht wie eine Taste gedrückt werden. Wähle ihn mit menu aus, das ihn vorher prüft."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Passwortfeld hat den Fokus. Ein Plugin kann dir jetzt keine Fragen stellen."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Passwortfeld hat den Fokus. Ein Plugin kann jetzt keine Änderungen vornehmen."
+          }
+        }
+      }
     },
     "A password field has the focus, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Passwortfeld hat den Fokus. Ein Plugin kann jetzt keine Tasten drücken."
+          }
+        }
+      }
     },
     "A password field is never changed by a plugin." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Passwortfeld wird von einem Plugin niemals verändert."
+          }
+        }
+      }
     },
     "A password field is never read to a plugin." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Passwortfeld wird einem Plugin niemals vorgelesen."
+          }
+        }
+      }
     },
     "A place in the text is a whole number from 0 (before the first character)." : {
-      "comment" : "Said to a plugin author when a caret or selection place is not a whole number"
+      "comment" : "Said to a plugin author when a caret or selection place is not a whole number",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Textposition ist eine ganze Zahl ab 0 (vor dem ersten Zeichen)."
+          }
+        }
+      }
     },
     "A plugin may keep at most %lld KB in all, and that would be more." : {
-      "comment" : "Said to a plugin author; the placeholder is a number of kilobytes"
+      "comment" : "Said to a plugin author; the placeholder is a number of kilobytes",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plugin darf insgesamt höchstens %lld KB speichern. Dieser Wert würde überschritten."
+          }
+        }
+      }
     },
     "A plugin may not choose that: %@." : {
-      "comment" : "Said to a plugin author when a script's menu path is refused; the placeholder is the reason"
+      "comment" : "Said to a plugin author when a script's menu path is refused; the placeholder is the reason",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plugin darf diese Auswahl nicht treffen: %@."
+          }
+        }
+      }
     },
     "A plugin may not send %@: %@." : {
       "comment" : "Said to a plugin author when a script's key is refused; the placeholders are the key and the reason",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plugin darf %@ nicht senden: %@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -4623,6 +6371,12 @@
     },
     "A public request on GitHub, filled in with how the app is built, never what is in it. You need a GitHub account" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine öffentliche Anfrage auf GitHub mit Angaben zur technischen Struktur der Anwendung. Inhalte der Anwendung werden dabei nicht übertragen. Du benötigst ein GitHub-Konto."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4638,10 +6392,24 @@
       }
     },
     "A question is answered when the person answers it." : {
-      "comment" : "Said to a plugin author when a script's question reaches the wrong door"
+      "comment" : "Said to a plugin author when a script's question reaches the wrong door",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Frage wird beantwortet, wenn die Person darauf antwortet."
+          }
+        }
+      }
     },
     "A report in TurnOver's reports folder, and the problem form on GitHub" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bericht im Berichtsordner von TurnOver und das Formular für Problemmeldungen auf GitHub"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4657,10 +6425,23 @@
       }
     },
     "A script you approve in developer mode starts again by itself when you save it, as long as it asks for no more" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein im Entwicklermodus genehmigtes Skript startet nach dem Speichern automatisch erneut, solange es keine zusätzlichen Berechtigungen anfordert."
+          }
+        }
+      }
     },
     "A short form opens in your browser, already filled in with %@ and how it is built, never what is in it. You say what happens. Nothing to install; you need a free GitHub account" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kurzes Formular öffnet sich in deinem Browser. Darin stehen bereits %@ und Angaben zur technischen Struktur der Anwendung. Inhalte der Anwendung werden nicht erfasst. Beschreibe, was passiert. Eine Installation ist nicht erforderlich. Du benötigst ein kostenloses GitHub-Konto."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4677,6 +6458,12 @@
     },
     "A sound" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Klang"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4693,6 +6480,12 @@
     },
     "A starter folder with the guide, a snapshot of the app and its menus" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Startordner mit Anleitung, einer Momentaufnahme der Anwendung und ihrer Menüs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4710,6 +6503,12 @@
     "A starter plugin for %@ is in %@, opened in Finder. Edit plugin, profile.json, with the guide, snapshot and menus beside it; then choose Install the plugin you are writing." : {
       "comment" : "A starter plugin made: the app, then the folder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Start-Plugin für %@ befindet sich in %@ und ist im Finder geöffnet. Bearbeite die Plugin-Datei profile.json mithilfe der Anleitung, Momentaufnahme und Menüs. Wähle anschließend das Installieren des Plugins, an dem du arbeitest."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -4731,11 +6530,25 @@
       }
     },
     "A tone is 100 to 4000 hertz and 10 to 500 milliseconds." : {
-      "comment" : "Said to a plugin author when a tone's pitch or length is out of range"
+      "comment" : "Said to a plugin author when a tone's pitch or length is out of range",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ton hat 100 bis 4000 Hertz und dauert 10 bis 500 Millisekunden."
+          }
+        }
+      }
     },
     "A web game is connected on port %@." : {
       "comment" : "The Steam program's status: %@ is the port",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Webspiel ist über Port %@ verbunden."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4752,6 +6565,12 @@
     },
     "A word is not split across the end of the display" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Wort wird am Ende der Braillezeile nicht getrennt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4768,6 +6587,12 @@
     },
     "A zip on the Desktop, to send to someone" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine ZIP-Datei auf dem Schreibtisch zum Weitergeben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4785,6 +6610,12 @@
     "AIs can no longer try keys in any app." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Assistenten können in keiner Anwendung mehr Tasten ausprobieren."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4822,7 +6653,15 @@
       }
     },
     "About %@" : {
-      "comment" : "An item that reads out the details of an NVDA add-on; the placeholder is its name"
+      "comment" : "An item that reads out the details of an NVDA add-on; the placeholder is its name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über %@"
+          }
+        }
+      }
     },
     "About TurnOver" : {
       "localizations" : {
@@ -4849,6 +6688,12 @@
     "Accessibility" : {
       "comment" : "macOS's Accessibility list in Privacy and Security",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4867,6 +6712,12 @@
       "comment" : "The App Store's account button: %@ is its name",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account, %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4884,6 +6735,12 @@
     "Action (joystick pressed in)" : {
       "comment" : "A braille display key, as VoiceOver names it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion (Joystick drücken)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4900,6 +6757,12 @@
     },
     "Actions" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4915,11 +6778,25 @@
       }
     },
     "Activates Claude's focused menu item" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert den fokussierten Menüeintrag in Claude"
+          }
+        }
+      }
     },
     "Activates the element at the caret" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert das Element an der Cursorposition"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4937,6 +6814,12 @@
     "Activates the item object navigation is on: presses it, or puts the focus in it for typing" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert das aktuelle Navigatorobjekt: drückt es oder setzt den Fokus zur Eingabe hinein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4954,6 +6837,12 @@
     "Activates the item under the VoiceOver cursor (VO-Space)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert das Element unter dem VoiceOver-Cursor (VO-Space)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4971,6 +6860,12 @@
     "Activities: sets of speech, verbosity, web and braille settings, by hand or for an app (VO-X)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitäten: Sätze von Einstellungen für Sprachausgabe, Ausführlichkeit, Webseiten und Braille, manuell oder für eine Anwendung (VO-X)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4988,6 +6883,12 @@
     "Add to or remove from the selection; adds the item to the selection, or takes it out, keeping the others (VO-Command-Return)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt das Element der Auswahl hinzu oder entfernt es daraus. Die übrigen Elemente bleiben ausgewählt (VO-Command-Return)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5005,6 +6906,12 @@
     "Add-ons" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add-ons"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5021,6 +6928,12 @@
     },
     "After Return clicks something, recognise again" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Anklicken mit der Eingabetaste erneut erkennen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5037,6 +6950,12 @@
     },
     "After the words, as VoiceOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach den Wörtern, wie VoiceOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5053,6 +6972,12 @@
     },
     "Alerts" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5070,6 +6995,12 @@
     "Aligns left and reports the alignment" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtet linksbündig aus und sagt die Ausrichtung an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5087,6 +7018,12 @@
     "Aligns right and reports the alignment" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtet rechtsbündig aus und sagt die Ausrichtung an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5103,6 +7040,12 @@
     },
     "All" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5118,11 +7061,24 @@
       }
     },
     "All NVDA's add-ons" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle NVDA-Add-ons"
+          }
+        }
+      }
     },
     "All day" : {
       "comment" : "A field of a Calendar event",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganztägig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5139,6 +7095,12 @@
     },
     "Allow" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlauben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5155,6 +7117,12 @@
     },
     "Allowed: it can make TurnOver speak while it is the app in front." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt: Die Anwendung kann TurnOver sprechen lassen, solange sie im Vordergrund ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5171,6 +7139,12 @@
     },
     "Always" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5204,6 +7178,12 @@
     },
     "Always on" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5221,6 +7201,12 @@
     "An AI is trying keys in %@." : {
       "comment" : "An AI is pressing keys in an app to test a plugin",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine KI probiert Tasten in %@ aus."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5236,10 +7222,26 @@
       }
     },
     "An item has no text." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Element enthält keinen Text."
+          }
+        }
+      }
     },
     "An option of %@" : {
-      "comment" : "A hint under a plugin's option in the Plugins menu: the plugin's name"
+      "comment" : "A hint under a plugin's option in the Plugins menu: the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Option von %@"
+          }
+        }
+      }
     },
     "Another conversation is open, not the one chosen. Press Return again." : {
       "comment" : "Spoken message",
@@ -7475,6 +9477,12 @@
     "Copies the last thing spoken (VO-Shift-C)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert die letzte Ansage (VO-Shift-C)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7492,6 +9500,12 @@
     "Copies the last thing spoken to the clipboard, as written" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert die letzte Ansage in ihrer geschriebenen Form in die Zwischenablage."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8035,6 +10049,12 @@
     "Deletes the character after the caret and reads the next" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Zeichen nach dem Cursor und liest das nächste vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8052,6 +10072,12 @@
     "Deletes the character at the cursor and says it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Zeichen an der Cursorposition und sagt es an."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8069,6 +10095,12 @@
     "Deletes the character before the caret and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Zeichen vor dem Cursor und liest es vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8086,6 +10118,12 @@
     "Deletes the character before the cursor and says it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Zeichen vor dem Cursor und liest es vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8136,6 +10174,12 @@
     "Deletes the word after the caret and reads the next" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Wort nach dem Cursor und liest das nächste vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8153,6 +10197,12 @@
     "Deletes the word before the caret and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Wort vor dem Cursor und liest es vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8170,6 +10220,12 @@
     "Deletes the word before the cursor and says it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht das Wort vor dem Cursor und liest es vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8187,6 +10243,12 @@
     "Deletes to the start of the line and reads it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht bis zum Zeilenanfang und liest den gelöschten Text vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9324,6 +11386,12 @@
     "Extends or shrinks the selection and reads what changed" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert oder verkleinert die Markierung und liest die Änderung vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13333,6 +15401,12 @@
     "Marks the review cursor as the start of text to copy (NVDA+F9)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert die aktuelle Position des Lesecursors als Anfang des zu kopierenden Textes (NVDA+F9)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22781,6 +24855,12 @@
     "Selects all the text in the VoiceOver cursor (VO-Shift-A)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert den gesamten Text im VoiceOver-Cursor (VO-Shift-A)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22798,6 +24878,12 @@
     "Selects down a line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert eine Zeile nach unten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22815,6 +24901,12 @@
     "Selects down a paragraph" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert einen Absatz nach unten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22832,6 +24924,12 @@
     "Selects from the marked start to the review cursor; twice, copies it (NVDA+F10)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert den Text vom gesetzten Anfang bis zum Lesecursor. Bei zweimaligem Drücken wird der Text kopiert (NVDA+F10)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22849,6 +24947,12 @@
     "Selects the next character" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das nächste Zeichen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22866,6 +24970,12 @@
     "Selects the next word" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das nächste Wort."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22883,6 +24993,12 @@
     "Selects the previous character" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das vorherige Zeichen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22900,6 +25016,12 @@
     "Selects the previous word" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das vorherige Wort."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22917,6 +25039,12 @@
     "Selects the whole document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das gesamte Dokument."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22934,6 +25062,12 @@
     "Selects to the bottom of the document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert bis zum Dokumentende."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22951,6 +25085,12 @@
     "Selects to the end of the line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert bis zum Zeilenende."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22968,6 +25108,12 @@
     "Selects to the start of the line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert bis zum Zeilenanfang."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22985,6 +25131,12 @@
     "Selects to the top of the document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert bis zum Dokumentanfang."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23002,6 +25154,12 @@
     "Selects up a line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert eine Zeile nach oben."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23019,6 +25177,12 @@
     "Selects up a paragraph" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert einen Absatz nach oben."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
