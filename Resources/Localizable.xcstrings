@@ -17408,6 +17408,12 @@
     },
     "Pitch" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonhöhe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18179,6 +18185,12 @@
     },
     "Punctuation" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satzzeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18195,6 +18207,12 @@
     },
     "Punctuation level" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfang der Satzzeichenansage"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18535,6 +18553,12 @@
     },
     "Rate" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechgeschwindigkeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23171,6 +23195,12 @@
     "Speaks faster" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spricht schneller"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23188,6 +23218,12 @@
     "Speaks slower" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spricht langsamer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23205,6 +23241,12 @@
     "Speech" : {
       "comment" : "A group of commands in the key list\nA section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23221,6 +23263,12 @@
     },
     "Speech history" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachverlauf"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -28306,6 +28354,12 @@
     },
     "Typing echo" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeecho"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -28963,6 +29017,12 @@
     },
     "Voice" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29507,6 +29567,12 @@
     },
     "Volume" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lautstärke"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40888,6 +40954,12 @@
     "pitch" : {
       "comment" : "A speech setting in the speech settings ring",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonhöhe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41195,6 +41267,12 @@
     "punctuation" : {
       "comment" : "A speech setting in the speech settings ring",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satzzeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41365,6 +41443,12 @@
     "rate" : {
       "comment" : "A speech setting in the speech settings ring",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechgeschwindigkeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43204,6 +43288,12 @@
     "speech off" : {
       "comment" : "Speech turned off\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43221,6 +43311,12 @@
     "speech on" : {
       "comment" : "Speech turned back on\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46666,6 +46762,12 @@
     "voice" : {
       "comment" : "A speech setting in the speech settings ring",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46683,6 +46785,12 @@
     "volume" : {
       "comment" : "A speech setting in the speech settings ring",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lautstärke"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
