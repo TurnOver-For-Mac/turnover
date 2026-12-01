@@ -31802,6 +31802,12 @@
     "check box" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollkästchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31870,6 +31876,12 @@
     "checked" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38749,6 +38761,12 @@
     "not checked" : {
       "comment" : "A state that is absent",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
