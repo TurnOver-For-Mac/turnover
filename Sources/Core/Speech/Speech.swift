@@ -877,7 +877,15 @@ public enum Speech {
     /// field puts in its place.
     public static func fieldWord(endedBy ch: Character, before text: String, notBefore: Int? = nil) -> (taken: Bool, word: String?, next: Int?) {
         func inWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "'" || c == "’" }
-        func ends(_ c: Character) -> Bool { c == ch || (ch.isNewline && c.isNewline) || (ch == "\"" && "“”„".contains(c)) }
+        // (A space typed at the end of a line in web content is held as a no-break space: Mail's message body never
+        // showed the space typed, so every word there waited the full 100 ms, and a word with no letters typed since
+        // a Backspace was not said at all, 1 Dec 2026.)
+        func ends(_ c: Character) -> Bool {
+            if c == ch { return true }
+            if ch == " " && c == "\u{a0}" { return true }
+            if ch.isNewline && c.isNewline { return true }
+            return ch == "\"" && "“”„".contains(c)
+        }
         let t = Array(text)
         var found: Int?
         if let start = notBefore {
@@ -901,6 +909,18 @@ public enum Speech {
         var j = i + 1
         while j < t.count, !inWord(t[j]) { j += 1 }
         return (true, word.isEmpty ? nil : word, String(t[..<j]).utf16.count)
+    }
+
+    /// The word that stands just before the caret, whatever follows it there (the space or full stop that ended it):
+    /// nil when there is none.
+    public static func wordBeforeCaret(in text: String) -> String? {
+        func inWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "'" || c == "’" }
+        let t = Array(text)
+        var end = t.count
+        while end > 0, !inWord(t[end - 1]) { end -= 1 }
+        var start = end
+        while start > 0, inWord(t[start - 1]) { start -= 1 }
+        return start < end ? String(t[start..<end]) : nil
     }
 
     public static func clearTypedWordBuffer() { typedWord.removeAll(); backspacedSinceWord = false }

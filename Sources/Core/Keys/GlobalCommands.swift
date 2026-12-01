@@ -687,11 +687,36 @@ public final class GlobalCommands: ScriptableObject {
         guard let frame = TurnOverObject.frame(e), frame.width > 0, frame.height > 0 else {
             Speech.speakMessage(String(localized: "No item to open a menu for", comment: "Spoken message")); return true
         }
-        let p = CGPoint(x: frame.midX, y: frame.midY)
-        Log.io("context menu: right click on \(e.role) at (\(Int(p.x)), \(Int(p.y)))")
+        // The click goes where the item can be reached. Four crash dialogs lay unannounced over Finder's rows and the
+        // click at each row's middle landed on them: no menu, and nothing said (Oliver, 1 Dec 2026).
+        let owner = e.pid
+        let system = AXUIElementCreateSystemWide()
+        let (p, cover) = menuClickPoint(in: frame, owner: owner) { q in
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(system, Float(q.x), Float(q.y), &hit) == .success, let h = hit else { return nil }
+            return h.pid
+        }
+        let coverName = cover.map { NSRunningApplication(processIdentifier: $0)?.localizedName ?? "another program" }
+        Log.io("context menu: right click on \(e.role) at (\(Int(p.x)), \(Int(p.y)))\(coverName.map { "; \($0) (pid \(cover!)) is over every point tried" } ?? (p.x == frame.midX ? "" : "; its middle is covered"))")
         rightClick(at: p)
-        AXHandler.shared.watchForContextMenu(of: e)
+        AXHandler.shared.watchForContextMenu(of: e) {
+            // Only once no menu has come: the item may belong to one process and be drawn by another, and then the
+            // menu opens all the same.
+            if let coverName { Speech.speakMessage(String(localized: "No menu opened: \(coverName) is over the item", comment: "Spoken message; the name of an app")) }
+        }
         return true
+    }
+
+    /// Where on an item to right click for its menu: its middle, or the first point along it that nothing of another
+    /// process covers; `coveredBy` is the process over it when every point is covered (the middle is given then).
+    nonisolated static func menuClickPoint(in frame: CGRect, owner: pid_t, pidAt: (CGPoint) -> pid_t?) -> (point: CGPoint, coveredBy: pid_t?) {
+        var first: pid_t?
+        for part in [0.5, 0.15, 0.85, 0.3, 0.7] {
+            let q = CGPoint(x: frame.minX + frame.width * part, y: frame.midY)
+            guard let pid = pidAt(q), pid != owner else { return (q, nil) }
+            if first == nil { first = pid }
+        }
+        return (CGPoint(x: frame.midX, y: frame.midY), first)
     }
 
     /// The F4 key's names when the top row sends its media keys: Spotlight (177) and Launchpad (131).

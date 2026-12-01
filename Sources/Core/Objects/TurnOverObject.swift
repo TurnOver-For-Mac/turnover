@@ -648,13 +648,28 @@ open class TurnOverObject: ScriptableObject {
         func attempt(_ n: Int) {
             var found = (taken: false, word: String?.none, next: Int?.none)
             var nextStart: Int?
+            var before: String?
             if let info = try? makeTextInfo(.caret) {
                 let from = max(0, info.start - 80)
-                found = Speech.fieldWord(endedBy: ch, before: info.textRange(from, info.start), notBefore: start.map { $0 - from })
+                let text = info.textRange(from, info.start)
+                before = text
+                found = Speech.fieldWord(endedBy: ch, before: text, notBefore: start.map { $0 - from })
                 nextStart = found.next.map { $0 + from }
             }
             if !found.taken, n < 10 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { attempt(n + 1) }; return }
-            if !found.taken { Log.io("typed word: the field hadn't taken the key after 100 ms; the letters typed") }
+            if !found.taken {
+                // What the text before the caret ends in, so the log shows why the key was not seen (only the code of
+                // a character that is not a letter or a digit: what was typed never reaches the log).
+                let tail = before?.unicodeScalars.last.map { CharacterSet.alphanumerics.contains($0) ? "a letter or digit" : String(format: "U+%04X", $0.value) } ?? "nothing"
+                Log.io("typed word: the field hadn't taken the key after 100 ms (the text before the caret ends in \(tail)); the letters typed")
+                // No letters typed since a Backspace ("thinks", Backspace, Space): there is nothing to fall back on
+                // but the field, and the word was not said at all (Mail, 1 Dec 2026). The field has had 100 ms: the
+                // word that stands before the caret is the word.
+                if Speech.typedWordSoFar.isEmpty, let before, let word = Speech.wordBeforeCaret(in: before) {
+                    Log.io("typed word: none typed since the Backspace; the word before the caret (\(word.count) characters)")
+                    found.word = word
+                }
+            }
             Speech.speakTypedCharacter(ch, inEditable: editable, wordBefore: { found.word })
             Self.waitingForField = false
             Self.replayWordStart = nextStart
