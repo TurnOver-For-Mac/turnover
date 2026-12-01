@@ -6144,6 +6144,12 @@
     "Buttons" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9670,6 +9676,12 @@
     "Form controls" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formularelemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10417,6 +10429,12 @@
     "Headings" : {
       "comment" : "A kind of element in Documents settings\nA rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschriften"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10670,6 +10688,12 @@
     "Images" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12417,6 +12441,12 @@
     "Links" : {
       "comment" : "A kind of element in Documents settings\nA rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12467,6 +12497,12 @@
     "Lists" : {
       "comment" : "A group of commands in the key list\nA kind of element in Documents settings\nA rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17172,6 +17208,12 @@
     "Pages" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seiten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24051,6 +24093,12 @@
     "Tables" : {
       "comment" : "A kind of element in Documents settings\nA rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabellen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31320,6 +31368,12 @@
     "buttons" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31849,6 +31903,12 @@
     "check boxes" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollkästchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33853,6 +33913,12 @@
     "form controls" : {
       "comment" : "A rotor kind\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formularelemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34191,6 +34257,12 @@
     "headings" : {
       "comment" : "A rotor kind\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschriften"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34416,6 +34488,12 @@
     "images" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36465,6 +36543,12 @@
     "links" : {
       "comment" : "A rotor kind\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36616,6 +36700,12 @@
     "lists" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37031,6 +37121,12 @@
     "misspelled words" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40145,6 +40241,12 @@
     "pages" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seiten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44734,6 +44836,12 @@
     "tables" : {
       "comment" : "A rotor kind\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabellen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44853,6 +44961,12 @@
     "text fields" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabefelder"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45536,6 +45650,12 @@
     "tracked changes" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nachverfolgte Änderungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
