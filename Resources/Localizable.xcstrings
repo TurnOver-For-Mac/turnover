@@ -31556,6 +31556,12 @@
     "blank" : {
       "comment" : "Nothing there: an empty line, an empty field\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34382,6 +34388,12 @@
     "empty" : {
       "comment" : "A list or table with nothing in it\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leer"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38672,6 +38684,12 @@
     "no actions" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Aktionen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38723,6 +38741,12 @@
     "no app" : {
       "comment" : "No application in front",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Anwendung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38740,6 +38764,12 @@
     "no application" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Anwendung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38814,6 +38844,12 @@
     "no character" : {
       "comment" : "No character at the cursor",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38831,6 +38867,12 @@
     "no choices" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Auswahlmöglichkeiten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38953,6 +38995,12 @@
     "no description" : {
       "comment" : "A picture could not be described",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Beschreibung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39004,6 +39052,12 @@
     "no focus" : {
       "comment" : "Nothing has the keyboard focus\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Fokus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39021,6 +39075,12 @@
     "no formatting" : {
       "comment" : "No formatting information here\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Formatierung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39157,6 +39217,12 @@
     "no items" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Elemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39174,6 +39240,12 @@
     "no items inside" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine enthaltenen Elemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39465,6 +39537,12 @@
     "no object" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Objekt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39802,6 +39880,12 @@
     "no selection" : {
       "comment" : "Nothing is selected\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Auswahl"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39836,6 +39920,12 @@
     "no shortcut key" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Tastenkombination"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39938,6 +40028,12 @@
     "no text" : {
       "comment" : "No text at the cursor\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39955,6 +40051,12 @@
     "no text found" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Text gefunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39989,6 +40091,12 @@
     "no text to copy" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Text zum Kopieren"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40006,6 +40114,12 @@
     "no title" : {
       "comment" : "The window has no title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Titel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40023,6 +40137,12 @@
     "no window" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40094,6 +40214,12 @@
     "no windows" : {
       "comment" : "An app with no windows",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40196,6 +40322,12 @@
     "not available" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40213,6 +40345,12 @@
     "not available here" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hier nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40253,6 +40391,12 @@
     "not found" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht gefunden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40273,6 +40417,12 @@
     "not in a container" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht in einem Container"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40290,6 +40440,12 @@
     "not in a document" : {
       "comment" : "Browse mode is only in documents\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht in einem Dokument"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40307,6 +40463,12 @@
     "not in a list" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht in einer Liste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
