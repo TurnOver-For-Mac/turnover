@@ -709,7 +709,7 @@ public final class GlobalCommands: ScriptableObject {
 
     /// Where on an item to right click for its menu: its middle, or the first point along it that nothing of another
     /// process covers; `coveredBy` is the process over it when every point is covered (the middle is given then).
-    nonisolated static func menuClickPoint(in frame: CGRect, owner: pid_t, pidAt: (CGPoint) -> pid_t?) -> (point: CGPoint, coveredBy: pid_t?) {
+    nonisolated public static func menuClickPoint(in frame: CGRect, owner: pid_t, pidAt: (CGPoint) -> pid_t?) -> (point: CGPoint, coveredBy: pid_t?) {
         var first: pid_t?
         for part in [0.5, 0.15, 0.85, 0.3, 0.7] {
             let q = CGPoint(x: frame.minX + frame.width * part, y: frame.midY)
