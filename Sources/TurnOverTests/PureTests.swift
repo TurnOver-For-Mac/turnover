@@ -127,6 +127,16 @@ func pureTests() {
         check(Speech.wordBeforeCaret(in: "one thin\u{a0}") == "thin", "the word before the caret, past what ended it")
         check(Speech.wordBeforeCaret(in: "don’t. ") == "don’t", "an apostrophe is part of the word")
         check(Speech.wordBeforeCaret(in: " . ") == nil && Speech.wordBeforeCaret(in: "") == nil, "no word before the caret")
+        // The context menu's click goes to a point nothing of another process covers.
+        let row = CGRect(x: 100, y: 160, width: 1000, height: 22)
+        let free = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in 7 }
+        check(free.point == CGPoint(x: 600, y: 171) && free.coveredBy == nil, "menu click: the middle when it is free: \(free)")
+        let part = GlobalCommands.menuClickPoint(in: row, owner: 7) { $0.x > 300 && $0.x < 900 ? 9 : 7 }
+        check(part.point == CGPoint(x: 250, y: 171) && part.coveredBy == nil, "menu click: beside what covers the middle: \(part)")
+        let all = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in 9 }
+        check(all.point == CGPoint(x: 600, y: 171) && all.coveredBy == 9, "menu click: covered everywhere: \(all)")
+        let unknown = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in nil }
+        check(unknown.point == CGPoint(x: 600, y: 171) && unknown.coveredBy == nil, "menu click: nothing answers, the middle: \(unknown)")
     }
     test("applications: hidden links to visible apps appear once, hidden apps stay out") {
         let fm = FileManager.default
