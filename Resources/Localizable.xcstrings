@@ -31632,6 +31632,12 @@
     "cell" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32013,6 +32019,12 @@
     "collapsed" : {
       "comment" : "A state, spoken after an item's role\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eingeklappt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32064,6 +32076,12 @@
     "column" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spalte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33536,6 +33554,12 @@
     "expanded" : {
       "comment" : "A state, spoken after an item's role\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ausgeklappt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36401,6 +36425,12 @@
     "list" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36418,6 +36448,12 @@
     "list item" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeneintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41406,6 +41442,12 @@
     "row" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41814,6 +41856,12 @@
     "selectable" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auswählbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41831,6 +41879,12 @@
     "selected" : {
       "comment" : "A state, spoken after an item's role\nSpoken message\nSpoken state",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44357,6 +44411,12 @@
     "table" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45335,6 +45395,12 @@
     "tree view" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baumansicht"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45369,6 +45435,12 @@
     "tree view item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baumeintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
