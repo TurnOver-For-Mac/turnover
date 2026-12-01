@@ -30980,6 +30980,12 @@
     "Sets single spacing and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellt einfachen Zeilenabstand ein und sagt ihn an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31041,6 +31047,12 @@
     },
     "Shape" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Form"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31058,6 +31070,12 @@
     "Share my changes for %@" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Änderungen für %@ teilen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31074,6 +31092,12 @@
     },
     "Share my changes for %@ on GitHub" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Änderungen für %@ auf GitHub teilen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31090,6 +31114,12 @@
     },
     "Sheet %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsblatt %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31107,6 +31137,12 @@
     "Shift Tab goes back to the conversation." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalt+Tab führt zurück zur Unterhaltung."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31147,6 +31183,12 @@
     "Shortcuts list; lists the shortcuts that work here, the application's own first; Enter runs one" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkombinationsliste: Listet die hier verfügbaren Tastenkombinationen auf, zuerst die der Anwendung. Die Eingabetaste führt eine aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31163,6 +31205,12 @@
     },
     "Show TurnOver in the menu bar" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver in der Menüleiste anzeigen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31179,6 +31227,12 @@
     },
     "Show or hide the sidebar (navigation pane)" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste (Navigationsbereich) ein- oder ausblenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31195,6 +31249,12 @@
     },
     "Show the cursor" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor anzeigen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31212,6 +31272,12 @@
     "Show the voices in the rotor: %@ chosen" : {
       "comment" : "A switch in Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen im Rotor anzeigen: %@ ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31229,6 +31295,12 @@
     "Show the voices in the rotor: every voice" : {
       "comment" : "A switch in Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen im Rotor anzeigen: alle Stimmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31245,6 +31317,12 @@
     },
     "Show the word at the cursor uncontracted" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wort am Cursor in Vollschrift anzeigen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31261,6 +31339,12 @@
     },
     "Show voices for other languages" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen für andere Sprachen anzeigen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31276,10 +31360,24 @@
       }
     },
     "Shows or hides Claude's browser" : {
-      "comment" : "Keyboard command"
+      "comment" : "Keyboard command",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet Claudes Browser ein oder aus"
+          }
+        }
+      }
     },
     "Single-letter keys go round the page" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einzelbuchstaben dienen zur Navigation auf der Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31297,6 +31395,12 @@
     "Single-letter navigation on or off; turns single-letter navigation on or off for this page, so the page's own letter keys work (NVDA+Shift+Space)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einbuchstabennavigation ein oder aus: Schaltet sie für diese Seite um, damit die seiteneigenen Buchstabentasten funktionieren (NVDA+Umschalt+Leertaste)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31314,6 +31418,12 @@
     "Skip" : {
       "comment" : "A welcome page's button",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31331,6 +31441,12 @@
     "Slash" : {
       "comment" : "The / key",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrägstrich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31348,6 +31464,12 @@
     "Slash shortcuts" : {
       "comment" : "A letter's command, as the TurnOver layer lists them",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrägstrich-Tastenkombinationen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31365,6 +31487,12 @@
     "Sleep mode off" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafmodus aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31382,6 +31510,12 @@
     "Sleep mode on" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafmodus ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31399,6 +31533,12 @@
     "Sleep mode on or off for this app: TurnOver says nothing and every key goes to the app (NVDA+Shift+Z)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafmodus für diese Anwendung ein oder aus: TurnOver bleibt stumm und alle Tasten werden an die Anwendung weitergegeben (NVDA+Umschalt+Z)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31416,6 +31556,12 @@
     "Slide %@ of %@" : {
       "comment" : "A Keynote slide's position",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folie %@ von %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -31439,6 +31585,12 @@
     "Sliders" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schieberegler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31456,6 +31608,12 @@
     "Slower (VoiceOver's slower speech rate)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsamer (niedrigere Sprechgeschwindigkeit von VoiceOver)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31472,6 +31630,12 @@
     },
     "Some" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31510,7 +31674,15 @@
       }
     },
     "Something wrong in one app: This app, then Help improve this app, in the TurnOver menu. A form opens, already filled in for that app." : {
-      "comment" : "Help make TurnOver: reporting a problem with an app"
+      "comment" : "Help make TurnOver: reporting a problem with an app",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem in einer Anwendung: Wähle im TurnOver-Menü Diese Anwendung, dann Unterstützung dieser Anwendung verbessern. Es öffnet sich ein für die Anwendung vorausgefülltes Formular."
+          }
+        }
+      }
     },
     "Sounds" : {
       "comment" : "A section of the Settings window",
@@ -31537,6 +31709,12 @@
     },
     "Sounds as I move and press" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klänge beim Navigieren und Drücken"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31552,11 +31730,25 @@
       }
     },
     "Source: %@." : {
-      "comment" : "Where an add-on's source can be read"
+      "comment" : "Where an add-on's source can be read",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle: %@."
+          }
+        }
+      }
     },
     "Space opens or closes it." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste öffnet oder schließt es."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31574,6 +31766,12 @@
     "Space opens the menu; Up and Down choose, Return picks." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste öffnet das Menü. Pfeil nach oben und unten navigieren, die Eingabetaste wählt aus."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31591,6 +31789,12 @@
     "Space presses it." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste drückt das Element."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31608,6 +31812,12 @@
     "Space shows a preview; Command Up goes to the folder above." : {
       "comment" : "A hint in Finder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste zeigt eine Vorschau. Command+Pfeil nach oben wechselt zum übergeordneten Ordner."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31625,6 +31835,12 @@
     "Space ticks or unticks it." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste aktiviert oder deaktiviert es."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31642,6 +31858,12 @@
     "Space turns it on or off." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Leertaste schaltet es ein oder aus."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31659,6 +31881,12 @@
     "Space with %@: %@" : {
       "comment" : "Braille help: the dots, then the command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste mit %@: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -31682,6 +31910,12 @@
     "Space with %@: not a command. While typing, it types the letter and a space" : {
       "comment" : "Braille help: %@ is the dots",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste mit %@: kein Befehl. Bei der Texteingabe werden Buchstabe und Leerzeichen eingegeben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31699,6 +31933,12 @@
     "Space with dots %@, %@" : {
       "comment" : "A braille chord: the dots, then the command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste mit Punkten %@, %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -31722,6 +31962,12 @@
     "Space: types a space; on its own after a word, translates it" : {
       "comment" : "Braille help",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste: Gibt ein Leerzeichen ein. Allein nach einem Wort übersetzt sie es"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31897,6 +32143,12 @@
     "Speech off or on (VoiceOver's mute speech toggle)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe aus oder ein (VoiceOver-Befehl zum Stummschalten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31914,6 +32166,12 @@
     "Speech on %@" : {
       "comment" : "Speech moved to an audio device: %@ is the device",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe über %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31954,6 +32212,12 @@
     "Spotlight closed" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotlight geschlossen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31970,6 +32234,12 @@
     },
     "Starting" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gestartet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31987,6 +32257,12 @@
     "Starting Steam in the %@ bottle." : {
       "comment" : "The Steam program's message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam wird in der %@-Bottle gestartet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32004,6 +32280,12 @@
     "Starting Steam." : {
       "comment" : "Steam speech",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam wird gestartet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32022,6 +32304,12 @@
       "comment" : "A welcome page's title",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten, Beenden und Hilfe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32039,6 +32327,12 @@
     "Starts a new line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnt eine neue Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32055,6 +32349,12 @@
     },
     "Starts the count again without sending anything" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet die Zählung erneut, ohne etwas zu senden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32072,6 +32372,12 @@
     "Starts, date" : {
       "comment" : "A field of a Calendar event",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginn, Datum"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32089,6 +32395,12 @@
     "Starts, time" : {
       "comment" : "A field of a Calendar event",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginn, Uhrzeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32106,6 +32418,12 @@
     "State, such as checked or expanded" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustand, etwa aktiviert oder ausgeklappt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32122,6 +32440,12 @@
     },
     "Status menus" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusmenüs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32139,6 +32463,12 @@
     "Status menus; lists the status menus at the right of the menu bar, TurnOver's own item last (Windows: Windows+B)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusmenüs: Listet die Statusmenüs rechts in der Menüleiste auf, TurnOvers eigenen Eintrag zuletzt (Windows: Windows+B)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32155,6 +32485,12 @@
     },
     "Steam" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32172,6 +32508,12 @@
     "Steam and CrossOver games speak through TurnOver" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam- und CrossOver-Spiele sprechen über TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32189,6 +32531,12 @@
     "Steam and Windows games speaking through TurnOver" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe für Steam- und Windows-Spiele über TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32206,6 +32554,12 @@
     "Steam does not seem to be installed." : {
       "comment" : "Steam speech",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam scheint nicht installiert zu sein."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32223,6 +32577,12 @@
     "Steam is running without its port; restart Steam from TurnOver's Settings, Other apps' speech." : {
       "comment" : "The Steam program's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam läuft ohne seinen Port. Starte Steam über TurnOver-Einstellungen, Sprachausgabe anderer Anwendungen neu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32241,6 +32601,12 @@
       "comment" : "The Steam program's status",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam läuft ohne seinen Port. Starte Steam über das Spielemenü neu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32258,6 +32624,12 @@
     "Steam is up; waiting for Big Picture." : {
       "comment" : "The Steam program's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam läuft. Warte auf Big Picture."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32275,6 +32647,12 @@
     "Steam needs restarting before Big Picture can be read. Restart Steam is in TurnOver's Settings, Other apps' speech." : {
       "comment" : "Steam speech",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam muss neu gestartet werden, bevor Big Picture vorgelesen werden kann. Steam neu starten findest du unter TurnOver-Einstellungen, Sprachausgabe anderer Anwendungen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32293,6 +32671,12 @@
       "comment" : "Steam speech",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam muss neu gestartet werden, bevor Big Picture vorgelesen werden kann. Steam neu starten findest du im Spielemenü."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32311,6 +32695,12 @@
       "comment" : "Spoken message",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam-Sprachausgabe ist aus."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32328,6 +32718,12 @@
     "Steam: Big Picture and Steam's games speak through TurnOver" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam: Big Picture und Steam-Spiele sprechen über TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32344,6 +32740,12 @@
     },
     "Stop AIs trying keys" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Tastentests beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32360,6 +32762,12 @@
     },
     "Stop speech while panning" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe beim Scrollen stoppen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32376,6 +32784,12 @@
     },
     "Stop using it for %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr für %@ verwenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32393,6 +32807,12 @@
     "Straight to %@" : {
       "comment" : "A command: %@ is a part of the window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkt zu %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32409,6 +32829,12 @@
     },
     "Support TurnOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver unterstützen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32425,6 +32851,12 @@
     },
     "Switch between TurnOver and VoiceOver as I change apps" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Anwendungswechsel zwischen TurnOver und VoiceOver wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32442,6 +32874,12 @@
     "Switch keyboard style; goes round VoiceOver keys, NVDA keys and JAWS keys" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturstil wechseln: Wechsel zwischen VoiceOver-, NVDA- und JAWS-Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32458,6 +32896,12 @@
     },
     "Switch language when text says it is in another" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache wechseln, wenn Text als anderssprachig gekennzeichnet ist"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32474,6 +32918,12 @@
     },
     "Switch off" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32490,6 +32940,12 @@
     },
     "Switch on" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32507,6 +32963,12 @@
     "Switch to the application you'd like help with, then choose this again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle zu der Anwendung, für die du Hilfe möchtest, und wähle dies erneut."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32523,6 +32985,12 @@
     },
     "Switch to the published TurnOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur veröffentlichten TurnOver-Version wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32539,6 +33007,12 @@
     },
     "Switch to your developer build" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu deinem Entwickler-Build wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32556,6 +33030,12 @@
     "Switches back to browse mode" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zurück in den Lesemodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32573,6 +33053,12 @@
     "Switches between browse mode and focus mode in a document" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt in einem Dokument zwischen Lesemodus und Fokusmodus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32590,6 +33076,12 @@
     "Switches tab and says the tab's title" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt die Registerkarte und sagt ihren Titel an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32605,11 +33097,25 @@
       }
     },
     "Switches to a recent or new Claude conversation" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zu einer aktuellen oder neuen Claude-Unterhaltung"
+          }
+        }
+      }
     },
     "Switches to the first pane" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zum ersten Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32627,6 +33133,12 @@
     "Switches to the last pane" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zum letzten Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32644,6 +33156,12 @@
     "Switches to the next pane" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zum nächsten Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32661,6 +33179,12 @@
     "Switches to the previous pane" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zum vorherigen Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32678,6 +33202,12 @@
     "Switching to the published TurnOver." : {
       "comment" : "TurnOver Developer is handing over to the published TurnOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle zur veröffentlichten TurnOver-Version."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32695,6 +33225,12 @@
     "Switching to your developer build." : {
       "comment" : "TurnOver is handing over to the contributor's own build",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle zu deinem Entwickler-Build."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32712,6 +33248,12 @@
     "System" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32729,6 +33271,12 @@
     "T switch reader" : {
       "comment" : "A letter's command, as the TurnOver layer lists them",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T Screenreader wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32746,6 +33294,12 @@
     "Tab goes to the list." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab wechselt zur Liste."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32763,6 +33317,12 @@
     "Tab goes to the messages, Shift Tab to the conversations. TurnOver 1 reads the newest message." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab wechselt zu den Nachrichten, Umschalt+Tab zu den Unterhaltungen. TurnOver+1 liest die neueste Nachricht vor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32803,6 +33363,12 @@
     "Tab moves between the choices; Return presses." : {
       "comment" : "A hint in a system dialog",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab wechselt zwischen den Auswahlmöglichkeiten, die Eingabetaste drückt sie."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32820,6 +33386,12 @@
     "Tab moves between the choices; Space presses the one you are on." : {
       "comment" : "A hint in a system dialog",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab wechselt zwischen den Auswahlmöglichkeiten, die Leertaste drückt die aktuelle."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32838,6 +33410,12 @@
       "comment" : "Spoken message",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab oder Umschalt+Tab verlässt ein Passwortfeld. macOS hält hier die Pfeiltasten von TurnOver fern."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32855,6 +33433,12 @@
     "Tab reaches every control" : {
       "comment" : "A welcome page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab erreicht alle Bedienelemente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32895,6 +33479,12 @@
     "Tabs" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registerkarten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32911,6 +33501,12 @@
     },
     "Take a key away from TurnOver, so it goes to the app" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entziehe TurnOver eine Taste, damit sie an die Anwendung weitergegeben wird"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32926,13 +33522,35 @@
       }
     },
     "Talk with other people who use TurnOver on its Discord, at %@." : {
-      "comment" : "Help make TurnOver: the Discord server; the argument is its address"
+      "comment" : "Help make TurnOver: the Discord server; the argument is its address",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tausche dich mit anderen TurnOver-Nutzern auf Discord unter %@ aus."
+          }
+        }
+      }
     },
     "Teach TurnOver a whole app with your own AI assistant, such as Claude Code or Codex. Help improve this app starts it for you." : {
-      "comment" : "Help make TurnOver: building an app's module with an AI assistant"
+      "comment" : "Help make TurnOver: building an app's module with an AI assistant",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringe TurnOver mit deinem eigenen KI-Assistenten, etwa Claude Code oder Codex, eine ganze Anwendung bei. Unterstützung dieser Anwendung verbessern startet ihn für dich."
+          }
+        }
+      }
     },
     "Tell the project what's wrong, build %@'s module with your AI or by hand, or ask for something TurnOver needs" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dem Projekt, was nicht funktioniert, erstelle das Modul für %@ selbst oder mit deiner KI, oder frage eine benötigte TurnOver-Funktion an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32948,10 +33566,24 @@
       }
     },
     "Tell us how it's going, good or bad: Tools, then Send feedback, in the TurnOver menu. A sentence is enough." : {
-      "comment" : "Help make TurnOver: feedback"
+      "comment" : "Help make TurnOver: feedback",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erzähle uns, wie es läuft, gut oder schlecht: Werkzeuge, dann Feedback senden im TurnOver-Menü. Ein Satz genügt."
+          }
+        }
+      }
     },
     "Tell us what's wrong in %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile uns mit, was in %@ nicht funktioniert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32969,6 +33601,12 @@
     "Terminal" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32985,6 +33623,12 @@
     },
     "Text marked as another language is read in that language's voice, when language switching is on." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als anderssprachig gekennzeichneter Text wird mit der Stimme dieser Sprache vorgelesen, wenn der Sprachwechsel aktiviert ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33002,6 +33646,12 @@
     "Text navigation" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textnavigation"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33019,6 +33669,12 @@
     "Text review" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textprüfung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33036,6 +33692,12 @@
     "Text: %@" : {
       "comment" : "A picture's description: the text in it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33051,17 +33713,47 @@
       }
     },
     "That add-on's id is not one TurnOver will use." : {
-      "comment" : "An add-on id with odd characters"
+      "comment" : "An add-on id with odd characters",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ID dieses Add-ons wird von TurnOver nicht verwendet."
+          }
+        }
+      }
     },
     "That command's message was too large to send." : {
-      "comment" : "A plugin command could not be sent to its script"
+      "comment" : "A plugin command could not be sent to its script",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht dieses Befehls war zu groß zum Senden."
+          }
+        }
+      }
     },
     "That is more than %lld requests in a second, which is the most a script may make." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind mehr als %lld Anfragen pro Sekunde, die maximal für ein Skript zulässig sind."
+          }
+        }
+      }
     },
     "That is more than %lld things said in %lld seconds, which is the most a script may say." : {
       "comment" : "Said to a plugin author",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind mehr als %lld Ansagen in %lld Sekunden, die maximal für ein Skript zulässig sind."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -33071,32 +33763,102 @@
       }
     },
     "That is not a match TurnOver understands. Use the fields of a match in profile.json: role, title, identifier and so on." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein von TurnOver unterstütztes Suchkriterium. Verwende die Felder eines Suchkriteriums in profile.json: role, title, identifier und so weiter."
+          }
+        }
+      }
     },
     "That item could not be pressed." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Element konnte nicht gedrückt werden."
+          }
+        }
+      }
     },
     "That item has no text to move in." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Element enthält keinen Text zum Navigieren."
+          }
+        }
+      }
     },
     "That item is not in one of this plugin's apps." : {
-      "comment" : "Said to a plugin author when a script asks about an item in another app"
+      "comment" : "Said to a plugin author when a script asks about an item in another app",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Element befindet sich in keiner Anwendung dieses Plugins."
+          }
+        }
+      }
     },
     "That item's value could not be changed." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Wert dieses Elements konnte nicht geändert werden."
+          }
+        }
+      }
     },
     "That menu item was not found." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Menüeintrag wurde nicht gefunden."
+          }
+        }
+      }
     },
     "That message was sent the wrong way." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht wurde auf falschem Wege gesendet."
+          }
+        }
+      }
     },
     "That place is past the end of the text." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Position liegt hinter dem Textende."
+          }
+        }
+      }
     },
     "That shortcut isn't on this Mac" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Tastenkombination ist auf diesem Mac nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33112,14 +33874,36 @@
       }
     },
     "That value cannot be kept." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Wert kann nicht gespeichert werden."
+          }
+        }
+      }
     },
     "That value is larger than %lld KB, which is the most a plugin may store." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Wert ist größer als %lld KB, die maximal von einem Plugin gespeichert werden dürfen."
+          }
+        }
+      }
     },
     "That voice" : {
       "comment" : "A voice with no name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Stimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33137,6 +33921,12 @@
     "The Dock (VO-D)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock (VO-D)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33154,6 +33944,12 @@
     "The Dock didn't take the focus. In System Settings, Keyboard, Keyboard Shortcuts, Keyboard, turn on Move focus to the Dock." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Dock hat den Fokus nicht erhalten. Aktiviere in den Systemeinstellungen unter Tastatur, Tastaturkurzbefehle, Tastatur die Option Fokus zum Dock bewegen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33169,19 +33965,57 @@
       }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author when a script asks a question while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks a question while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac verbirgt die Eingabe wie bei einem Passwort. Ein Plugin kann dir jetzt keine Fragen stellen."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author when a script asks to edit while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks to edit while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac verbirgt die Eingabe wie bei einem Passwort. Ein Plugin kann jetzt nichts ändern."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author when a script asks to press keys while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script asks to press keys while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac verbirgt die Eingabe wie bei einem Passwort. Ein Plugin kann jetzt keine Tasten drücken."
+          }
+        }
+      }
     },
     "The Mac is hiding what is typed, as it does for a password, so a plugin cannot read the clipboard now." : {
-      "comment" : "Said to a plugin author when a script reads the clipboard while the Mac reports secure keyboard entry"
+      "comment" : "Said to a plugin author when a script reads the clipboard while the Mac reports secure keyboard entry",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac verbirgt die Eingabe wie bei einem Passwort. Ein Plugin kann jetzt die Zwischenablage nicht lesen."
+          }
+        }
+      }
     },
     "The Mac's default output" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardausgabe des Mac"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33200,6 +34034,12 @@
       "comment" : "Game speech status",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Steam-Programm hat nicht geantwortet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33218,6 +34058,12 @@
       "comment" : "Game speech status",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Steam-Programm läuft nicht."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33236,6 +34082,12 @@
       "comment" : "Game speech status",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Steam-Programm wurde beendet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33252,6 +34104,12 @@
     },
     "The TurnOver everyone has takes over, with its updates. Your developer build stays installed" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die allgemein verfügbare TurnOver-Version übernimmt einschließlich ihrer Updates. Dein Entwickler-Build bleibt installiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33269,6 +34127,12 @@
     "The TurnOver guide, until there is a tutorial (VO-Command-F8)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die TurnOver-Anleitung, bis es ein Tutorial gibt (VO-Command-F8)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33287,6 +34151,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die VO-Tasten funktionieren wie in VoiceOver. TurnOvers eigenes Menü in jeder Anwendung: Command+Control+Komma. Dort findest du Diese Anwendung (von VoiceOver oder TurnOver vorgelesen), alle Tasten, die Übernahme deiner VoiceOver-Einstellungen für dieselbe Stimme, Feedback und Beenden."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33305,6 +34175,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die VO-Tasten funktionieren wie in VoiceOver. TurnOvers eigenes Menü in jeder Anwendung: Command+Control+Komma. Dort findest du Diese Anwendung, alle Tasten, die Übernahme deiner VoiceOver-Einstellungen, Feedback und Beenden.\n\nCommand+Control+Punkt schaltet TurnOver aus und ein. VoiceOver bleibt durchgehend aktiv."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33322,6 +34198,12 @@
     "The VoiceOver cursor to the item under the mouse pointer (VO-Shift-F5)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver-Cursor zum Element unter dem Mauszeiger bewegen (VO-Shift-F5)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33339,6 +34221,12 @@
     "The VoiceOver cursor to the keyboard focus (VO-Shift-F4)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver-Cursor zum Tastaturfokus bewegen (VO-Shift-F4)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33354,11 +34242,25 @@
       }
     },
     "The add-on" : {
-      "comment" : "Stands for an add-on's name in a failure sentence"
+      "comment" : "Stands for an add-on's name in a failure sentence",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Add-on"
+          }
+        }
+      }
     },
     "The answer has no manifest.json, and no brief was made this session to say which app it is for." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort enthält keine manifest.json und in dieser Sitzung wurde keine Aufgabenbeschreibung mit Angabe der Anwendung erstellt."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33374,11 +34276,25 @@
       }
     },
     "The answer was larger than %lld KB, which is the most a message may be." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort war größer als %lld KB, die maximal für eine Nachricht zulässig sind."
+          }
+        }
+      }
     },
     "The app could not be moved to the Bin; drag it there yourself. Your settings are kept." : {
       "comment" : "Uninstalling",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anwendung konnte nicht in den Papierkorb verschoben werden. Ziehe sie selbst dorthin. Deine Einstellungen bleiben erhalten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33394,11 +34310,25 @@
       }
     },
     "The app did not answer." : {
-      "comment" : "Said to a plugin author when an app does not answer a question"
+      "comment" : "Said to a plugin author when an app does not answer a question",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anwendung hat nicht geantwortet."
+          }
+        }
+      }
     },
     "The app in front" : {
       "comment" : "The application in front, when it has no name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anwendung im Vordergrund"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33414,11 +34344,25 @@
       }
     },
     "The app in front changed, so the keys were not sent." : {
-      "comment" : "Said to a plugin author when the app in front changed while a script's keys were being checked"
+      "comment" : "Said to a plugin author when the app in front changed while a script's keys were being checked",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anwendung im Vordergrund hat gewechselt. Die Tasten wurden deshalb nicht gesendet."
+          }
+        }
+      }
     },
     "The app's button: Open, Get, Update or Re-download; a price needs a second press; while downloading, how far it has got" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste der Anwendung: Öffnen, Laden, Aktualisieren oder erneut laden. Ein Preis erfordert erneutes Drücken. Während des Downloads wird der Fortschritt angezeigt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33435,6 +34379,12 @@
     },
     "The app's own menu" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anwendungseigenes Menü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33452,6 +34402,12 @@
     "The application's menus (VO-M); pressed twice, the status menus (VO-M-M)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüs der Anwendung (VO-M). Zweimaliges Drücken öffnet die Statusmenüs (VO-M-M)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33467,13 +34423,35 @@
       }
     },
     "The approval could not be saved, so the script stays off." : {
-      "comment" : "Said when a plugin script's approval could not be written"
+      "comment" : "Said when a plugin script's approval could not be written",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Genehmigung konnte nicht gespeichert werden. Das Skript bleibt deaktiviert."
+          }
+        }
+      }
     },
     "The approval could not be taken away, so no script will run until TurnOver starts again." : {
-      "comment" : "Said when a plugin script's approval could not be removed: every script is stopped for this run"
+      "comment" : "Said when a plugin script's approval could not be removed: every script is stopped for this run",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Genehmigung konnte nicht widerrufen werden. Bis zum nächsten Start von TurnOver wird kein Skript ausgeführt."
+          }
+        }
+      }
     },
     "The apps TurnOver reads" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von TurnOver vorgelesene Anwendungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33490,6 +34468,12 @@
     },
     "The apps TurnOver reads, the VoiceOver settings copy, feedback, force quit, plugins" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von TurnOver vorgelesene Anwendungen, Übernahme der VoiceOver-Einstellungen, Feedback, sofort beenden, Plugins"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33505,20 +34489,58 @@
       }
     },
     "The author gave no description of what it is for." : {
-      "comment" : "Said when asking a person to approve a plugin's script"
+      "comment" : "Said when asking a person to approve a plugin's script",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Autor hat keine Beschreibung des Verwendungszwecks angegeben."
+          }
+        }
+      }
     },
     "The author of %@ is not named." : {
-      "comment" : "Said when a person asks to report a problem with a plugin whose author is not named; the placeholder is the plugin's name"
+      "comment" : "Said when a person asks to report a problem with a plugin whose author is not named; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Autor von %@ wurde nicht genannt."
+          }
+        }
+      }
     },
     "The author says it uses this to: %@" : {
-      "comment" : "Said when asking a person to approve a plugin's script, after what an ability allows: the author's own reason for it, in their words, not TurnOver's"
+      "comment" : "Said when asking a person to approve a plugin's script, after what an ability allows: the author's own reason for it, in their words, not TurnOver's",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laut Autor wird dies verwendet für: %@"
+          }
+        }
+      }
     },
     "The author's own words about it: %@" : {
-      "comment" : "Said when asking a person to approve a plugin's script: the plugin's description, written by its author, not by TurnOver"
+      "comment" : "Said when asking a person to approve a plugin's script: the plugin's description, written by its author, not by TurnOver",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibung des Autors: %@"
+          }
+        }
+      }
     },
     "The board to the left" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tafel links"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33536,6 +34558,12 @@
     "The board to the right" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tafel rechts"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33576,6 +34604,12 @@
     "The brief is copied, and %@ is opening. Paste it and send. When it answers, save the files it gives you into %@. Nothing is installed or approved." : {
       "comment" : "Handed to a chat AI: its name, then the folder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufgabenbeschreibung wurde kopiert und %@ wird geöffnet. Füge sie ein und sende sie ab. Speichere die Dateien aus der Antwort in %@. Es wird nichts installiert oder genehmigt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -33587,6 +34621,12 @@
     "The brief is copied, and %@ is opening. Paste it, add what is wrong in %@, and send. When it answers, copy the whole answer, then choose Install a plugin from the clipboard, in TurnOver's Plugins menu. The brief includes the names shown in %@." : {
       "comment" : "Making a plugin with a chat AI: the AI, then the app (twice)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufgabenbeschreibung wurde kopiert und %@ wird geöffnet. Füge sie ein, ergänze, was in %@ nicht funktioniert, und sende sie ab. Kopiere anschließend die vollständige Antwort und wähle im TurnOver-Plugin-Menü Plugin aus der Zwischenablage installieren. Die Aufgabenbeschreibung enthält die in %@ angezeigten Namen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -33610,6 +34650,12 @@
     "The caption panel (VO-Command-F10)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitelfenster (VO-Command-F10)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33627,6 +34673,12 @@
     "The catalog did not answer: %@. Reading the page." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Katalog hat nicht geantwortet: %@. Die Seite wird vorgelesen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33644,6 +34696,12 @@
     "The clipboard contains a large amount of text. It is %@ characters long" : {
       "comment" : "NVDA+C on a long clipboard",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zwischenablage enthält eine große Textmenge mit %@ Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33682,11 +34740,25 @@
       }
     },
     "The conversion finished but wrote nothing. Nothing was changed." : {
-      "comment" : "A conversion wrote no files"
+      "comment" : "A conversion wrote no files",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Umwandlung wurde abgeschlossen, hat aber nichts geschrieben. Es wurde nichts geändert."
+          }
+        }
+      }
     },
     "The cursor and panels on screen (VO-Command-F11)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor und Anzeigen auf dem Bildschirm (VO-Command-F11)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33704,6 +34776,12 @@
     "The date and time; twice, the battery; three times, the network (VO-F7, VO-F7-F7, VO-F7-F7-F7)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum und Uhrzeit, zweimal gedrückt Akkuladestand, dreimal Netzwerk (VO-F7, VO-F7-F7, VO-F7-F7-F7)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33721,6 +34799,12 @@
     "The day's next event" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Ereignis des Tages"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33738,6 +34822,12 @@
     "The day's previous event" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Ereignis des Tages"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33753,11 +34843,25 @@
       }
     },
     "The end of a selection cannot be before its start." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ende einer Auswahl darf nicht vor ihrem Anfang liegen."
+          }
+        }
+      }
     },
     "The event box's next field" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Feld im Ereignisfenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33775,6 +34879,12 @@
     "The event box's previous field" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Feld im Ereignisfenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33792,6 +34902,12 @@
     "The find commands: bold, headings, links… (VO-Shift-F)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchbefehle: fett, Überschriften, Links usw. (VO-Shift-F)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33809,6 +34925,12 @@
     "The first item in the window (VO-Command-Home)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstes Element im Fenster (VO-Command-Home)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33826,6 +34948,12 @@
     "The first one" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das erste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33841,14 +34969,36 @@
       }
     },
     "The focus could not be moved to that item." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Fokus konnte nicht auf dieses Element gesetzt werden."
+          }
+        }
+      }
     },
     "The folder is %@, opened in Finder. BRIEF.md is the whole task. Nothing is installed or approved." : {
-      "comment" : "A folder handed to the person: %@ is its path"
+      "comment" : "A folder handed to the person: %@ is its path",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner %@ ist im Finder geöffnet. BRIEF.md enthält die gesamte Aufgabe. Es wurde nichts installiert oder genehmigt."
+          }
+        }
+      }
     },
     "The form is open in your browser, filled in for %@. Add what the app needs, then submit it. Thank you." : {
       "comment" : "Help improve this app: the building block form opened; %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Formular ist im Browser geöffnet und für %@ vorausgefüllt. Ergänze, was die Anwendung benötigt, und sende es ab. Vielen Dank."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33866,6 +35016,12 @@
     "The form is open in your browser, filled in for %@. Add what you did and what you heard, then submit it. Thank you." : {
       "comment" : "Help improve this app: the problem form opened; %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Formular ist im Browser geöffnet und für %@ vorausgefüllt. Ergänze, was du getan und gehört hast, und sende es ab. Vielen Dank."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33883,6 +35039,12 @@
     "The guide is not in this copy of TurnOver" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anleitung ist in dieser TurnOver-Kopie nicht enthalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33899,6 +35061,12 @@
     },
     "The guide, about TurnOver, updates and previous builds" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anleitung, Über TurnOver, Updates und frühere Builds"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33916,6 +35084,12 @@
     "The help menu; pressed twice, the commands (VO-H, VO-H-H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfemenü. Zweimaliges Drücken öffnet die Befehle (VO-H, VO-H-H)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33956,6 +35130,12 @@
     "The item in part %@ of the screen, as the keypad lies: 7 top left, 3 bottom right (Option keypad)" : {
       "comment" : "A command: %@ is a keypad digit",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Element in Bildschirmbereich %@ entsprechend der Anordnung des Ziffernblocks: 7 oben links, 3 unten rechts (Option+Ziffernblock)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33973,6 +35153,12 @@
     "The item under the mouse pointer; twice, where the pointer is on the screen; three times, in the window (VO-F5)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Element unter dem Mauszeiger. Zweimaliges Drücken sagt die Position auf dem Bildschirm an, dreimaliges die Position im Fenster (VO-F5)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33990,6 +35176,12 @@
     "The item's actions, to choose from (VO-Command-Space)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen des Elements zur Auswahl (VO-Command-Space)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34007,6 +35199,12 @@
     "The item's description; in text, the word and character; twice, how many lines (VO-F3, VO-F3-F3)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibung des Elements. Im Text Wort und Zeichen, zweimaliges Drücken Anzahl der Zeilen (VO-F3, VO-F3-F3)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34024,6 +35222,12 @@
     "The item's size and where it is on the screen (VO-Command-F3)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe und Bildschirmposition des Elements (VO-Command-F3)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34041,6 +35245,12 @@
     "The keyboard focus to the VoiceOver cursor (VO-Command-F4)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturfokus zum VoiceOver-Cursor bewegen (VO-Command-F4)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34057,6 +35267,12 @@
     },
     "The keypad" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziffernblock"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34074,6 +35290,12 @@
     "The keys" : {
       "comment" : "A welcome page's title after an update",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34091,6 +35313,12 @@
     "The last item in the window (VO-Command-End)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Element im Fenster (VO-Command-End)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34108,6 +35336,12 @@
     "The last one" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das letzte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34124,6 +35358,12 @@
     },
     "The moments you marked, with what TurnOver said" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine markierten Zeitpunkte mit TurnOver-Ansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34141,6 +35381,12 @@
     "The mouse pointer to the VoiceOver cursor (VO-Command-F5)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauszeiger zum VoiceOver-Cursor bewegen (VO-Command-F5)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34158,6 +35404,12 @@
     "The natural voices are ready. Choose one in Settings, Speech, Voice." : {
       "comment" : "Said when the natural voices have finished downloading",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die natürlichen Stimmen sind bereit. Wähle eine unter Einstellungen, Sprachausgabe, Stimme."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34175,6 +35427,12 @@
     "The natural voices couldn't be downloaded. Check the connection, then try again in Settings, Speech." : {
       "comment" : "Said when the natural voices fail to download",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die natürlichen Stimmen konnten nicht heruntergeladen werden. Prüfe die Verbindung und versuche es erneut unter Einstellungen, Sprachausgabe."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34192,6 +35450,12 @@
     "The next control: the sidebar, then the section's controls in order" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Bedienelement: Seitenleiste, dann die Bedienelemente des Bereichs der Reihe nach"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34209,6 +35473,12 @@
     "The next day, and how many events it has" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Tag und Anzahl seiner Ereignisse"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34226,6 +35496,12 @@
     "The next group, without going into it (VO-Shift-Right)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Gruppe, ohne hineinzuwechseln (VO-Shift-Right)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34243,6 +35519,12 @@
     "The next heading in the document (VO-Command-H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Überschrift im Dokument (VO-Command-H)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34260,6 +35542,12 @@
     "The next item of the rotor's kind (VO-Command-Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element der Rotor-Kategorie (VO-Command-Down)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34277,6 +35565,12 @@
     "The next key goes to the application untouched (NVDA+F2)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die nächste Taste wird unverändert an die Anwendung weitergegeben (NVDA+F2)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34294,6 +35588,12 @@
     "The next key goes to the application untouched (VO-Tab)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die nächste Taste wird unverändert an die Anwendung weitergegeben (VO-Tab)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34311,6 +35611,12 @@
     "The next page, read from its first line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Seite, ab der ersten Zeile vorgelesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34328,6 +35634,12 @@
     "The next part of the window: %@" : {
       "comment" : "A command: %@ lists the window's parts",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Fensterbereich: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34345,6 +35657,12 @@
     "The next part of the window: sidebar, toolbar, content (VO-Right Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Fensterbereich: Seitenleiste, Symbolleiste, Inhalt (VO-Right Bracket)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34362,6 +35680,12 @@
     "The next photo that way, read" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Foto in dieser Richtung vorlesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34379,6 +35703,12 @@
     "The notifications heard lately (VO-N)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gehörte Benachrichtigungen (VO-N)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34395,6 +35725,12 @@
     },
     "The pieces of an announcement in the order they are said; each can be moved or switched off, for this app only" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestandteile einer Ansage in ihrer Ansagereihenfolge. Jeder kann für diese Anwendung verschoben oder ausgeschaltet werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34412,6 +35748,12 @@
     "The plugin does not load: %@" : {
       "comment" : "A plugin's problem: %@ is the problem (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin kann nicht geladen werden: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34429,6 +35771,12 @@
     "The plugin guide is not in this copy of TurnOver" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Plugin-Anleitung ist in dieser TurnOver-Kopie nicht enthalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34446,6 +35794,12 @@
     "The plugin library: %@." : {
       "comment" : "The plugin library failed: %@ is why",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin-Bibliothek: %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34461,26 +35815,79 @@
       }
     },
     "The plugin now asks for more than you approved." : {
-      "comment" : "Why a plugin's script does not run: it wants more abilities than were agreed to"
+      "comment" : "Why a plugin's script does not run: it wants more abilities than were agreed to",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Plugin fordert jetzt mehr an, als du genehmigt hast."
+          }
+        }
+      }
     },
     "The plugin now works in more apps than you approved." : {
-      "comment" : "Why a plugin's script does not run: it names more apps than were agreed to"
+      "comment" : "Why a plugin's script does not run: it names more apps than were agreed to",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Plugin funktioniert jetzt in mehr Anwendungen, als du genehmigt hast."
+          }
+        }
+      }
     },
     "The plugin's app is not in front, so the script is paused and cannot do that now." : {
-      "comment" : "Said to a plugin author when a script asks for something while it is paused"
+      "comment" : "Said to a plugin author when a script asks for something while it is paused",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anwendung des Plugins ist nicht im Vordergrund. Das Skript ist daher angehalten und kann dies jetzt nicht tun."
+          }
+        }
+      }
     },
     "The plugin's files cannot be read to check the signature." : {
-      "comment" : "Said when a signature cannot be checked"
+      "comment" : "Said when a signature cannot be checked",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateien des Plugins können zur Signaturprüfung nicht gelesen werden."
+          }
+        }
+      }
     },
     "The plugin's files changed since you approved its script." : {
-      "comment" : "Why a plugin's script does not run"
+      "comment" : "Why a plugin's script does not run",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Plugin-Dateien wurden seit deiner Genehmigung des Skripts geändert."
+          }
+        }
+      }
     },
     "The pointer is not read while a page or Say All is being read out. If pages read themselves when they open, turn off \"Read a page through as it opens\" in Web pages to keep hearing the pointer." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Vorlesen einer Seite oder kontinuierlichen Lesen wird der Mauszeiger nicht vorgelesen. Falls Seiten beim Öffnen automatisch vorgelesen werden, deaktiviere unter Webseiten die Option „Seite beim Öffnen vollständig vorlesen“, um weiterhin den Mauszeiger zu hören."
+          }
+        }
+      }
     },
     "The previous control" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Bedienelement"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34498,6 +35905,12 @@
     "The previous day" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Tag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34515,6 +35928,12 @@
     "The previous group, without going into it (VO-Shift-Left)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Gruppe, ohne hineinzuwechseln (VO-Shift-Left)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34532,6 +35951,12 @@
     "The previous heading in the document (VO-Command-Shift-H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Überschrift im Dokument (VO-Command-Shift-H)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34549,6 +35974,12 @@
     "The previous item of the rotor's kind (VO-Command-Up)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriges Element der Rotor-Kategorie (VO-Command-Up)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34566,6 +35997,12 @@
     "The previous or next slide, read (Keynote says nothing as it moves)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige oder nächste Folie vorlesen (Keynote bleibt beim Wechsel stumm)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34583,6 +36020,12 @@
     "The previous page, read from its first line" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Seite, ab der ersten Zeile vorgelesen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34600,6 +36043,12 @@
     "The previous part of the window" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Fensterbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34617,6 +36066,12 @@
     "The previous part of the window (VO-Left Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Fensterbereich (VO-Left Bracket)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34634,6 +36089,12 @@
     "The rotor's next kind: headings, links, form controls, tables… (VO-Command-Right)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Rotor-Kategorie: Überschriften, Links, Formularelemente, Tabellen usw. (VO-Command-Right)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34651,6 +36112,12 @@
     "The rotor's previous kind (VO-Command-Left)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Rotor-Kategorie (VO-Command-Left)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34668,6 +36135,12 @@
     "The rotor: headings, links, form controls, landmarks… Left and Right change kind (VO-U)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotor: Überschriften, Links, Formularelemente, Orientierungspunkte usw. Mit links und rechts wechselst du die Kategorie (VO-U)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34684,6 +36157,12 @@
     },
     "The same as VoiceOver's" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie bei VoiceOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34701,6 +36180,12 @@
     "The same day last week" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derselbe Tag der Vorwoche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34718,6 +36203,12 @@
     "The same day next week" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derselbe Tag der nächsten Woche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34734,6 +36225,12 @@
     },
     "The screen that follows a click is read without pressing the key again; off, the result closes after the click." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bildschirm nach einem Klick wird vorgelesen, ohne die Taste erneut zu drücken. Ist die Option aus, schließt sich das Ergebnis nach dem Klick."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34751,6 +36248,12 @@
     "The script %@ has changed since you allowed it. It runs with TurnOver's permissions" : {
       "comment" : "A script file of your own changed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript %@ wurde seit deiner Genehmigung geändert. Es wird mit TurnOvers Berechtigungen ausgeführt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34768,6 +36271,12 @@
     "The script %@ isn't there" : {
       "comment" : "A script file of your own is missing",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript %@ ist nicht vorhanden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34783,17 +36292,47 @@
       }
     },
     "The script failed to load." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript konnte nicht geladen werden."
+          }
+        }
+      }
     },
     "The script is not running." : {
-      "comment" : "A plugin command could not run because its script is off"
+      "comment" : "A plugin command could not run because its script is off",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript wird nicht ausgeführt."
+          }
+        }
+      }
     },
     "The script is too large to send to its program." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript ist zu groß, um es an sein Programm zu senden."
+          }
+        }
+      }
     },
     "The script of %@ did not load. %@" : {
       "comment" : "Said once when a plugin's script fails to start; the placeholders are the plugin's name and the first error, with its line, in English",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript von %@ konnte nicht geladen werden. %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -34803,35 +36342,113 @@
       }
     },
     "The script of %@ is not ready yet." : {
-      "comment" : "Said when a command is chosen while its script is still starting; the placeholder is the plugin's name"
+      "comment" : "Said when a command is chosen while its script is still starting; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript von %@ ist noch nicht bereit."
+          }
+        }
+      }
     },
     "The script of %@ is off after problems." : {
-      "comment" : "Said when a command of a script that was turned off is chosen; the placeholder is the plugin's name"
+      "comment" : "Said when a command of a script that was turned off is chosen; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript von %@ wurde nach Problemen ausgeschaltet."
+          }
+        }
+      }
     },
     "The script of %@ kept going wrong, so it is turned off until TurnOver starts again. You can turn it on again in the Plugins menu." : {
-      "comment" : "Said once when a plugin's script is turned off after three problems in ten minutes; the placeholder is the plugin's name"
+      "comment" : "Said once when a plugin's script is turned off after three problems in ten minutes; the placeholder is the plugin's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript von %@ verursachte wiederholt Fehler und bleibt deshalb bis zum nächsten Start von TurnOver deaktiviert. Du kannst es im Plugin-Menü wieder einschalten."
+          }
+        }
+      }
     },
     "The script stopped before the command finished." : {
-      "comment" : "A plugin command did not finish because its script was stopped"
+      "comment" : "A plugin command did not finish because its script was stopped",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript wurde beendet, bevor der Befehl abgeschlossen war."
+          }
+        }
+      }
     },
     "The script was stopped because it was too slow or too greedy." : {
-      "comment" : "Said to a plugin author; the script took too long, or too much memory or processor time"
+      "comment" : "Said to a plugin author; the script took too long, or too much memory or processor time",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript wurde beendet, da es zu langsam war oder zu viele Ressourcen beanspruchte."
+          }
+        }
+      }
     },
     "The script's program sent far more messages than it may and was stopped." : {
-      "comment" : "Said to a plugin author when the program running its script floods TurnOver with messages"
+      "comment" : "Said to a plugin author when the program running its script floods TurnOver with messages",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skriptprogramm hat weit mehr Nachrichten als erlaubt gesendet und wurde beendet."
+          }
+        }
+      }
     },
     "The script's program stopped listening and was stopped." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skriptprogramm empfing keine Nachrichten mehr und wurde beendet."
+          }
+        }
+      }
     },
     "The script's program stopped unexpectedly." : {
-      "comment" : "Said to a plugin author when the helper that runs a script crashed"
+      "comment" : "Said to a plugin author when the helper that runs a script crashed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skriptprogramm wurde unerwartet beendet."
+          }
+        }
+      }
     },
     "The script's requests are taking too much of TurnOver's time just now. Ask for less, or less often." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anfragen des Skripts beanspruchen derzeit zu viel Zeit von TurnOver. Frage weniger oder seltener an."
+          }
+        }
+      }
     },
     "The sheet's next table (VO-Command-T)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Tabelle des Arbeitsblatts (VO-Command-T)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34849,6 +36466,12 @@
     "The sheet's previous table (VO-Command-Shift-T)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Tabelle des Arbeitsblatts (VO-Command-Shift-T)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34866,6 +36489,12 @@
     "The shortcut menu for the item (VO-Shift-M)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontextmenü des Elements (VO-Shift-M)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34881,11 +36510,25 @@
       }
     },
     "The signature does not match the plugin's files: they changed after it was signed, or it was made with another key." : {
-      "comment" : "Said when a plugin's signature does not fit its files"
+      "comment" : "Said when a plugin's signature does not fit its files",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur stimmt nicht mit den Plugin-Dateien überein: Sie wurden nach dem Signieren geändert oder die Signatur wurde mit einem anderen Schlüssel erstellt."
+          }
+        }
+      }
     },
     "The speech port could not listen: %@." : {
       "comment" : "The speech port's status: %@ is why (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sprachausgabe-Port konnte nicht geöffnet werden: %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34902,6 +36545,12 @@
     },
     "The starter folder you are writing in" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Startordner, in dem du arbeitest"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34917,11 +36566,25 @@
       }
     },
     "The starter sound set could not be made." : {
-      "comment" : "Spoken message when Make a starter set in Settings, Sounds failed"
+      "comment" : "Spoken message when Make a starter set in Settings, Sounds failed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Start-Klangset konnte nicht erstellt werden."
+          }
+        }
+      }
     },
     "The system keeps switching TurnOver's keyboard off; TurnOver turns it back on each time. If keys are being missed, quit and start TurnOver again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das System schaltet TurnOvers Tastatur wiederholt aus. TurnOver schaltet sie jedes Mal wieder ein. Wenn Tastendrücke verloren gehen, beende TurnOver und starte es erneut."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34938,6 +36601,12 @@
     },
     "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trackpad-Gesten: die von VoiceOver oder im Windows-Stil die von NVDA. Auch Command+Control+Komma, G"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34954,6 +36623,12 @@
     },
     "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G; or hold the TurnOver key and turn two fingers, clockwise for on" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trackpad-Gesten: die von VoiceOver oder im Windows-Stil die von NVDA. Auch Command+Control+Komma, G. Alternativ TurnOver-Taste halten und zwei Finger drehen, im Uhrzeigersinn zum Einschalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34970,6 +36645,12 @@
     },
     "The voice above is a natural voice, so it speaks everything, with the rate, volume and EQ above. Other languages and raised capitals keep the Mac voice chosen before it, which also steps in if the natural voice is slow." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die oben gewählte Stimme ist eine natürliche Stimme. Sie spricht alles mit der oben festgelegten Geschwindigkeit, Lautstärke und Equalizer-Einstellung. Andere Sprachen und die Großbuchstaben-Tonhöhenänderung verwenden weiterhin die zuvor gewählte Mac-Stimme. Diese springt auch ein, wenn die natürliche Stimme langsam ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34985,10 +36666,23 @@
       }
     },
     "The ways to help, from telling us what works to writing code, and TurnOver on GitHub" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möglichkeiten zur Mitwirkung, von Rückmeldungen bis zur Programmierung, sowie TurnOver auf GitHub"
+          }
+        }
+      }
     },
     "The welcome pages" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommensseiten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35004,11 +36698,24 @@
       }
     },
     "The whole list, by name. Type the first letters of a name to jump to it" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamte Liste nach Namen. Tippe die ersten Buchstaben eines Namens, um dorthin zu springen"
+          }
+        }
+      }
     },
     "The window chooser (keypad Slash, as VoiceOver's)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fensterauswahl (Schrägstrich am Ziffernblock, wie VoiceOver)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35025,6 +36732,12 @@
     },
     "The window is looked at each second; when it has changed, what is new is read." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Fenster wird jede Sekunde geprüft. Bei Änderungen werden neue Inhalte vorgelesen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35042,6 +36755,12 @@
     "The window's size and where it is on the screen (VO-Command-F2)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenstergröße und Bildschirmposition (VO-Command-F2)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35058,6 +36777,12 @@
     },
     "Then change what you like while it is on" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändere anschließend die gewünschten Einstellungen, während es aktiviert ist"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35075,6 +36800,12 @@
     "There is a profile called %@ already" : {
       "comment" : "Spoken message: %@ is the name typed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Profil namens %@ ist bereits vorhanden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35113,11 +36844,25 @@
       }
     },
     "There was nothing to search for." : {
-      "comment" : "An empty search of NVDA's add-on store"
+      "comment" : "An empty search of NVDA's add-on store",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gab nichts zu suchen."
+          }
+        }
+      }
     },
     "There's nothing to put back: VoiceOver's settings haven't been copied on this Mac." : {
       "comment" : "Reverting the VoiceOver settings copy",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt nichts wiederherzustellen. Auf diesem Mac wurden keine VoiceOver-Einstellungen kopiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35134,6 +36879,12 @@
     },
     "This app: %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Anwendung: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35150,6 +36901,12 @@
     },
     "This app: %@, experimental support" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Anwendung: %@, experimentelle Unterstützung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35167,6 +36924,12 @@
     "This control" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Bedienelement"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35184,6 +36947,12 @@
     "This item changed. Reading the page again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Element hat sich geändert. Die Seite wird erneut vorgelesen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35201,6 +36970,12 @@
     "This needs the %@ ability. Add \"%@\" to abilities in manifest.json, and the person has to agree to it." : {
       "comment" : "Said to a plugin author when a script asks for something its manifest did not ask for; the placeholder is the ability's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hierfür ist die Berechtigung %@ erforderlich. Füge „%@“ zu abilities in manifest.json hinzu. Die Person muss zustimmen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35212,6 +36987,12 @@
     "This plugin can act on %@: %@. To install it anyway, choose the same Install again within 20 seconds." : {
       "comment" : "A plugin's warnings: the app, then the warnings (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Plugin kann Aktionen in %@ ausführen: %@. Um es trotzdem zu installieren, wähle innerhalb von 20 Sekunden dieselbe Installation erneut."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35233,14 +37014,36 @@
       }
     },
     "This plugin's id cannot be used to keep data." : {
-      "comment" : "Said to a plugin author"
+      "comment" : "Said to a plugin author",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ID dieses Plugins kann nicht zum Speichern von Daten verwendet werden."
+          }
+        }
+      }
     },
     "This script has not been approved on this Mac." : {
-      "comment" : "Why a plugin's script does not run"
+      "comment" : "Why a plugin's script does not run",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Skript wurde auf diesem Mac nicht genehmigt."
+          }
+        }
+      }
     },
     "This was converted from the NVDA add-on %@ by %@, and converted by %@." : {
       "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id, its creator, and who converted it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies wurde aus dem NVDA-Add-on %@ von %@ umgewandelt, durch %@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35252,6 +37055,12 @@
     "This was converted from the NVDA add-on %@ by %@. The person who converted it is not named." : {
       "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id and its creator",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies wurde aus dem NVDA-Add-on %@ von %@ umgewandelt. Die Person, die es umgewandelt hat, wurde nicht genannt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35263,6 +37072,12 @@
     "This was converted from the NVDA add-on %@, whose creator is not named, and converted by %@." : {
       "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id and who converted it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies wurde aus dem NVDA-Add-on %@ umgewandelt, dessen Autor nicht genannt wurde, durch %@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35272,11 +37087,25 @@
       }
     },
     "This was converted from the NVDA add-on %@. Neither its creator nor the person who converted it is named." : {
-      "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id"
+      "comment" : "Said when asking a person to approve a plugin's script converted from an NVDA add-on: the add-on's id",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies wurde aus dem NVDA-Add-on %@ umgewandelt. Weder der Autor noch die Person, die es umgewandelt hat, wurde genannt."
+          }
+        }
+      }
     },
     "This will not be announced. Saved" : {
       "comment" : "An item silenced",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies wird nicht angesagt. Gespeichert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35292,11 +37121,25 @@
       }
     },
     "This works only while one of the plugin's apps is in front." : {
-      "comment" : "Said to a plugin author when a script asks to act while its app is not in front"
+      "comment" : "Said to a plugin author when a script asks to act while its app is not in front",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies funktioniert nur, solange eine der Anwendungen des Plugins im Vordergrund ist."
+          }
+        }
+      }
     },
     "Ticks or unticks the check box in the selected row" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert oder deaktiviert das Kontrollkästchen in der ausgewählten Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35314,6 +37157,12 @@
     "Tidying up VoiceOver's settings from an earlier TurnOver. VoiceOver Utility opens and closes by itself; a moment." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver-Einstellungen einer früheren TurnOver-Version werden bereinigt. Das VoiceOver-Dienstprogramm öffnet und schließt sich automatisch. Einen Moment bitte."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35331,6 +37180,12 @@
     "Tile visuals (VO-F10)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visuelle Anzeigen anordnen (VO-F10)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35348,6 +37203,12 @@
     "To share it, open this list again and choose Share my changes." : {
       "comment" : "Said after the first change made for an app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Teilen öffne diese Liste erneut und wähle Meine Änderungen teilen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35365,6 +37226,12 @@
     "To the item under the pointer; moves object navigation to the item under the mouse pointer (NVDA+Shift+N)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Element unter dem Zeiger: Bewegt die Objektnavigation zum Element unter dem Mauszeiger (NVDA+Umschalt+N)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35382,6 +37249,12 @@
     "To the search field; from the files, Shift Tab goes back to the toolbar's search" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Suchfeld: Von den Dateien führt Umschalt+Tab zurück zur Suche der Symbolleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35399,6 +37272,12 @@
     "To the sidebar; from the toolbar's first button, Shift Tab goes back to the sidebar" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Seitenleiste: Von der ersten Taste der Symbolleiste führt Umschalt+Tab zurück zur Seitenleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35415,6 +37294,12 @@
     },
     "To the text shown" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum angezeigten Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35432,6 +37317,12 @@
     "Today, %@" : {
       "comment" : "A Calendar day that is today: %@ is the date",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute, %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35449,6 +37340,12 @@
     "Toggles bold and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet Fettdruck um und sagt den Zustand an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35466,6 +37363,12 @@
     "Toggles italic and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet Kursivschrift um und sagt den Zustand an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35483,6 +37386,12 @@
     "Toggles underline and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet Unterstreichung um und sagt den Zustand an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35499,6 +37408,12 @@
     },
     "Tools" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeuge"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35516,6 +37431,12 @@
     "Touch the Touch ID sensor, or Tab to Enter Password or Cancel." : {
       "comment" : "A hint in a system dialog",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berühre den Touch-ID-Sensor oder wechsle mit Tab zu Passwort eingeben oder Abbrechen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35531,11 +37452,25 @@
       }
     },
     "Translate TurnOver into your language. The Turkish and Russian translations came from people who use it." : {
-      "comment" : "Help make TurnOver: translating"
+      "comment" : "Help make TurnOver: translating",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetze TurnOver in deine Sprache. Die türkischen und russischen Übersetzungen stammen von Menschen, die es verwenden."
+          }
+        }
+      }
     },
     "Travel time" : {
       "comment" : "A field of a Calendar event",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reisezeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35553,6 +37488,12 @@
     "Treble" : {
       "comment" : "An equalizer slider: the high frequencies",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35564,6 +37505,12 @@
     "Turn Steam reading on first: the Steam program restarts Steam." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviere zuerst die Steam-Sprachausgabe: Das Steam-Programm startet Steam neu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35579,11 +37526,24 @@
       }
     },
     "Turn off every plugin until TurnOver starts again" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Plugins bis zum nächsten Start von TurnOver deaktivieren"
+          }
+        }
+      }
     },
     "TurnOver" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35601,6 +37561,12 @@
     "TurnOver %@, build %@, a screen reader for the Mac. It reads the apps you give it under Tools. Feature requests and bug reports through GitHub." : {
       "comment" : "About TurnOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver %@, Build %@, ein Screenreader für den Mac. Er liest die Anwendungen vor, die du ihm unter Werkzeuge zuweist. Funktionswünsche und Fehlerberichte über GitHub."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35624,6 +37590,12 @@
     "TurnOver %@, build %@, a screen reader for the Mac. It reads the apps you give it under Tools; with CoExist on, VoiceOver reads the rest. Feature requests and bug reports through GitHub." : {
       "comment" : "About TurnOver",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver %@, Build %@, ein Screenreader für den Mac. Er liest die Anwendungen vor, die du ihm unter Werkzeuge zuweist. Bei aktiviertem CoExist liest VoiceOver den Rest. Funktionswünsche und Fehlerberichte über GitHub."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35646,6 +37618,12 @@
     },
     "TurnOver Developer, the copy you built, takes over. Switch back the same way at any time" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver Developer, die von dir erstellte Version, übernimmt. Du kannst jederzeit auf demselben Weg zurückwechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35663,6 +37641,12 @@
     "TurnOver Down reads from here; TurnOver H moves by heading." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver+Pfeil nach unten liest ab hier vor. TurnOver+H navigiert nach Überschriften."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35679,6 +37663,12 @@
     },
     "TurnOver Settings" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Einstellungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35696,6 +37686,12 @@
     "TurnOver Settings isn't in this build" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Einstellungen sind in diesem Build nicht enthalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35713,6 +37709,12 @@
     "TurnOver Space switches to typing into the page." : {
       "comment" : "A hint on a web page, Windows style",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver+Leertaste wechselt zur Eingabe auf der Seite."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35730,6 +37732,12 @@
     "TurnOver and VoiceOver" : {
       "comment" : "A welcome page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver und VoiceOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35746,6 +37754,12 @@
     },
     "TurnOver and VoiceOver swap: one comes on as the other goes off" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver und VoiceOver wechseln sich ab: Einer wird aktiviert, während der andere deaktiviert wird"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35763,6 +37777,12 @@
     "TurnOver can't keep VoiceOver quiet, so you may hear both. In System Settings, Privacy and Security, Screen and System Audio Recording, turn TurnOver on; or turn CoExist off in TurnOver's Settings, Experimental." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kann VoiceOver nicht stummschalten. Möglicherweise hörst du beide. Aktiviere TurnOver in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirm- und Systemaudioaufnahme, oder deaktiviere CoExist in den TurnOver-Einstellungen unter Experimentell."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35780,6 +37800,12 @@
     "TurnOver cannot start: it stops at %@ every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver." : {
       "comment" : "TurnOver failed to start: %@ is where it stopped (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kann nicht starten: Es hält jedes Mal bei %@ an. VoiceOver liest wieder alle Anwendungen vor, sobald die TurnOver-Aktivität entfernt wurde. Öffne das VoiceOver-Dienstprogramm, Aktivitäten, und lösche TurnOver."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35795,17 +37821,47 @@
       }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot ask you anything now." : {
-      "comment" : "Said to a plugin author when a script asks a question and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks a question and the focused item cannot be found",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kann den Fokus nicht ermitteln. Ein Plugin kann dir jetzt keine Fragen stellen."
+          }
+        }
+      }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot change anything now." : {
-      "comment" : "Said to a plugin author when a script asks to edit and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks to edit and the focused item cannot be found",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kann den Fokus nicht ermitteln. Ein Plugin kann jetzt nichts ändern."
+          }
+        }
+      }
     },
     "TurnOver cannot tell what has the focus, so a plugin cannot press keys now." : {
-      "comment" : "Said to a plugin author when a script asks to press keys and the focused item cannot be found"
+      "comment" : "Said to a plugin author when a script asks to press keys and the focused item cannot be found",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kann den Fokus nicht ermitteln. Ein Plugin kann jetzt keine Tasten drücken."
+          }
+        }
+      }
     },
     "TurnOver comes on when VoiceOver turns off, and off when VoiceOver comes on" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wird aktiviert, wenn VoiceOver ausgeschaltet wird, und deaktiviert, wenn VoiceOver eingeschaltet wird"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35822,6 +37878,12 @@
     },
     "TurnOver commands" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Befehle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35839,6 +37901,12 @@
     "TurnOver commands, %@." : {
       "comment" : "The TurnOver layer as a list: how many",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Befehle, %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35854,20 +37922,58 @@
       }
     },
     "TurnOver could not do that." : {
-      "comment" : "Said to a plugin author when a request fails for no stated reason"
+      "comment" : "Said to a plugin author when a request fails for no stated reason",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte das nicht ausführen."
+          }
+        }
+      }
     },
     "TurnOver could not keep that." : {
-      "comment" : "Said to a plugin author when the stored data could not be written"
+      "comment" : "Said to a plugin author when the stored data could not be written",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte das nicht speichern."
+          }
+        }
+      }
     },
     "TurnOver could not lock the script's program in its sandbox, so scripts do not run." : {
-      "comment" : "Said when the safety sandbox for plugin scripts could not be turned on"
+      "comment" : "Said when the safety sandbox for plugin scripts could not be turned on",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte das Skriptprogramm nicht in seiner Sandbox isolieren. Daher werden keine Skripte ausgeführt."
+          }
+        }
+      }
     },
     "TurnOver could not reach the internet. Check the connection and try again" : {
-      "comment" : "A download had no network"
+      "comment" : "A download had no network",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte keine Internetverbindung herstellen. Prüfe die Verbindung und versuche es erneut"
+          }
+        }
+      }
     },
     "TurnOver could not start" : {
       "comment" : "An alert's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte nicht gestartet werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35883,12 +37989,26 @@
       }
     },
     "TurnOver could not start its script program." : {
-      "comment" : "Said when starting the helper that runs plugin scripts fails"
+      "comment" : "Said when starting the helper that runs plugin scripts fails",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver konnte sein Skriptprogramm nicht starten."
+          }
+        }
+      }
     },
     "TurnOver counts the characters as you type; Tab moves on" : {
       "comment" : "Said once on reaching a password field",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver zählt die Zeichen beim Tippen. Tab navigiert weiter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35904,14 +38024,36 @@
       }
     },
     "TurnOver does not have that item: it was not given to this plugin, or it was given long ago and has been let go." : {
-      "comment" : "Said to a plugin author when a script uses an item handle TurnOver does not hold"
+      "comment" : "Said to a plugin author when a script uses an item handle TurnOver does not hold",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver verfügt nicht über dieses Element: Es wurde diesem Plugin nicht übergeben oder vor langer Zeit übergeben und wieder freigegeben."
+          }
+        }
+      }
     },
     "TurnOver does not know that operation." : {
-      "comment" : "Said to a plugin author when a script asks for something that does not exist"
+      "comment" : "Said to a plugin author when a script asks for something that does not exist",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver kennt diese Operation nicht."
+          }
+        }
+      }
     },
     "TurnOver doesn't read %@ yet. Read it with TurnOver from now on, for %@?" : {
       "comment" : "A plugin's app TurnOver doesn't read: the app, then the plugin",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest %@ noch nicht vor. Ab jetzt für %@ mit TurnOver vorlesen?"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35935,6 +38077,12 @@
     "TurnOver doesn't read %@ yet. Read them with TurnOver from now on, for %@?" : {
       "comment" : "A plugin's apps TurnOver doesn't read: the apps, then the plugins",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest %@ noch nicht vor. Ab jetzt für %@ mit TurnOver vorlesen?"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -35958,6 +38106,12 @@
     "TurnOver everywhere" : {
       "comment" : "Who reads: a mode",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver überall"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35975,6 +38129,12 @@
     "TurnOver guide" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Anleitung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35992,6 +38152,12 @@
     "TurnOver has been updated to build %@, with %@ new things to try: TurnOver menu, New in build %@." : {
       "comment" : "After an update: the build and how many new things",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde auf Build %@ aktualisiert, mit %@ neuen Funktionen zum Ausprobieren: TurnOver-Menü, Neu in Build %@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -36015,6 +38181,12 @@
     "TurnOver has been updated to build %@, with 1 new thing to try: TurnOver menu, New in build %@." : {
       "comment" : "After an update: the build",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde auf Build %@ aktualisiert, mit 1 neuen Funktion zum Ausprobieren: TurnOver-Menü, Neu in Build %@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -36036,14 +38208,36 @@
       }
     },
     "TurnOver has not been told it may ask NVDA's store, so nothing was asked." : {
-      "comment" : "Said when the NVDA add-on store is used without the person having agreed"
+      "comment" : "Said when the NVDA add-on store is used without the person having agreed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver hat keine Erlaubnis zur Abfrage des NVDA-Stores erhalten. Es wurde keine Anfrage gesendet."
+          }
+        }
+      }
     },
     "TurnOver has not yet dealt with the script's earlier requests. Ask for less, or less often." : {
-      "comment" : "Said to a plugin author when too many of its requests are waiting"
+      "comment" : "Said to a plugin author when too many of its requests are waiting",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver hat die früheren Anfragen des Skripts noch nicht verarbeitet. Frage weniger oder seltener an."
+          }
+        }
+      }
     },
     "TurnOver has stopped again. Press Command Control Period to start it; if VoiceOver is silent in an app, press it again." : {
       "comment" : "TurnOver Key: TurnOver crashed twice",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde erneut beendet. Drücke Command+Control+Punkt, um es zu starten. Falls VoiceOver in einer Anwendung stumm bleibt, drücke die Kombination erneut."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36061,6 +38255,12 @@
     "TurnOver hasn't got the parts for apps built with %@ yet" : {
       "comment" : "Why an app can't be tuned yet: %@ is what it is built with",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver verfügt noch nicht über die Bausteine für Anwendungen, die mit %@ entwickelt wurden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36078,6 +38278,12 @@
     "TurnOver in its apps" : {
       "comment" : "Who reads: a mode",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver in seinen Anwendungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36094,6 +38300,12 @@
     },
     "TurnOver in its apps, TurnOver everywhere, or VoiceOver everywhere. Command Control Comma, then A, does this anywhere" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver in seinen Anwendungen, TurnOver überall oder VoiceOver überall. Command+Control+Komma, dann A, wechselt überall zwischen diesen Modi"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36112,6 +38324,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist jetzt ein vollständiger Screenreader. Solange es aktiviert ist, liest es alles vor und VoiceOver ist aus. Command+Control+Punkt startet und beendet es.\n\nDie Tasten entsprechen VoiceOver, NVDA oder JAWS. Command+Control+Komma, dann K, ändert den Stil. Command+Control+M öffnet das TurnOver-Menü; Command+Control+Komma, dann S, das Einstellungsfenster."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36129,6 +38347,12 @@
     "TurnOver is a screen reader for the Mac. It reads every app with its own voice, and the keys you already know.\nRead each page with the Up and Down arrows.\nTab reaches the buttons: Next, Back and Skip. Return goes to the next page, Escape skips the rest." : {
       "comment" : "The first welcome page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist ein Screenreader für den Mac. Er liest alle Anwendungen mit eigener Stimme und den dir vertrauten Tasten vor.\nLies jede Seite mit den Pfeiltasten nach oben und unten.\nTab erreicht die Tasten Weiter, Zurück und Überspringen. Die Eingabetaste führt zur nächsten Seite, Escape überspringt den Rest."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36147,6 +38371,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist ein Screenreader für den Mac. Er liest alle Anwendungen mit eigener Stimme und den dir vertrauten Tasten vor. Diese wenigen Seiten erklären den Einstieg. Mit Weiter und Zurück wechselst du zwischen ihnen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36165,6 +38395,12 @@
       "comment" : "A welcome page",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist ein zweiter Screenreader, der parallel zu VoiceOver funktioniert. Diese wenigen Seiten erklären den Einstieg. Mit Weiter und Zurück wechselst du zwischen ihnen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36180,10 +38416,24 @@
       }
     },
     "TurnOver is free and open source. It gets better when the people who use it say what works and what doesn't." : {
-      "comment" : "Help make TurnOver: the first line"
+      "comment" : "Help make TurnOver: the first line",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist kostenlos und Open Source. Es wird besser, wenn seine Nutzer mitteilen, was funktioniert und was nicht."
+          }
+        }
+      }
     },
     "TurnOver is free, made in spare time; a tip on Ko-fi helps cover its running costs. No account needed" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ist kostenlos und wird in der Freizeit entwickelt. Eine Spende auf Ko-fi hilft, die laufenden Kosten zu decken. Kein Konto erforderlich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36201,6 +38451,12 @@
     "TurnOver is in the Bin. Your settings and permissions are kept for when you install it again." : {
       "comment" : "Uninstalling",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver befindet sich im Papierkorb. Deine Einstellungen und Berechtigungen bleiben für eine erneute Installation erhalten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36218,6 +38474,12 @@
     "TurnOver is not responding. If it doesn't recover, it restarts in twenty seconds." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver reagiert nicht. Falls es sich nicht erholt, startet es in zwanzig Sekunden neu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36235,6 +38497,12 @@
     "TurnOver is not starting; trying again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver startet nicht. Erneuter Versuch."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36252,6 +38520,12 @@
     "TurnOver is running" : {
       "comment" : "TurnOver opened again while running",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver läuft"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36269,6 +38543,12 @@
     "TurnOver is uninstalled and in the Bin." : {
       "comment" : "Uninstalling",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde deinstalliert und befindet sich im Papierkorb."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36285,6 +38565,12 @@
     },
     "TurnOver key" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Taste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36302,6 +38588,12 @@
     "TurnOver leads in %@" : {
       "comment" : "Spoken message\nTurnOver reads the app in front: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver übernimmt in %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36319,6 +38611,12 @@
     "TurnOver menu" : {
       "comment" : "A braille chord's command, as braille help says it\nSpoken message\nThe TurnOver menu, as it opens",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Menü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36336,6 +38634,12 @@
     "TurnOver needs Input Monitoring for its keys. Opening System Settings, where VoiceOver will read: turn TurnOver on in the list." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Eingabeüberwachung für seine Tasten. Die Systemeinstellungen werden geöffnet und von VoiceOver vorgelesen. Aktiviere TurnOver in der Liste."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36353,6 +38657,12 @@
     "TurnOver needs Input Monitoring to hear the TurnOver key and to take over from VoiceOver. Choose Open Settings, find TurnOver in the Input Monitoring list, and turn it on. TurnOver notices by itself and says when it is ready." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Eingabeüberwachung, um die TurnOver-Taste zu erkennen und von VoiceOver zu übernehmen. Wähle Einstellungen öffnen, suche TurnOver in der Liste Eingabeüberwachung und aktiviere es. TurnOver erkennt dies automatisch und sagt an, wenn es bereit ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36370,6 +38680,12 @@
     "TurnOver needs Screen Recording to read the screen. Opening Privacy and Security, Screen and System Audio Recording: switch on TurnOver, then quit and reopen TurnOver." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Bildschirmaufnahme, um den Bildschirm zu lesen. Datenschutz & Sicherheit, Bildschirm- und Systemaudioaufnahme wird geöffnet. Aktiviere TurnOver, beende es und öffne es erneut."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36387,6 +38703,12 @@
     "TurnOver needs permission to control Excel. In System Settings, Privacy and Security, Automation, turn on Microsoft Excel under TurnOver." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Berechtigung zur Steuerung von Excel. Aktiviere Microsoft Excel unter TurnOver in den Systemeinstellungen, Datenschutz & Sicherheit, Automation."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36404,6 +38726,12 @@
     "TurnOver needs permission to control Word. In System Settings, Privacy and Security, Automation, turn on Microsoft Word under TurnOver." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Berechtigung zur Steuerung von Word. Aktiviere Microsoft Word unter TurnOver in den Systemeinstellungen, Datenschutz & Sicherheit, Automation."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36421,6 +38749,12 @@
     "TurnOver needs permission to read the slide. In System Settings, Privacy and Security, Automation, turn on Keynote under TurnOver." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver benötigt die Berechtigung zum Lesen der Folie. Aktiviere Keynote unter TurnOver in den Systemeinstellungen, Datenschutz & Sicherheit, Automation."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36438,6 +38772,12 @@
     "TurnOver off" : {
       "comment" : "Spoken message\nTurnOver Key: Command Control Period turned TurnOver off",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36455,6 +38795,12 @@
     "TurnOver on" : {
       "comment" : "Spoken message\nTurnOver Key: Command Control Period turned TurnOver on",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36472,6 +38818,12 @@
     "TurnOver quitting" : {
       "comment" : "TurnOver is about to quit",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wird beendet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36489,6 +38841,12 @@
     "TurnOver reads %@ from now on. Switch to it and back once." : {
       "comment" : "An app given to TurnOver for a plugin",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest %@ ab jetzt vor. Wechsle einmal dorthin und zurück."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36506,6 +38864,12 @@
     "TurnOver reads %@ from now on. Switch to them and back once." : {
       "comment" : "Apps given to TurnOver for a plugin",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest %@ ab jetzt vor. Wechsle einmal dorthin und zurück."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36523,6 +38887,12 @@
     "TurnOver speaks VoiceOver's keys, NVDA's or JAWS's. Command Control Comma, then K, moves between them.\nThe VO keys do what they do in VoiceOver." : {
       "comment" : "A welcome page: keyboard styles",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver verwendet VoiceOver-, NVDA- oder JAWS-Tasten. Command+Control+Komma, dann K, wechselt zwischen ihnen.\nDie VO-Tasten funktionieren wie in VoiceOver."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36538,11 +38908,25 @@
       }
     },
     "TurnOver started again after it stopped responding, so plugin scripts are off until it starts again." : {
-      "comment" : "Said once when TurnOver restarts after a hang and plugin scripts are switched on"
+      "comment" : "Said once when TurnOver restarts after a hang and plugin scripts are switched on",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde nach einem Ausfall neu gestartet. Plugin-Skripte bleiben bis zum nächsten Start deaktiviert."
+          }
+        }
+      }
     },
     "TurnOver stopped unexpectedly. Restarting it." : {
       "comment" : "TurnOver Key: TurnOver crashed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver wurde unerwartet beendet. Es wird neu gestartet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36561,6 +38945,12 @@
       "comment" : "A welcome page's title",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver übernimmt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36577,6 +38967,12 @@
     },
     "TurnOver turned this window away: it was probably updated while the window was open. Quit Settings and open it again from the TurnOver menu." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver hat dieses Fenster abgewiesen. Vermutlich wurde es aktualisiert, während das Fenster geöffnet war. Schließe die Einstellungen und öffne sie erneut über das TurnOver-Menü."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36592,11 +38988,25 @@
       }
     },
     "TurnOver will fetch the list of add-ons from NVDA's store on the internet. Nothing about you or your Mac is sent beyond the request itself. Connect?" : {
-      "comment" : "The question asked once before NVDA's add-on store is used"
+      "comment" : "The question asked once before NVDA's add-on store is used",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver ruft die Add-on-Liste des NVDA-Stores im Internet ab. Über die Anfrage selbst hinaus werden keine Angaben über dich oder deinen Mac gesendet. Verbinden?"
+          }
+        }
+      }
     },
     "TurnOver will read %@ when it changes. Saved" : {
       "comment" : "An item watched for changes: %@ is its name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest %@ bei Änderungen vor. Gespeichert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36614,6 +39024,12 @@
     "TurnOver will read this when it changes. Saved" : {
       "comment" : "An item watched for changes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver liest dies bei Änderungen vor. Gespeichert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36630,6 +39046,12 @@
     },
     "TurnOver's" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36645,11 +39067,25 @@
       }
     },
     "TurnOver's keeper of approvals cannot be used, so no script can be approved or taken back in this run. The rest of TurnOver works as usual. (%@)" : {
-      "comment" : "Said when the part of TurnOver that keeps plugin script approvals cannot be reached; the reason in brackets is technical"
+      "comment" : "Said when the part of TurnOver that keeps plugin script approvals cannot be reached; the reason in brackets is technical",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Genehmigungsverwaltung kann nicht verwendet werden. Daher können in diesem Durchlauf keine Skripte genehmigt oder Genehmigungen widerrufen werden. Der Rest von TurnOver funktioniert wie gewohnt. (%@)"
+          }
+        }
+      }
     },
     "TurnOver's keyboard is unavailable. VoiceOver is taking over. Check TurnOver's Accessibility and Input Monitoring permissions before turning TurnOver on again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Tastatur ist nicht verfügbar. VoiceOver übernimmt. Prüfe vor dem erneuten Einschalten die Berechtigungen Bedienungshilfen und Eingabeüberwachung."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36667,6 +39103,12 @@
     "TurnOver's own windows cannot be changed" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers eigene Fenster können nicht geändert werden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36682,11 +39124,25 @@
       }
     },
     "TurnOver's plugin tool could not be started, so %@ did not happen." : {
-      "comment" : "A store step could not start: %@ names the step"
+      "comment" : "A store step could not start: %@ names the step",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Plugin-Werkzeug konnte nicht gestartet werden. %@ wurde daher nicht ausgeführt."
+          }
+        }
+      }
     },
     "TurnOver's releases page is open in your browser" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Versionsseite ist im Browser geöffnet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36704,6 +39160,12 @@
     "TurnOver's request form is open in your browser, filled in for %@. Add what you use it for, then submit it. You need a GitHub account." : {
       "comment" : "A request for an app opened in the browser: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Anfrageformular ist im Browser geöffnet und für %@ vorausgefüllt. Ergänze, wofür du es verwendest, und sende es ab. Du benötigst ein GitHub-Konto."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36719,11 +39181,25 @@
       }
     },
     "TurnOver's script program is missing, so scripts cannot run." : {
-      "comment" : "Said when the helper that runs plugin scripts is not in the app"
+      "comment" : "Said when the helper that runs plugin scripts is not in the app",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Skriptprogramm fehlt. Skripte können daher nicht ausgeführt werden."
+          }
+        }
+      }
     },
     "TurnOver's settings and permissions are removed; the app itself could not be moved to the Bin, so drag it there yourself." : {
       "comment" : "Uninstalling",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Einstellungen und Berechtigungen wurden entfernt. Die Anwendung selbst konnte nicht in den Papierkorb verschoben werden. Ziehe sie selbst dorthin."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36741,6 +39217,12 @@
     "TurnOver's speech output stopped. Handing back to VoiceOver. Press Command Control Period to try TurnOver again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Sprachausgabe wurde beendet. VoiceOver übernimmt wieder. Drücke Command+Control+Punkt, um TurnOver erneut zu versuchen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36758,6 +39240,12 @@
     "TurnOver's view: %@%@." : {
       "comment" : "Whether an add-on can come across to TurnOver; the placeholder holds the verdict and any reason",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Ansicht: %@%@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -36769,6 +39257,12 @@
     "TurnOver's voice stopped. Restarting TurnOver." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOvers Stimme wurde beendet. TurnOver wird neu gestartet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36786,6 +39280,12 @@
     "TurnOver, menu extra" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver, Statusmenü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36803,6 +39303,12 @@
     "Turns input help on or off: every key says what it does" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Eingabehilfe ein oder aus: Jede Taste sagt ihre Funktion an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36818,11 +39324,24 @@
       }
     },
     "Turns on Ask NVDA's store for its list of add-ons in this menu, which you can turn off again" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviert in diesem Menü die Option Liste der Add-ons aus dem NVDA-Store abrufen, die du wieder deaktivieren kannst"
+          }
+        }
+      }
     },
     "Turns reporting of dynamic content changes on or off" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Ansage dynamischer Inhaltsänderungen ein oder aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36840,6 +39359,12 @@
     "Turns speaking of command keys on or off" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Ansage von Befehlstasten ein oder aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36857,6 +39382,12 @@
     "Turns the review cursor following the caret on or off (NVDA+6)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Kopplung des Lesecursors an den Systemcursor ein oder aus (NVDA+6)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36874,6 +39405,12 @@
     "Turns the review cursor following the focus on or off (NVDA+7)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Kopplung des Lesecursors an den Fokus ein oder aus (NVDA+7)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36891,6 +39428,12 @@
     "Turns track changes on or off and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Änderungsverfolgung ein oder aus und sagt den Zustand an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36908,6 +39451,12 @@
     "Two keys to remember" : {
       "comment" : "A welcome page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei wichtige Tastenkombinationen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36925,6 +39474,12 @@
     "Two permissions" : {
       "comment" : "A welcome page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Berechtigungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
