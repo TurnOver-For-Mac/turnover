@@ -5762,6 +5762,12 @@
     "Beep and speak progress bar updates" : {
       "comment" : "The progress bar setting (NVDA+U): beeps and the percentage",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortschritt durch Signaltöne und Sprachausgabe ausgeben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5779,6 +5785,12 @@
     "Beep for progress bar updates" : {
       "comment" : "The progress bar setting (NVDA+U): beeps that rise in pitch",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortschritt durch Signaltöne ausgeben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8761,6 +8773,12 @@
     },
     "Download and install updates automatically" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates automatisch herunterladen und installieren"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15930,6 +15948,12 @@
     "No progress bar updates" : {
       "comment" : "The progress bar setting (NVDA+U): nothing",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fortschrittsansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16784,6 +16808,12 @@
     },
     "Open TurnOver at login" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver bei der Anmeldung starten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18055,6 +18085,12 @@
     },
     "Previous builds" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühere Builds"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22467,6 +22503,12 @@
     },
     "Send feedback" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback senden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23415,6 +23457,12 @@
     "Speak progress bar updates" : {
       "comment" : "The progress bar setting (NVDA+U): the percentage spoken",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortschritt ansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29005,6 +29053,12 @@
     "Updates" : {
       "comment" : "An App Store page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32559,6 +32613,12 @@
     "checking for updates" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche nach Updates"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33977,6 +34037,12 @@
     "download cancelled" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download abgebrochen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46059,10 +46125,26 @@
       }
     },
     "the download did not work" : {
-      "comment" : "A download failed with no reason"
+      "comment" : "A download failed with no reason",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download fehlgeschlagen"
+          }
+        }
+      }
     },
     "the download took too long. Try again later" : {
-      "comment" : "A download timed out"
+      "comment" : "A download timed out",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download hat zu lange gedauert. Versuche es später erneut."
+          }
+        }
+      }
     },
     "the log can't be read" : {
       "comment" : "Spoken message",
@@ -47047,6 +47129,12 @@
     "update available" : {
       "comment" : "A library plugin's state",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47132,6 +47220,12 @@
     "version unknown" : {
       "comment" : "An application's version",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version unbekannt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
