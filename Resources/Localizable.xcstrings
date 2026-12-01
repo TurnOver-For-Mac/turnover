@@ -39530,6 +39530,12 @@
     "off" : {
       "comment" : "A choice in the TurnOver menu\nA setting that is off\nA state that is absent\nA state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39547,6 +39553,12 @@
     "on" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42895,6 +42907,12 @@
     "switch" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
