@@ -36701,6 +36701,12 @@
     "menu" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36752,6 +36758,12 @@
     "menu item" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüeintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42856,6 +42868,12 @@
     "submenu" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untermenü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
