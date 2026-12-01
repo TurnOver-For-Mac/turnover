@@ -32116,6 +32116,12 @@
     "combo box" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kombinationsfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33296,6 +33302,12 @@
     "drop down list" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausklappliste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33330,6 +33342,12 @@
     "edit" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33364,6 +33382,12 @@
     "editable" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bearbeitbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34468,6 +34492,12 @@
     "invalid entry" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ungültige Eingabe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35906,6 +35936,12 @@
     "label" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriftung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37201,6 +37237,12 @@
     "multi line" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mehrzeilig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40172,6 +40214,12 @@
     "password edit" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwortfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40348,6 +40396,12 @@
     "placeholder" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platzhalter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40841,6 +40895,12 @@
     "read only" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schreibgeschützt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41102,6 +41162,12 @@
     "required" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erforderlich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45543,6 +45609,12 @@
     "unavailable" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht verfügbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
