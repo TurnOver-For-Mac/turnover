@@ -4801,6 +4801,12 @@
     },
     "About" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4820,6 +4826,12 @@
     },
     "About TurnOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5318,6 +5330,12 @@
     },
     "Applications" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anwendungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5357,6 +5375,12 @@
     },
     "Apps TurnOver reads" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von TurnOver vorgelesene Anwendungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6603,6 +6627,12 @@
     },
     "Check for updates" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6619,6 +6649,12 @@
     },
     "Check for updates every day" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täglich nach Updates suchen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8498,6 +8534,12 @@
     "Documents" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11608,6 +11650,12 @@
     "Item details" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementdetails"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13391,7 +13439,14 @@
       }
     },
     "Mouse tracking" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mausverfolgung"
+          }
+        }
+      }
     },
     "Mouse tracking on or off; reads what is under the mouse pointer as it moves (NVDA+M)" : {
       "comment" : "A command, as the key list and keyboard help say it"
@@ -17305,6 +17360,12 @@
     "Other apps' speech" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe anderer Anwendungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18265,6 +18326,12 @@
     },
     "Profiles" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18519,6 +18586,12 @@
     "Quit" : {
       "comment" : "An alert's button",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18551,6 +18624,12 @@
     },
     "Quit TurnOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21852,6 +21931,12 @@
     "Screen reader behaviour" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenreader-Verhalten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21869,6 +21954,12 @@
     "Screen recognition" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmerkennung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23078,6 +23169,12 @@
     "Sounds" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klänge"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29823,6 +29920,12 @@
     "Web pages" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseiten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
