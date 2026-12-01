@@ -31285,6 +31285,12 @@
     "button" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40632,6 +40638,12 @@
     "radio button" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahlschalter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42174,6 +42186,12 @@
     "slider" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schieberegler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
