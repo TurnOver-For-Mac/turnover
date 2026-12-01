@@ -45241,8 +45241,14 @@
       }
     },
     "control" : {
-      "comment" : "A braille chord's command, as braille help says it\nA kind of thing to find, after next or previous\nA kind of thing to find: a form control",
+      "comment" : "A kind of thing to find, after next or previous\nA kind of thing to find: a form control",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuerelement"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
