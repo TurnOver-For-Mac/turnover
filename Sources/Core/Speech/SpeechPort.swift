@@ -242,7 +242,8 @@ final class SpeechPort {
                 }
             }
         }
-        TurnOverMenu.shared.onClose = { [weak self] in if self?.asking.contains(speaker.id) == true { self?.asking.remove(speaker.id); self?.tellAll(speaker.id) } }
+        // A chosen item runs as close(); run(), so look a turn later: only a question closed with no choice is "not now".
+        TurnOverMenu.shared.onClose = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { if self?.asking.contains(speaker.id) == true { self?.asking.remove(speaker.id); self?.tellAll(speaker.id) } } } }
         TurnOverMenu.shared.openList(verbatim: String(localized: "\(speaker.name) wants TurnOver to speak for it. Do you trust it?", comment: "An app asking to speak through TurnOver: its name"), items: [
             MenuItem("Don't allow", .action { decide(false) }, hint: "\(speaker.name) won't be heard; you can change this in Settings, Apps that speak through TurnOver"),
             MenuItem("Allow", .action { decide(true) }, hint: "\(speaker.name) can make TurnOver say anything while it is the app in front, and nothing else"),
