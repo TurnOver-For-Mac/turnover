@@ -115,6 +115,28 @@ func pureTests() {
         check(!i.taken, "start unknown, field lagging: not the word before: \(i)")
         let j = Speech.fieldWord(endedBy: " ", before: "for entrusting ", notBefore: nil)
         check(j.taken && j.word == "entrusting", "start unknown, space in: \(j)")
+        // Web content holds a space typed at the end of a line as a no-break space (Mail's message body, 1 Dec 2026).
+        let k = Speech.fieldWord(endedBy: " ", before: "one thin\u{a0}", notBefore: nil)
+        check(k.taken && k.word == "thin", "start unknown, a no-break space in: \(k)")
+        let l = Speech.fieldWord(endedBy: " ", before: "one two\u{a0}", notBefore: 4)
+        check(l.taken && l.word == "two" && l.next == 8, "a no-break space for the space typed: \(l)")
+        let m = Speech.fieldWord(endedBy: ".", before: "one two\u{a0}", notBefore: 4)
+        check(!m.taken, "a no-break space is not a full stop: \(m)")
+        // The fallback when no letters were typed since a Backspace and the field never showed the key.
+        check(Speech.wordBeforeCaret(in: "one thin") == "thin", "the word before the caret")
+        check(Speech.wordBeforeCaret(in: "one thin\u{a0}") == "thin", "the word before the caret, past what ended it")
+        check(Speech.wordBeforeCaret(in: "don’t. ") == "don’t", "an apostrophe is part of the word")
+        check(Speech.wordBeforeCaret(in: " . ") == nil && Speech.wordBeforeCaret(in: "") == nil, "no word before the caret")
+        // The context menu's click goes to a point nothing of another process covers.
+        let row = CGRect(x: 100, y: 160, width: 1000, height: 22)
+        let free = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in 7 }
+        check(free.point == CGPoint(x: 600, y: 171) && free.coveredBy == nil, "menu click: the middle when it is free: \(free)")
+        let part = GlobalCommands.menuClickPoint(in: row, owner: 7) { $0.x > 300 && $0.x < 900 ? 9 : 7 }
+        check(part.point == CGPoint(x: 250, y: 171) && part.coveredBy == nil, "menu click: beside what covers the middle: \(part)")
+        let all = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in 9 }
+        check(all.point == CGPoint(x: 600, y: 171) && all.coveredBy == 9, "menu click: covered everywhere: \(all)")
+        let unknown = GlobalCommands.menuClickPoint(in: row, owner: 7) { _ in nil }
+        check(unknown.point == CGPoint(x: 600, y: 171) && unknown.coveredBy == nil, "menu click: nothing answers, the middle: \(unknown)")
     }
     test("applications: hidden links to visible apps appear once, hidden apps stay out") {
         let fm = FileManager.default
