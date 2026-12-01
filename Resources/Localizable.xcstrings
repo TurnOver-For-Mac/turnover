@@ -7069,6 +7069,12 @@
     "Comments" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentare"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12217,6 +12223,12 @@
     "Landmarks" : {
       "comment" : "A kind of element in Documents settings\nA rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientierungspunkte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23164,6 +23176,12 @@
     "Spelling errors" : {
       "comment" : "A kind of element in Documents settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30585,6 +30603,12 @@
     "annotation" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmerkung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31812,6 +31836,12 @@
     "characters" : {
       "comment" : "A choice in the TurnOver menu\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32262,6 +32292,12 @@
     "comment" : {
       "comment" : "A Word comment, as a kind of thing to find",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32302,6 +32338,12 @@
     "comments" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentare"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36103,6 +36145,12 @@
     "landmark" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientierungspunkt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36120,6 +36168,12 @@
     "landmarks" : {
       "comment" : "A rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientierungspunkte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36503,6 +36557,12 @@
     "lines" : {
       "comment" : "A trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40349,6 +40409,12 @@
     "paragraph" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absatz"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42879,6 +42945,12 @@
     "spelling error" : {
       "comment" : "A kind of thing to find, after next or previous\nSaid before a misspelled word",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46529,6 +46601,12 @@
     "words" : {
       "comment" : "A choice in the TurnOver menu\nA trackpad rotor kind",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
