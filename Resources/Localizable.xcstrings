@@ -23145,6 +23145,12 @@
     },
     "Speak braille typing" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braille-Eingaben ansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23178,6 +23184,12 @@
     },
     "Speak the percentage" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prozentwert ansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43152,6 +43164,12 @@
     "speak the percentage" : {
       "comment" : "A choice in the TurnOver menu",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prozentwert ansagen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43220,6 +43238,12 @@
     "speech mode beeps" : {
       "comment" : "NVDA's speech modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabemodus Signaltöne"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43237,6 +43261,12 @@
     "speech mode off" : {
       "comment" : "NVDA's speech modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabemodus aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43254,6 +43284,12 @@
     "speech mode on-demand" : {
       "comment" : "NVDA's speech modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabemodus bei Bedarf"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43271,6 +43307,12 @@
     "speech mode talk" : {
       "comment" : "NVDA's speech modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabemodus Sprechen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46283,6 +46325,12 @@
     "typing echo characters" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeecho für Zeichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46300,6 +46348,12 @@
     "typing echo characters and words" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeecho für Zeichen und Wörter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46317,6 +46371,12 @@
     "typing echo off" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeecho aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46334,6 +46394,12 @@
     "typing echo words" : {
       "comment" : "Copying VoiceOver's settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeecho für Wörter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46867,6 +46933,12 @@
     "volume down" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lautstärke verringern"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46884,6 +46956,12 @@
     "volume up" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lautstärke erhöhen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
