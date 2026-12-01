@@ -30382,6 +30382,12 @@
     "aligned centre" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zentriert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30399,6 +30405,12 @@
     "aligned justified" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocksatz"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30416,6 +30428,12 @@
     "aligned left" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linksbündig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30433,6 +30451,12 @@
     "aligned right" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rechtsbündig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31040,6 +31064,12 @@
     "bold" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fett"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31091,6 +31121,12 @@
     "bold text" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fetter Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34721,6 +34757,12 @@
     "italic" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kursiv"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34772,6 +34814,12 @@
     "italic text" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kursiver Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36259,6 +36307,12 @@
     "left aligned" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linksbündig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41568,6 +41622,12 @@
     "right aligned" : {
       "comment" : "Paragraph alignment",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rechtsbündig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43266,6 +43326,12 @@
     "strikethrough" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "durchgestrichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43323,6 +43389,12 @@
     "subscript" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tiefgestellt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43340,6 +43412,12 @@
     "superscript" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hochgestellt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46001,6 +46079,12 @@
     "underlined" : {
       "comment" : "Text formatting",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unterstrichen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46018,6 +46102,12 @@
     "underlined text" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unterstrichener Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
