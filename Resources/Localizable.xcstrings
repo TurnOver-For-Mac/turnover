@@ -16817,6 +16817,12 @@
     "Keypad commands, as NVDA with Num Lock off. Clear switches to numbers." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziffernblockbefehle wie bei NVDA mit deaktivierter Num-Taste. Clear wechselt zur Zahleneingabe."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16834,6 +16840,12 @@
     "Keys" : {
       "comment" : "A welcome page's title",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16852,6 +16864,12 @@
       "comment" : "A welcome page's title: %@ is the version",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten in %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16869,6 +16887,12 @@
     "Kind, such as button or link" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementtyp, etwa Taste oder Link"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16886,6 +16910,12 @@
     "Kindle" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kindle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16903,6 +16933,12 @@
     "Ko-fi is open in your browser" : {
       "comment" : "Support TurnOver opened the tip page",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ko-fi ist im Browser geöffnet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16921,6 +16957,12 @@
       "comment" : "A speech setting in the speech settings ring",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokoro-Geschwindigkeit"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16939,6 +16981,12 @@
       "comment" : "Kokoro's speed changed: %@ is the speed",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokoro-Geschwindigkeit %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16956,6 +17004,12 @@
     "Label it, give it a key, read it when it changes, or keep it quiet. TurnOver Shift Slash does the same" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschrifte das Element, weise ihm eine Taste zu, lass Änderungen vorlesen oder schalte es stumm. TurnOver+Umschalt+Schrägstrich bewirkt dasselbe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16972,6 +17026,12 @@
     },
     "Label it, give it a key, read it when it changes, or keep it quiet. With VoiceOver keys, VO-Slash does the same" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschrifte das Element, weise ihm eine Taste zu, lass Änderungen vorlesen oder schalte es stumm. Mit VoiceOver-Tasten geht auch VO-Schrägstrich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16988,6 +17048,12 @@
     },
     "Label this item" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Element beschriften"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17005,6 +17071,12 @@
     "Labelled %@. Saved in My changes for %@" : {
       "comment" : "An item labelled: %1$@ is the label, %2$@ the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als %@ beschriftet. Unter Meine Änderungen für %@ gespeichert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -17028,6 +17100,12 @@
     "Labels the item, and more: the plugin maker (VO-Slash)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriftet das Element und mehr: Plugin-Erstellung (VO-Slash)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17067,6 +17145,12 @@
     },
     "Laptop" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laptop"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17107,6 +17191,12 @@
     "Later" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17123,6 +17213,12 @@
     },
     "Learn spelling" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibweise lernen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17140,6 +17236,12 @@
     "Left (joystick left)" : {
       "comment" : "A braille display key, as VoiceOver names it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links (Joystick nach links)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17157,6 +17259,12 @@
     "Left and Right move along the menu bar. Down opens the menu; Escape leaves." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit links und rechts navigierst du in der Menüleiste. Pfeil nach unten öffnet das Menü, Escape verlässt es."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17174,6 +17282,12 @@
     "Left and Right move along the status menus. Down opens one; Escape leaves." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit links und rechts navigierst du zwischen den Statusmenüs. Pfeil nach unten öffnet eines, Escape verlässt es."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17191,6 +17305,12 @@
     "Left and Right move between shelves; Tab moves to the sidebar and player." : {
       "comment" : "A hint in Music, Podcasts or TV",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit links und rechts wechselst du zwischen den Bereichen. Tab wechselt zur Seitenleiste und zum Player."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17208,6 +17328,12 @@
     "Left and Right move between tabs." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit links und rechts wechselst du zwischen Registerkarten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17223,11 +17349,25 @@
       }
     },
     "Left and Right move through the items; Return opens one." : {
-      "comment" : "A hint in the Dock at the bottom of the screen"
+      "comment" : "A hint in the Dock at the bottom of the screen",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit links und rechts navigierst du durch die Elemente. Die Eingabetaste öffnet eines."
+          }
+        }
+      }
     },
     "Let go of the keys, then press Command Control Period again." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass die Tasten los und drücke erneut Command+Control+Punkt."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17245,6 +17385,12 @@
     "Level, in a tree or outline" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebene in einer Baumansicht oder Gliederung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17260,10 +17406,24 @@
       }
     },
     "Licence: %@." : {
-      "comment" : "An add-on's licence"
+      "comment" : "An add-on's licence",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenz: %@."
+          }
+        }
+      }
     },
     "Line by line" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenweise"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17303,6 +17463,12 @@
     },
     "Links and buttons in the line, as on screen" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links und Tasten in der Zeile wie auf dem Bildschirm"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17320,6 +17486,12 @@
     "Listening for apps on port %@; none connected." : {
       "comment" : "The speech port's status: %@ is the port",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet auf Anwendungen an Port %@. Keine verbunden."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17359,6 +17531,12 @@
     },
     "Lists the apps that are running; the Mac's own window is silent while TurnOver reads" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listet laufende Anwendungen auf. Das Mac-eigene Fenster bleibt stumm, während TurnOver liest"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17376,6 +17554,12 @@
     "Lists what TurnOver said lately, newest first; Return says one again (JAWS: Insert+Space, H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listet die letzten TurnOver-Ansagen auf, neueste zuerst. Die Eingabetaste wiederholt eine Ansage (JAWS: Einfg+Leertaste, H)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17393,6 +17577,12 @@
     "Locks or unlocks the VO keys: every key is a VO key until unlocked (VO-Semicolon)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperrt oder entsperrt die VO-Tasten: Bis zur Entsperrung ist jede Taste eine VO-Taste (VO-Semicolon)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17409,6 +17599,12 @@
     },
     "Longest line" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längste Zeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17426,6 +17622,12 @@
     "Looking at %@" : {
       "comment" : "Making a plugin: TurnOver gathers what the app shows",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird untersucht"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17443,6 +17645,12 @@
     "Looking for a paired braille display. macOS may ask whether TurnOver can use Bluetooth." : {
       "comment" : "Bluetooth braille displays turned on",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gekoppelte Braillezeile wird gesucht. macOS fragt möglicherweise, ob TurnOver Bluetooth verwenden darf."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17460,6 +17668,12 @@
     "Louder (VoiceOver's louder speech volume)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lauter (höhere Sprechlautstärke von VoiceOver)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17477,6 +17691,12 @@
     "Lower (VoiceOver's lower speech pitch)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefer (niedrigere Tonhöhe von VoiceOver)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17493,6 +17713,12 @@
     },
     "Lower other sounds while TurnOver speaks" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Klänge während der TurnOver-Sprachausgabe absenken"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17508,11 +17734,24 @@
       }
     },
     "Lower the pitch for deleted text, instead of saying deleted" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonhöhe für gelöschten Text absenken, statt gelöscht anzusagen"
+          }
+        }
+      }
     },
     "Lowers the speech setting (NVDA+Shift+Control+Down Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verringert den Wert der Spracheinstellung (NVDA+Umschalt+Strg+Pfeil nach unten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17530,6 +17769,12 @@
     "Lowers the speech setting (VO-Command-Shift-Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verringert den Wert der Spracheinstellung (VO-Command-Shift-Down)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17547,6 +17792,12 @@
     "Lowers the speech setting in a large step (NVDA+Shift+Control+Page Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verringert den Wert der Spracheinstellung in großen Schritten (NVDA+Umschalt+Strg+Bild ab)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17564,6 +17815,12 @@
     "M menu" : {
       "comment" : "A letter's command, as the TurnOver layer lists them",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M Menü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17580,6 +17837,12 @@
     },
     "Mac voices" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Stimmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17597,6 +17860,12 @@
     "Mac voices in the rotor" : {
       "comment" : "A group in Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Stimmen im Rotor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17612,11 +17881,25 @@
       }
     },
     "Made the sound set %@. Choose it in Whose sounds." : {
-      "comment" : "Spoken message after Make a starter set in Settings, Sounds; the name is the new folder's"
+      "comment" : "Spoken message after Make a starter set in Settings, Sounds; the name is the new folder's",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangset %@ erstellt. Wähle es unter Klangquelle aus."
+          }
+        }
+      }
     },
     "Mail" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17633,6 +17916,12 @@
     },
     "Make a plugin for %@ with %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plugin für %@ mit %@ erstellen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -17655,6 +17944,12 @@
     },
     "Make a plugin for %@ yourself" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plugin für %@ selbst erstellen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17672,6 +17967,12 @@
     "Make a plugin for this item; label, give a key to, watch or silence the item TurnOver is on, saved as your own plugin for the app" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin für dieses Element erstellen: Aktuelles Element beschriften, eine Taste zuweisen, überwachen oder stummschalten. Wird als eigenes Plugin für die Anwendung gespeichert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17687,10 +17988,23 @@
       }
     },
     "Make a starter set" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Startset erstellen"
+          }
+        }
+      }
     },
     "Make one with %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ erstellen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17707,6 +18021,12 @@
     },
     "Make, install and reload plugins" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins erstellen, installieren und neu laden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17723,6 +18043,12 @@
     },
     "Makes Steam open a debugging port on this Mac while it runs, which other programs here could use too." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veranlasst Steam, während der Ausführung einen Debugging-Port auf diesem Mac zu öffnen, den auch andere Programme auf diesem Mac verwenden könnten."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17740,6 +18066,12 @@
     "Makes Steam open a debugging port on this Mac while it runs, which other programs here could use too. Off removes it" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veranlasst Steam, während der Ausführung einen Debugging-Port auf diesem Mac zu öffnen, den auch andere Programme auf diesem Mac verwenden könnten. Deaktivieren entfernt ihn"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17755,10 +18087,24 @@
       }
     },
     "Makes a draft plugin in a new folder in TurnOver Plugins and opens it, with a brief for finishing it yourself. Nothing is installed or approved" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt einen Plugin-Entwurf in einem neuen Ordner unter TurnOver Plugins und öffnet ihn mit einer Anleitung zur Fertigstellung. Es wird nichts installiert oder genehmigt"
+          }
+        }
+      }
     },
     "Makes a draft plugin in a new folder in TurnOver Plugins, and gives it to %@ to finish. Nothing is installed or approved" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt einen Plugin-Entwurf in einem neuen Ordner unter TurnOver Plugins und übergibt ihn %@ zur Fertigstellung. Es wird nichts installiert oder genehmigt"
+          }
+        }
+      }
     },
     "Makes the item a window spot of your own (VO-Command-Shift-Right Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -17786,6 +18132,12 @@
     "Makes the text bigger and reports the size" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrößert den Text und sagt die Größe an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17803,6 +18155,12 @@
     "Makes the text smaller and reports the size" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkleinert den Text und sagt die Größe an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17819,6 +18177,12 @@
     },
     "Making a plugin let an AI try keys in that app for three hours; this ends it now" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Plugin-Erstellung durfte eine KI drei Stunden lang Tasten in der Anwendung ausprobieren. Hiermit wird dies jetzt beendet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17836,6 +18200,12 @@
     "Maps" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17853,6 +18223,12 @@
     "Mark a problem; marks this moment as something TurnOver got wrong, for your next feedback report" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem markieren: Markiert diesen Zeitpunkt als Fehler von TurnOver für deinen nächsten Feedback-Bericht"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17870,6 +18246,12 @@
     "Marked. Carry on; when you're ready, send your marked moments from the TurnOver menu, Send feedback, or forget them there." : {
       "comment" : "The first moment marked for feedback",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert. Wenn du bereit bist, sende die markierten Zeitpunkte über Feedback senden im TurnOver-Menü oder verwirf sie dort."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17887,6 +18269,12 @@
     "Marks the log; pressed again, copies the log from the mark (NVDA+Control+Shift+F1)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert das Protokoll. Erneutes Drücken kopiert das Protokoll ab der Markierung (NVDA+Strg+Umschalt+F1)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17904,6 +18292,12 @@
     "Marks the message read or unread, and says which" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert die Nachricht als gelesen oder ungelesen und sagt den Zustand an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17944,6 +18338,12 @@
     "Menus" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17960,6 +18360,12 @@
     },
     "Messages" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachrichten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17976,6 +18382,12 @@
     },
     "Messages on the display" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldungen auf der Braillezeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17993,6 +18405,12 @@
     "Microsoft Excel" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microsoft Excel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18010,6 +18428,12 @@
     "Microsoft Word" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microsoft Word"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18027,6 +18451,12 @@
     "Middle" : {
       "comment" : "An equalizer slider: the middle frequencies",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18037,6 +18467,12 @@
     },
     "Most" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die meisten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18054,6 +18490,12 @@
     "Mouse button down at the VoiceOver cursor; again, up where the cursor is then: a drag (VO-Command-Shift-Space)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maustaste am VoiceOver-Cursor drücken. Erneut drücken, um sie an der aktuellen Cursorposition loszulassen: Ziehen (VO-Command-Shift-Space)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18079,10 +18521,24 @@
       }
     },
     "Mouse tracking on or off; reads what is under the mouse pointer as it moves (NVDA+M)" : {
-      "comment" : "A command, as the key list and keyboard help say it"
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mausverfolgung ein oder aus: Liest beim Bewegen vor, was sich unter dem Mauszeiger befindet (NVDA+M)"
+          }
+        }
+      }
     },
     "Move %@ down" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nach unten verschieben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18099,6 +18555,12 @@
     },
     "Move %@ up" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nach oben verschieben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18115,6 +18577,12 @@
     },
     "Move down" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach unten verschieben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18132,6 +18600,12 @@
     "Move focus here; moves the keyboard focus to the item object navigation is on" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus hierher verschieben: Setzt den Tastaturfokus auf das aktuelle Navigatorobjekt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18148,6 +18622,12 @@
     },
     "Move up" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach oben verschieben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18165,6 +18645,12 @@
     "Moves between the dialog's choices" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zwischen den Auswahlmöglichkeiten des Dialogs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18182,6 +18668,12 @@
     "Moves down a page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blättert eine Seite nach unten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18199,6 +18691,12 @@
     "Moves in the open menu and reads the item" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigiert im geöffneten Menü und liest den Eintrag vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18216,6 +18714,12 @@
     "Moves in, to the first item inside this one" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt hinein zum ersten enthaltenen Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18233,6 +18737,12 @@
     "Moves into the pane's controls" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt zu den Bedienelementen des Bereichs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18271,6 +18781,12 @@
     },
     "Moves it to the Trash; put it back from there to have it again" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebt es in den Papierkorb. Stelle es von dort wieder her, um es erneut zu verwenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18288,6 +18804,12 @@
     "Moves out, to the item that contains this one" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselt hinaus zum übergeordneten Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18305,6 +18827,12 @@
     "Moves past the end of the list, table or other container (NVDA: comma)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt hinter das Ende der Liste, Tabelle oder des anderen Containers (NVDA: Komma)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18414,6 +18942,12 @@
     "Moves the item with the arrow keys, where it can be moved; Escape stops (VO-Command-Grave Accent)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebt das Element mit den Pfeiltasten, sofern möglich. Escape beendet den Vorgang (VO-Command-Grave Accent)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18776,6 +19310,12 @@
     "Moves the shell's cursor and reads the character there" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt den Shell-Cursor und liest das Zeichen an dieser Position vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18793,6 +19333,12 @@
     "Moves the window with the arrow keys; Escape stops (VO-Grave Accent)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebt das Fenster mit den Pfeiltasten. Escape beendet den Vorgang (VO-Grave Accent)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18810,6 +19356,12 @@
     "Moves to the %@; uses the review cursor if keyboard focus is unavailable" : {
       "comment" : "A command, as the key list and keyboard help say it: %@ is a part of System Settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zu %@. Verwendet den Lesecursor, wenn der Tastaturfokus nicht verfügbar ist"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18827,6 +19379,12 @@
     "Moves to the Dock (Windows: the Windows key). Left Option on its own" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Dock (Windows: Windows-Taste). Linke Option-Taste allein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18867,6 +19425,12 @@
     "Moves to the desktop (VO-Shift-D)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Schreibtisch (VO-Shift-D)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18999,6 +19563,12 @@
     "Moves to the next %@" : {
       "comment" : "A command: %@ is a kind of thing to find (heading)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Element vom Typ %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19108,6 +19678,12 @@
     "Moves to the next item, in and out of groups (NVDA+Shift+Right Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Element, auch in Gruppen hinein und hinaus (NVDA+Umschalt+rechte eckige Klammer)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19355,6 +19931,12 @@
     "Moves to the pane's last control (Tab in reverse)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum letzten Bedienelement des Bereichs (Tab rückwärts)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19372,6 +19954,12 @@
     "Moves to the previous %@" : {
       "comment" : "A command: %@ is a kind of thing to find (heading)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Element vom Typ %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19481,6 +20069,12 @@
     "Moves to the previous item in the window" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Element im Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19498,6 +20092,12 @@
     "Moves to the previous item, in and out of groups (NVDA+Shift+Left Bracket)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Element, auch in Gruppen hinein und hinaus (NVDA+Umschalt+linke eckige Klammer)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19768,6 +20368,12 @@
     "Moves to the start of the list, table or other container (NVDA: Shift comma)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum Anfang der Liste, Tabelle oder des anderen Containers (NVDA: Umschalt+Komma)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19808,6 +20414,12 @@
     "Moves up a page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blättert eine Seite nach oben"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19824,6 +20436,12 @@
     },
     "Moving around" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigation"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19864,6 +20482,12 @@
     "Moving the caption panel (VO-Shift-F10)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitelfenster verschieben (VO-Shift-F10)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19880,6 +20504,12 @@
     },
     "Moving the cursor moves the keyboard focus" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bewegen des Cursors verschiebt den Tastaturfokus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19897,6 +20527,12 @@
     "Moving to the table's header" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Tabellenüberschrift wechseln"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19913,6 +20549,12 @@
     },
     "My changes for %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Änderungen für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19930,6 +20572,12 @@
     "My changes for %@. Return removes one" : {
       "comment" : "A list of your plugin changes: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Änderungen für %@. Die Eingabetaste entfernt einen Eintrag"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19946,6 +20594,12 @@
     },
     "My own keys" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine eigenen Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19961,13 +20615,35 @@
       }
     },
     "NVDA add-ons" : {
-      "comment" : "A list of every NVDA add-on"
+      "comment" : "A list of every NVDA add-on",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA-Add-ons"
+          }
+        }
+      }
     },
     "NVDA add-ons matching %@" : {
-      "comment" : "A list of NVDA add-ons; the placeholder is the search words"
+      "comment" : "A list of NVDA add-ons; the placeholder is the search words",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA-Add-ons passend zu %@"
+          }
+        }
+      }
     },
     "NVDA and JAWS keys move by groups too" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA- und JAWS-Tasten navigieren auch gruppenweise"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19984,6 +20660,12 @@
     },
     "NVDA and JAWS keys where VoiceOver reads too" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA- und JAWS-Tasten auch dort, wo VoiceOver vorliest"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20001,6 +20683,12 @@
     "NVDA keys" : {
       "comment" : "A group of commands in the key list\nA keyboard style",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NVDA-Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20016,17 +20704,47 @@
       }
     },
     "NVDA's store did not answer in time, so %@ did not happen. Nothing was changed. Try again later." : {
-      "comment" : "A store step took too long: %@ names the step"
+      "comment" : "A store step took too long: %@ names the step",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der NVDA-Store hat nicht rechtzeitig geantwortet. %@ wurde daher nicht ausgeführt. Es wurde nichts geändert. Versuche es später erneut."
+          }
+        }
+      }
     },
     "NVDA's store gave an answer TurnOver could not read. Nothing was changed." : {
-      "comment" : "The store's answer did not parse"
+      "comment" : "The store's answer did not parse",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der NVDA-Store hat eine Antwort geliefert, die TurnOver nicht lesen konnte. Es wurde nichts geändert."
+          }
+        }
+      }
     },
     "NVDA's store list was empty." : {
-      "comment" : "The store list had nothing in it"
+      "comment" : "The store list had nothing in it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste des NVDA-Stores war leer."
+          }
+        }
+      }
     },
     "Name" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20044,6 +20762,12 @@
     "Name for this %@" : {
       "comment" : "Labelling an item: %@ is its role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name für dieses Element vom Typ %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20059,13 +20783,35 @@
       }
     },
     "Name to credit for converted add-ons: %@" : {
-      "comment" : "A Plugins menu item; the placeholder is the name"
+      "comment" : "A Plugins menu item; the placeholder is the name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name für die Namensnennung bei umgewandelten Add-ons: %@"
+          }
+        }
+      }
     },
     "Name to credit for converted add-ons: not set" : {
-      "comment" : "A Plugins menu item; the name is asked when first needed"
+      "comment" : "A Plugins menu item; the name is asked when first needed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name für die Namensnennung bei umgewandelten Add-ons: nicht festgelegt"
+          }
+        }
+      }
     },
     "Name undescribed pictures by their file name" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder ohne Beschreibung anhand ihres Dateinamens benennen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20083,6 +20829,12 @@
     "Narrator keys" : {
       "comment" : "A keyboard style",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narrator-Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20099,6 +20851,12 @@
     },
     "Natural voice" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürliche Stimme"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20116,6 +20874,12 @@
     "Natural voice speed" : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschwindigkeit natürlicher Stimmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20132,6 +20896,12 @@
     },
     "Natural voices" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürliche Stimmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20149,6 +20919,12 @@
     "Natural voices in the rotor" : {
       "comment" : "A group in Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürliche Stimmen im Rotor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20166,6 +20942,12 @@
     "Natural voices removed. TurnOver speaks with %@." : {
       "comment" : "Said when the natural voices are removed: %@ is the Mac voice",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürliche Stimmen entfernt. TurnOver spricht mit %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20182,6 +20964,12 @@
     },
     "Never" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20199,6 +20987,12 @@
     "New in build %@" : {
       "comment" : "A welcome page's title after an update: the build",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu in Build %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20215,6 +21009,12 @@
     },
     "New line on Return" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Zeile mit Eingabetaste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20232,6 +21032,12 @@
     "New output is read as it comes. Up and Down go back through earlier commands." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Ausgabe wird beim Eintreffen vorgelesen. Pfeil nach oben und unten navigieren durch frühere Befehle."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20248,6 +21054,12 @@
     },
     "New profile for %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Profil für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20264,6 +21076,12 @@
     },
     "New profile from the settings now" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Profil aus den aktuellen Einstellungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20304,6 +21122,12 @@
     "Next %@" : {
       "comment" : "Finding the next of a kind: %@ is the kind (heading)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter zum nächsten Element vom Typ %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20321,6 +21145,12 @@
     "Next %@ (VO-Command-%@)" : {
       "comment" : "A command: %1$@ is a kind of thing to find (bold text), %2$@ a letter",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element vom Typ %@ (VO-Command-%@)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -20344,6 +21174,12 @@
     "Next area: sidebar, page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Bereich: Seitenleiste, Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20361,6 +21197,12 @@
     "Next area: sidebar, page, player" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Bereich: Seitenleiste, Seite, Player"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20378,6 +21220,12 @@
     "Next column (VO-Command-Y)" : {
       "comment" : "A VoiceOver feature",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Spalte (VO-Command-Y)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20395,6 +21243,12 @@
     "Next heading of the same level (VO-Command-M)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Überschrift derselben Ebene (VO-Command-M)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20481,6 +21335,12 @@
     "Next item in the window; moves to the next item in the window, whether or not it can take the focus" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Element im Fenster: Springt zum nächsten Element, unabhängig davon, ob es den Fokus erhalten kann"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20498,6 +21358,12 @@
     "Next line in text; elsewhere the item below (VO-Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Zeile im Text, sonst das Element darunter (VO-Down)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20515,6 +21381,12 @@
     "Next line of output; reads the next line of the terminal" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Ausgabezeile: Liest die nächste Zeile im Terminal vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20532,6 +21404,12 @@
     "Next line; on the page's last line, the next page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Zeile, auf der letzten Zeile der Seite die nächste Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20549,6 +21427,12 @@
     "Next link or control; moves to the next link or control after the reading position (Shift: before it)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Link oder nächstes Bedienelement: Springt zum nächsten Link oder Bedienelement nach der Leseposition (Umschalt: davor)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20566,6 +21450,12 @@
     "Next message or conversation" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Nachricht oder Unterhaltung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20583,6 +21473,12 @@
     "Next shelf of the page" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Bereich der Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20600,6 +21496,12 @@
     "Next speech setting: voice, rate, pitch, volume, punctuation (VO-Command-Shift-Right)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Spracheinstellung: Stimme, Sprechgeschwindigkeit, Tonhöhe, Lautstärke, Satzzeichen (VO-Command-Shift-Right)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20617,6 +21519,12 @@
     "Next speech setting: voice, rate, volume, punctuation (NVDA+Shift+Control+Right Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Spracheinstellung: Stimme, Sprechgeschwindigkeit, Lautstärke, Satzzeichen (NVDA+Umschalt+Strg+Pfeil rechts)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20634,6 +21542,12 @@
     "Next style change (VO-Command-C)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Formatierungswechsel (VO-Command-C)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20675,6 +21589,12 @@
       "comment" : "A welcome page: %@ is macOS's name for the Accessibility permission",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nächstes benötigt TurnOver zwei Berechtigungen: %@ und Eingabeüberwachung. macOS fragt nach der ersten. Falls bei der zweiten keine Abfrage erscheint, zeigt TurnOver dir, wo du sie aktivieren kannst. Beide befinden sich in den Systemeinstellungen unter Datenschutz & Sicherheit."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20692,6 +21612,12 @@
     "Next, TurnOver needs two permissions: %@, and Input Monitoring.\nmacOS asks for the first.\nFor the second, if no question appears, TurnOver shows you where to turn it on.\nBoth are in System Settings, Privacy and Security." : {
       "comment" : "A welcome page: the permissions; %@ is macOS's name for Accessibility",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nächstes benötigt TurnOver zwei Berechtigungen: %@ und Eingabeüberwachung.\nmacOS fragt nach der ersten.\nFalls bei der zweiten keine Abfrage erscheint, zeigt TurnOver dir, wo du sie aktivieren kannst.\nBeide befinden sich in den Systemeinstellungen unter Datenschutz & Sicherheit."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20708,6 +21634,12 @@
     },
     "No" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20725,6 +21657,12 @@
     "No VoiceOver settings file appeared; nothing was changed." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine VoiceOver-Einstellungsdatei gefunden. Es wurde nichts geändert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20740,10 +21678,24 @@
       }
     },
     "No add-on on NVDA's store matches %@." : {
-      "comment" : "A search of NVDA's add-on store found nothing; the placeholder is the words"
+      "comment" : "A search of NVDA's add-on store found nothing; the placeholder is the words",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Add-on im NVDA-Store entspricht %@."
+          }
+        }
+      }
     },
     "No app has asked to speak through TurnOver yet. A game or another program can ask; it appears here, and you choose whether it may." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Anwendung hat Sprachausgabe über TurnOver angefordert. Ein Spiel oder ein anderes Programm kann eine Anfrage stellen. Es erscheint hier und du entscheidest, ob du es erlaubst."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20760,6 +21712,12 @@
     },
     "No app has asked yet" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Anfrage von einer Anwendung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20777,6 +21735,12 @@
     "No catalog results for %@; reading the page." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Katalogergebnisse für %@. Die Seite wird vorgelesen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20794,6 +21758,12 @@
     "No changes for %@ yet" : {
       "comment" : "Sharing plugin changes: there are none for the app\nSpoken message: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Änderungen für %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20834,6 +21804,12 @@
     "No item to change here" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier ist kein Element zum Ändern"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20851,6 +21827,12 @@
     "No item to open a menu for" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Element, für das ein Menü geöffnet werden kann"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20867,6 +21849,12 @@
     },
     "No keys of your own yet" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine eigenen Tasten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20882,10 +21870,24 @@
       }
     },
     "No name given." : {
-      "comment" : "Said when the credit name was left empty"
+      "comment" : "Said when the credit name was left empty",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Name angegeben."
+          }
+        }
+      }
     },
     "No plugin for %@ yet: make one, or ask" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Plugin für %@: Erstelle eines oder frage danach"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20903,6 +21905,12 @@
     "No plugin found on the clipboard. Copy the AI's whole answer, with its profile.json." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Plugin in der Zwischenablage gefunden. Kopiere die vollständige KI-Antwort einschließlich profile.json."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20943,6 +21951,12 @@
     "No starter folder found. Choose Write a plugin yourself, or Make a plugin, first." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Startordner gefunden. Wähle zunächst Plugin selbst schreiben oder Plugin erstellen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20959,6 +21973,12 @@
     },
     "No voices for other languages are installed." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Stimmen für andere Sprachen installiert."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20975,6 +21995,12 @@
     },
     "No, leave %@ with VoiceOver" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein, %@ bei VoiceOver belassen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20990,10 +22016,24 @@
       }
     },
     "Nobody has checked this script. Approve it only if you wrote it or trust the person who did." : {
-      "comment" : "Said when asking a person to approve a plugin's script that is not from the reviewed library"
+      "comment" : "Said when asking a person to approve a plugin's script that is not from the reviewed library",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Skript wurde von niemandem geprüft. Genehmige es nur, wenn du es selbst geschrieben hast oder seinem Autor vertraust."
+          }
+        }
+      }
     },
     "None" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21011,6 +22051,12 @@
     "None ticked, VO-Command-Shift steps through every voice. Tick the ones you want." : {
       "comment" : "Speech settings",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn keine Stimme ausgewählt ist, wechselt VO-Command-Shift zwischen allen Stimmen. Aktiviere die gewünschten Stimmen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21027,6 +22073,12 @@
     },
     "None yet" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21043,6 +22095,12 @@
     },
     "None: TurnOver reads them all" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine: TurnOver liest alle vor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21059,6 +22117,12 @@
     },
     "Normal settings" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normale Einstellungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21075,6 +22139,12 @@
     },
     "Normal settings, active" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normale Einstellungen, aktiv"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21092,6 +22162,12 @@
     "Not installed" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht installiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21108,6 +22184,12 @@
     },
     "Not now" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21125,6 +22207,12 @@
     "Not opened: %@." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geöffnet: %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21142,6 +22230,12 @@
     "Not opened: the row isn't on screen now." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geöffnet: Die Zeile ist momentan nicht auf dem Bildschirm."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21159,6 +22253,12 @@
     "Not reading Big Picture." : {
       "comment" : "The Steam program's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Big Picture wird nicht vorgelesen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21176,6 +22276,12 @@
     "Not removed" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht entfernt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21193,6 +22299,12 @@
     "Not typed. The keyboard is not in this password field yet. Trying again; then type." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht eingegeben. Der Tastaturfokus ist noch nicht in diesem Passwortfeld. Neuer Versuch, danach eingeben."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21209,6 +22321,12 @@
     },
     "Not yet checked with TurnOver. Type the start of a name to move to it" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht mit TurnOver geprüft. Tippe den Namensanfang, um dorthin zu springen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21226,6 +22344,12 @@
     "Not yet checked with TurnOver; it may read badly. Return gives it to TurnOver" : {
       "comment" : "A hint in the TurnOver menu",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht mit TurnOver geprüft. Die Anwendung wird möglicherweise schlecht vorgelesen. Die Eingabetaste übergibt sie TurnOver"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21242,6 +22366,12 @@
     },
     "Note" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21258,6 +22388,12 @@
     },
     "Note at %@: %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz bei %@: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21280,6 +22416,12 @@
     },
     "Nothing" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21297,6 +22439,12 @@
     "Nothing in %@ can come across to the Mac, so no plugin was made. The report is CONVERSION.md in %@. Nothing is installed or approved." : {
       "comment" : "An add-on could not be converted; the placeholders are its name and the folder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts in %@ kann auf den Mac übertragen werden, daher wurde kein Plugin erstellt. Der Bericht befindet sich in CONVERSION.md in %@. Es wurde nichts installiert oder genehmigt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21308,6 +22456,12 @@
     "Nothing in this window can be read. Press %@ to recognise its text, or %@ to describe it." : {
       "comment" : "Spoken message: %1$@ is the key that recognises the text, %2$@ the key that describes the window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Fenster kann nichts vorgelesen werden. Drücke %@ zur Texterkennung oder %@ für eine Beschreibung."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21331,6 +22485,12 @@
     "Nothing in this window can be read. Press %@ to recognise the screen." : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Fenster kann nichts vorgelesen werden. Drücke %@ für die Bildschirmerkennung."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21348,6 +22508,12 @@
     "Nothing playing" : {
       "comment" : "The player with nothing in it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Wiedergabe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21386,11 +22552,25 @@
       }
     },
     "Nothing was asked of NVDA's store." : {
-      "comment" : "Said after Not now to connecting to NVDA's store"
+      "comment" : "Said after Not now to connecting to NVDA's store",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Anfrage an den NVDA-Store gesendet."
+          }
+        }
+      }
     },
     "Notification Centre" : {
       "comment" : "Spoken message\nThe Mac's Notification Centre",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungszentrale"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21408,6 +22588,12 @@
     "Notification Centre closed" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungszentrale geschlossen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21425,6 +22611,12 @@
     "Notification Centre did not open; press again" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungszentrale wurde nicht geöffnet. Drücke erneut"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21442,6 +22634,12 @@
     "Notification Centre, no notifications" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungszentrale, keine Benachrichtigungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21458,6 +22656,12 @@
     },
     "Notifications" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21475,6 +22679,12 @@
     "NumPad Commander off" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NumPad Commander aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21492,6 +22702,12 @@
     "NumPad Commander on" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NumPad Commander ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21509,6 +22725,12 @@
     "NumPad Commander on or off: the keypad runs VoiceOver's commands (VO-Clear)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NumPad Commander ein oder aus: Der Ziffernblock führt VoiceOver-Befehle aus (VO-Clear)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21526,6 +22748,12 @@
     "Numbers" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21565,6 +22793,12 @@
     },
     "Off" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21582,6 +22816,12 @@
     "Off: each reader has its own switch and neither changes the other. Command Control Period is TurnOver's; Command F5 is VoiceOver's." : {
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus: Jeder Screenreader hat seinen eigenen Schalter und keiner schaltet den anderen um. Command+Control+Punkt für TurnOver, Command+F5 für VoiceOver."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21598,6 +22838,12 @@
     },
     "Off: each reader has its own switch and neither turns the other on or off; TurnOver is still quiet while VoiceOver is on." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus: Jeder Screenreader hat seinen eigenen Schalter und schaltet den anderen nicht ein oder aus. TurnOver bleibt stumm, solange VoiceOver aktiviert ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21615,6 +22861,12 @@
     "On a button in a window with a different default button: presses the button you are on" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einer Taste in einem Fenster mit einer anderen Standardtaste: Drückt die aktuelle Taste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21632,6 +22884,12 @@
     "On a page, how many headings, links, tables…; in a table, the column's sort button (VO-Shift-Vertical Line)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einer Seite Anzahl der Überschriften, Links, Tabellen usw.; in einer Tabelle die Sortiertaste der Spalte (VO-Shift-Vertical Line)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21649,6 +22907,12 @@
     "On a ribbon tab: into its commands (Tab or Down; Shift+Tab to the last)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einer Registerkarte des Menübands: zu ihren Befehlen (Tab oder Pfeil nach unten; Umschalt+Tab zum letzten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21666,6 +22930,12 @@
     "On the menu bar: Left and Right move along it, Down opens the menu, Escape leaves" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Menüleiste: Pfeil links und rechts navigieren, Pfeil nach unten öffnet das Menü, Escape verlässt es"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21683,6 +22953,12 @@
     "On to the next part, in the screen's order: sections, conversations, messages, the message box" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter zum nächsten Teil in Bildschirmreihenfolge: Abschnitte, Unterhaltungen, Nachrichten, Nachrichtenfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21699,6 +22975,12 @@
     },
     "On, Caps Lock is the NVDA key in every app, whichever reader is speaking. Off, VoiceOver's own Caps Lock keys work in the apps VoiceOver reads." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein: Die Feststelltaste ist die NVDA-Taste in jeder Anwendung, unabhängig vom aktiven Screenreader. Aus: VoiceOvers eigene Feststelltastenbefehle funktionieren in den von VoiceOver vorgelesenen Anwendungen."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21714,10 +22996,23 @@
       }
     },
     "On. Turn it off and TurnOver asks nothing of NVDA's store. Only the request is sent: nothing about you or your Mac" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein. Schalte es aus, damit TurnOver keine Anfragen an den NVDA-Store sendet. Es wird nur die Anfrage gesendet, keine Angaben zu dir oder deinem Mac"
+          }
+        }
+      }
     },
     "On: TurnOver turns VoiceOver off as it starts and on as it quits, comes on when VoiceOver turns off and steps aside when VoiceOver comes on. Off: each reader has its own switch and neither turns the other on or off, for VoiceOver reading inside a virtual machine such as Parallels. Either way one reader speaks at a time: while VoiceOver is on, TurnOver is quiet." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein: TurnOver schaltet VoiceOver beim Start aus und beim Beenden wieder ein. TurnOver wird aktiviert, wenn VoiceOver ausgeschaltet wird, und tritt zurück, wenn VoiceOver eingeschaltet wird. Aus: Jeder Screenreader hat seinen eigenen Schalter, etwa für VoiceOver in einer virtuellen Maschine wie Parallels. In beiden Fällen spricht jeweils ein Screenreader. Während VoiceOver aktiv ist, bleibt TurnOver stumm."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21736,6 +23031,12 @@
       "comment" : "Spoken message",
       "extractionState" : "stale",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Moment: TurnOver stellt die VoiceOver-Einstellungen wieder her. Drücke erneut, sobald der Vorgang abgeschlossen ist."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21753,6 +23054,12 @@
     "One more permission: Input Monitoring" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch eine Berechtigung: Eingabeüberwachung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21770,6 +23077,12 @@
     "Open Settings" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen öffnen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21807,14 +23120,36 @@
       }
     },
     "Open TurnOver on GitHub" : {
-      "comment" : "The button on the Help make TurnOver page"
+      "comment" : "The button on the Help make TurnOver page",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver auf GitHub öffnen"
+          }
+        }
+      }
     },
     "Open TurnOver on GitHub, below, to make a start. This page is in the TurnOver menu, under Help, as Help make TurnOver." : {
-      "comment" : "Help make TurnOver: the last line, before the buttons"
+      "comment" : "Help make TurnOver: the last line, before the buttons",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne TurnOver auf GitHub über die folgende Taste, um loszulegen. Diese Seite findest du im TurnOver-Menü unter Hilfe, Bei TurnOver mithelfen."
+          }
+        }
+      }
     },
     "Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokoll öffnen: Schreibt die Details des Navigatorobjekts ins Protokoll und öffnet es (NVDA+F1)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21831,6 +23166,12 @@
     },
     "Open the plugin guide" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin-Anleitung öffnen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21846,11 +23187,24 @@
       }
     },
     "Open the sound sets folder" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner der Klangsets öffnen"
+          }
+        }
+      }
     },
     "Opening %@" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird geöffnet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21868,6 +23222,12 @@
     "Opening %@ in Terminal, in %@. Nothing is installed or approved." : {
       "comment" : "Handed to an AI tool: its name, then the folder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird im Terminal in %@ geöffnet. Es wird nichts installiert oder genehmigt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21879,6 +23239,12 @@
     "Opening %@ in Terminal, in the brief's folder. It will ask what is wrong in %@; it can check, try and install the plugin itself." : {
       "comment" : "Making a plugin with an AI tool: the tool, then the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird im Terminal im Ordner der Aufgabenbeschreibung geöffnet. Es fragt, was in %@ nicht funktioniert. Es kann das Plugin selbst prüfen, ausprobieren und installieren."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21900,11 +23266,25 @@
       }
     },
     "Opening Claude Code in %@, with the request typed in: send it. Nothing is installed or approved." : {
-      "comment" : "Handed to Claude: %@ is the folder"
+      "comment" : "Handed to Claude: %@ is the folder",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code wird in %@ mit der eingegebenen Anfrage geöffnet. Sende sie ab. Es wird nichts installiert oder genehmigt."
+          }
+        }
+      }
     },
     "Opening Claude Code in the brief's folder. The request is typed in: finish the sentence with what is wrong in %@, and send. Claude can check and install the plugin itself." : {
       "comment" : "Making a plugin with Claude Code: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code wird im Ordner der Aufgabenbeschreibung geöffnet. Die Anfrage ist eingegeben. Ergänze, was in %@ nicht funktioniert, und sende sie ab. Claude kann das Plugin selbst prüfen und installieren."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21922,6 +23302,12 @@
     "Opens %@" : {
       "comment" : "Your own key: %@ is the app it opens",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21939,6 +23325,12 @@
     "Opens Notification Centre and goes to its first notification; again closes it (VO-O)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Mitteilungszentrale und springt zur ersten Benachrichtigung. Erneutes Drücken schließt sie (VO-O)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21956,6 +23348,12 @@
     "Opens TurnOver's %@ (NVDA+Control+%@: %@ settings)" : {
       "comment" : "A command: %1$@ is a section of TurnOver's Settings, %2$@ a letter, %3$@ NVDA's own name for the dialog",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet %@ von TurnOver (NVDA+Strg+%@: %@-Einstellungen)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -21979,6 +23377,12 @@
     "Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die TurnOver-Einstellungen im Menü (JAWS: Einfg+F2, Einfg+6)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21995,6 +23399,12 @@
     },
     "Opens a public request on GitHub, filled in with how the app is built, never what is in it. You need a GitHub account" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine öffentliche Anfrage auf GitHub mit Angaben zur technischen Struktur der Anwendung. Inhalte der Anwendung werden dabei nicht übertragen. Du benötigst ein GitHub-Konto"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22012,6 +23422,12 @@
     "Opens or closes Control Centre (VO-Shift-O)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet oder schließt das Kontrollzentrum (VO-Shift-O)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22029,6 +23445,12 @@
     "Opens or closes the disclosure triangle (VO-Backslash)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet oder schließt das Aufklappdreieck (VO-Backslash)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22046,6 +23468,12 @@
     "Opens the Desktop folder in Finder, its items under the arrows (Windows: Windows+D)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Schreibtischordner im Finder. Die Elemente sind mit den Pfeiltasten erreichbar (Windows: Windows+D)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22063,6 +23491,12 @@
     "Opens the TurnOver guide (VO-Shift-Slash)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die TurnOver-Anleitung (VO-Shift-Slash)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22080,6 +23514,12 @@
     "Opens the TurnOver guide (keypad Minus, as VoiceOver's)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die TurnOver-Anleitung (Minus am Ziffernblock, wie VoiceOver)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22097,6 +23537,12 @@
     "Opens the TurnOver menu: settings, keys, tools, help, quit" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das TurnOver-Menü: Einstellungen, Tasten, Werkzeuge, Hilfe, Beenden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22114,6 +23560,12 @@
     "Opens the app's page, or presses the button" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite der Anwendung oder drückt die Taste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22131,6 +23583,12 @@
     "Opens the application's menus" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Menüs der Anwendung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22148,6 +23606,12 @@
     "Opens the application's menus; closes them if open (Windows: Alt or F10). Also Command on its own" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Menüs der Anwendung. Schließt sie, wenn sie geöffnet sind (Windows: Alt oder F10). Auch Command allein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22165,6 +23629,12 @@
     "Opens the context menu, as Control+Return does (Windows: the Applications key, Shift+F10). Also right Option on its own" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Kontextmenü wie Control+Eingabetaste (Windows: Anwendungstaste, Umschalt+F10). Auch rechte Option-Taste allein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22182,6 +23652,12 @@
     "Opens the conversation, or presses the message (a link, a photo)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Unterhaltung oder drückt die Nachricht (Link, Foto)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22199,6 +23675,12 @@
     "Opens the event (its details)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Ereignis mit seinen Details"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22216,6 +23698,12 @@
     "Opens the item's page (an episode's details) instead of playing it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Elementseite (Details einer Folge), statt es abzuspielen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22233,6 +23721,12 @@
     "Opens the selected item (Command Down); a folder is asked for again if Finder ignored it" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das ausgewählte Element (Command+Pfeil nach unten). Wiederholt die Aktion für einen Ordner, falls der Finder sie ignoriert hat"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22250,6 +23744,12 @@
     "Opens the selected item, as in Windows Explorer (Windows style; on a Mac, Command Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das ausgewählte Element wie im Windows-Explorer (Windows-Stil; auf dem Mac Command+Pfeil nach unten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22267,6 +23767,12 @@
     "Opens the selected item: the application's own Return, or a press when Return does nothing" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das ausgewählte Element: Eigene Eingabetastenfunktion der Anwendung oder Drücken des Elements, falls die Eingabetaste nichts bewirkt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22284,6 +23790,12 @@
     "Option Tab" : {
       "comment" : "Keys to reach a waiting system dialog",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option+Tab"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22301,6 +23813,12 @@
     "Option key Commander on or off: right Option with a letter runs a command (VO-Shift-K)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option-Tasten-Commander ein oder aus: Rechte Option-Taste mit Buchstabe führt einen Befehl aus (VO-Shift-K)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22318,6 +23836,12 @@
     "Option key commander off" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option-Tasten-Commander aus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22335,6 +23859,12 @@
     "Option key commander on" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option-Tasten-Commander ein"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22351,6 +23881,12 @@
     },
     "Other apps on this Mac, %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Anwendungen auf diesem Mac, %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22390,6 +23926,12 @@
     },
     "Other languages" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Sprachen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22407,6 +23949,12 @@
     "Out of the item: what holds it (VO-Shift-Up)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Element hinaus zum übergeordneten Element (VO-Shift-Up)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22424,6 +23972,12 @@
     "Out of the table, back to the text (Escape)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Tabelle zurück zum Text (Escape)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22441,6 +23995,12 @@
     "Out of the table, back to the text (VO-Shift-Up)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Tabelle zurück zum Text (VO-Shift-Up)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22458,6 +24018,12 @@
     "Out to the top level of the window (VO-Shift-Escape)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur obersten Fensterebene wechseln (VO-Shift-Escape)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22543,6 +24109,12 @@
     },
     "Panning moves the cursor" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen bewegt den Cursor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22559,6 +24131,12 @@
     },
     "Panning on to another line moves the caret there, so the arrows carry on from what was read. Tethered to review, panning moves only the review cursor." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Scrollen zu einer anderen Zeile wird der Cursor dorthin versetzt, sodass die Pfeiltasten ab dem gelesenen Text weitermachen. Ist Braille an den Lesecursor gekoppelt, bewegt das Scrollen nur den Lesecursor."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22576,6 +24154,12 @@
     "Pause or resume speaking" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe anhalten oder fortsetzen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22593,6 +24177,12 @@
     "Photos" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22632,6 +24222,12 @@
     "Plays the item when it can be played, otherwise opens it; in the sidebar, goes to that section" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt das Element ab, sofern möglich, andernfalls wird es geöffnet. In der Seitenleiste wird der Bereich geöffnet"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22649,6 +24245,12 @@
     "Plays the item, or plays and pauses" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt das Element ab oder wechselt zwischen Wiedergabe und Pause"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22666,6 +24268,12 @@
     "Plugin %@ not loaded. %@" : {
       "comment" : "A plugin saved but not loaded: its folder, then the problem (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin %@ nicht geladen. %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -22689,6 +24297,12 @@
     "Plugin %@ reloaded" : {
       "comment" : "A plugin saved and reloaded",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin %@ neu geladen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22706,6 +24320,12 @@
     "Plugin %@ reloaded, with %@ warnings. %@" : {
       "comment" : "A plugin reloaded: its name, how many warnings, then the first (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin %@ neu geladen, mit %@ Warnungen. %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -22729,6 +24349,12 @@
     "Plugin %@ reloaded, with 1 warning. %@" : {
       "comment" : "A plugin reloaded: its name, then the warning (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin %@ neu geladen, mit 1 Warnung. %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -22752,6 +24378,12 @@
     "Plugin library" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin-Bibliothek"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22767,11 +24399,25 @@
       }
     },
     "Plugin scripts are off until TurnOver starts again." : {
-      "comment" : "Said when a script's command is chosen after a hang\nSaid when a script's menu item is chosen after a hang"
+      "comment" : "Said when a script's command is chosen after a hang\nSaid when a script's menu item is chosen after a hang",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin-Skripte bleiben bis zum nächsten Start von TurnOver deaktiviert."
+          }
+        }
+      }
     },
     "Plugins" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22789,6 +24435,12 @@
     "Plugins are not on in this version" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins sind in dieser Version nicht aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22805,6 +24457,12 @@
     },
     "Plugins others have made, checked and signed; each says what it can do before it installs" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von anderen erstellte, geprüfte und signierte Plugins. Jedes erklärt vor der Installation, was es tun kann"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22822,6 +24480,12 @@
     "Plugins reloaded" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins neu geladen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22839,6 +24503,12 @@
     "Pointer to this item; moves the mouse pointer to the item object navigation is on (NVDA+Shift+M)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauszeiger zu diesem Element: Bewegt den Mauszeiger zum aktuellen Navigatorobjekt (NVDA+Umschalt+M)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22856,6 +24526,12 @@
     "Port 8080 is in use by something that is not Steam." : {
       "comment" : "The Steam program's status",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port 8080 wird von einem anderen Programm als Steam verwendet."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22873,6 +24549,12 @@
     "Position, such as 3 of 10" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position, etwa 3 von 10"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22890,6 +24572,12 @@
     "Possibly: %@" : {
       "comment" : "A picture's description: what it may show (in English)",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möglicherweise: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22906,6 +24594,12 @@
     },
     "Post %@ as wanted, for plugin makers" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ als gewünschtes Plugin für Plugin-Entwickler melden"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22923,6 +24617,12 @@
     "Press the key for: %@" : {
       "comment" : "Giving a key to a command: %@ is the command",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke die Taste für: %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22940,6 +24640,12 @@
     "Press the key to open %@. Right Option and a letter, as VoiceOver's Keyboard Commander, is a good choice" : {
       "comment" : "Giving a key to an app: %@ is the app",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke die Taste zum Öffnen von %@. Die rechte Option-Taste mit einem Buchstaben eignet sich gut, wie bei VoiceOvers Keyboard Commander"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
