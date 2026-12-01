@@ -31352,6 +31352,12 @@
     "banner landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopfbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31513,6 +31519,12 @@
     "block quote" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitatblock"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31530,6 +31542,12 @@
     "blockquote" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitatblock"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31547,6 +31565,12 @@
     "blockquote of the same level" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitatblock derselben Ebene"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32774,6 +32798,12 @@
     "colour change" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbwechsel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32974,6 +33004,12 @@
     "complementary landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ergänzender Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32991,6 +33027,12 @@
     "content info landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fußbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33806,6 +33848,12 @@
     "different item" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "andersartiges Element"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34188,6 +34236,12 @@
     "edit field" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34629,6 +34683,12 @@
     "font change" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schriftartwechsel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34663,6 +34723,12 @@
     "form control" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formularelement"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34703,6 +34769,12 @@
     "form field" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formularfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34720,6 +34792,12 @@
     "frame" : {
       "comment" : "A kind of thing to find, after next or previous\nA web page's frame",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rahmen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35020,6 +35098,12 @@
     "heading at the same level" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschrift derselben Ebene"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35608,6 +35692,12 @@
     "item of the same type" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Element desselben Typs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37717,6 +37807,12 @@
     "main landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauptbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38088,6 +38184,12 @@
     "misspelt word" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38344,6 +38446,12 @@
     "navigation landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigationsbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41581,6 +41689,12 @@
     "plain text" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unformatierter Text"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41974,6 +42088,12 @@
     "radio group" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppe von Auswahlschaltern"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42287,6 +42407,12 @@
     "region" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43055,6 +43181,12 @@
     "search landmark" : {
       "comment" : "A web page's landmark",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44338,6 +44470,12 @@
     "style change" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatierungswechsel"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46056,6 +46194,12 @@
     "text after links" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text nach Links"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46107,6 +46251,12 @@
     "text field" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46836,6 +46986,12 @@
     "tracked change" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nachverfolgte Änderung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47340,6 +47496,12 @@
     "unvisited link" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unbesuchter Link"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -47512,6 +47674,12 @@
     "visited link" : {
       "comment" : "A kind of thing to find, after next or previous",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "besuchter Link"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
