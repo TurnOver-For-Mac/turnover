@@ -5588,6 +5588,12 @@
     "Back" : {
       "comment" : "A welcome page's button",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6291,6 +6297,12 @@
     },
     "Cancel" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7515,6 +7527,12 @@
     "Could not make the file" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht erstellt werden."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8485,6 +8503,12 @@
     "Done" : {
       "comment" : "A welcome page's button",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13426,6 +13450,12 @@
     },
     "Moves it to the Trash" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebt das Element in den Papierkorb"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15116,6 +15146,12 @@
     "Next" : {
       "comment" : "A welcome page's button",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19682,6 +19718,12 @@
     },
     "Remove" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20746,6 +20788,12 @@
     "Return opens the item, F2 renames it." : {
       "comment" : "A hint, said after a pause on an item",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der Eingabetaste öffnest du das Element. Mit F2 benennst du es um."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22830,6 +22878,12 @@
     "Some files could not be moved." : {
       "comment" : "Uninstalling",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Dateien konnten nicht verschoben werden."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34046,10 +34100,26 @@
       }
     },
     "folders hidden" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner ausgeblendet"
+          }
+        }
+      }
     },
     "folders shown" : {
-      "comment" : "Notes view change"
+      "comment" : "Notes view change",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner eingeblendet"
+          }
+        }
+      }
     },
     "font change" : {
       "comment" : "A kind of thing to find, after next or previous",
@@ -41596,6 +41666,12 @@
     "rename" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
