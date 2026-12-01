@@ -115,6 +115,18 @@ func pureTests() {
         check(!i.taken, "start unknown, field lagging: not the word before: \(i)")
         let j = Speech.fieldWord(endedBy: " ", before: "for entrusting ", notBefore: nil)
         check(j.taken && j.word == "entrusting", "start unknown, space in: \(j)")
+        // Web content holds a space typed at the end of a line as a no-break space (Mail's message body, 1 Dec 2026).
+        let k = Speech.fieldWord(endedBy: " ", before: "one thin\u{a0}", notBefore: nil)
+        check(k.taken && k.word == "thin", "start unknown, a no-break space in: \(k)")
+        let l = Speech.fieldWord(endedBy: " ", before: "one two\u{a0}", notBefore: 4)
+        check(l.taken && l.word == "two" && l.next == 8, "a no-break space for the space typed: \(l)")
+        let m = Speech.fieldWord(endedBy: ".", before: "one two\u{a0}", notBefore: 4)
+        check(!m.taken, "a no-break space is not a full stop: \(m)")
+        // The fallback when no letters were typed since a Backspace and the field never showed the key.
+        check(Speech.wordBeforeCaret(in: "one thin") == "thin", "the word before the caret")
+        check(Speech.wordBeforeCaret(in: "one thin\u{a0}") == "thin", "the word before the caret, past what ended it")
+        check(Speech.wordBeforeCaret(in: "don’t. ") == "don’t", "an apostrophe is part of the word")
+        check(Speech.wordBeforeCaret(in: " . ") == nil && Speech.wordBeforeCaret(in: "") == nil, "no word before the caret")
     }
     test("applications: hidden links to visible apps appear once, hidden apps stay out") {
         let fm = FileManager.default
