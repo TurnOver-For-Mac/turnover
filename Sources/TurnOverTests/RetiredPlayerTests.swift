@@ -88,4 +88,54 @@ func retiredPlayerTests() {
         check(drain(p), "the queue drained")
         expect(fired.withLock { $0 }, [], "nothing reported by a retired player")
     }
+
+    test("output warm-up: speech asked while a new device comes up is held, then said, and never touches the player") {
+        guard let p = makePlayer() else { return }
+        check(drain(p), "the player started")
+        let results = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+        func speak(_ name: String, interrupt: Bool = true, source: String? = nil) {
+            p.speak(name, interrupt: interrupt, source: source, completion: { @Sendable f in results.withLock { $0[name] = f } })
+        }
+        p.beginOutputWarmupForTesting()
+        let calls = p.audioCalls.withLock { $0 }
+        speak("a"); speak("b", interrupt: false)
+        p.pause(); p.resume()
+        check(drain(p), "the queue drained while holding")
+        expect(p.audioCalls.withLock { $0 }, calls, "no node play or engine start while the output comes up")
+        expect(results.withLock { $0 }.count, 0, "held, not dropped")
+        speak("c")
+        check(drain(p), "the queue drained")
+        expect(results.withLock { $0["a"] }, false, "an interruption drops held speech, as it cuts spoken speech")
+        expect(results.withLock { $0["b"] }, false, "and the one waiting behind it")
+        speak("d", interrupt: false, source: "pointer")
+        p.cancel(source: "pointer")
+        check(drain(p), "the queue drained")
+        expect(results.withLock { $0["d"] }, false, "a source's cancel drops only its held speech")
+        expect(results.withLock { $0["c"] }, nil, "the other source's held speech stays")
+        expect(p.audioCalls.withLock { $0 }, calls, "still nothing played")
+        p.endOutputWarmupForTesting()
+        check(drain(p), "the queue drained after the release")
+        check(p.audioCalls.withLock { $0 } > calls, "the held speech went to the player once the output played")
+        // Retired, so kept alive for good: the released speech started a synthesizer write, and a player freed while
+        // its synthesizer still writes crashes TextToSpeech on main later (objc_retain; issue 350, and 30 Nov 2026 here).
+        p.retire()
+    }
+
+    test("unheard speech: kept for a replacement player until it finishes or is cut") {
+        guard let p = makePlayer() else { return }
+        let release = DispatchSemaphore(value: 0)
+        p.blockQueueForTesting(until: release)
+        p.speak("old"); p.speak("Prompt, edit"); p.speak("Chat mode", interrupt: false)
+        expect(p.unheard.requests.map(\.text), ["Prompt, edit", "Chat mode"], "what a stuck queue would lose, newest interruption first")
+        p.cancel()
+        expect(p.unheard.requests.count, 0, "a cancel means none of it should be said")
+        release.signal()
+        check(drain(p), "the queue drained")
+        p.speak("x", source: "pointer"); p.speak("y", interrupt: false)
+        p.cancel(source: "pointer")
+        expect(p.unheard.requests.map(\.text).contains("x"), false, "a source's cancel forgets that source's requests")
+        p.cancel()
+        check(drain(p), "the queue drained again")
+        p.retire()   // kept alive while its synthesizer may still be writing (see the warm-up test)
+    }
 }
