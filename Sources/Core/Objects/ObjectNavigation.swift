@@ -1598,9 +1598,16 @@ public final class ObjectNavigator {
         AXUIElementCopyActionNames(e, &acts)
         let actions = (acts as? [String]) ?? []
         if actions.contains("AXPress") {
+            // A button that opens a modal panel answers only when the panel closes: the press waited the whole two
+            // seconds for an answer that could not come, silent, and the panel was already open (NS Port Builder's
+            // "Choose…", 37 presses on 30 Nov 2026). The press is delivered whether or not its answer is waited for.
+            let asked = Date()
+            AXUIElementSetMessagingTimeout(e, 0.4)
             let r = AXUIElementPerformAction(e, kAXPressAction as CFString)
-            if r == .success { Tones.press() }
-            Log.io("review: press \(role) → \(r.rawValue)")
+            AXUIElementSetMessagingTimeout(e, 0)
+            let unanswered = r == .cannotComplete && Date().timeIntervalSince(asked) > 0.35
+            if r == .success || unanswered { Tones.press() }
+            Log.io("review: press \(role) → \(r.rawValue)\(unanswered ? " (no answer within 0.4 s; the press was sent)" : "")")
             SystemPrompts.checkPress(of: e, name: ObjectFactory.make(e).name)
             // Something that opens and closes by its own actions (WhatsApp's "More" heading has Expand or Collapse,
             // 7 Oct 2026): say which it is now.
