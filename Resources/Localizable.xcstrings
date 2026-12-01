@@ -5917,6 +5917,12 @@
     "Braille" : {
       "comment" : "A section of the Settings window",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braille"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6033,6 +6039,12 @@
     },
     "Braille table" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brailletabelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7136,6 +7148,12 @@
     "Computer braille" : {
       "comment" : "A braille table",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computerbraille"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -28388,6 +28406,12 @@
     },
     "Typing on the braille keyboard" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabe über die Brailletastatur"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31410,6 +31434,12 @@
     "braille mode display speech output" : {
       "comment" : "NVDA's braille modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillemodus Sprachausgabe anzeigen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31427,6 +31457,12 @@
     "braille mode follow cursors" : {
       "comment" : "NVDA's braille modes",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillemodus den Cursorn folgen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31444,6 +31480,12 @@
     "braille tethered automatically" : {
       "comment" : "What braille follows",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeile automatisch gekoppelt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31461,6 +31503,12 @@
     "braille tethered to focus" : {
       "comment" : "What braille follows",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeile folgt dem Fokus"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31478,6 +31526,12 @@
     "braille tethered to review" : {
       "comment" : "What braille follows",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braillezeile folgt dem Lesecursor"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32652,6 +32706,12 @@
     "contracted braille input" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabe in Kurzschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38065,6 +38125,12 @@
     "no braille display" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Braillezeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46440,6 +46506,12 @@
     "uncontracted braille input" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabe in Vollschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
