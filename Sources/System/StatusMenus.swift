@@ -278,7 +278,13 @@ public enum StatusMenus {
                   let f = frame(group) else { continue }
             if toggle?.overflow == .show, let toggleFrame, f.minX < toggleFrame.maxX { continue }
             var name = name(of: button, app: app)
-            if name == "System item" { name = titles[Int(f.minX.rounded())] ?? name }
+            let owner = titles[Int(f.minX.rounded())]
+            if name == "System item" { name = owner ?? name }
+            // TurnOver's own item is already in the list by its own road: here it was listed twice (Oliver, 1 Dec 2026).
+            if let me = NSRunningApplication.current.localizedName, owner == me || name == me || name.hasPrefix(me + ",") {
+                Log.io("status menus: TurnOver's own item in the agent's window left out")
+                continue
+            }
             found.append(Extra(element: button, pid: app.processIdentifier, name: name, x: f.minX, identifier: nil, overflow: nil))
         }
         return found
