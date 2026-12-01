@@ -31257,6 +31257,12 @@
     "busy" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beschäftigt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32815,6 +32821,12 @@
     "default" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33738,6 +33750,12 @@
     "focusable" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fokussierbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33755,6 +33773,12 @@
     "focused" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fokussiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34036,6 +34060,12 @@
     "half checked" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "teilweise aktiviert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34545,6 +34575,12 @@
     "invisible" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unsichtbar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37097,6 +37133,12 @@
     "modal" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "modal"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40603,6 +40645,12 @@
     "pressed" : {
       "comment" : "A state, spoken after an item's role\nSpoken acknowledgement that an activation was sent, not that a form was submitted",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gedrückt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40682,6 +40730,12 @@
     "protected" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geschützt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42476,6 +42530,12 @@
     "sorted" : {
       "comment" : "A state, spoken after an item's role",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sortiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
