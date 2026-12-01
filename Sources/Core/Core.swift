@@ -186,13 +186,13 @@ public enum Core {
                     ?? AVSpeechSynthesisVoice(language: nil)?.identifier ?? AVSpeechSynthesisVoice(language: "en-GB")?.identifier ?? AVSpeechSynthesisVoice(language: "en-US")?.identifier
                 guard let fallback, fallback != silent else { return }
                 let name = AVSpeechSynthesisVoice(identifier: silent)?.name ?? String(localized: "That voice", comment: "A voice with no name")
-                Log.warning("speech: \(silent) gave no sound twice; back to \(fallback)")
-                config.speech.voice = fallback
-                config.speech.languageVoices = config.speech.languageVoices.filter { $0.value != silent }
-                config.save(); Languages.forget()
+                // For this run only, and never saved: at a start with the sound output not yet running (AirPods Max, a
+                // 10 s start), Alex was judged silent before it could speak, and Reed was written to the settings for
+                // good (Oliver, 1 Dec 2026: "came back with the wrong voice"). The chosen voice is tried again next start.
+                Log.warning("speech: \(silent) gave no sound twice; speaking with \(fallback) for this run, the chosen voice is kept in the settings")
                 Speech.player.voiceIdentifier = fallback
                 Speech.cancel()
-                Speech.speakMessage(String(localized: "\(name) doesn't speak in TurnOver, so TurnOver is back to \(AVSpeechSynthesisVoice(identifier: fallback)?.name ?? String(localized: "its usual voice", comment: "TurnOver's usual voice, when it has no name")). Choose another in the TurnOver menu, Settings, Speech.", comment: "A silent voice replaced: the voice, then the one used instead"))
+                Speech.speakMessage(String(localized: "\(name) gave no sound, so TurnOver is speaking with \(AVSpeechSynthesisVoice(identifier: fallback)?.name ?? String(localized: "its usual voice", comment: "The fallback voice, unnamed")) until it next starts.", comment: "Said when the chosen voice gives no sound: the voice's name, then the voice used for now"))
             }
         }
         startStep = "the commands"
