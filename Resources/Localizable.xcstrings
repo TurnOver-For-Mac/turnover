@@ -7309,6 +7309,12 @@
     "Copied" : {
       "comment" : "Copied to the clipboard",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kopiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16134,6 +16140,12 @@
     "Nothing to undo" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zum Rückgängigmachen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24894,6 +24906,12 @@
     "The clipboard has no text" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zwischenablage enthält keinen Text."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26313,6 +26331,12 @@
     "There is no text on the clipboard" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zwischenablage enthält keinen Text."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -28240,6 +28264,12 @@
     },
     "Undo the last change" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Änderung rückgängig machen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32559,6 +32589,12 @@
     "copied" : {
       "comment" : "Command C pressed\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kopiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32593,6 +32629,12 @@
     "copied path" : {
       "comment" : "Command Option C pressed in Finder",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pfad kopiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32610,6 +32652,12 @@
     "copied to clipboard" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in die Zwischenablage kopiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32908,6 +32956,12 @@
     "cut" : {
       "comment" : "Command X pressed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ausgeschnitten"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32999,6 +33053,12 @@
     "deleted" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gelöscht"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36256,6 +36316,12 @@
     "last phrase copied to clipboard" : {
       "comment" : "VO-Shift-C done",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "letzte Ansage in die Zwischenablage kopiert"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39583,6 +39649,12 @@
     "nothing selected" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nichts ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40543,6 +40615,12 @@
     "pasted" : {
       "comment" : "Command V pressed",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eingefügt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42207,6 +42285,12 @@
     "select all" : {
       "comment" : "A braille chord's command, as braille help says it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles auswählen"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42321,6 +42405,12 @@
     "selected all" : {
       "comment" : "Spoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alles ausgewählt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
