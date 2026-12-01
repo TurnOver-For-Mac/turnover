@@ -14223,6 +14223,12 @@
     "Moves to the first column in a table (Control+Alt+home)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur ersten Spalte der Tabelle (Strg+Alt+Pos1)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14240,6 +14246,12 @@
     "Moves to the first row in a table (Control+Alt+pageUp)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur ersten Zeile der Tabelle (Strg+Alt+Bild auf)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14257,6 +14269,12 @@
     "Moves to the last column in a table (Control+Alt+end)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur letzten Spalte der Tabelle (Strg+Alt+Ende)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14274,6 +14292,12 @@
     "Moves to the last row in a table (Control+Alt+pageDown)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur letzten Zeile der Tabelle (Strg+Alt+Bild ab)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14331,6 +14355,12 @@
     "Moves to the next column in a table (Control+Alt+rightArrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Spalte der Tabelle (Strg+Alt+Pfeil rechts)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14348,6 +14378,12 @@
     "Moves to the next comment (in the rotor and This app)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Kommentar (im Rotor und Diese Anwendung)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14365,6 +14401,12 @@
     "Moves to the next heading" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14491,6 +14533,12 @@
     "Moves to the next row in a table (Control+Alt+downArrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Zeile der Tabelle (Strg+Alt+Pfeil nach unten)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14531,6 +14579,12 @@
     "Moves to the next spelling error" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14548,6 +14602,12 @@
     "Moves to the next table, the caret in its first cell" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Tabelle und setzt den Cursor in die erste Zelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14565,6 +14625,12 @@
     "Moves to the next tracked change" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten nachverfolgten Änderung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14662,6 +14728,12 @@
     "Moves to the previous column in a table (Control+Alt+leftArrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Spalte der Tabelle (Strg+Alt+Pfeil links)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14679,6 +14751,12 @@
     "Moves to the previous comment" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Kommentar"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14696,6 +14774,12 @@
     "Moves to the previous heading" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14839,6 +14923,12 @@
     "Moves to the previous row in a table (Control+Alt+upArrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Zeile der Tabelle (Strg+Alt+Pfeil nach oben)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14879,6 +14969,12 @@
     "Moves to the previous spelling error" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Rechtschreibfehler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14896,6 +14992,12 @@
     "Moves to the previous table, the caret in its first cell" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Tabelle und setzt den Cursor in die erste Zelle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14913,6 +15015,12 @@
     "Moves to the previous tracked change" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen nachverfolgten Änderung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20761,6 +20869,12 @@
     "Reports the formatting at the caret (NVDA+F)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Formatierung an der Cursorposition an (NVDA+F)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20778,6 +20892,12 @@
     "Reports the formatting at the review cursor (NVDA+Shift+F)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Formatierung an der Position des Lesecursors an (NVDA+Umschalt+F)"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20795,6 +20915,12 @@
     "Reports the item object navigation is on" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt das aktuelle Navigatorobjekt an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20846,6 +20972,12 @@
     "Reports the object with focus" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt das fokussierte Objekt an"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
