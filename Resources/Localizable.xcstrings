@@ -13837,6 +13837,12 @@
     "Moves the review cursor to the bottom line (NVDA+Control+End)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur letzten Zeile (NVDA+Strg+Ende)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13854,6 +13860,12 @@
     "Moves the review cursor to the end of the line (NVDA+End)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum Zeilenende (NVDA+Ende)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13871,6 +13883,12 @@
     "Moves the review cursor to the end of the selection (NVDA+Alt+End)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum Ende der Auswahl (NVDA+Alt+Ende)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13888,6 +13906,12 @@
     "Moves the review cursor to the marked start (NVDA+Shift+F9)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum markierten Anfang (NVDA+Umschalt+F9)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13905,6 +13929,12 @@
     "Moves the review cursor to the next character (keypad 3)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum nächsten Zeichen (Ziffernblock 3)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13922,6 +13952,12 @@
     "Moves the review cursor to the next line (NVDA+Down Arrow, laptop)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur nächsten Zeile (NVDA+Pfeil nach unten, Laptop)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13939,6 +13975,12 @@
     "Moves the review cursor to the next page (NVDA+Page Down; laptop: NVDA+Shift+Page Down)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur nächsten Seite (NVDA+Bild ab; Laptop: NVDA+Umschalt+Bild ab)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13956,6 +13998,12 @@
     "Moves the review cursor to the next word (NVDA+Control+Right Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum nächsten Wort (NVDA+Strg+Pfeil rechts)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13973,6 +14021,12 @@
     "Moves the review cursor to the previous character (keypad 1)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum vorherigen Zeichen (Ziffernblock 1)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13990,6 +14044,12 @@
     "Moves the review cursor to the previous line (NVDA+Up Arrow, laptop)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur vorherigen Zeile (NVDA+Pfeil nach oben, Laptop)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14007,6 +14067,12 @@
     "Moves the review cursor to the previous page (NVDA+Page Up; laptop: NVDA+Shift+Page Up)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur vorherigen Seite (NVDA+Bild auf; Laptop: NVDA+Umschalt+Bild auf)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14024,6 +14090,12 @@
     "Moves the review cursor to the previous word (NVDA+Control+Left Arrow)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum vorherigen Wort (NVDA+Strg+Pfeil links)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14041,6 +14113,12 @@
     "Moves the review cursor to the start of the line (NVDA+Home)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum Zeilenanfang (NVDA+Pos1)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14058,6 +14136,12 @@
     "Moves the review cursor to the start of the selection (NVDA+Alt+Home)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zum Anfang der Auswahl (NVDA+Alt+Pos1)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14075,6 +14159,12 @@
     "Moves the review cursor to the top line (NVDA+Control+Home)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt mit dem Lesecursor zur ersten Zeile (NVDA+Strg+Pos1)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20669,6 +20759,12 @@
     "Reports the battery level" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt den Akkuladestand an."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21052,6 +21148,12 @@
     "Reports the status bar, if the window has one (NVDA+Shift+End)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Statusleiste vor, sofern das Fenster eine besitzt (NVDA+Umschalt+Ende)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21069,6 +21171,12 @@
     "Reports the text on the clipboard (NVDA+C)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den Text in der Zwischenablage vor (NVDA+C)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21086,6 +21194,12 @@
     "Reports the time with seconds. Pressed twice, the week of the year (JAWS: Control+Insert+F12)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Uhrzeit mit Sekunden an. Bei zweimaligem Drücken wird die Kalenderwoche angesagt (JAWS: Strg+Einfg+F12)."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21103,6 +21217,12 @@
     "Reports the time. Pressed twice, reports the date" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Uhrzeit an. Bei zweimaligem Drücken wird das Datum angesagt."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
