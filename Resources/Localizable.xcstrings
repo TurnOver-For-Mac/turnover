@@ -30605,6 +30605,12 @@
     "application" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anwendung"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32996,6 +33002,12 @@
     "dialog" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dialog"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33098,6 +33110,12 @@
     "document" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34069,6 +34087,12 @@
     "heading" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschrift"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34339,6 +34363,12 @@
     "image" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36376,6 +36406,12 @@
     "link" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39959,6 +39995,12 @@
     "page" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41701,6 +41743,12 @@
     "scroll bar" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41837,6 +41885,12 @@
     "section" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42799,6 +42853,12 @@
     "status bar" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45240,6 +45300,12 @@
     "tool bar" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46209,6 +46275,12 @@
     "window" : {
       "comment" : "A role, spoken after an item's name\nSpoken message",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
