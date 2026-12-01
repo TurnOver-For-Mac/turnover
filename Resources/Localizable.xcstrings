@@ -32733,6 +32733,12 @@
     "color chooser" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbauswahl"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33537,6 +33543,12 @@
     "date editor" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumseingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33810,6 +33822,12 @@
     "disclosure triangle" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufklappdreieck"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34737,6 +34755,12 @@
     "graphic" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafik"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34788,6 +34812,12 @@
     "grid" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raster"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34805,6 +34835,12 @@
     "grouping" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppe"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34879,6 +34915,12 @@
     "header" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopfzeile"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41119,6 +41161,12 @@
     "pane" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41546,6 +41594,12 @@
     "pop up button" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einblendtaste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41563,6 +41617,12 @@
     "popup menu" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einblendmenü"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41654,6 +41714,12 @@
     "progress bar" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortschrittsanzeige"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42802,6 +42868,12 @@
     "scroll pane" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollbereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43218,6 +43290,12 @@
     "separator" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trennlinie"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43272,6 +43350,12 @@
     "sheet" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dialogblatt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43831,6 +43915,12 @@
     "spin button" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drehfeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43848,6 +43938,12 @@
     "split pane" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilter Bereich"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -43990,6 +44086,12 @@
     "stepper" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrittregler"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45601,6 +45703,12 @@
     "tab" : {
       "comment" : "A braille chord's command, as braille help says it\nA role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registerkarte"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45618,6 +45726,12 @@
     "tab control" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registerkartenleiste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46342,6 +46456,12 @@
     "time editor" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiteingabefeld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46393,6 +46513,12 @@
     "toggle button" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umschalttaste"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -46466,6 +46592,12 @@
     "tool tip" : {
       "comment" : "A role, spoken after an item's name",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tool Tip"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
