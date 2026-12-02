@@ -9,7 +9,7 @@ import TurnOverControl
 
 enum Pane: String, CaseIterable, Identifiable {
     // NVDA's order, with TurnOver's own at the end: every setting the menu offered lives here since 21 Oct 2026.
-    case general = "General", speech = "Speech", sounds = "Sounds", braille = "Braille", keyboard = "Keyboard", items = "Item details", webPages = "Web pages", documents = "Documents",
+    case general = "General", speech = "Speech", sounds = "Sounds", braille = "Braille", keyboard = "Keyboard", trackpadMouse = "Trackpad and mouse", items = "Item details", webPages = "Web pages", documents = "Documents",
          recognition = "Screen recognition", otherApps = "Other apps' speech", readers = "Screen reader behaviour"
     var id: String { rawValue }
     /// As the sidebar shows it. (The raw value stays English: TurnOver asks for a section by it.)
@@ -20,6 +20,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .sounds: return String(localized: "Sounds", comment: "A section of the Settings window")
         case .braille: return String(localized: "Braille", comment: "A section of the Settings window")
         case .keyboard: return String(localized: "Keyboard", comment: "A section of the Settings window")
+        case .trackpadMouse: return String(localized: "Trackpad and mouse", comment: "A section of the Settings window")
         case .items: return String(localized: "Item details", comment: "A section of the Settings window")
         case .webPages: return String(localized: "Web pages", comment: "A section of the Settings window")
         case .documents: return String(localized: "Documents", comment: "A section of the Settings window")
@@ -50,6 +51,7 @@ struct ContentView: View {
                 case .sounds: SoundsView()
                 case .braille: BrailleView()
                 case .keyboard: KeyboardView()
+                case .trackpadMouse: TrackpadMouseView()
                 case .items: ItemsView()
                 case .webPages: WebPagesView()
                 case .documents: DocumentsView()
@@ -446,8 +448,6 @@ struct ItemsView: View {
             // never edit an app the picker no longer names (a code review, 27 Oct 2026).
             .onChange(of: frontApp?.bundle) { _, now in if scope != "everywhere", scope != now { scope = "everywhere" } }
             Toggle("Hints after a pause", isOn: model.bool("presentation", "speakHints"))
-            Toggle("Read what is under the mouse pointer as it moves", isOn: model.bool("presentation", "mouseTracking"))
-            Text("The pointer is not read while a page or Say All is being read out. If pages read themselves when they open, turn off \"Read a page through as it opens\" in Web pages to keep hearing the pointer.").font(.caption)
             Toggle("Say which plugin an app has as it comes to the front", isOn: model.bool("presentation", "announcePlugins"))
             Picker("Heading, link and button: when to say them", selection: model.string("documentFormatting", "roleOrder", "auto")) {
                 Text("By keyboard style").tag("auto"); Text("Before the words, as NVDA").tag("before"); Text("After the words, as VoiceOver").tag("after")
