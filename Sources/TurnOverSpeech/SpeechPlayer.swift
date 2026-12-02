@@ -1219,7 +1219,10 @@ public final class SpeechPlayer: @unchecked Sendable {
         externalCancel?(); externalCancel = nil   // the external voice stops making what won't be heard
         // Preserve the running node proven by the silent buffer. An interrupt with no outstanding speech
         // has nothing to flush. Stopping it here used to make the first request pay for a second cold play.
-        if Self.needsNodeStop(changingOutput: warmup != nil, hasScheduledSpeech: pending.contains { $0.scheduled > 0 }) {
+        // While the start queue probes the new output it owns the nodes: a cancel then must not stop the node under
+        // it (that would unschedule the silent buffer and fail the probe). Nothing of speech is on the node by then:
+        // beginOutputWarmup's fresh synthesizer already cut it (review, 2 Dec 2026).
+        if !startingOutput, Self.needsNodeStop(changingOutput: warmup != nil, hasScheduledSpeech: pending.contains { $0.scheduled > 0 }) {
             doing("player stop")
             player.stop()
         }
