@@ -5,6 +5,12 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver bittet VoiceOver, einige Wörter in den Anwendungen vorzulesen, für die VoiceOver zuständig ist. Außerdem fragt TurnOver bei Microsoft Word die Seiten- und Zeilennummer und bei Keynote den Text der aktuell angezeigten Präsentationsfolie ab."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23,6 +29,12 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver schaltet VoiceOver während der eigenen Sprachausgabe stumm, damit beide Screenreader nicht gleichzeitig sprechen. Es wird nichts aufgezeichnet, gespeichert oder übertragen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41,6 +53,12 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver verbindet sich wie VoiceOver mit deiner Bluetooth-Braillezeile."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -59,6 +77,12 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver überwacht die VoiceOver-Tasten in den Anwendungen, für die es zuständig ist, damit du darin lesen und navigieren kannst."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
