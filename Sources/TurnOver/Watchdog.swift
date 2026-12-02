@@ -163,10 +163,9 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         // restarted, as before.
         // Built on a thread of its own: starting an audio engine is the kind of call that was stuck, and built on main
         // it stuck main too (98 s on 20 Oct 2026), so keys and the VoiceOver hand-back stopped with it. If the build
-        // hangs, its thread is abandoned and TurnOver restarts; main stays free for the watchdog's other duties.
+        // hangs, its thread is abandoned; main stays free for the watchdog's other duties.
         guard stall.isStillStalled else { return true }
-        // A route notice can arrive between starting a candidate and publishing it. Its watcher retries
-        // when it becomes current. A replaced player's claim is invalidated by Speech.player's setter.
+        // A replaced player's claim is invalidated by Speech.player's setter.
         guard SpeechPlayer.current === stall.player else { return false }
         // Returning false preserves the request for the next watch poll: a sleeping Mac must not consume the
         // one recovery attempt for a queue that stays stuck after waking (#155, 28 Oct 2026).
@@ -199,7 +198,7 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
                         Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place")
                     }
                 } }
-            } catch { Log.error("speech: no fresh speech player (\(error)); restarting TurnOver") }
+            } catch { Log.error("speech: could not start a fresh player (\(error))") }
         }
         builder.name = "turnover.speech.rebuild"
         builder.start()
@@ -208,6 +207,10 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         attempt.expire()   // a builder or queued main callback finishing after this cannot install
         guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
         guard !inGrace else { return false }
+        if stall.shouldRetryReplacement() {
+            Log.io("speech: fresh player unavailable after the output changed; retrying on the next poll")
+            return false
+        }
         Log.error("speech: no fresh player after \(stall.outputChange ?? "a stalled speech queue"); restarting TurnOver")
         Self.sayOutside(String(localized: "TurnOver's voice stopped. Restarting TurnOver.", comment: "Spoken message"))
         Self.waitForSaying()

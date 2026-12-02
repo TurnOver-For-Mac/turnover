@@ -6,6 +6,41 @@ import TurnOverSpeech
 func speechQueueWatchTests() {
     let start = Date(timeIntervalSince1970: 1_000)
 
+    test("speech recovery: a failed output replacement retries while Bluetooth settles") {
+        let watch = SpeechQueueWatch(now: start)
+        check(watch.outputChanged("device changed", at: start), "the route starts recovery")
+        guard let first = watch.claim(at: start) else { return Harness.fail("no initial attempt") }
+        let attempt = SpeechRecoveryAttempt<Bool>()
+        attempt.expire()   // No fresh engine was offered before the watchdog's deadline.
+        check(watch.takeReplacement(for: first, from: attempt) == nil, "the failed attempt installed nothing")
+        let retry = first.shouldRetryReplacement(at: start.addingTimeInterval(3))
+        check(retry, "a failed output replacement defers instead of relaunching")
+        watch.complete(first, accepted: !retry)
+        guard let next = watch.claim(at: start.addingTimeInterval(5)) else { return Harness.fail("the next poll did not retry") }
+        check(next.shouldRetryReplacement(at: start.addingTimeInterval(19)), "the grace belongs to the original notice")
+        check(!next.shouldRetryReplacement(at: start.addingTimeInterval(20)), "a prolonged failure can relaunch")
+        let ordinary = SpeechQueueWatch(now: start).claim(at: start.addingTimeInterval(5))
+        expect(ordinary?.shouldRetryReplacement(at: start.addingTimeInterval(8)), false, "an ordinary stall keeps its existing deadline")
+    }
+
+    test("output change: replacement back-off and burst cap carry across players") {
+        let budget = OutputReplacementBudget()
+        let now = ContinuousClock.now
+        expect(budget.request(at: now), .allow(notBefore: nil))
+        budget.installed(at: now)
+        let soon = now.advanced(by: .milliseconds(250)), next = now.advanced(by: .seconds(1))
+        expect(budget.request(at: soon), .allow(notBefore: next))
+        let watch = SpeechQueueWatch(now: start)
+        check(watch.outputChanged("another route", at: start, notBefore: next), "speech is held immediately")
+        check(watch.claim(at: start, uptime: soon) == nil, "the new builder must wait a second from installation")
+        check(watch.claim(at: start, uptime: next) != nil, "the replacement can start after the back-off")
+        expect(budget.request(at: now.advanced(by: .seconds(3))), .allow(notBefore: nil))
+        expect(budget.request(at: now.advanced(by: .seconds(4))), .allow(notBefore: nil))
+        expect(budget.request(at: now.advanced(by: .seconds(5))), .capReached)
+        expect(budget.request(at: now.advanced(by: .seconds(6))), .suppressed)
+        expect(budget.request(at: now.advanced(by: .seconds(26))), .allow(notBefore: nil), "a quiet interval restores the budget")
+    }
+
     test("speech recovery: an output change requests one replacement without waiting for a stall") {
         let watch = SpeechQueueWatch(now: start)
         check(!watch.awaitingNewOutput, "a healthy player has no output change pending")
@@ -26,6 +61,15 @@ func speechQueueWatchTests() {
         watch.complete(retry, accepted: true)
         check(!watch.heartbeat(at: start.addingTimeInterval(8)), "the old player still holds once recovery is accepted")
         check(watch.claim(at: start.addingTimeInterval(20)) == nil, "later polls cannot repeat an accepted route change")
+    }
+
+    test("speech recovery: an output change supersedes an ordinary replacement still being built") {
+        let watch = SpeechQueueWatch(now: start)
+        let changedAt = start.addingTimeInterval(5)
+        guard let ordinary = watch.claim(at: changedAt) else { return Harness.fail("no ordinary stall") }
+        check(watch.outputChanged("device changed", at: changedAt), "the route starts its own recovery")
+        check(!watch.isCurrent(ordinary), "the ordinary watchdog deadline can no longer trigger a relaunch")
+        expect(watch.claim(at: changedAt)?.outputChange, "device changed")
     }
 
     test("speech recovery: a deferred stall retries after grace and stops once accepted") {

@@ -11,6 +11,14 @@ package final class SpeechQueueWatch: Sendable {
         package let seconds: TimeInterval
         package let outputChange: String?
         package let doing: String
+
+        /// 2 Dec 2026 review: Bluetooth can still be negotiating its format when a fresh engine fails to start.
+        package func shouldRetryReplacement(at now: Date = Date()) -> Bool {
+            guard let outputChangedAt else { return false }
+            return now.timeIntervalSince(outputChangedAt) < 20
+        }
+
+        fileprivate let outputChangedAt: Date?
     }
 
     private struct State: Sendable {
@@ -21,7 +29,7 @@ package final class SpeechQueueWatch: Sendable {
         var acknowledged = false
         var retired = false
         var replacementTaken = false
-        var outputChange: (at: Date, reason: String)?
+        var outputChange: (at: Date, reason: String, notBefore: ContinuousClock.Instant?)?
         var doing = "nothing yet (stuck before its first heartbeat)"
     }
 
@@ -32,10 +40,16 @@ package final class SpeechQueueWatch: Sendable {
     }
 
     /// Once the route changes, a responsive queue must still leave its speech for the new engine.
-    package func outputChanged(_ reason: String, at now: Date = Date()) -> Bool {
+    package func outputChanged(_ reason: String, at now: Date = Date(), notBefore: ContinuousClock.Instant? = nil,
+                               holdSpeech: @Sendable () -> Void = {}) -> Bool {
         state.withLock {
             guard !$0.retired, $0.outputChange == nil else { return false }
-            $0.outputChange = (now, reason)
+            holdSpeech()
+            $0.outputChange = (now, reason, notBefore)
+            // A route notice can arrive while an ordinary stall's candidate is being built (2 Dec 2026).
+            // The old claim cannot install or trigger a relaunch once the route has changed under it.
+            $0.pending = nil
+            $0.acknowledged = false
             return true
         }
     }
@@ -60,14 +74,16 @@ package final class SpeechQueueWatch: Sendable {
         state.withLock { $0.doing = operation }
     }
 
-    package func claim(at now: Date = Date()) -> Stall? {
+    package func claim(at now: Date = Date(), uptime: ContinuousClock.Instant = .now) -> Stall? {
         state.withLock {
             let change = $0.outputChange
             let seconds = now.timeIntervalSince(change?.at ?? $0.at)
             guard !$0.retired, !$0.acknowledged, $0.pending == nil, change != nil || seconds > 4 else { return nil }
+            if let notBefore = change?.notBefore, uptime < notBefore { return nil }
             $0.nextClaim &+= 1
             $0.pending = $0.nextClaim
-            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, outputChange: change?.reason, doing: $0.doing)
+            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, outputChange: change?.reason,
+                         doing: $0.doing, outputChangedAt: change?.at)
         }
     }
 
@@ -104,4 +120,38 @@ package final class SpeechQueueWatch: Sendable {
     }
 
     package var isRetired: Bool { state.withLock { $0.retired } }
+}
+
+/// Shared by successive engines. On 2 Dec 2026, review found that a configuration notice from each
+/// new engine could retire players indefinitely. Allow a burst of four changes, then wait for a quiet period.
+package final class OutputReplacementBudget: Sendable {
+    package enum Decision: Equatable, Sendable {
+        case allow(notBefore: ContinuousClock.Instant?), capReached, suppressed
+    }
+
+    private struct State: Sendable {
+        var count = 0
+        var lastNotice: ContinuousClock.Instant?
+        var lastInstallation: ContinuousClock.Instant?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    package init() {}
+
+    package func request(at now: ContinuousClock.Instant = .now) -> Decision {
+        state.withLock {
+            if let last = $0.lastNotice, now >= last.advanced(by: .seconds(20)) { $0.count = 0 }
+            $0.lastNotice = now
+            if $0.count > 4 { return .suppressed }
+            $0.count += 1
+            if $0.count > 4 { return .capReached }
+            let next = $0.lastInstallation?.advanced(by: .seconds(1))
+            return .allow(notBefore: next.flatMap { $0 > now ? $0 : nil })
+        }
+    }
+
+    package func installed(at now: ContinuousClock.Instant = .now) {
+        state.withLock { $0.lastInstallation = now }
+    }
 }
