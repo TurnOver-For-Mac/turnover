@@ -19,6 +19,7 @@ package final class SpeechQueueWatch: Sendable {
         var pending: UInt64?
         var acknowledged = false
         var retired = false
+        var replacementTaken = false
         var doing = "nothing yet (stuck before its first heartbeat)"
     }
 
@@ -28,14 +29,17 @@ package final class SpeechQueueWatch: Sendable {
         state = OSAllocatedUnfairLock(initialState: State(at: now))
     }
 
-    package func heartbeat(at now: Date = Date()) {
+    /// False only when an installed replacement owns the unheard requests.
+    @discardableResult
+    package func heartbeat(at now: Date = Date()) -> Bool {
         state.withLock {
-            guard !$0.retired else { return }
+            guard !$0.retired else { return !$0.replacementTaken }
             $0.at = now
             $0.generation &+= 1
             $0.pending = nil
             $0.acknowledged = false
             $0.doing = "idle"
+            return true
         }
     }
 
@@ -55,6 +59,19 @@ package final class SpeechQueueWatch: Sendable {
 
     package func isCurrent(_ stall: Stall) -> Bool {
         state.withLock { !$0.retired && $0.generation == stall.generation && $0.pending == stall.claim }
+    }
+
+    /// A late output-probe heartbeat and installation must have exactly one winner (2 Dec 2026).
+    /// Only the candidate's bounded, lock-only take runs here. The caller installs it outside both locks.
+    package func takeReplacement<T: Sendable>(for stall: Stall, from attempt: SpeechRecoveryAttempt<T>) -> T? {
+        state.withLock {
+            guard !$0.retired, $0.generation == stall.generation, $0.pending == stall.claim,
+                  let candidate = attempt.takeForInstallation() else { return nil }
+            $0.retired = true
+            $0.replacementTaken = true
+            $0.pending = nil
+            return candidate
+        }
     }
 
     package func complete(_ stall: Stall, accepted: Bool) {

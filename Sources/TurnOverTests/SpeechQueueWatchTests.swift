@@ -54,6 +54,19 @@ func speechQueueWatchTests() {
         check(watch.claim(at: start.addingTimeInterval(10)) != nil, "the obsolete acknowledgement did not consume the stall")
     }
 
+    test("speech recovery: a late output probe and a fresh player cannot both release speech") {
+        let watch = SpeechQueueWatch(now: start)
+        guard let first = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no initial stall") }
+        check(watch.heartbeat(at: start.addingTimeInterval(7)), "the original player resumed")
+        let attempt = SpeechRecoveryAttempt<Bool>()
+        check(attempt.offer(true), "a replacement is available")
+        check(watch.takeReplacement(for: first, from: attempt) == nil, "the late replacement lost the claim")
+        guard let second = watch.claim(at: start.addingTimeInterval(13)) else { return Harness.fail("no second stall") }
+        check(watch.takeReplacement(for: second, from: SpeechRecoveryAttempt<Bool>()) == nil, "an absent candidate leaves the claim intact")
+        expect(watch.takeReplacement(for: second, from: attempt), true, "the fresh player claimed this stall")
+        check(!watch.heartbeat(at: start.addingTimeInterval(14)), "the original player cannot release held speech now")
+    }
+
     test("speech recovery: a replaced player cannot retry or accept a late replacement") {
         let watch = SpeechQueueWatch(now: start)
         guard let stall = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no initial stall") }

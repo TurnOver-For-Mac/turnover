@@ -89,20 +89,49 @@ func retiredPlayerTests() {
         expect(fired.withLock { $0 }, [], "nothing reported by a retired player")
     }
 
-    test("output warm-up: speech asked while a new device comes up is held, then said, and never touches the player") {
+    test("output warm-up: an idle interrupt preserves the primed speech node") {
+        check(!SpeechPlayer.needsNodeStop(changingOutput: false, hasScheduledSpeech: false), "nothing to flush")
+        check(SpeechPlayer.needsNodeStop(changingOutput: false, hasScheduledSpeech: true), "cut scheduled audio")
+        check(SpeechPlayer.needsNodeStop(changingOutput: true, hasScheduledSpeech: false), "reset for the next route")
+    }
+
+    test("output warm-up: only playback confirmation releases speech on a live output") {
+        check(SpeechPlayer.OutputProbeResult.played.ready, "the silent buffer played back")
+        check(SpeechPlayer.OutputProbeResult.muted.ready, "tests can complete without physical output")
+        check(!SpeechPlayer.OutputProbeResult.timedOut.ready, "a missing callback cannot release speech into a cold play")
+        check(!SpeechPlayer.OutputProbeResult.unavailable.ready, "a stopped node cannot confirm playback")
+    }
+
+    test("output warm-up: requests can interrupt and cancel while the playback start is blocked") {
         guard let p = makePlayer() else { return }
         check(drain(p), "the player started")
         let results = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
-        func speak(_ name: String, interrupt: Bool = true, source: String? = nil) {
-            p.speak(name, interrupt: interrupt, source: source, completion: { @Sendable f in results.withLock { $0[name] = f } })
+        let rendered = OSAllocatedUnfairLock<[String]>(initialState: [])
+        p.externalRenderer = { text, _, _, _ in
+            rendered.withLock { $0.append(text) }
+            return {}
         }
-        p.beginOutputWarmupForTesting()
+        func speak(_ name: String, interrupt: Bool = true, source: String? = nil) {
+            p.speak(name, interrupt: interrupt, voice: "external:warmup-test", source: source, completion: { @Sendable f in results.withLock { $0[name] = f } })
+        }
+        let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let reported = DispatchSemaphore(value: 0)
+        p.onOutputChange = { line in
+            if line.contains("the speech node played the silent buffer") { reported.signal() }
+        }
+        p.beginOutputWarmupForTesting {
+            started.signal()
+            return release.wait(timeout: .now() + 10) == .success ? .played : .timedOut
+        }
+        check(started.wait(timeout: .now() + 5) == .success, "the playback start began")
         let calls = p.audioCalls.withLock { $0 }
         speak("a"); speak("b", interrupt: false)
         p.pause(); p.resume()
         check(drain(p), "the queue drained while holding")
         expect(p.audioCalls.withLock { $0 }, calls, "no node play or engine start while the output comes up")
         expect(results.withLock { $0 }.count, 0, "held, not dropped")
+        for n in 1...9 { speak("queued \(n)", interrupt: false) }
+        expect(p.unheard.requests.count, 11, "the replacement player could recover the entire held queue")
         speak("c")
         check(drain(p), "the queue drained")
         expect(results.withLock { $0["a"] }, false, "an interruption drops held speech, as it cuts spoken speech")
@@ -113,11 +142,11 @@ func retiredPlayerTests() {
         expect(results.withLock { $0["d"] }, false, "a source's cancel drops only its held speech")
         expect(results.withLock { $0["c"] }, nil, "the other source's held speech stays")
         expect(p.audioCalls.withLock { $0 }, calls, "still nothing played")
-        p.endOutputWarmupForTesting()
+        release.signal()
+        check(reported.wait(timeout: .now() + 5) == .success, "the speech queue received the playback result")
         check(drain(p), "the queue drained after the release")
         check(p.audioCalls.withLock { $0 } > calls, "the held speech went to the player once the output played")
-        // Retired, so kept alive for good: the released speech started a synthesizer write, and a player freed while
-        // its synthesizer still writes crashes TextToSpeech on main later (objc_retain; issue 350, and 30 Nov 2026 here).
+        expect(rendered.withLock { $0 }, ["c"], "only the newest surviving request was rendered, exactly once")
         p.retire()
     }
 

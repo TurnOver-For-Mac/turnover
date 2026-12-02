@@ -35,7 +35,8 @@ public struct SpeechTiming: Sendable {
     }
 }
 
-/// Playback state is the speech queue's (`queue`): playback calls and framework callbacks hop onto it. Swift 6
+/// Playback state is the speech queue's (`queue`). During an output warm-up it lends the nodes to outputStartQueue,
+/// deferring node access, route changes and teardown until the probe returns. Framework callbacks hop back. Swift 6
 /// cannot express that queue ownership, so the class says so here (10 Oct 2026). Shared settings, the current-player
 /// snapshot and recovery claims/callbacks use their explicit locks instead of the playback queue.
 public final class SpeechPlayer: @unchecked Sendable {
@@ -65,6 +66,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     private let player = AVAudioPlayerNode()
     private let toneNode = AVAudioPlayerNode()
     private let queue = DispatchQueue(label: "turnover.speech", qos: .userInteractive)
+    private let outputStartQueue = DispatchQueue(label: "turnover.speech.output-start", qos: .userInteractive)
     private var synth = AVSpeechSynthesizer()   // the speech queue's; replaced when it stops giving sound (freshSynth)
     /// Every call into a synthesizer runs on that synthesizer's own queue, never on the speech queue: its write and its
     /// stop could both stick for good (19 Oct 2026, say all and arrows: "synthesizer stop", then "synthesizer write"),
@@ -147,9 +149,8 @@ public final class SpeechPlayer: @unchecked Sendable {
     public var sampleRate: Double { format.sampleRate }
     /// The device's reported presentation latency plus one hardware buffer: the
     /// time between a buffer being scheduled and its first sample leaving.
-    public var outputLatencySeconds: Double {
-        engine.outputNode.presentationLatency + Double(bufferFrames) / format.sampleRate
-    }
+    public var outputLatencySeconds: Double { presentationLatency.value + Double(bufferFrames) / format.sampleRate }
+    private let presentationLatency = Guarded<TimeInterval>(0)   // main can read this while a route starts
 
     /// 14 Nov 2026: exercise clients' connection to the real locked busy count without starting audio,
     /// changing the device buffer size or registering watches. Seed the queue-owned state before this
@@ -180,6 +181,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             if status != noErr { throw Error.bufferSize(status) }
         }
         try engine.start()
+        presentationLatency.value = engine.outputNode.presentationLatency
         play(player)
         play(toneNode)
         engineDevice = Self.defaultOutputDevice()
@@ -188,7 +190,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         // start it again, or every utterance queues for ever and the next play() traps (8 Oct 2026).
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             guard let self else { return }
-            self.queue.async { self.ensureRunning(reason: "the output changed"); self.freshSynth(because: "the audio configuration changed"); self.beginOutputWarmup() }
+            self.queue.async { self.beginOutputWarmup(because: "the audio configuration changed") }
         }
         watchQueue()
         watchOutput()
@@ -316,6 +318,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// Points the engine at the chosen device when it is present, else at the Mac's default output; no change, no work.
     private func followOutputChoice() {
         guard !isRetired else { return }
+        if startingOutput { warmup?.deviceNotice = true; return }
         doing("reading the output devices")
         let uidChoice = chosenUID
         let chosen = uidChoice.flatMap(Self.device(withUID:))
@@ -337,9 +340,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         NSLog("%@", line); onOutputChange?(line)
         // The output's format may differ (a Bluetooth device's sample rate): the mixer is connected again for it.
         engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
-        ensureRunning(reason: "the output device changed")
-        freshSynth(because: "the output device changed")
-        beginOutputWarmup()
+        beginOutputWarmup(because: "the output device changed")
     }
 
     /// A new synthesizer in place of the one in use. Switching to AirPods, the Mac's synthesizer spoke once more and
@@ -437,8 +438,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             }
             doing("tone buffer")
             if AudioOutput.muted { return }   // tests are silent (AudioOutput)
-            toneNode.scheduleBuffer(buf, completionHandler: nil)
-            play(toneNode)
+            playToneBuffer(buf)
         }
     }
 
@@ -456,9 +456,13 @@ public final class SpeechPlayer: @unchecked Sendable {
                 data[i] = a * Float(sin(2 * Double.pi * frequency * Double(i) / format.sampleRate))
             }
             if AudioOutput.muted { return }   // tests are silent (AudioOutput)
-            toneNode.scheduleBuffer(buf, completionHandler: nil)
-            play(toneNode)
+            playToneBuffer(buf)
         }
+    }
+
+    private func playToneBuffer(_ buffer: AVAudioPCMBuffer) {
+        let go = { [self] in toneNode.scheduleBuffer(buffer, completionHandler: nil); play(toneNode) }
+        if !holdWhileOutputStarts(go, speech: nil, keepOnCancel: true) { go() }
     }
 
     /// Speak `text`. With `interrupt`, whatever is playing or queued is dropped
@@ -488,60 +492,103 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     // MARK: Speech asked for while a new output comes up
 
-    /// 27 Nov 2026: Oliver chose AirPods Max from the menu bar. The engine moved to them and spoke the first play at
-    /// once, but the next utterance's cancel (player stop, then play) sat in AVAudioPlayerNode.play() for 5001 ms while
-    /// the Bluetooth link came up; the watchdog replaced the player after 4 s and the two utterances asked meanwhile
-    /// ("Prompt, edit", "Chat mode") were never heard. So after a device change nothing touches the player node until
-    /// the new output has rendered (its sample time moves on): what is asked meanwhile is held here, in order, and said
-    /// as soon as the device plays. An interrupting request drops held speech as it would cut spoken speech; a cancel
-    /// drops it. If the device has not rendered within `warmupLimit`, the held requests go ahead as before.
+    // 2 Dec 2026, AirPods Max: the engine clock advanced before a speech-node play blocked for 5001 ms.
+    // Give the start queue exclusive use of the nodes until it has started them and sent one silent hardware
+    // buffer through the speech node. The speech queue can still accept, supersede and cancel held requests.
     private struct OutputWarmup {
-        var since: TimeInterval
-        var firstSample: Int64?
-        var held: [(run: () -> Void, speech: (completion: @Sendable (Bool) -> Void, source: String?)?)] = []
+        let since = SpeechPlayer.outputClock
+        var deviceNotice = false
+        var configurationNotice = false
+        var held: [(run: () -> Void, speech: (completion: @Sendable (Bool) -> Void, source: String?)?, keepOnCancel: Bool)] = []
     }
     private var warmup: OutputWarmup?   // the speech queue's
+    private var startingOutput = false
     private static let warmupLimit: TimeInterval = 1.5
 
-    /// The engine has just been started on another device (speech queue): hold speech until it renders.
-    private func beginOutputWarmup() {
-        guard !isRetired else { return }
-        let held = warmup?.held ?? []
-        warmup = OutputWarmup(since: Self.outputClock, held: held)
-        pollOutputWarmup()
+    package enum OutputProbeResult: String, Sendable {
+        case played = "the speech node played the silent buffer"
+        case muted = "audio is muted for testing"
+        case timedOut = "silent buffer playback timed out"
+        case unavailable = "the speech node could not play the silent buffer"
+
+        package var ready: Bool { self == .played || self == .muted }
     }
-    private func pollOutputWarmup() {
-        queue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-            guard let self, !self.isRetired, var w = self.warmup else { return }
-            self.doing("output warm-up check")
-            let t = self.engine.isRunning ? self.engine.outputNode.lastRenderTime : nil
-            let sample = (t?.isSampleTimeValid ?? false) ? t?.sampleTime : nil
-            let waited = Self.outputClock - w.since
-            if let sample, let first = w.firstSample, sample != first {
-                self.endOutputWarmup("the new output is playing after \(Int(waited * 1000)) ms")
-            } else if waited >= Self.warmupLimit {
-                self.endOutputWarmup("the new output had not played after \(Int(waited * 1000)) ms; going ahead")
-            } else {
-                if w.firstSample == nil { w.firstSample = sample }
-                self.warmup = w
-                self.pollOutputWarmup()
-            }
+
+    private func beginOutputWarmup(because reason: String, probe: (@Sendable () -> OutputProbeResult)? = nil) {
+        guard !isRetired else { return }
+        if startingOutput { warmup?.configurationNotice = true; return }
+        if warmup == nil { queueWatch.heartbeat(); unheard.holdingOutput(true) }
+        warmup = OutputWarmup(held: warmup?.held ?? [])
+        onOutputChange?("speech: holding requests while the speech node starts (\(reason))")
+        ensureRunning(reason: reason)
+        freshSynth(because: reason)
+        startingOutput = true
+        outputStartQueue.async { [self] in
+            let result = probe?() ?? probeOutput()
+            queue.async { [self] in finishOutputProbe(result) }
         }
     }
-    private func endOutputWarmup(_ why: String) {
+
+    private func finishOutputProbe(_ result: OutputProbeResult) {
+        startingOutput = false
+        guard !isRetired, let w = warmup else { return }
+        let ms = Int((Self.outputClock - w.since) * 1000)
+        onOutputChange?("speech: output warm-up after \(ms) ms: \(result.rawValue); \(w.held.count) held request(s)")
+        if w.deviceNotice { followOutputChoice() }
+        if startingOutput { return }   // another device inherited these requests
+        if w.configurationNotice { beginOutputWarmup(because: "the audio configuration changed"); return }
+        if result.ready {
+            if queueWatch.heartbeat() { endOutputWarmup() }
+            return
+        }
+        if onQueueStuck != nil {
+            // Keep the unheard requests for the existing watchdog to carry to a fresh player.
+            doing("output warm-up: " + result.rawValue)
+        } else if result == .timedOut, engine.isRunning, player.isPlaying {
+            // A standalone client has no replacement. At the deadline it can use the node that returned from play.
+            endOutputWarmup()
+        } else {
+            _ = dropHeldSpeech(source: nil)
+            warmup = nil
+            unheard.holdingOutput(false)
+        }
+    }
+
+    /// Only the start queue calls this. A stalled framework call is covered by the same watchdog as the
+    /// speech queue. Once play returns, even a missing buffer callback has a bounded wait.
+    private func probeOutput() -> OutputProbeResult {
+        if AudioOutput.muted { return .muted }
+        play(player)
+        play(toneNode)
+        guard !isRetired, engine.isRunning, player.isPlaying,
+              let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: max(1, bufferFrames)),
+              let samples = silence.floatChannelData?[0] else { return .unavailable }
+        silence.frameLength = silence.frameCapacity
+        samples.update(repeating: 0, count: Int(silence.frameLength))
+        let played = DispatchSemaphore(value: 0)
+        doing("waiting for the speech node's silent buffer")
+        player.scheduleBuffer(silence, completionCallbackType: .dataPlayedBack) { _ in played.signal() }
+        guard played.wait(timeout: .now() + Self.warmupLimit) == .success else { return .timedOut }
+        // AVAudioPlayerNode also calls its completion when the engine stops and the buffer is unscheduled.
+        guard engine.isRunning, player.isPlaying else { return .unavailable }
+        presentationLatency.value = engine.outputNode.presentationLatency
+        return .played
+    }
+
+    private func endOutputWarmup() {
         guard let w = warmup else { return }
         warmup = nil
-        if !w.held.isEmpty { onOutputChange?("speech: \(why); \(w.held.count) held request(s) now said") }
+        unheard.holdingOutput(false)
         for item in w.held {
             if isRetired { item.speech?.completion(false) } else { item.run() }
         }
     }
     /// True when `run` was held for the new output (speech queue). `speech` marks a speech request, which a later
-    /// interruption or cancel may drop; nil marks a pause or resume, kept in its place.
-    private func holdWhileOutputStarts(_ run: @escaping () -> Void, speech: (completion: @Sendable (Bool) -> Void, source: String?, interrupt: Bool)?) -> Bool {
+    /// interruption or cancel may drop; tones, pauses and resumes keep their place.
+    private func holdWhileOutputStarts(_ run: @escaping () -> Void, speech: (completion: @Sendable (Bool) -> Void, source: String?, interrupt: Bool)?, keepOnCancel: Bool = false) -> Bool {
         guard warmup != nil else { return false }
         if let s = speech, s.interrupt { _ = dropHeldSpeech(source: nil) }
-        warmup?.held.append((run, speech.map { ($0.completion, $0.source) }))
+        warmup?.held.append((run, speech.map { ($0.completion, $0.source) }, keepOnCancel))
         return true
     }
     /// Drops held speech (all of it, or one source's) with completion false; false when nothing is being held for a new output.
@@ -549,7 +596,8 @@ public final class SpeechPlayer: @unchecked Sendable {
         guard var w = warmup else { return false }
         var dropped: [@Sendable (Bool) -> Void] = []
         w.held.removeAll { item in
-            guard let s = item.speech, source == nil || s.source == source else { return false }
+            guard let s = item.speech else { return source == nil && !item.keepOnCancel }
+            guard source == nil || s.source == source else { return false }
             dropped.append(s.completion); return true
         }
         warmup = w
@@ -564,13 +612,15 @@ public final class SpeechPlayer: @unchecked Sendable {
         package let text: String, voice: String?, rate: Float?, pitch: Float?, source: String?
     }
     package final class UnheardList: Sendable {
-        private let state = OSAllocatedUnfairLock<(next: UInt64, items: [(id: UInt64, request: UnheardRequest)])>(initialState: (0, []))
+        private let state = OSAllocatedUnfairLock<(next: UInt64, items: [(id: UInt64, request: UnheardRequest)], holdingOutput: Bool)>(initialState: (0, [], false))
+        // During a route change these requests are already retained by the hold. Carry them all if the probe stalls.
+        func holdingOutput(_ value: Bool) { state.withLock { $0.holdingOutput = value } }
         func note(_ r: UnheardRequest, interrupt: Bool) -> UInt64 {
             state.withLock { s in
                 if interrupt { s.items.removeAll() }
                 s.next &+= 1
                 s.items.append((s.next, r))
-                if s.items.count > 8 { s.items.removeFirst(s.items.count - 8) }
+                if !s.holdingOutput, s.items.count > 8 { s.items.removeFirst(s.items.count - 8) }
                 return s.next
             }
         }
@@ -781,7 +831,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// speech queue's last call; a tester's five restarts on build 20). The player is asked on the speech queue.
     private func noteStart(_ state: UtteranceState, length: AVAudioFramePosition) {
         queue.async { [self] in
-            guard !isRetired else { return }
+            guard !isRetired, warmup == nil else { return }
             doing("render time (start)")
             guard let t = player.lastRenderTime, let p = player.playerTime(forNodeTime: t) else { return }
             state.startSample = max(0, p.sampleTime - length)
@@ -799,7 +849,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         return done.wait(timeout: .now() + 0.2) == .success ? answer.value : nil
     }
     private func progressOnQueue() -> Double? {
-        guard !isRetired else { return nil }
+        guard !isRetired, warmup == nil else { return nil }
         do {
             doing("render time (progress)")
             guard let t = player.lastRenderTime, let p = player.playerTime(forNodeTime: t) else { return nil }
@@ -953,9 +1003,10 @@ public final class SpeechPlayer: @unchecked Sendable {
     package func blockQueueForTesting(until release: DispatchSemaphore) { queue.async { release.wait() } }
     /// Tests only: runs on the speech queue; the callback is told when it has run.
     package func afterQueueForTesting(_ done: @escaping @Sendable () -> Void) { queue.async { done() } }
-    /// Tests only: holds speech as a device change does (released by `endOutputWarmupForTesting`, not by the device).
-    package func beginOutputWarmupForTesting() { queue.async { [self] in warmup = OutputWarmup(since: .infinity) } }
-    package func endOutputWarmupForTesting() { queue.async { [self] in endOutputWarmup("test") } }
+    /// A controllable output start on the real queues; tests never require a device switch.
+    package func beginOutputWarmupForTesting(probe: @escaping @Sendable () -> OutputProbeResult) {
+        queue.async { [self] in beginOutputWarmup(because: "test", probe: probe) }
+    }
 
     /// Called when the owner has put another player in this one's place and will never use this one again (the
     /// watchdog, speechStuck). Idempotent, returns at once and never waits on the speech queue, which may be blocked.
@@ -970,6 +1021,16 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     /// The only code that touches the engine, nodes and synthesizers of a retired player. Speech queue.
     private func shutDown() {
+        if let w = warmup {
+            warmup = nil
+            unheard.holdingOutput(false)
+            onOutputChange?("speech: output warm-up ended at retirement after \(Int((Self.outputClock - w.since) * 1000)) ms")
+            for item in w.held { item.speech?.completion(false) }
+        }
+        if startingOutput {
+            outputStartQueue.async { [self] in queue.async { [self] in shutDown() } }
+            return
+        }
         doing("retire: removing listeners")
         let system = AudioObjectID(kAudioObjectSystemObject)
         var defaultAddress = Self.defaultOutputAddress, devicesAddress = Self.devicesAddress
@@ -977,7 +1038,6 @@ public final class SpeechPlayer: @unchecked Sendable {
         if let l = devicesListener { AudioObjectRemovePropertyListenerBlock(system, &devicesAddress, queue, l); devicesListener = nil }
         if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
         outputHealth.cancel()
-        if let w = warmup { warmup = nil; for item in w.held { item.speech?.completion(false) } }
         generation &+= 1
         current = nil
         let dropped = waiting
@@ -1022,6 +1082,9 @@ public final class SpeechPlayer: @unchecked Sendable {
         private let stall: SpeechQueueWatch.Stall
         public var seconds: TimeInterval { stall.seconds }
         public var isStillStalled: Bool { player.queueWatch.isCurrent(stall) }
+        package func takeReplacement(from attempt: SpeechRecoveryAttempt<SpeechPlayer>) -> SpeechPlayer? {
+            player.queueWatch.takeReplacement(for: stall, from: attempt)
+        }
 
         fileprivate init(player: SpeechPlayer, stall: SpeechQueueWatch.Stall) {
             self.player = player
@@ -1029,7 +1092,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         }
     }
 
-    /// Called from the watch thread when the speech queue hasn't run for 4 s. Return true once recovery accepts
+    /// Called from the watch thread when the speech queue or output start has missed its heartbeat for 4 s. Return true once recovery accepts
     /// the claim; false defers it to the next poll (for example during sleep/wake grace). A tester switched to AirPods
     /// and TurnOver stopped speaking without crashing, until he quit and started it (19 Oct 2026): the log's
     /// last speech line was the switch to the AirPods, then words asked for and no audio, and not even the 4-second
@@ -1049,7 +1112,9 @@ public final class SpeechPlayer: @unchecked Sendable {
             while true {
                 Thread.sleep(forTimeInterval: 2)
                 guard let self, !watch.isRetired else { return }
-                queue.async { watch.heartbeat() }
+                // Both queues must make progress. A failed or stuck output probe gets the same bounded
+                // fresh-player recovery as a stuck speech queue, while the latter keeps collecting requests.
+                queue.async { if self.warmup == nil { watch.heartbeat() } }
                 guard let stall = watch.claim() else { continue }
                 let request = QueueStall(player: self, stall: stall)
                 guard let callback = self.onQueueStuck else {
@@ -1057,7 +1122,7 @@ public final class SpeechPlayer: @unchecked Sendable {
                     continue
                 }
                 guard request.isStillStalled else { continue }
-                self.onOutputChange?("speech: the speech queue has not run for \(Int(stall.seconds)) s; its last call that waits on the system: \(stall.doing)")
+                self.onOutputChange?("speech: the speech queue or output start has missed its heartbeat for \(Int(stall.seconds)) s; last system call: \(stall.doing)")
                 let accepted = callback(request)
                 watch.complete(stall, accepted: accepted)
             }
@@ -1075,8 +1140,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         doing("engine start (\(reason))")
         do {
             try engine.start()
-            play(player)
-            play(toneNode)
+            if warmup == nil { play(player); play(toneNode) }
             NSLog("speech: audio engine restarted (%@)", reason)
         } catch {
             NSLog("speech: audio engine would not restart (%@): %@", reason, "\(error)")
@@ -1105,7 +1169,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     private func watchOutput() {
         queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self, !self.isRetired else { return }   // a retired player's health check ends here
-            if self.outputHealth.isWaiting {
+            if self.warmup == nil, self.outputHealth.isWaiting {
                 let queued = self.pending.contains { !$0.done && $0.scheduled > $0.played }
                 if let failure = self.outputHealth.poll(now: Self.outputClock, sampleTime: self.outputSampleTime(), hasQueuedAudio: queued) {
                     self.onOutputUnavailable?(self, failure)
@@ -1113,6 +1177,10 @@ public final class SpeechPlayer: @unchecked Sendable {
             }
             self.watchOutput()
         }
+    }
+
+    package static func needsNodeStop(changingOutput: Bool, hasScheduledSpeech: Bool) -> Bool {
+        changingOutput || hasScheduledSpeech
     }
 
     private func cancelOnQueue() {
@@ -1149,10 +1217,13 @@ public final class SpeechPlayer: @unchecked Sendable {
         for item in dropped { item.completion?(false) }
         doing("external voice cancel")
         externalCancel?(); externalCancel = nil   // the external voice stops making what won't be heard
-        doing("player stop")
-        player.stop()
-        doing("player play")
-        play(player)
+        // Preserve the running node proven by the silent buffer. An interrupt with no outstanding speech
+        // has nothing to flush. Stopping it here used to make the first request pay for a second cold play.
+        if Self.needsNodeStop(changingOutput: warmup != nil, hasScheduledSpeech: pending.contains { $0.scheduled > 0 }) {
+            doing("player stop")
+            player.stop()
+        }
+        if warmup == nil { play(player) }
         doing("converter reset")
         converters.values.forEach { $0.reset() }
         doing("cancel done")   // the resampler's held frames from the cut utterance (code review, 16 Oct 2026)

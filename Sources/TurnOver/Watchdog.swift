@@ -184,7 +184,7 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
                         attempt.expire()
                         return
                     }
-                    guard let fresh = attempt.takeForInstallation() else { return }
+                    guard let fresh = stall.takeReplacement(from: attempt) else { return }
                     Speech.player = fresh
                     fresh.carryUnheard(from: old)   // what was asked while the old queue was stuck is said, not lost (27 Nov 2026)
                     old.retire()   // 22 Nov 2026, issue 350: kept alive for good, and its audio shut down on its own queue once that is free; this returns at once. Not in Speech.player's didSet: tests swap players back.
