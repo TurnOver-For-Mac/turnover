@@ -46334,6 +46334,30 @@
           }
         }
       }
+    },
+    "%@ gave no sound, so TurnOver is speaking with %@ until it next starts." : {
+      "comment" : "Said when the chosen voice gives no sound: the voice's name, then the voice used for now",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ gave no sound, so TurnOver is speaking with %2$@ until it next starts."
+          }
+        }
+      }
+    },
+    "Gesture control: the trackpad drives TurnOver" : {},
+    "Mouse" : {},
+    "No menu opened: %@ is over the item" : {
+      "comment" : "Spoken message; the name of an app"
+    },
+    "The trackpad's gestures as VoiceOver's, or as NVDA's touch gestures in the Windows style. While on, the pointer stays put. Also Command Control Comma, G." : {},
+    "Trackpad" : {},
+    "Trackpad and mouse" : {
+      "comment" : "A section of the Settings window"
+    },
+    "unlabelled control" : {
+      "comment" : "Spoken when the keyboard is on a control that the browser hides inside a button and that has no name TurnOver can read"
     }
   },
   "version" : "1.0"
