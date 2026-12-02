@@ -20,6 +20,120 @@ private func drain(_ p: SpeechPlayer, timeout: TimeInterval = 5) -> Bool {
 }
 
 func retiredPlayerTests() {
+    test("output change: a configuration notice reaches the owner while the speech queue is blocked") {
+        let claim = OSAllocatedUnfairLock<SpeechPlayer.QueueStall?>(initialState: nil)
+        let notified = DispatchSemaphore(value: 0)
+        let old = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { request in
+            claim.withLock { $0 = request }
+            notified.signal()
+            return true
+        })
+        let releaseOld = DispatchSemaphore(value: 0)
+        old.blockQueueForTesting(until: releaseOld)
+        defer {
+            old.retire()
+            releaseOld.signal()
+        }
+        let calls = old.audioCalls.withLock { $0 }
+        old.configurationChangedForTesting()
+        guard notified.wait(timeout: .now() + 3) == .success else {
+            return Harness.fail("the configuration notice did not reach the owner with the speech queue blocked")
+        }
+        expect(claim.withLock { $0?.outputChange }, "the audio configuration changed")
+        check(claim.withLock { ($0?.seconds ?? .infinity) < 4 }, "the request arrived before the heartbeat timeout")
+        releaseOld.signal()
+        check(drain(old), "the speech queue drained after the configuration notice")
+        expect(old.audioCalls.withLock { $0 }, calls, "configuration recovery did not restart the old audio path")
+    }
+
+    test("output change: the owner gets one immediate handoff with all surviving speech in order") {
+        let claims = OSAllocatedUnfairLock<[SpeechPlayer.QueueStall]>(initialState: [])
+        let notified = DispatchSemaphore(value: 0)
+        let installed = DispatchSemaphore(value: 0)
+        let old = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { request in
+            claims.withLock { $0.append(request) }
+            notified.signal()
+            return installed.wait(timeout: .now() + 10) == .success
+        })
+        let releaseOld = DispatchSemaphore(value: 0)
+        old.blockQueueForTesting(until: releaseOld)
+        defer {
+            old.retire()
+            releaseOld.signal()
+            installed.signal()
+        }
+        let calls = old.audioCalls.withLock { $0 }
+        let results = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+        let voice = "external:route-test"
+        func speak(_ text: String, interrupt: Bool = false, source: String? = nil) {
+            old.speak(text, interrupt: interrupt, voice: voice, rate: 0.625, pitch: 1.25, source: source, completion: { finished in
+                results.withLock { $0[text] = finished }
+            })
+        }
+        speak("superseded")
+        speak("cancelled", interrupt: true, source: "pointer")
+        let beforeChange = "asked before the route changed"
+        speak(beforeChange, source: "reader")
+        old.outputChangedForTesting(to: 123)
+        guard notified.wait(timeout: .now() + 3) == .success else {
+            return Harness.fail("the route notice did not reach the owner with the speech queue blocked")
+        }
+        guard let claim = claims.withLock({ $0.first }) else {
+            return Harness.fail("the owner did not receive a replacement request")
+        }
+        expect(claim.outputChange, "the output device changed to 123")
+        check(claim.seconds < 4, "the route notified the owner immediately")
+
+        old.configurationChangedForTesting()
+        old.outputChangedForTesting(to: 123)
+        old.outputChangedForTesting(to: 456)
+        old.configurationChangedForTesting()
+        let afterChange = (1...12).map { "held request \($0)" }
+        for text in afterChange { speak(text, source: "reader") }
+        let expected = [beforeChange] + afterChange
+        old.cancel(source: "pointer")
+        old.playTone(frequency: 440, durationMs: 10)
+        old.pause()
+        old.resume()
+        releaseOld.signal()
+        check(drain(old), "the old queue resumed and processed the held speech")
+        expect(results.withLock { $0 }, ["superseded": false, "cancelled": false], "only interrupted or cancelled speech completed")
+        expect(old.audioCalls.withLock { $0 }, calls, "notifications, held speech and controls made no audio calls on the old player")
+
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false)
+        let release = DispatchSemaphore(value: 0)
+        fresh.blockQueueForTesting(until: release)
+        defer {
+            fresh.retire()
+            release.signal()
+            check(drain(fresh), "the replacement queue drained")
+        }
+        let attempt = SpeechRecoveryAttempt<SpeechPlayer>()
+        check(attempt.offer(fresh), "the replacement was ready")
+        guard let replacement = claim.takeReplacement(from: attempt) else {
+            return Harness.fail("the route and configuration notices invalidated the original claim")
+        }
+        check(replacement === fresh, "the original claim installs the replacement")
+        check(claim.takeReplacement(from: attempt) == nil, "the same claim cannot install twice")
+        fresh.carryUnheard(from: old)
+        fresh.carryUnheard(from: old)
+        let carried = fresh.unheard.requests
+        expect(carried.map(\.text), expected, "every surviving request crossed exactly once in arrival order")
+        check(carried.allSatisfy { $0.voice == voice && $0.rate == 0.625 && $0.pitch == 1.25 && $0.source == "reader" },
+              "the voice, rate, pitch and source survived handoff")
+        expect(old.unheard.requests.map(\.text), [], "the previous player no longer owns the carried requests")
+        old.retire()
+        old.outputChangedForTesting(to: 789)
+        old.configurationChangedForTesting()
+        speak("late")
+        check(drain(old), "the retired player drained")
+        expect(claims.withLock { $0.count }, 1, "the owner saw only one replacement across the route and configuration notices")
+        let finished = results.withLock { $0 }
+        check(expected.allSatisfy { finished[$0] == false }, "retirement completed the original requests as cut")
+        expect(finished["late"], false, "the retired player cut new speech as well")
+        expect(old.audioCalls.withLock { $0 }, calls, "we never returned to the old audio path")
+    }
+
     test("retired player: stays alive after its last outside reference goes") {
         weak var weakPlayer: SpeechPlayer?
         do {

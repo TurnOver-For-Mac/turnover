@@ -9,6 +9,7 @@ package final class SpeechQueueWatch: Sendable {
         fileprivate let generation: UInt64
         fileprivate let claim: UInt64
         package let seconds: TimeInterval
+        package let outputChange: String?
         package let doing: String
     }
 
@@ -20,6 +21,7 @@ package final class SpeechQueueWatch: Sendable {
         var acknowledged = false
         var retired = false
         var replacementTaken = false
+        var outputChange: (at: Date, reason: String)?
         var doing = "nothing yet (stuck before its first heartbeat)"
     }
 
@@ -29,10 +31,21 @@ package final class SpeechQueueWatch: Sendable {
         state = OSAllocatedUnfairLock(initialState: State(at: now))
     }
 
-    /// False only when an installed replacement owns the unheard requests.
+    /// Once the route changes, a responsive queue must still leave its speech for the new engine.
+    package func outputChanged(_ reason: String, at now: Date = Date()) -> Bool {
+        state.withLock {
+            guard !$0.retired, $0.outputChange == nil else { return false }
+            $0.outputChange = (now, reason)
+            return true
+        }
+    }
+
+    package var awaitingNewOutput: Bool { state.withLock { $0.outputChange != nil } }
+
     @discardableResult
     package func heartbeat(at now: Date = Date()) -> Bool {
         state.withLock {
+            guard $0.outputChange == nil else { return false }
             guard !$0.retired else { return !$0.replacementTaken }
             $0.at = now
             $0.generation &+= 1
@@ -49,11 +62,12 @@ package final class SpeechQueueWatch: Sendable {
 
     package func claim(at now: Date = Date()) -> Stall? {
         state.withLock {
-            let seconds = now.timeIntervalSince($0.at)
-            guard !$0.retired, !$0.acknowledged, $0.pending == nil, seconds > 4 else { return nil }
+            let change = $0.outputChange
+            let seconds = now.timeIntervalSince(change?.at ?? $0.at)
+            guard !$0.retired, !$0.acknowledged, $0.pending == nil, change != nil || seconds > 4 else { return nil }
             $0.nextClaim &+= 1
             $0.pending = $0.nextClaim
-            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, doing: $0.doing)
+            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, outputChange: change?.reason, doing: $0.doing)
         }
     }
 

@@ -47,7 +47,7 @@ public enum Core {
         return "\(w.what)\(w.pid > 0 ? " (pid \(w.pid))" : ""), begun \(String(format: "%.1f", Double(now &- w.at) / 1e9)) s ago"
     }
 
-    public static func start() throws {
+    public static func start(onSpeechQueueStuck: (@Sendable (SpeechPlayer.QueueStall) -> Bool)? = nil) throws {
         guard !started else { return }
         startStep = "settings"
         config = Config.load()
@@ -148,7 +148,9 @@ public enum Core {
             }
         }
         startStep = "the audio engine"
-        Speech.player = try SpeechPlayer(voice: config.speech.voice, rate: config.speech.rate)
+        let output = config.speech.outputDevice
+        Speech.player = try SpeechPlayer(voice: config.speech.voice, rate: config.speech.rate,
+                                         outputDeviceUID: output.isEmpty ? nil : output, onQueueStuck: onSpeechQueueStuck)
         startStep = "the voice"
         Speech.player.volume = Float(config.speech.volume) / 100
         Speech.player.pitch = config.speech.pitchMultiplier
@@ -156,7 +158,6 @@ public enum Core {
         Speech.player.onOutputChange = { line in Log.io(line) }
         if !config.speech.outputDevice.isEmpty {
             Log.info("speech: output chosen in settings: \(config.speech.outputDevice)")
-            Speech.player.outputDeviceUID = config.speech.outputDevice
         }
         // How long from the key to the first sound (the owner found Safari's settings sluggish, 4 Oct 2026): logged, no text.
         Speech.player.onFirstAudio = { t in
