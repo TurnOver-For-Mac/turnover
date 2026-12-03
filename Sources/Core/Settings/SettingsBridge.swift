@@ -21,6 +21,7 @@ public enum SettingsBridge {
         case "Speech": return String(localized: "Speech", comment: "A section of the Settings window")
         case "Sounds": return String(localized: "Sounds", comment: "A section of the Settings window")
         case "Keyboard": return String(localized: "Keyboard", comment: "A section of the Settings window")
+        case "Trackpad and mouse": return String(localized: "Trackpad and mouse", comment: "A section of the Settings window")
         case "Item details": return String(localized: "Item details", comment: "A section of the Settings window")
         case "Web pages": return String(localized: "Web pages", comment: "A section of the Settings window")
         case "Documents": return String(localized: "Documents", comment: "A section of the Settings window")
@@ -114,6 +115,10 @@ public enum SettingsBridge {
         dict["_speechVoice"] = KokoroVoice.speechVoiceID
         dict["_naturalVoiceEntries"] = KokoroVoice.voiceEntries.map { ["id": $0.id, "name": $0.name] }
         dict["_coexist"] = Coexist.wouldBeOn
+        // 2 Dec 2026 ("We probably need some sort of setting for trackpad and mouse in settings itself"): the trackpad's
+        // gesture control lives outside the file, so the window asks for it here.
+        dict["_trackpadAvailable"] = Trackpad.available
+        dict["_trackpadControl"] = Trackpad.controlOn
         dict["_outputDevices"] = SpeechPlayer.outputDevices().map { ["uid": $0.uid, "name": $0.name] }
         dict["_speechPortApps"] = SpeechPort.shared.appDecisions.map { ["id": $0.id, "name": $0.name, "allowed": $0.allowed] }
         dict["_otherLanguages"] = otherLanguagesState()
@@ -134,6 +139,7 @@ public enum SettingsBridge {
     static func apply(_ json: String) {
         guard let data = json.data(using: .utf8), let patch = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         // Outside the file.
+        if let on = patch["_trackpadControl"] as? Bool { Trackpad.set(on); sendState() }
         if let m = patch["_kokoroMode"] as? String { KokoroVoice.mode = ["off", "everything"].contains(m) ? m : "reading" }
         // The Voice list, Mac voices and natural ones alike: each voice with its own rate, volume and EQ.
         if let v = patch["_speechVoice"] as? String {

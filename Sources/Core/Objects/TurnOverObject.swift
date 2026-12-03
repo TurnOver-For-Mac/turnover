@@ -53,8 +53,16 @@ open class TurnOverObject: ScriptableObject {
     open var name: String {
         // A field with no label but a placeholder ("Title" in Safari's bookmark sheet) is named by it, as VoiceOver does.
         if _name.isEmpty, [.editableText, .searchField, .comboBox].contains(role), let p = placeholder, !p.isEmpty { return p }
-        // The window's own buttons have no name: VoiceOver calls them by what they do.
-        if _name.isEmpty, let n = ["AXCloseButton": "close", "AXMinimizeButton": "minimise", "AXZoomButton": "zoom", "AXFullScreenButton": "full screen"][element.string(kAXSubroleAttribute) ?? ""] { return n }
+        // The window's own buttons have no name: VoiceOver calls them by what they do, in the reader's language.
+        if _name.isEmpty {
+            switch element.string(kAXSubroleAttribute) ?? "" {
+            case "AXCloseButton": return String(localized: "close", comment: "A window's close button: what it does")
+            case "AXMinimizeButton": return String(localized: "minimise", comment: "A window's minimise button: what it does")
+            case "AXZoomButton": return String(localized: "zoom", comment: "A window's zoom button: what it does")
+            case "AXFullScreenButton": return String(localized: "full screen", comment: "A window's full screen button: what it does")
+            default: break
+            }
+        }
         if _name.isEmpty, let l = swiftUILabel() { return l }
         return _name
     }
@@ -132,6 +140,40 @@ open class TurnOverObject: ScriptableObject {
         return (left ?? above).map { $0.0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")) }
     }
 
+    /// A progress indicator's value as speech ("55 percent"); nil for no value. Values up to 1 are fractions.
+    public static func progressSpeech(_ value: AnyObject?) -> String? {
+        guard let n = (value as? NSNumber)?.doubleValue, n >= 0, n.isFinite else { return nil }
+        let pct = Int((n <= 1 ? n * 100 : n).rounded())
+        return pct <= 100 ? String(localized: "\(pct) percent", comment: "Spoken progress of a progress bar") : nil
+    }
+
+    /// Texts and progress values held inside a cell that already has a description, in order, leaving out text the
+    /// description contains (its name again). Looks a few levels down and at no more than 30 elements.
+    static func describedCellExtras(description: String, children: [AXUIElement]) -> [String] {
+        var out: [String] = [], queue = children, visited = 0
+        while !queue.isEmpty, visited < 30 {
+            let e = queue.removeFirst(); visited += 1
+            let a = e.attrs([kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+            switch (a[kAXRoleAttribute] as? String) ?? "" {
+            case "AXStaticText":
+                if let t = (a[kAXValueAttribute] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) { out.append(String(t.prefix(300))) }
+            case "AXProgressIndicator":
+                if let p = progressSpeech(a[kAXValueAttribute]) { out.append(p) }
+            case "AXButton", "AXCheckBox", "AXImage": break
+            default: queue.append(contentsOf: (a[kAXChildrenAttribute] as? [AXUIElement]) ?? [])
+            }
+        }
+        return filterExtras(description: description, texts: out)
+    }
+
+    public static func filterExtras(description: String, texts: [String]) -> [String] {
+        var seen: [String] = []
+        return texts.filter { t in
+            guard !t.isEmpty, !description.contains(t), !seen.contains(t) else { return false }
+            seen.append(t); return true
+        }
+    }
+
     /// The static text, values and descriptions inside this element, in order, bounded.
     public func contentText(limit: Int) -> String {
         var parts: [String] = []
@@ -167,6 +209,12 @@ open class TurnOverObject: ScriptableObject {
             } else if (r == "AXCell" || r == "AXGroup"), let d = desc {
                 // A cell that describes itself (Safari's Reading List: "Boson, en.wikipedia.org") says it once.
                 parts.append(String(d.prefix(300)))
+                // ...then what else it holds that its description does not already say: a progress bar's value and a
+                // status line (Safari's Downloads: "55 percent, 3.79 GB of 6.9 GB, 30 minutes remaining", 30 Nov 2026).
+                // Cells only: a web page's labelled group says its label and is read inside by browse mode.
+                if r == "AXCell" { parts.append(contentsOf: Self.describedCellExtras(description: d, children: kids())) }
+            } else if r == "AXProgressIndicator", let p = Self.progressSpeech(value) {
+                parts.append(p)
             } else if r == "AXHeading", let d = desc ?? title ?? trimmed(value) {
                 // System Settings' Automation list: each app's name is a heading in its row (only "collapsed, 1 of
                 // 13" was heard, 7 Oct 2026).
@@ -354,7 +402,12 @@ open class TurnOverObject: ScriptableObject {
         if let parent = element.element(kAXParentAttribute) {
             let attr = parent.role == "AXTable" || parent.role == "AXOutline" ? "AXRows" : kAXChildrenAttribute
             if let count = parent.attributeValueCountResult(attr).value, count > 0 {
-                if count <= 200, let siblings = parent.attr(attr) as? [AXUIElement] {
+                // A long menu (TurnOver's own Voice menu, 307 voices): AppKit answers AXIndex 0 for every menu item,
+                // so the fallback below said "1 of 307" on every one (25 Nov 2026). Its titled items are counted in
+                // one read, kept while it stays open (LongMenuPosition, with what each case costs).
+                if count > 200, axRole == "AXMenuItem" {
+                    if let found = LongMenuPosition.position(of: element, in: parent, childCount: count) { p.index = found.index; p.count = found.count }
+                } else if count <= 200, let siblings = parent.attr(attr) as? [AXUIElement] {
                     // Only siblings of the same role count, and a menu's separators (untitled, disabled items) don't.
                     let same = siblings.filter { s in
                         guard s.role == axRole else { return false }
@@ -367,7 +420,7 @@ open class TurnOverObject: ScriptableObject {
                     else if let f = Self.frame(element), let i = same.firstIndex(where: { s in
                         Self.frame(s).map { abs($0.minX - f.minX) < 1 && abs($0.minY - f.minY) < 1 } == true && s.string(kAXTitleAttribute) == element.string(kAXTitleAttribute)
                     }) { p.index = i + 1; p.count = same.count }
-                } else if let i = element.int(kAXIndexAttribute), i < Int(count) { p.index = i + 1; p.count = Int(count) }
+                } else if axRole != "AXMenuItem", let i = element.int(kAXIndexAttribute), i < Int(count) { p.index = i + 1; p.count = Int(count) }
             }
         }
         return p.index == nil && p.level == nil ? nil : p
@@ -454,6 +507,7 @@ open class TurnOverObject: ScriptableObject {
             return
         }
         reportFocus()
+        SilentArrowWatch.focusEntered(element)
     }
     open func event_loseFocus() { Speech.clearTypedWordBuffer() }
     open func event_focusEntered() { if !ToolbarKeys.sayEntering(self) { Speech.speakObject(self, reason: .focusEntered) } }
@@ -461,6 +515,7 @@ open class TurnOverObject: ScriptableObject {
     open func event_foreground() { Speech.cancel() }
     open func event_valueChange() {
         guard API.focusObject?.isSameElement(as: self) == true else { return }
+        SilentArrowWatch.noteEvent()
         // A progress bar that beeps (ProgressWatch) isn't also read out at every percent, as NVDA's focus isn't.
         if role == .progressBar, ["beep", "both"].contains(config.presentation.progressBars) { return }
         // A check box keeps its state in its value (a number): the news is "checked" / "not checked" (NVDA's state

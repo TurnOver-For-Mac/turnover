@@ -12,6 +12,24 @@ import TurnOverControl
 import AXFixtures
 
 func pureTests() {
+    test("announcements: only high priority cuts off what is being said") {
+        let key = NSAccessibility.NotificationUserInfoKey.priority.rawValue
+        check(key == "AXPriorityKey", "the key an app's announcement carries its priority under")
+        check(AXHandler.announcementInterrupts([key: NSNumber(value: NSAccessibilityPriorityLevel.high.rawValue)]), "high interrupts")
+        check(!AXHandler.announcementInterrupts([key: NSNumber(value: NSAccessibilityPriorityLevel.medium.rawValue)]), "medium waits its turn")
+        check(!AXHandler.announcementInterrupts([key: NSNumber(value: NSAccessibilityPriorityLevel.low.rawValue)]), "low waits its turn")
+        check(!AXHandler.announcementInterrupts(["AXAnnouncementKey": "Page Menu, Reader Available"]), "no priority waits its turn")
+        check(!AXHandler.announcementInterrupts(nil), "no information at all")
+        check(!AXHandler.announcementInterrupts([key: "high"]), "a value that is not a number")
+    }
+    test("announcements: every announcement's priority is named for the log") {
+        let key = NSAccessibility.NotificationUserInfoKey.priority.rawValue
+        expect(AXHandler.announcementPriorityName([key: NSNumber(value: 90)]), "high (90)")
+        expect(AXHandler.announcementPriorityName([key: NSNumber(value: 50)]), "medium (50)")
+        expect(AXHandler.announcementPriorityName([key: NSNumber(value: 10)]), "low (10)")
+        expect(AXHandler.announcementPriorityName(["AXAnnouncementKey": "Ok"]), "none")
+        expect(AXHandler.announcementPriorityName(nil), "none")
+    }
     test("status menus: failed AX press remembers a menu that opened and closed before the check") {
         let before = Date(timeIntervalSinceReferenceDate: 100)
         let opened = before.addingTimeInterval(0.002)
@@ -983,6 +1001,160 @@ func pureTests() {
         _ = VoiceOverSettings.apply(c, undoSnapshot: snapshot)
         expect(try Data(contentsOf: snapshot), data, "a later copy must not replace the original Undo snapshot")
     }
+    // A tester's Keyboard Commander, from VoiceOver 4's settings on macOS 26 (25 Nov 2026): the keys and the apps
+    // they open, nothing else. "M" (004d) and "m" (006d) are different keys, as are "D" and "d", "S" and "s".
+    let commanderFixture: [String: String] = [
+        "002d": "/Applications/Audio Hijack.app", "0030": "/Applications/Sibelius.app", "0031": "/Applications/Microsoft Teams.app",
+        "0033": "/Applications/ttaccessible.app", "0034": "/Applications/TeamViewer.app", "0036": "/Applications/iReal Pro.app",
+        "0037": "/Applications/Loopback.app", "0038": "/Applications/Amadeus Pro.app", "0039": "/Applications/SoundSource.app",
+        "003d": "/Applications/MuseScore 4.app", "0044": "/Applications/djay Pro.app", "004d": "/Applications/Mona.app",
+        "0052": "/Applications/Remote Incident Manager.app", "0054": "/Applications/Transmit.app", "0055": "/Applications/UlyssesMac.app",
+        "0056": "/Applications/VLC.app", "0063": "/Applications/Claude.app", "0064": "/Applications/Dropbox.app",
+        "0065": "/System/Applications/Messages.app", "0066": "/System/Applications/FaceTime.app", "006b": "/Applications/Skype.app",
+        "006c": "/Applications/Logic Pro.app", "006d": "/System/Applications/Mail.app", "006e": "/Applications/Microsoft Word.app",
+        "0070": "/Applications/Pages.app", "0071": "/System/Applications/System Settings.app", "0072": "/Applications/REAPER.app",
+        "0073": "/Applications/Google Chrome.app", "0076": "/System/Applications/Utilities/VoiceOver Utility.app",
+        "0077": "/Applications/Sessionwire Studio (beta).app", "007a": "/Applications/zoom.us.app",
+    ]
+    func commanderExport() throws -> VoiceOverSettings.Copied {
+        var d: [String: Any] = [flatSpeech + "SCRVoiceIdentifier": "test.default.voice", "SCRCKeyboardCommanderEnabled": true]
+        for (code, path) in commanderFixture { d["custom.keyboard-commander.SCRKeyboardCommander_" + code] = "SCRWorkspace.customOpenApplication:" + path }
+        d["custom.keyboard-commander.SCRKeyboardCommander_0053"] = "SCRWorkspace.muteSpeechToggle"
+        d["custom.keyboard-commander.SCRKeyboardCommander_0078"] = "SCRWorkspace.doNothing"
+        return try readVoiceOverDefault(d)
+    }
+    test("VoiceOver export: Commander keys keep upper and lower case apart, as right Option Shift and right Option") {
+        let c = try commanderExport()
+        let keys = Dictionary(c.commanderKeys.map { ($0.key, $0.command) }, uniquingKeysWith: { a, _ in a })
+        expect(c.commanderKeys.count, 33, "every Commander key read")
+        expect(keys.count, 33, "no two keys collide")
+        expect(keys["shift+m"], "SCRWorkspace.customOpenApplication:/Applications/Mona.app", "M is right Option Shift M")
+        expect(keys["m"], "SCRWorkspace.customOpenApplication:/System/Applications/Mail.app", "m is right Option M")
+        expect(keys["shift+d"], "SCRWorkspace.customOpenApplication:/Applications/djay Pro.app")
+        expect(keys["d"], "SCRWorkspace.customOpenApplication:/Applications/Dropbox.app")
+        expect(keys["shift+s"], "SCRWorkspace.muteSpeechToggle"); expect(keys["s"], "SCRWorkspace.customOpenApplication:/Applications/Google Chrome.app")
+        expect(keys["-"], "SCRWorkspace.customOpenApplication:/Applications/Audio Hijack.app", "a symbol key by TurnOver's name")
+        expect(keys["0"], "SCRWorkspace.customOpenApplication:/Applications/Sibelius.app", "a digit")
+        expect(keys["="], "SCRWorkspace.customOpenApplication:/Applications/MuseScore 4.app")
+        expect(VoiceOverCommands.commanderKey("!"), "shift+1", "a shifted symbol is Shift with its key")
+        expect(VoiceOverCommands.commanderKey("?"), "shift+/")
+        expect(VoiceOverCommands.commanderKey("é") == nil, true, "a key TurnOver can't name is left out")
+    }
+    test("VoiceOver export: a Commander key TurnOver can't name is counted, and the summary says so") {
+        let saved = config
+        let savedPlayer = Speech.player
+        let savedPersists = Config.persists
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voiceover-commander-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            config = saved; Speech.player = savedPlayer; Config.persists = savedPersists
+            try? FileManager.default.removeItem(at: folder)
+        }
+        Config.persists = false
+        Speech.player = nil
+        // A Cyrillic ж (0436) and я (044f) beside a key TurnOver names (m).
+        let c = try readVoiceOverDefault([flatSpeech + "SCRVoiceIdentifier": "test.default.voice",
+            "custom.keyboard-commander.SCRKeyboardCommander_0436": "SCRWorkspace.customOpenApplication:/System/Applications/Mail.app",
+            "custom.keyboard-commander.SCRKeyboardCommander_044f": "SCRWorkspace.customOpenApplication:/System/Applications/Notes.app",
+            "custom.keyboard-commander.SCRKeyboardCommander_006d": "SCRWorkspace.customOpenApplication:/System/Applications/Mail.app"])
+        expect(c.commanderKeys.count, 1, "the key with a name is copied")
+        expect(c.uncopiedCommanderKeys, 2, "the two without one are counted")
+        let said = VoiceOverSettings.apply(c, undoSnapshot: folder.appendingPathComponent("before.json"))
+        check(said.contains("2 Keyboard Commander keys not copied"), "the summary says how many were left out: \(said)")
+        var one = c; one.uncopiedCommanderKeys = 1
+        check(VoiceOverSettings.apply(one, undoSnapshot: folder.appendingPathComponent("before.json")).contains("1 Keyboard Commander key not copied"), "one, in the singular")
+    }
+    test("VoiceOver export: a Commander key opens only an application") {
+        check(UserGestures.isApplication(atPath: "/System/Applications/Calculator.app"), "an app")
+        check(!UserGestures.isApplication(atPath: "/System/Applications"), "a folder")
+        check(!UserGestures.isApplication(atPath: "/etc/hosts"), "a file")
+        check(!UserGestures.isApplication(atPath: "/Applications/No Such App \(UUID().uuidString).app"), "nothing there")
+    }
+    test("VoiceOver export: an upper case key an earlier copy put on the lower case key is taken off it") {
+        let saved = config
+        let savedPlayer = Speech.player
+        let savedPersists = Config.persists
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voiceover-commander-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            config = saved; Speech.player = savedPlayer; Config.persists = savedPersists
+            try? FileManager.default.removeItem(at: folder)
+        }
+        Config.persists = false
+        Speech.player = nil
+        // An earlier copy: Mona ("M") saved on right Option M as a VoiceOver command, Mute speech ("S") saved on S as
+        // TurnOver's command, and Do Nothing ("X") on X. Q is the person's own key, not from a copy.
+        config.keyboard.userGestures["kb:rightoption+m"] = "vo:SCRWorkspace.customOpenApplication:/Applications/Mona.app"
+        config.keyboard.userGestures["kb:rightoption+s"] = "script:voiceOverMuteSpeech"
+        config.keyboard.userGestures["kb:rightoption+x"] = "vo:SCRWorkspace.doNothing"
+        config.keyboard.userGestures["kb:rightoption+q"] = "script:dateTime"
+        var c = try readVoiceOverDefault([flatSpeech + "SCRVoiceIdentifier": "test.default.voice"])
+        c.commanderKeys = [("shift+m", "SCRWorkspace.customOpenApplication:/Applications/Mona.app"), ("shift+s", "SCRWorkspace.muteSpeechToggle"),
+                           ("shift+x", "SCRWorkspace.doNothing"), ("shift+q", "SCRWorkspace.customOpenApplication:/Applications/Mona.app")]
+        _ = VoiceOverSettings.apply(c, undoSnapshot: folder.appendingPathComponent("before.json"))
+        let g = config.keyboard.userGestures
+        expect(g["kb:rightoption+shift+m"], "apppath:/Applications/Mona.app", "Shift M opens Mona")
+        check(g["kb:rightoption+m"] == nil, "right Option M no longer opens Mona too")
+        check(g["kb:rightoption+s"] == nil, "a key the earlier copy saved in TurnOver's own words is taken away as well")
+        check(g["kb:rightoption+x"] == nil, "an upper case Do Nothing from an earlier copy too")
+        expect(g["kb:rightoption+q"], "script:dateTime", "a key of the person's own on the lower case key stays")
+        expect(VoiceOverSettings.earlierCopyKey(forShifted: "shift+m", in: ["shift+m", "m"]), nil, "the export has its own m: it is copied, nothing to take away")
+        expect(VoiceOverSettings.earlierCopyKey(forShifted: "shift+1", in: ["shift+1"]), nil, "a shifted symbol: earlier copies kept it under the symbol")
+        expect(VoiceOverSettings.earlierCopyKey(forShifted: "m", in: ["m"]), nil, "a lower case key")
+    }
+    test("VoiceOver export: Commander commands become apps, TurnOver commands, or nothing") {
+        expect(VoiceOverCommands.target(for: "SCRWorkspace.customOpenApplication:/Applications/Mona.app"), .appPath("/Applications/Mona.app"), "an app by its path")
+        expect(VoiceOverCommands.target(for: "SCRWorkspace.muteSpeechToggle"), .script("voiceOverMuteSpeech"), "mute speech, TurnOver's own")
+        expect(VoiceOverCommands.target(for: "SCRWorkspace.customRunShortcut:ABC"), .shortcut("ABC"), "a Shortcut as before")
+        expect(VoiceOverCommands.target(for: "SCRWorkspace.customOpenScript:/tmp/a.scpt"), .file("/tmp/a.scpt"), "a script as before")
+    }
+    test("VoiceOver export: Commander keys copy into right Option keys, apps open by path, Do Nothing copies nothing") {
+        let saved = config
+        let savedPlayer = Speech.player
+        let savedPersists = Config.persists
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voiceover-commander-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            config = saved; Speech.player = savedPlayer; Config.persists = savedPersists
+            try? FileManager.default.removeItem(at: folder)
+        }
+        Config.persists = false
+        Speech.player = nil
+        // From an earlier copy: Mona and Mail both on "m", Do Nothing copied as a command; and a key of the person's own.
+        config.keyboard.userGestures["kb:rightoption+m"] = "vo:SCRWorkspace.customOpenApplication:/Applications/Mona.app"
+        config.keyboard.userGestures["kb:rightoption+x"] = "vo:SCRWorkspace.doNothing"
+        config.keyboard.userGestures["kb:rightoption+shift+x"] = "script:dateTime"
+        var c = try commanderExport()
+        c.commanderKeys.append(("shift+x", "SCRWorkspace.doNothing"))
+        let said = VoiceOverSettings.apply(c, undoSnapshot: folder.appendingPathComponent("before.json"))
+        let g = config.keyboard.userGestures
+        expect(g["kb:rightoption+shift+m"], "apppath:/Applications/Mona.app")
+        expect(g["kb:rightoption+m"], "apppath:/System/Applications/Mail.app", "the earlier copy's Mona on m is replaced by Mail")
+        expect(g["kb:rightoption+shift+s"], "script:voiceOverMuteSpeech")
+        expect(g["kb:rightoption+-"], "apppath:/Applications/Audio Hijack.app")
+        expect(g["kb:rightoption+x"] == nil, true, "a Do Nothing from an earlier copy is taken away")
+        expect(g["kb:rightoption+shift+x"], "script:dateTime", "Do Nothing doesn't replace a key of the person's own")
+        check(said.contains("M, ") && said.contains("shift M"), "both M keys said: \(said)")
+        // The stored keys answer as pressed.
+        let rightM = KeyboardGesture(keyCode: 46, modifiers: .option, characters: "", timestamp: 0, isRepeat: false, flags: CGEventFlags(rawValue: 0x80000 | 0x40))
+        let rightShiftM = KeyboardGesture(keyCode: 46, modifiers: [.option, .shift], characters: "", timestamp: 0, isRepeat: false,
+                                          flags: CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | CGEventFlags.maskShift.rawValue | 0x40 | 0x4))
+        expect(UserGestures.target(for: rightM), .appPath("/System/Applications/Mail.app"))
+        expect(UserGestures.target(for: rightShiftM), .appPath("/Applications/Mona.app"))
+        guard case .script(let s)? = UserGestures.lookup(rightShiftM) else { return Harness.fail("right Option Shift M runs nothing") }
+        expect(s.name, "user_openApp")
+        expect(UserGestures.describe(.appPath("/Applications/No Such App 0.app")), "opens No Such App 0", "an app not on this Mac, named from its path")
+    }
+    test("own keys: a VoiceOver command copied before TurnOver answered it works without copying again") {
+        let saved = config.keyboard.userGestures
+        defer { config.keyboard.userGestures = saved }
+        let rightK = KeyboardGesture(keyCode: 40, modifiers: .option, characters: "", timestamp: 0, isRepeat: false, flags: CGEventFlags(rawValue: 0x80000 | 0x40))
+        config.keyboard.userGestures["kb:rightoption+k"] = "vo:SCRWorkspace.customOpenApplication:/Applications/Skype.app"
+        guard case .script(let s)? = UserGestures.lookup(rightK) else { return Harness.fail("an app copied as a VoiceOver command runs nothing") }
+        expect(s.name, "user_openApp")
+        config.keyboard.userGestures["kb:rightoption+k"] = "vo:SCRWorkspace.doNothing"
+        expect(UserGestures.lookup(rightK) == nil, true, "Do Nothing: the key is as if it had none")
+    }
     test("recipes: the built-in recipes load and describe the apps as the code did") {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         Recipes.load(builtIn: repo.appendingPathComponent("Resources/recipes"), plugins: [])
@@ -1014,6 +1186,39 @@ func pureTests() {
         let ms = ChatView.Spec(m)
         check(ms.isConversation(AXReplay.element(3)) && !ms.isConversation(AXReplay.element(0)), "Messages conversations are static texts")
         check(ms.isMessage(AXReplay.element(5)), "Messages: anything in the transcript is a message")
+    }
+    test("chat: a group conversation's repeated sender rows keep their place") {
+        // Messages in a group (25 Nov 2026): a row with only the sender's name above each run of their messages.
+        let rows = ["", "Sam", "Sam, hello, 5:17 PM", "Alex", "Alex, hi, 5:18 PM", "Sam", "Sam, later, 5:19 PM", "", "Your iMessage, ok, 5:20 PM"]
+        expect(ChatView.nearest("Sam", in: rows, near: 5), 5, "the later Sam row stays where it is, not back at the first")
+        expect(ChatView.nearest("Sam", in: rows, near: 1), 1)
+        expect(ChatView.nearest("Sam", in: rows, near: 6), 5, "a message arrived below: still the nearer one")
+        expect(ChatView.nearest("", in: rows, near: 8), 7)
+        expect(ChatView.nearest("Alex", in: rows, near: 0), 3, "words said once: wherever they are")
+        expect(ChatView.nearest("gone", in: rows, near: 2), nil)
+    }
+    test("chat: a group conversation's row is found by its element first, and by its words near its place when the app made new ones") {
+        // The same rows twice: ids 10-15 as first read, 20-25 as the app made them again (Messages makes new
+        // elements when the list changes). Sender rows "Sam" at 0 and 3.
+        let words = ["Sam", "Sam, hello, 5:17 PM", "Alex", "Sam", "Sam, later, 5:19 PM", "Your iMessage, ok, 5:20 PM"]
+        var f = AXFixture(app: "Messages", bundle: "com.apple.MobileSMS", recorded: "", root: 0, application: nil, focus: nil, nodes: [])
+        for (i, w) in words.enumerated() {
+            f.nodes.append(.init(id: 10 + i, attrs: ["AXRole": .string("AXStaticText"), "AXDescription": .string(w)]))
+            f.nodes.append(.init(id: 20 + i, attrs: ["AXRole": .string("AXStaticText"), "AXDescription": .string(w)]))
+        }
+        AXReplay.load(f); defer { AXReplay.unload() }
+        let first = (10..<16).map { AXReplay.element($0) }, remade = (20..<26).map { AXReplay.element($0) }
+        expect(ChatView.words(first[3]), "Sam", "the fixture's words are read")
+        // The app kept its elements: the same element wins, wherever the index says it was.
+        expect(ChatView.place(of: first[3], words: "Sam", in: first, near: 0), 3, "the second Sam row by its element, not the first Sam")
+        // The app made new ones: no element compares equal, so the Sam nearest the old place.
+        check(!remade.contains { CFEqual($0, first[3]) }, "the new elements are not the old ones")
+        expect(ChatView.place(of: first[3], words: "Sam", in: remade, near: 3), 3, "the later Sam row stays put")
+        expect(ChatView.place(of: first[0], words: "Sam", in: remade, near: 0), 0, "and the first one too")
+        // A message arrived above while on the later Sam (older rows loaded): the nearest Sam to where the row moved.
+        let loaded = [AXReplay.element(21), AXReplay.element(22)] + remade
+        expect(ChatView.place(of: first[3], words: "Sam", in: loaded, near: 5), 5, "two rows came in above: the Sam two further down")
+        expect(ChatView.place(of: nil, words: "gone", in: remade, near: 2), nil, "words that are not there")
     }
     test("recipes: a broken built-in file is reported by name, the rest load") {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("turnover-recipe-test-\(getpid())")
@@ -1236,6 +1441,25 @@ func pureTests() {
         expect(Games.bridgeAction("X", speakerInFront: true), .stop, "in front: stops")
         expect(Games.bridgeAction("X", speakerInFront: false), .dropped, "in the background: doesn't stop TurnOver")
         expect(Games.bridgeAction("nonsense", speakerInFront: true), .ignored, "anything else: ignored")
+    }
+    test("speech port: a program that started the app in front counts as in front") {
+        // 30 Nov 2026: mk8-speak (a Python script) starts nxnative, whose child dmhost is the app in front.
+        let parents: [pid_t: pid_t] = [300: 200, 200: 100, 100: 1, 400: 1]
+        let parent: (pid_t) -> pid_t? = { parents[$0] }
+        check(SpeechPortSender.descends(300, from: 100, parent: parent), "the game's window process: a grandchild of the script")
+        check(SpeechPortSender.descends(100, from: 100, parent: parent), "the script itself")
+        check(!SpeechPortSender.descends(400, from: 100, parent: parent), "an app started elsewhere")
+        check(!SpeechPortSender.descends(300, from: 1, parent: parent), "launchd is nobody's speaker")
+        check(!SpeechPortSender.descends(5, from: 100, parent: { _ in 5 }), "a process that is its own parent ends the walk")
+    }
+    test("speech port: a script is known by its own path, not its interpreter's") {
+        check(SpeechPortSender.isInterpreter("Python") && SpeechPortSender.isInterpreter("python3.15") && SpeechPortSender.isInterpreter("zsh"), "interpreters")
+        check(!SpeechPortSender.isInterpreter("godot") && !SpeechPortSender.isInterpreter("dmhost"), "apps")
+        expect(SpeechPortSender.script(arguments: ["/opt/homebrew/bin/python3", "/Users/a/tools/mk8-speak"], workingFolder: "/"), "/Users/a/tools/mk8-speak", "an absolute path")
+        expect(SpeechPortSender.script(arguments: ["Python", "-I", "./acnh-speak", "--test", "x"], workingFolder: "/Users/a/ACNH"), "/Users/a/ACNH/acnh-speak", "options skipped; relative to the working folder")
+        expect(SpeechPortSender.script(arguments: ["python3", "-c", "print(1)"], workingFolder: "/"), nil, "inline code: no script")
+        expect(SpeechPortSender.script(arguments: ["python3", "-m", "speaker"], workingFolder: "/"), "module:speaker", "a module")
+        expect(SpeechPortSender.script(arguments: ["python3"], workingFolder: "/"), nil, "none")
     }
     test("spelling corrections: the word at the caret, or the one just typed before it") {
         let t = "Dinner with mastacation crew" as NSString

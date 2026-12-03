@@ -15,7 +15,15 @@ open class Slider: TurnOverObject {
             guard let self else { g.send(); return }
             let before = self.element.attr(kAXValueAttribute).map { "\($0)" }
             let spokenBefore = Speech.lastSpoken
+            // At the end of its range the value can never change, so the wait below would only delay the tone
+            // (a web slider at its minimum, Down arrow: 565 ms a press, and the keys pressed meanwhile waited up
+            // to 923 ms; seen in the log of 1 Dec 2026). The key is still sent, because the app may do something
+            // with it. When the limits are missing or not numbers the answer is false and nothing changes.
+            let atLimit = Slider.keyPushesPastLimit(keyCode: g.keyCode, value: self.element.attr(kAXValueAttribute) as? NSNumber,
+                                                    minimum: self.element.attr(kAXMinValueAttribute) as? NSNumber,
+                                                    maximum: self.element.attr(kAXMaxValueAttribute) as? NSNumber)
             g.send()
+            if atLimit { Tones.edge(); return }
             _ = Poll.pumping(every: 0.02, limit: 0.4) { self.element.attr(kAXValueAttribute).map { "\($0)" } != before }
             let now = self.element.string(kAXValueDescriptionAttribute).flatMap { $0.isEmpty ? nil : $0 } ?? self.element.attr(kAXValueAttribute).map { v -> String in
                 if let n = v as? NSNumber { let d = n.doubleValue; return d == d.rounded() ? String(Int(d)) : String(format: "%.1f", d) }
@@ -30,5 +38,17 @@ open class Slider: TurnOverObject {
             Speech.cancel()
             Speech.speakMessage(now)
         }
+    }
+
+    /// True when the key can only push the slider further than its minimum or maximum, so its value cannot change.
+    /// Left, Down, Page Down and Home go towards the minimum; Right, Up, Page Up and End towards the maximum.
+    public nonisolated static func keyPushesPastLimit(keyCode: Int64, value: NSNumber?, minimum: NSNumber?, maximum: NSNumber?) -> Bool {
+        guard let value = value?.doubleValue else { return false }
+        switch keyCode {
+        case 123, 125, 121, 115: if let m = minimum?.doubleValue { return value <= m }
+        case 124, 126, 116, 119: if let m = maximum?.doubleValue { return value >= m }
+        default: break
+        }
+        return false
     }
 }

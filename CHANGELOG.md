@@ -2,6 +2,41 @@
 
 The newest build is first. "Reported by a tester" marks a fix for something a tester sent in. Thank you.
 
+## 2.0, build 25.3
+
+### New to try
+
+- Mail has a setting not to read a message aloud when it opens, as JAWS offers, for those who would rather move
+  into the message themselves. Issue 412. Reported by a tester.
+- Settings has a Trackpad and mouse section.
+- Copying VoiceOver's settings now brings across Commander keys that open apps and keys with Shift, and says how
+  many Commander keys could not be copied (a contributor's change).
+- The words TurnOver says itself, such as its own messages, are translated (a contributor's change).
+
+### Fixed
+
+- Speech no longer goes quiet and loses what it was about to say when you switch to Bluetooth headphones such as
+  AirPods Max. TurnOver waits for the new output to come up, then says what was asked meanwhile. A short pause
+  during the switch remains.
+- Arrowing through lists and menus is quicker: each press reads only the row it lands on, and the end-of-list sound
+  plays only at the real end, not while the app is slow to move its selection.
+- Menus with more than 200 items, such as the Voice menu, say each item's real position, not
+  "1 of" every time, and are read once per visit (a contributor's change).
+- A high-priority announcement cuts off what is being said instead of waiting behind it (a contributor's change).
+- In a Messages group conversation, Up and Down Arrow move on instead of looping where the same
+  words repeat (a contributor's change).
+- Pages, Numbers and Keynote get TurnOver's support for them in their older versions too (a contributor's change).
+- In Pages, VO Shift Down finds a table when the caret is at the end of the text (a contributor's change).
+- Sliders play their edge tone at once when you press past the end.
+- A ticked menu item always says it is ticked, whatever Item details is set to.
+- A button that opens a panel no longer leaves a two-second wait after you press it, and a button that changes its
+  own name says the new name at once.
+- A row that shows progress or a status says it, not only its name.
+- Menu items that are not in a real menu, and controls that change with Left and Right Arrow, say only what changed.
+- The status menus list hidden items too, and TurnOver's own item is listed once.
+- The word you have just typed is said correctly after a no-break space and after Backspace.
+- Opening a context menu clicks where nothing else is in the way.
+
 ## 2.0, build 25.2
 
 ### New to try

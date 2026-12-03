@@ -103,4 +103,18 @@ func mailMessageReadingTests() {
         check(!viewer("AXWindow", .dialog, "Enter the password for the account “Personal”."), "an account prompt stays a dialog")
         check(!viewer("AXWindow", .dialog, "Your order – All Inboxes"), "a message window is left as Mail reports it")
     }
+    test("Mail: a message is read when it opens unless the setting is off") {
+        check(MailAppModule.readsOnOpen(setting: "on"), "on reads")
+        check(MailAppModule.readsOnOpen(setting: ""), "an unknown value keeps the default, which reads")
+        check(!MailAppModule.readsOnOpen(setting: "off"), "off does not read")
+    }
+    test("Mail: a page's first line is silenced only for Mail's own read-only page with the setting off") {
+        let mail = "com.apple.mail"
+        check(MailAppModule.silencesOpening(bundleID: mail, setting: "off", isEditable: false), "off silences a message")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "on", isEditable: false), "on reads as before")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "", isEditable: false), "the default reads")
+        check(!MailAppModule.silencesOpening(bundleID: mail, setting: "off", isEditable: true), "a compose body is not silenced")
+        check(!MailAppModule.silencesOpening(bundleID: "com.apple.Safari", setting: "off", isEditable: false), "another app is not silenced")
+        check(!MailAppModule.silencesOpening(bundleID: nil, setting: "off", isEditable: false), "an unknown app is not silenced")
+    }
 }
