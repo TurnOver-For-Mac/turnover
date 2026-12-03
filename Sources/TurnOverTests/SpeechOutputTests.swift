@@ -67,6 +67,22 @@ func speechOutputTests() {
         check(health.poll(now: 9, sampleTime: nil, hasQueuedAudio: false)?.claim() == true, "old audio cannot hide replacement failure")
     }
 
+    test("speech output: a render left on the queue cannot rearm handback after Stop or interruption") {
+        let health = SpeechOutputHealth()
+        let stopped = health.prepareRequest(interrupting: false)
+        _ = health.request(hasWords: true, now: 0, generation: stopped)
+        let offered = health.poll(now: 4, sampleTime: nil, hasQueuedAudio: false)
+        health.cancel()
+        check(offered?.claim() == false, "Stop withdraws a failure already sent to the owner")
+        check(health.request(hasWords: true, now: 5, generation: stopped) == nil, "a delayed render after Stop is obsolete")
+        let next = health.prepareRequest(interrupting: false)
+        let replacement = health.prepareRequest(interrupting: true)
+        check(health.request(hasWords: true, now: 7, generation: next) == nil, "a superseded render is obsolete")
+        check(health.request(hasWords: true, now: 7, generation: replacement) != nil, "the replacing render can monitor output")
+        check(health.poll(now: 10, sampleTime: nil, hasQueuedAudio: false) == nil, "the replacing render gets a fresh deadline")
+        check(health.poll(now: 11, sampleTime: nil, hasQueuedAudio: false)?.stage == .rendering, "actual owed speech can still fail")
+    }
+
     test("speech output: deliberate pause off and beeps never trigger handback") {
         let health = SpeechOutputHealth()
         _ = health.request(hasWords: true, now: 0)

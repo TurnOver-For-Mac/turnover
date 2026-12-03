@@ -47,15 +47,13 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
     /// after the unlock, the queue stuck in starting playback, and with the fresh player held back for the grace there
     /// was no speech until the owner restarted TurnOver 13 s later (14 Nov 2026). Such a queue gets its fresh player at once;
     /// the relaunch keeps the whole grace (`inGrace`), for the lock screen's sake.
-    nonisolated func graceCovers(stallBegan began: Date, outputChanged: Bool = false) -> Bool {
+    nonisolated func graceCovers(_ replacement: SpeechOutputFailure.Replacement, handingBack: Bool = false) -> Bool {
         // The lock screen itself, asked of the session, whatever the notices said: "session active" can come while it is
         // still up (Codex's review, 14 Nov 2026), and the lock screen keeps the whole grace.
-        if Self.sessionLocked { return true }
+        let locked = Self.sessionLocked
         lock.lock(); defer { lock.unlock() }
-        guard Date() < graceUntil else { return false }
-        guard let awakeAt else { return true }   // asleep or locked
-        // An output notice has already stopped speech on the old player. Rebuild as soon as the Mac is awake.
-        return !outputChanged && began.timeIntervalSince(awakeAt) < 3
+        return SpeechOutputRecovery.wakeGraceCovers(replacement, at: Date(), until: graceUntil, awakeAt: awakeAt,
+                                                   sessionLocked: locked, handingBack: handingBack)
     }
     /// The session says its screen is locked (any thread; the same question as LeadWatcher.screenIsLocked).
     nonisolated static var sessionLocked: Bool {
@@ -156,18 +154,14 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
     /// the handback deadline. Only a main-thread hang, watched separately, can relaunch the application.
     nonisolated func speechStuck(_ stall: SpeechPlayer.QueueStall) -> Bool {
         let old = stall.player
-        let began = Date().addingTimeInterval(-stall.seconds)
-        let outputChanged = stall.outputChange != nil
+        let replacement = stall.replacement
         guard SpeechPlayer.current === old else { return false }
-        guard !graceCovers(stallBegan: began, outputChanged: outputChanged) else { return false }
+        guard !graceCovers(replacement) else { return false }
         return stall.rebuild(mayInstall: {
             guard Speech.player === old else { return false }
-            return !self.graceCovers(stallBegan: began, outputChanged: outputChanged)
+            return !self.graceCovers(replacement)
         }, install: { fresh in
-            fresh.inheritSettings(from: old)
-            Speech.player = fresh
-            if Core.active { fresh.carryUnheard(from: old) }
-            old.retire()
+            SpeechOutputRecovery.install(fresh, replacing: old, active: Core.active)
             Log.io("speech: installed a verified replacement after \(stall.outputChange ?? "a speech queue stall")")
         })
     }

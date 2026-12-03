@@ -20,13 +20,15 @@ public enum Core {
     /// The apps "is not responding" has been said of, until each answers again, and whether it was said of the page
     /// alone: said once a stall, and "responding again" only after it.
     static var saidNotResponding: [pid_t: Bool] = [:]
-    /// Written once, on the main thread, as the start ends; read by the start watchdog's own thread (a single flag).
-    nonisolated(unsafe) public private(set) static var started = false
+    /// Written on main and read by the startup watchdog while the output is being built.
+    nonisolated private static let startStatus = Locked(false)
+    nonisolated public static var started: Bool { startStatus.value }
     public private(set) static var active = false
 
     /// The step the start is at, for the startup watchdog (the app): a start that hung in the audio engine or the
     /// voices left TurnOver silent for five hours on 17 Oct 2026 (the log stopped at "recipes loaded").
-    nonisolated(unsafe) public static var startStep = "not started"
+    nonisolated private static let startingStep = Locked("not started")
+    nonisolated public static var startStep: String { startingStep.value }
 
     /// What the main thread last began, and when, for the watchdog's trip line (17 Nov 2026): twice on 16 Nov the main
     /// thread stopped 6 s and the log could not say in what (it was Mail's selection questions). Set at each notification
@@ -49,13 +51,37 @@ public enum Core {
 
     public static func start(onSpeechQueueStuck: (@Sendable (SpeechPlayer.QueueStall) -> Bool)? = nil) throws {
         guard !started else { return }
-        startStep = "settings"
+        prepareStart()
+        let makePlayer = initialPlayer(onSpeechQueueStuck: onSpeechQueueStuck)
+        finishStart(with: try makePlayer())
+    }
+
+    /// App startup lets the run loop continue while Core Audio starts. Finish setup before taking over the keys.
+    package static func startAsync(onSpeechQueueStuck: @escaping @Sendable (SpeechPlayer.QueueStall) -> Bool) async throws {
+        guard !started else { return }
+        prepareStart()
+        let player = try await SpeechPlayer.startOffMain(make: initialPlayer(onSpeechQueueStuck: onSpeechQueueStuck))
+        if Task.isCancelled {
+            player.discardUnpublishedReplacement()
+            throw CancellationError()
+        }
+        finishStart(with: player)
+    }
+
+    private static func initialPlayer(onSpeechQueueStuck: (@Sendable (SpeechPlayer.QueueStall) -> Bool)?) -> @Sendable () throws -> SpeechPlayer {
+        startingStep.value = "the audio engine"
+        let voice = config.speech.voice, rate = config.speech.rate, output = config.speech.outputDevice
+        return { try SpeechPlayer(voice: voice, rate: rate, outputDeviceUID: output.isEmpty ? nil : output, onQueueStuck: onSpeechQueueStuck) }
+    }
+
+    private static func prepareStart() {
+        startingStep.value = "settings"
         config = Config.load()
         KeySettings.refresh()
         Recipes.load(plugins: [])
         // Every accessibility question waits at most 2 s (macOS's default is about 6): a page that stops answering
         // (Safari's web content, 2 Oct 2026) froze TurnOver call after call until the watchdog relaunched it.
-        startStep = "accessibility"
+        startingStep.value = "accessibility"
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2.0)
         // E12: an application that stops answering is left alone for a few seconds; say so, for the one in front.
         AXHealth.onSlowRest = { pid in DispatchQueue.main.async { Log.info("pid \(pid) slow to answer; resting it 1.5 s") } }
@@ -147,20 +173,19 @@ public enum Core {
                 }
             }
         }
-        startStep = "the audio engine"
-        let output = config.speech.outputDevice
-        Speech.player = try SpeechPlayer(voice: config.speech.voice, rate: config.speech.rate,
-                                         outputDeviceUID: output.isEmpty ? nil : output, onQueueStuck: onSpeechQueueStuck)
-        startStep = "the voice"
-        Speech.player.volume = Float(config.speech.volume) / 100
-        Speech.player.pitch = config.speech.pitchMultiplier
-        Speech.player.eq = config.speech.eq
-        Speech.player.onOutputChange = { line in Log.io(line) }
+    }
+
+    private static func finishStart(with player: SpeechPlayer) {
+        startingStep.value = "the voice"
+        player.volume = Float(config.speech.volume) / 100
+        player.pitch = config.speech.pitchMultiplier
+        player.eq = config.speech.eq
+        player.onOutputChange = { line in Log.io(line) }
         if !config.speech.outputDevice.isEmpty {
             Log.info("speech: output chosen in settings: \(config.speech.outputDevice)")
         }
         // How long from the key to the first sound (the owner found Safari's settings sluggish, 4 Oct 2026): logged, no text.
-        Speech.player.onFirstAudio = { t in
+        player.onFirstAudio = { t in
             let render = t.requestToFirstBufferMs ?? -1
             let sinceKey = Date().timeIntervalSince(InputManager.lastKeyDownAt) * 1000
             // (No key yet since the start: the figure was the age of the universe in ms, 8 Oct 2026.)
@@ -170,7 +195,7 @@ public enum Core {
         }
         // A voice that gives no sound: back to one that does, and say so (a tester, AppleVis, 7 Oct 2026: a voice chosen
         // in the menu left TurnOver silent, with no way to hear the menu to change it back).
-        Speech.player.onVoiceSilent = { silent in
+        player.onVoiceSilent = { silent in
             DispatchQueue.main.async {
                 // A language's own voice: that language goes back to automatic; the main voice stays.
                 if silent != config.speech.voice {
@@ -196,8 +221,9 @@ public enum Core {
                 Speech.speakMessage(String(localized: "\(name) gave no sound, so TurnOver is speaking with \(AVSpeechSynthesisVoice(identifier: fallback)?.name ?? String(localized: "its usual voice", comment: "The fallback voice, unnamed")) until it next starts.", comment: "Said when the chosen voice gives no sound: the voice's name, then the voice used for now"))
             }
         }
-        startStep = "the commands"
-        Log.info("speech: \(config.speech.voice) rate \(config.speech.rate), \(Int(Speech.player.sampleRate)) Hz, output latency \(String(format: "%.1f", Speech.player.outputLatencySeconds * 1000)) ms")
+        Speech.player = player
+        startingStep.value = "the commands"
+        Log.info("speech: \(config.speech.voice) rate \(config.speech.rate), \(Int(player.sampleRate)) Hz, output latency \(String(format: "%.1f", player.outputLatencySeconds * 1000)) ms")
         _ = GlobalCommands.shared
         if Edition.includesPlugins { GlobalPluginHandler.shared.register(ProfilesPlugin.self) }   // first: the user's own fixes
         if Edition.includesPluginScripts { GlobalPluginHandler.shared.register(ScriptPlugins.self) }   // after ProfilesPlugin: it chains onto its reloads
@@ -206,7 +232,7 @@ public enum Core {
         GlobalPluginHandler.shared.register(HeldListPlugin.self)
         GlobalPluginHandler.shared.register(SettingsPanePlugin.self)
         GlobalPluginHandler.shared.register(FilePanelPlugin.self)   // the Open and Save panels, read the light way (17 Nov 2026)
-        started = true
+        startStatus.value = true
     }
 
     /// The reader is reading: watch the applications and speak.
@@ -251,6 +277,6 @@ public enum Core {
     public static func stop() {
         deactivate()
         GlobalPluginHandler.shared.terminateAll()
-        started = false
+        startStatus.value = false
     }
 }

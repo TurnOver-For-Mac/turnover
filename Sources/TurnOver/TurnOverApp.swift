@@ -29,7 +29,7 @@ final class TurnOverApp {
     private var announcedAtLaunch = CommandLine.arguments.contains("--announced")
     private let launchedAt = Date()
 
-    init() throws {
+    init() async throws {
         Config.persists = true   // TurnOver itself: the only process that writes the settings
         // A write to a helper that has died (Kokoro, a plugin brief, any pipe) returns an error instead of ending
         // TurnOver silently, which is SIGPIPE's default (code review, 13 Oct).
@@ -56,7 +56,7 @@ final class TurnOverApp {
         }
         startDeadline.name = "turnover.start-deadline"
         startDeadline.start()
-        try Core.start { stall in Watchdog.shared.speechStuck(stall) }
+        try await Core.startAsync { stall in Watchdog.shared.speechStuck(stall) }
         BuiltInModules.register()   // the app modules live in TurnOverCore (so the probes see them too, 8 Oct 2026)
         // Apps with a module of their own are slow by nature and TurnOver is built round it: no drip rest for them
         // (AXHealth, the slow drip). Asked off the main thread, only for a slow question.
@@ -501,18 +501,14 @@ final class TurnOverApp {
 
     private func speechOutputUnavailable(_ failure: SpeechOutputFailure, from source: SpeechPlayer, readerChoice: Int) {
         // A delivery can wait on main while a key cancels speech, the user picks a reader, or a replacement player
-        // starts. Wake grace leaves the incident pending: the responsive speech queue offers it again afterwards.
-        let state: SpeechOutputRecovery.ReaderState
-        if !active || lead.suspended { state = .inactive }
-        else if source.isPaused || (Speech.mode != .talk && Speech.mode != .onDemand) { state = .intentionallyQuiet }
-        else if lead.locked { state = .waking }
-        else if failure.stage == .replacement {
-            // A route can fail just after unlocking. Once awake, the reader needs the same protection as the builder.
-            state = Watchdog.shared.graceCovers(stallBegan: Date(), outputChanged: true) ? .waking : .required
-        }
-        else if Watchdog.shared.inGrace { state = .waking }
-        else { state = .required }
-        SpeechOutputRecovery.receive(failure, isCurrent: Speech.player === source && HandOver.choice.value == readerChoice, state: state) {
+        // starts. Wake grace leaves a still-current incident pending for the next poll.
+        SpeechOutputRecovery.receive(failure, from: source,
+                                     isCurrent: Speech.player === source && HandOver.choice.value == readerChoice,
+                                     active: active && !lead.suspended, mode: Speech.mode, waking: {
+            if lead.locked { return true }
+            if let replacement = failure.replacement { return Watchdog.shared.graceCovers(replacement, handingBack: true) }
+            return Watchdog.shared.inGrace
+        }) {
             switch failure.stage {
             case .replacement: Log.error("speech: a replacement output failed or is still starting; handing back to VoiceOver")
             case .rendering: Log.error("speech: no rendered frames within 4 s; handing back to VoiceOver")

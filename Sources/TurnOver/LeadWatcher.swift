@@ -241,6 +241,8 @@ final class LeadWatcher {
     var onUnlockedAndFree: (() -> Void)?
 
     private func back(_ why: String) {
+        // A session-active notice can precede the actual unlock. Keep the recovery clock suspended until the lock clears.
+        guard Self.sessionScreenLock != true else { return }
         Watchdog.shared.noteAwake()
         guard locked else { return }
         locked = false

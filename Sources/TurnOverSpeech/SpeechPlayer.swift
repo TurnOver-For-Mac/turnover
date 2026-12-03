@@ -76,17 +76,21 @@ public final class SpeechPlayer: @unchecked Sendable {
     // Device notices must reach the watchdog even while a node call has blocked the speech queue.
     private let routeQueue = DispatchQueue(label: "turnover.speech.route", qos: .userInteractive)
     private let outputStartQueue = DispatchQueue(label: "turnover.speech.output-start", qos: .userInteractive)
-    private let silenceOldSpeech: (() -> Void)?
+    private let muteSpeechInput: (() -> Bool)?
+    private enum ReplacementSilence: Sendable { case notStarted, muting, confirmed }
+    private let replacementSilence = OSAllocatedUnfairLock(initialState: ReplacementSilence.notStarted)
+    private let silenceChanged = DispatchSemaphore(value: 0)
+    private var replacementSilenceConfirmed: Bool { replacementSilence.withLock { $0 == .confirmed } }
     private let playbackTestHooks: PlaybackTestHooks?
     private var synth = AVSpeechSynthesizer()   // the speech queue's; replaced when it stops giving sound (freshSynth)
     /// Every call into a synthesizer runs on that synthesizer's own queue, never on the speech queue: its write and its
     /// stop could both stick for good (19 Oct 2026, say all and arrows: "synthesizer stop", then "synthesizer write"),
-    /// and the speech queue, then the main thread, stuck with them. A stuck synthesizer and its queue are left behind.
+    /// and the speech queue, then the main thread, stuck with them. Their queued teardown keeps them alive until they drain.
     private var synthQueue = DispatchQueue(label: "turnover.synth")
     private let finishWatch = FinishWatch()
     private let format: AVAudioFormat
     package struct OutputRoute: Equatable, Sendable {
-        let device: AudioDeviceID
+        package let device: AudioDeviceID
         let sampleRate: Double
         let channels: UInt32
 
@@ -99,6 +103,8 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     private let startingRoute: OutputRoute
     private let selectedOutputForTesting: (@Sendable () -> OutputRoute?)?
+    // Core Audio can block routeQueue during a property read. Record subsequent HAL notices independently.
+    private let notificationQueue = DispatchQueue(label: "turnover.speech.output-notices")
     private var quietRecheck: DispatchWorkItem?   // routeQueue only
     private let outputReplacements: OutputReplacementBudget
     private var converters: [String: AVAudioConverter] = [:]
@@ -169,7 +175,10 @@ public final class SpeechPlayer: @unchecked Sendable {
     private let outputHealth = SpeechOutputHealth()
 
     /// Off and beeps are deliberate silence. Invalidated immediately, so a delivery already queued on main is stale.
-    public func monitorRequiredOutput(_ required: Bool) { outputHealth.setEnabled(required) }
+    public func monitorRequiredOutput(_ required: Bool) {
+        unheard.monitorRequiredOutput(required)
+        outputHealth.setEnabled(required)
+    }
 
     /// Hardware buffer size in frames, as requested; see `outputLatencySeconds`.
     public let bufferFrames: UInt32
@@ -180,15 +189,28 @@ public final class SpeechPlayer: @unchecked Sendable {
     private let presentationLatency = Guarded<TimeInterval>(0)   // main can read this while a route starts
 
     package struct PlaybackTestHooks: Sendable {
-        let silenceSpeech: (@Sendable () -> Void)?
+        let silenceSpeech: (@Sendable () -> Bool)?
+        let stopSpeech: (@Sendable () -> Bool)?
         let prepareTone: (@Sendable () -> Void)?
         let scheduleTone: (@Sendable () -> Void)?
+        // Tests substitute only the node. The ordinary render, route checks and completions still run.
+        let playBuffer: (@Sendable (@escaping @Sendable () -> Void) -> Void)?
+        let playToneBuffer: (@Sendable (@escaping @Sendable () -> Void) -> Void)?
+        let sampleTime: (@Sendable () -> AVAudioFramePosition?)?
 
-        package init(silenceSpeech: (@Sendable () -> Void)? = nil, prepareTone: (@Sendable () -> Void)? = nil,
-                     scheduleTone: (@Sendable () -> Void)? = nil) {
+        package init(silenceSpeech: (@Sendable () -> Bool)? = nil, stopSpeech: (@Sendable () -> Bool)? = nil,
+                     prepareTone: (@Sendable () -> Void)? = nil,
+                     scheduleTone: (@Sendable () -> Void)? = nil,
+                     playBuffer: (@Sendable (@escaping @Sendable () -> Void) -> Void)? = nil,
+                     playToneBuffer: (@Sendable (@escaping @Sendable () -> Void) -> Void)? = nil,
+                     sampleTime: (@Sendable () -> AVAudioFramePosition?)? = nil) {
             self.silenceSpeech = silenceSpeech
+            self.stopSpeech = stopSpeech
             self.prepareTone = prepareTone
             self.scheduleTone = scheduleTone
+            self.playBuffer = playBuffer
+            self.playToneBuffer = playToneBuffer
+            self.sampleTime = sampleTime
         }
     }
 
@@ -209,7 +231,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         startingRoute = OutputRoute(device: device, sampleRate: format.sampleRate, channels: outputChannelsForTesting)
         self.selectedOutputForTesting = selectedOutputForTesting
         playbackTestHooks = playbackForTesting
-        silenceOldSpeech = playbackForTesting.silenceSpeech
+        muteSpeechInput = playbackForTesting.silenceSpeech ?? { true }
         outputReplacements = budgetForTesting
         engineDevice.value = device
         configObserver = configurationObserverForTesting
@@ -219,6 +241,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             pending.append(speech)
         }
         noteBusy()
+        if playbackForTesting.sampleTime != nil { watchOutput() }
         if let onQueueStuck {
             self.onQueueStuck = onQueueStuck
             watchQueue()
@@ -229,6 +252,16 @@ public final class SpeechPlayer: @unchecked Sendable {
                             onQueueStuck: (@Sendable (QueueStall) -> Bool)? = nil) throws {
         try self.init(voice: voice, rate: rate, bufferFrames: bufferFrames, outputDeviceUID: outputDeviceUID,
                       onQueueStuck: onQueueStuck, outputReplacements: OutputReplacementBudget())
+    }
+
+    /// Core Audio startup can wait on a driver. Give the call its own thread, as with output replacement.
+    package static func startOffMain(make: @escaping @Sendable () throws -> SpeechPlayer) async throws -> SpeechPlayer {
+        try await withCheckedThrowingContinuation { answer in
+            let builder = Thread { answer.resume(with: Result(catching: make)) }
+            builder.name = "turnover.speech.start"
+            builder.qualityOfService = .userInitiated
+            builder.start()
+        }
     }
 
     private init(voice: String, rate: Float, bufferFrames: UInt32, outputDeviceUID: String?,
@@ -269,12 +302,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         engine.connect(player, to: mixer, fromBus: 0, toBus: speechBus, format: format)
         engine.attach(toneNode)
         engine.connect(toneNode, to: mixer, format: format)
-        if onQueueStuck != nil {
-            let silence = Self.makeSpeechSilencer(mixer: mixer, bus: speechBus, player: player)
-            silenceOldSpeech = { _ = silence() }
-        } else {
-            silenceOldSpeech = nil
-        }
+        muteSpeechInput = onQueueStuck == nil ? nil : Self.makeSpeechSilencer(mixer: mixer, bus: speechBus)
         if let unit = engine.outputNode.audioUnit {
             var frames = bufferFrames
             let status = AudioUnitSetProperty(unit, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0, &frames, UInt32(MemoryLayout<UInt32>.size))
@@ -287,13 +315,20 @@ public final class SpeechPlayer: @unchecked Sendable {
         let bound = actual ?? configuredDevice
         let startingRate = bound == configuredDevice ? nominalRate : Self.outputRate(of: bound)
         let startingChannels = bound == configuredDevice ? channels : Self.outputChannels(of: bound)
-        startingRoute = OutputRoute(device: bound, sampleRate: startingRate ?? hardware.sampleRate,
-                                    channels: startingChannels ?? hardware.channelCount)
+        let boundFormat = bound == configuredDevice ? hardware : engine.outputNode.outputFormat(forBus: 0)
+        startingRoute = OutputRoute(device: bound, sampleRate: startingRate ?? boundFormat.sampleRate,
+                                    channels: startingChannels ?? boundFormat.channelCount)
         engineDevice.value = bound
         presentationLatency.value = engine.outputNode.presentationLatency
         play(player)
         play(toneNode)
         self.onQueueStuck = onQueueStuck
+        finishWatch.finished = { [weak self] u in
+            guard let self else { return }
+            nonisolated(unsafe) let u = u   // handed to the speech queue; the synthesizer is done with it
+            self.queue.async { self.synthFinished(u) }
+        }
+        synth.delegate = finishWatch
         watchDefaultOutput()
         // A configuration notice also covers a format change on the same physical device.
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
@@ -308,12 +343,6 @@ public final class SpeechPlayer: @unchecked Sendable {
         }
         watchQueue()
         watchOutput()
-        synth.delegate = finishWatch
-        finishWatch.finished = { [weak self] u in
-            guard let self else { return }
-            nonisolated(unsafe) let u = u   // handed to the speech queue; the synthesizer is done with it
-            self.queue.async { self.synthFinished(u) }
-        }
     }
 
     // MARK: Following the Mac's output device
@@ -332,26 +361,21 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// the Mac's default output. A chosen device that is not present falls back to the default until it appears.
     public var outputDeviceUID: String? {
         get { chosenUID }
-        set { settingsLock.lock(); _outputDeviceUID = newValue; settingsLock.unlock(); routeQueue.async { [self] in followOutputChoice() } }
+        set {
+            settingsLock.lock(); _outputDeviceUID = newValue; settingsLock.unlock()
+            noteOutputNotice()
+            routeQueue.async { [self] in followOutputChoice() }
+        }
     }
     private var _outputDeviceUID: String?   // under settingsLock: read from main and the speech queue
     private var chosenUID: String? { settingsLock.lock(); defer { settingsLock.unlock() }; return _outputDeviceUID }
     private let engineDevice = Guarded<AudioDeviceID>(0)   // read on both the route and speech queues
     /// Where speech plays now, for a spoken confirmation: "the built-in speakers (the Mac's default)".
     public var outputDescription: String {
-        // Asked on the speech queue, waited for briefly: main waited on this for ever while the queue was stuck in
-        // CoreAudio (98 s on 20 Oct 2026), which stopped the fresh player that would have rescued it.
-        let answer = Guarded<String?>(nil)
-        let done = DispatchSemaphore(value: 0)
-        queue.async { [self] in
-            doing("output description")
-            let engineDevice = self.engineDevice.value
-            let name = Self.stringProperty(engineDevice, kAudioObjectPropertyName) ?? "device \(engineDevice)"
-            let chosen = chosenUID.flatMap(Self.device(withUID:))
-            answer.value = "\(name)\(chosen == engineDevice ? "" : " (the Mac's default)")"
-            done.signal()
-        }
-        return done.wait(timeout: .now() + 0.3) == .success ? (answer.value ?? "the current output") : "the current output (the audio system is slow to answer)"
+        // Read the last enumerated name for the *bound* output. The Settings confirmation must not wait on HAL.
+        let id = engineDevice.value
+        guard let device = Self.scanned.value?.first(where: { $0.id == id }) else { return "the current output" }
+        return "\(device.name)\(device.uid == chosenUID ? "" : " (the Mac's default)")"
     }
     /// A line for the reader's log each time the engine moves to another device (which, and why).
     private let outputChangeLogger = Guarded<(@Sendable (String) -> Void)?>(nil)
@@ -367,6 +391,14 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// BlackHole, Loopback) are left out: Teams' driver hung CoreAudio's call for ever while Teams was not
     /// running, and the stuck thread stopped every sound in the process, the synthesizer included (10 Oct 2026).
     public static func outputDevices() -> [OutputDevice] { outputDeviceIDs().map { OutputDevice(uid: $0.uid, name: $0.name) } }
+
+    package static var cachedOutputDevices: [OutputDevice]? {
+        scanned.value?.map { OutputDevice(uid: $0.uid, name: $0.name) }
+    }
+
+    package static func refreshOutputDevices(then: @escaping @Sendable () -> Void) {
+        refreshDevices { _ in then() }
+    }
 
     /// The device list is read on a queue of its own and kept: a driver that hangs (Teams', 10 Oct 2026) then hangs
     /// only that queue, never the speech queue or the main thread (20 Oct 2026). The first ask waits briefly for a
@@ -433,16 +465,16 @@ public final class SpeechPlayer: @unchecked Sendable {
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             guard let self else { return }
             self.noteOutputNotice()
-            self.followOutputChoice()
-            // The kept device list refreshed on its own queue; the choice looked at again once it has (a chosen
-            // device that just arrived is then found).
-            self.refreshOutputChoice()
+            self.routeQueue.async {
+                self.followOutputChoice()
+                self.refreshOutputChoice()
+            }
         }
         var defaultAddress = Self.defaultOutputAddress, devicesAddress = Self.devicesAddress
-        let r = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, routeQueue, block)
+        let r = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, notificationQueue, block)
         if r == noErr { outputListener = block } else { NSLog("speech: could not watch the default output device (%d)", r) }
         // The chosen device arriving (headphones switched on) or leaving: the same check.
-        let r2 = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devicesAddress, routeQueue, block)
+        let r2 = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devicesAddress, notificationQueue, block)
         if r2 == noErr { devicesListener = block } else { NSLog("speech: could not watch the device list (%d)", r2) }
     }
     private static func defaultOutputDevice() -> AudioDeviceID {
@@ -500,12 +532,58 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     private struct OutputValidation: Sendable {
         var notice: UInt64 = 0
-        var checkedChoice: (notice: UInt64, uid: String?)?
+        var settled: UInt64 = 0
+        var publishing = false
+        var checkedChoice: (notice: UInt64, previousNotice: UInt64, uid: String?)?
+
+        func matches(previousNotice: UInt64, uid: String?) -> Bool {
+            guard let checkedChoice else { return false }
+            return checkedChoice.notice == notice && checkedChoice.previousNotice == previousNotice && checkedChoice.uid == uid
+        }
     }
     private let outputValidation = OSAllocatedUnfairLock(initialState: OutputValidation())
 
+    // Only the speech queue touches these jobs. A changed route transfers the original requests instead.
+    private var heldOutputWork: [() -> Void] = []
+
+    private var notice: UInt64 { outputValidation.withLock { $0.notice } }
+
     private func noteOutputNotice() {
-        outputValidation.withLock { $0.notice &+= 1 }
+        guard onQueueStuck != nil || selectedOutputForTesting != nil else { return }
+        outputValidation.withLock {
+            $0.notice &+= 1
+            unheard.setCheckingOutput(true)
+        }
+    }
+
+    /// On the speech queue. A stopped node also completes discarded buffers (3 Dec 2026).
+    /// Hold scheduling and acknowledgements until the route queue explains the notice. A benign
+    /// notice releases them in order. A confirmed change leaves the request in the handoff ledger.
+    private func onSettledOutput(_ work: @escaping () -> Void) {
+        guard !playbackDisabled else { return }
+        if heldOutputWork.isEmpty, outputValidation.withLock({ $0.settled == $0.notice }) {
+            work()
+        } else {
+            heldOutputWork.append(work)
+            drainOutputWork()
+        }
+    }
+
+    private func drainOutputWork() {
+        guard !heldOutputWork.isEmpty, outputValidation.withLock({ $0.settled == $0.notice }) else { return }
+        let jobs = heldOutputWork
+        heldOutputWork.removeAll()
+        for job in jobs { onSettledOutput(job) }
+    }
+
+    private func confirmOutput(_ checked: UInt64) {
+        let resumed = outputValidation.withLock {
+            guard !$0.publishing, $0.notice == checked, $0.settled != checked else { return false }
+            $0.settled = checked
+            unheard.setCheckingOutput(false)
+            return true
+        }
+        if resumed { queue.async { [self] in drainOutputWork() } }
     }
 
     /// The builder verifies the device the engine actually opened, against the old player's latest choice.
@@ -515,6 +593,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             $0.checkedChoice = nil
             return $0.notice
         }
+        let previousNotice = old.notice
         let uid = old.chosenUID
         let live: OutputRoute?
         if let selectedOutputForTesting {
@@ -527,21 +606,19 @@ public final class SpeechPlayer: @unchecked Sendable {
             if let log = old.onOutputChange { log(line) } else { NSLog("%@", line) }
             return false
         }
-        guard old.chosenUID == uid else { return false }
+        guard old.chosenUID == uid, previousNotice == old.notice else { return false }
         return outputValidation.withLock {
             guard $0.notice == notice else { return false }
-            $0.checkedChoice = (notice, uid)
+            $0.checkedChoice = (notice, previousNotice, uid)
             return true
         }
     }
 
-    /// Main calls this immediately before installation. Any notice since the off-main check makes it stale.
+    /// Read the same validation stamps as installation without consuming its claim, for diagnostics.
     package func outputValidationIsCurrent(for old: SpeechPlayer) -> Bool {
         let uid = old.chosenUID
-        return outputValidation.withLock {
-            guard let checked = $0.checkedChoice else { return false }
-            return checked.notice == $0.notice && checked.uid == uid
-        }
+        let previousNotice = old.notice
+        return outputValidation.withLock { $0.matches(previousNotice: previousNotice, uid: uid) }
     }
 
     private func liveOutputRoute(chosenUID: String?) -> OutputRoute? {
@@ -557,35 +634,53 @@ public final class SpeechPlayer: @unchecked Sendable {
         guard selected != 0 else { return nil }
         guard let unit = engine.outputNode.audioUnit, let bound = Self.boundOutput(unit) else { return nil }
         guard selected == bound else { return nil }
-        guard let rate = Self.outputRate(of: bound), let channels = Self.outputChannels(of: bound) else { return nil }
         guard engine.isRunning else { return nil }
-        return OutputRoute(device: bound, sampleRate: rate, channels: channels)
+        // The bound, running engine already opened a usable format. An unreadable property
+        // contributes no evidence of a change. Compare every property the HAL can report.
+        return OutputRoute(device: bound, sampleRate: Self.outputRate(of: bound) ?? startingRoute.sampleRate,
+                           channels: Self.outputChannels(of: bound) ?? startingRoute.channels)
     }
 
     private func followOutputChoice(configurationNotice: Bool = false) {
-        guard !playbackDisabled else { return }
+        guard !isRetired, !queueWatch.awaitingNewOutput else { return }
         // 2 Dec 2026 review: startup can post notices before a candidate is published. Check its actual
         // route when it becomes current, once the preceding replacement has recorded its installation.
         if onQueueStuck != nil, Self.current !== self { return }
-        if let selectedOutputForTesting {
-            if let route = selectedOutputForTesting() {
-                checkManagedOutput(route.device, sampleRate: route.sampleRate, channels: route.channels,
-                                   configurationNotice: configurationNotice)
-            }
-            return
-        }
-        let selection = selectedOutput()
-        followOutput(selection.device, chosen: selection.chosen, configurationNotice: configurationNotice)
+        checkSelectedOutput(configurationNotice: configurationNotice)
     }
 
-    private func followOutput(_ dev: AudioDeviceID, chosen: Bool, configurationNotice: Bool = false) {
-        guard !playbackDisabled, dev != 0 else { return }
+    private func checkSelectedOutput(configurationNotice: Bool) {
+        let checked = notice
+        if let selectedOutputForTesting {
+            let route = selectedOutputForTesting()
+            checkManagedOutput(route?.device ?? 0, sampleRate: route?.sampleRate, channels: route?.channels,
+                               configurationNotice: configurationNotice, checked: checked)
+            return
+        }
+        // The cached device list can still contain a pinned device that just left, or omit one
+        // that just returned. Resolve it before releasing buffered speech on a managed notice.
+        if let uid = chosenUID, onQueueStuck != nil, outputValidation.withLock({ $0.settled != checked }) {
+            guard let devices = Self.freshOutputDeviceIDs() else {
+                retryOutputCheck(after: min(1, outputReplacements.quietPeriod))
+                return
+            }
+            let chosen = devices.first { $0.uid == uid }?.id
+            followOutput(chosen ?? Self.defaultOutputDevice(), chosen: chosen != nil,
+                         configurationNotice: configurationNotice, checked: checked)
+        } else {
+            let selection = selectedOutput()
+            followOutput(selection.device, chosen: selection.chosen, configurationNotice: configurationNotice, checked: checked)
+        }
+    }
+
+    private func followOutput(_ dev: AudioDeviceID, chosen: Bool, configurationNotice: Bool = false, checked: UInt64) {
+        guard !isRetired, !queueWatch.awaitingNewOutput else { return }
         if onQueueStuck != nil {
             // Read the HAL's format so an engine call blocked on the speech queue cannot stop the notice.
             let sameDevice = dev == startingRoute.device
             checkManagedOutput(dev, sampleRate: sameDevice ? Self.outputRate(of: dev) : nil,
                                channels: sameDevice ? Self.outputChannels(of: dev) : nil,
-                               configurationNotice: configurationNotice)
+                               configurationNotice: configurationNotice, checked: checked)
         } else {
             queue.async { [self] in moveStandaloneOutput(dev, chosen: chosen) }
         }
@@ -613,7 +708,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     }
 
     private func configurationChanged() {
-        guard !playbackDisabled else { return }
+        guard !isRetired, !queueWatch.awaitingNewOutput else { return }
         if onQueueStuck != nil {
             followOutputChoice(configurationNotice: true)
         } else {
@@ -622,24 +717,43 @@ public final class SpeechPlayer: @unchecked Sendable {
     }
 
     private func checkManagedOutput(_ device: AudioDeviceID, sampleRate: Double?, channels: UInt32?,
-                                    configurationNotice: Bool) {
-        guard !playbackDisabled, !queueWatch.isRetired, device != 0 else { return }
+                                    configurationNotice: Bool, checked: UInt64) {
+        guard !isRetired, !queueWatch.awaitingNewOutput, !queueWatch.isRetired, checked == notice else { return }
+        guard device != 0 else {
+            // HAL may have no default yet while Bluetooth is settling. Re-read even without a further notice.
+            retryOutputCheck(after: min(1, outputReplacements.quietPeriod))
+            return
+        }
         if device != startingRoute.device {
-            requestNewOutput(because: "the output device changed to \(device)")
+            requestNewOutput(because: "the output device changed to \(device)", checked: checked)
             return
         }
         // AVAudioEngine stops on either hardware format change, even when the device ID stays the same.
-        let rateChanged = sampleRate.map { $0 != startingRoute.sampleRate } ?? configurationNotice
-        let channelsChanged = channels.map { $0 != startingRoute.channels } ?? configurationNotice
-        if rateChanged || channelsChanged {
-            requestNewOutput(because: "the audio configuration changed")
+        let rateChanged = sampleRate.map { $0 != startingRoute.sampleRate } ?? false
+        let channelsChanged = channels.map { $0 != startingRoute.channels } ?? false
+        let checkRunning = configurationNotice || outputValidation.withLock { $0.settled != checked }
+        let changed = rateChanged || channelsChanged ||
+            (checkRunning && !queueWatch.holdingPlayback && playbackTestHooks == nil && !engine.isRunning)
+        guard checked == notice else { return }
+        if changed {
+            requestNewOutput(because: "the audio configuration changed", checked: checked)
+        } else {
+            confirmOutput(checked)
         }
+    }
+
+    // routeQueue only. At most one settled-route check is pending per player.
+    private func retryOutputCheck(after delay: TimeInterval) {
+        quietRecheck?.cancel()
+        let check = DispatchWorkItem { [weak self] in self?.followOutputChoice(configurationNotice: true) }
+        quietRecheck = check
+        routeQueue.asyncAfter(deadline: .now() + delay, execute: check)
     }
 
     /// 2 Dec 2026, AirPods Max: a silent buffer completed, then the old node's play blocked for
     /// 5001 ms. A fresh engine spoke on the same device while that call was still blocked.
     /// Keep accepting/cancelling requests here and wake the watchdog's existing replacement path.
-    private func requestNewOutput(because reason: String) {
+    private func requestNewOutput(because reason: String, checked: UInt64) {
         let notBefore: ContinuousClock.Instant?
         let decision = outputReplacements.request()
         switch decision {
@@ -649,15 +763,15 @@ public final class SpeechPlayer: @unchecked Sendable {
             if decision == .capReached {
                 onOutputChange?("speech: four rapid output changes; checking the selected output again after it settles")
             }
-            quietRecheck?.cancel()
-            let check = DispatchWorkItem { [weak self] in self?.followOutputChoice(configurationNotice: true) }
-            quietRecheck = check
-            routeQueue.asyncAfter(deadline: .now() + outputReplacements.quietPeriod, execute: check)
+            retryOutputCheck(after: outputReplacements.quietPeriod)
             return
         }
-        let accepted = queueWatch.outputChanged(reason, notBefore: notBefore) { [unheard] in unheard.beginOutputHandoff() }
+        let accepted = outputValidation.withLock {
+            guard $0.notice == checked else { return false }
+            return queueWatch.outputChanged(reason, notBefore: notBefore) { [unheard] in unheard.beginOutputHandoff() }
+        }
         guard accepted else { return }
-        silenceOldSpeech?()
+        silenceSpeechForReplacement()
         outputHealth.cancel()
         if notBefore == nil {
             wakeQueueWatch.signal()
@@ -671,7 +785,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// Mute that input at the start of the hold. This real-time setter goes straight to the already-open mixer
     /// unit, independent of the old speech queue and AVAudioEngine's player calls. The tone input stays live.
     /// Returns whether the gain was set synchronously. A manual-rendering test checks that path without a device.
-    package static func makeSpeechSilencer(mixer: AVAudioMixerNode, bus: AVAudioNodeBus, player: AVAudioPlayerNode) -> () -> Bool {
+    package static func makeSpeechSilencer(mixer: AVAudioMixerNode, bus: AVAudioNodeBus) -> () -> Bool {
         let bridge = mixer.auAudioUnit as? AUAudioUnitV2Bridge
         let unit = bridge?.audioUnit
         return {
@@ -685,16 +799,58 @@ public final class SpeechPlayer: @unchecked Sendable {
             } else {
                 NSLog("speech: the old mixer's real-time mute was unavailable at handoff")
             }
-            // This fallback can contend with the blocked AVAudioEngine call. Neither route notices
-            // nor the new player wait for it, and the captured node stays alive until it returns.
-            DispatchQueue.global(qos: .userInteractive).async {
-                var reason: NSString?
-                if !TOCatch({ player.volume = 0 }, &reason) {
-                    NSLog("speech: the old speech node could not be muted at handoff (%@)", (reason ?? "") as String)
-                }
-            }
             return false
         }
+    }
+
+    /// Run the mixer setter on the route queue. If it cannot confirm silence, serialize a stop
+    /// behind the old speech queue's current node call. Only the builder waits for confirmation.
+    private func silenceSpeechForReplacement() {
+        let first = replacementSilence.withLock {
+            guard $0 == .notStarted else { return false }
+            $0 = .muting
+            return true
+        }
+        guard first, !isRetired else { return }
+        if muteSpeechInput?() == true {
+            confirmReplacementSilence()
+            return
+        }
+        queue.async { [self] in
+            guard !isRetired else { return }
+            if let playbackTestHooks {
+                if playbackTestHooks.stopSpeech?() == true { confirmReplacementSilence() }
+                return
+            }
+            var reason: NSString?
+            doing("handoff: old speech node stop")
+            if TOCatch({ player.stop() }, &reason) {
+                confirmReplacementSilence()
+                return
+            }
+            NSLog("speech: the old speech node could not be stopped at handoff (%@)", (reason ?? "") as String)
+            doing("handoff: old audio engine stop")
+            if TOCatch({ engine.stop() }, &reason) {
+                confirmReplacementSilence()
+            } else {
+                NSLog("speech: the old audio engine could not be stopped at handoff (%@)", (reason ?? "") as String)
+            }
+        }
+    }
+
+    private func confirmReplacementSilence() {
+        replacementSilence.withLock { $0 = .confirmed }
+        silenceChanged.signal()
+    }
+
+    /// The old driver can stick forever. A retired or superseded claim releases its builder;
+    /// the independent watch remains free to offer VoiceOver while silence is unconfirmed.
+    private func waitForReplacementSilence(for stall: SpeechQueueWatch.Stall) -> Bool {
+        while queueWatch.isCurrent(stall) {
+            if replacementSilenceConfirmed { return true }
+            _ = silenceChanged.wait(timeout: .now() + 0.25)
+        }
+        return false
     }
 
     /// A new synthesizer in place of the one in use. Switching to AirPods, the Mac's synthesizer spoke once more and
@@ -708,9 +864,9 @@ public final class SpeechPlayer: @unchecked Sendable {
         synth = AVSpeechSynthesizer()
         synth.delegate = finishWatch
         synthQueue = DispatchQueue(label: "turnover.synth")
+        synthGeneration &+= 1
         idleSynths.removeAll()   // a fresh start: the idle ones may share whatever went wrong
-        nonisolated(unsafe) let stale = old
-        oldQueue.async { stale.delegate = nil; stale.stopSpeaking(at: .immediate) }
+        stopSynth(old, on: oldQueue)
         onOutputChange?("speech: a fresh synthesizer (\(reason))")
         if cut { unheard.paused = false; cancelOnQueue() }
     }
@@ -721,18 +877,41 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// A synthesizer that was speaking is swapped for an idle one at once, and stopped elsewhere; it rejoins the idle
     /// ones when its stop returns, and is simply left behind if it never does. Nothing here waits on it.
     private var idleSynths: [(AVSpeechSynthesizer, DispatchQueue)] = []
+    // The lock keeps failed stops alive. No code accesses the synthesizers stored here again.
+    private static let failedSynthTeardowns = OSAllocatedUnfairLock<[(SpeechPlayer, AVSpeechSynthesizer)]>(uncheckedState: [])
+    private var synthGeneration: UInt64 = 0   // speech queue; invalidates renderers being stopped before a fresh start
     private func retireSynth() {
         guard !playbackDisabled else { return }
         guard current != nil || rendering else { return }
         let old = synth, oldQueue = synthQueue
         if let (s, q) = idleSynths.popLast() { synth = s; synthQueue = q }
-        else { synth = AVSpeechSynthesizer(); synth.delegate = finishWatch; synthQueue = DispatchQueue(label: "turnover.synth") }
+        else { synth = AVSpeechSynthesizer(); synthQueue = DispatchQueue(label: "turnover.synth") }
+        synth.delegate = finishWatch
+        stopSynth(old, on: oldQueue, reuseIn: synthGeneration)
+    }
+
+    private func stopSynth(_ old: AVSpeechSynthesizer, on oldQueue: DispatchQueue, reuseIn generation: UInt64? = nil) {
+        // Its write and stop are serialized on oldQueue. Only after stop returns can the speech queue own it again.
         nonisolated(unsafe) let stopping = old
-        oldQueue.async { [weak self] in
-            stopping.stopSpeaking(at: .immediate)
-            self?.queue.async { [weak self] in
-                guard let self, self.idleSynths.count < 2, stopping !== self.synth else { return }
-                self.idleSynths.append((stopping, oldQueue))
+        oldQueue.async { [self] in
+            // Apple's speech framework crashed when the player was freed during a write (22 Nov 2026).
+            // This block retains the player and synthesizer even if a preceding write or this stop wedges.
+            defer { withExtendedLifetime(self) {} }
+            var drained = false
+            var reason: NSString?
+            let returned = TOCatch({
+                stopping.delegate = nil
+                drained = stopping.stopSpeaking(at: .immediate) || !stopping.isSpeaking
+            }, &reason)
+            guard returned, drained else {
+                Self.failedSynthTeardowns.withLockUnchecked { $0.append((self, stopping)) }
+                onOutputChange?("speech: retained a renderer after its stop failed (\(reason ?? "still speaking"))")
+                return
+            }
+            guard let generation else { return }
+            queue.async { [self] in
+                guard !isRetired, generation == synthGeneration, idleSynths.count < 2 else { return }
+                idleSynths.append((stopping, oldQueue))
             }
         }
     }
@@ -820,27 +999,23 @@ public final class SpeechPlayer: @unchecked Sendable {
             doing("tone buffer")
             let buffer = makeBuffer(self)
             playbackTestHooks?.prepareTone?()
-            // Leave the request available to a handoff until its buffer is ready to schedule.
-            guard !isRetired else { return }
-            guard unheard.claimTone(id) else { return }
-            guard let buffer else { return }
-            playToneBuffer(buffer)
-        }
-    }
-
-    private func playToneBuffer(_ buffer: AVAudioPCMBuffer) {
-        let go = { [self] in
-            playbackTestHooks?.scheduleTone?()
-            if AudioOutput.muted || playbackTestHooks != nil { return }
-            toneNode.scheduleBuffer(buffer, completionHandler: nil)
-            play(toneNode)
-        }
-        // Only standalone warm-up can hold an already claimed tone. A managed handoff takes
-        // unclaimed requests, so it must never discard a tone the old queue already committed.
-        if warmup != nil {
-            _ = holdWhileOutputStarts(go, speech: nil, keepOnCancel: true)
-        } else {
-            go()
+            guard let buffer else { unheard.finishedTone(id); return }
+            let schedule = { [self] in
+                onSettledOutput { [self] in
+                    let played: @Sendable () -> Void = { [weak self] in
+                        guard let self else { return }
+                        queue.async { [self] in
+                            onSettledOutput { [self] in unheard.finishedTone(id) }
+                        }
+                    }
+                    playbackTestHooks?.scheduleTone?()
+                    if let schedule = playbackTestHooks?.playToneBuffer { schedule(played); return }
+                    if AudioOutput.muted || playbackTestHooks != nil { played(); return }
+                    toneNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played() }
+                    play(toneNode)
+                }
+            }
+            if !holdWhileOutputStarts(schedule, speech: nil, keepOnCancel: true) { schedule() }
         }
     }
 
@@ -858,7 +1033,7 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     private func speak(_ request: UnheardRequest, interrupt: Bool, requestedAt: UInt64, callbacks: PlaybackCallbacks?,
                        owner: UInt64, carryingOutput: Bool = false) {
-        if interrupt { outputHealth.cancel() }
+        let outputGeneration = outputHealth.prepareRequest(interrupting: interrupt)
         let id = unheard.note(request, interrupt: interrupt, callbacks: callbacks, owner: owner, carryingOutput: carryingOutput)
         let list = unheard
         let completion: @Sendable (Bool) -> Void = { finished in
@@ -870,13 +1045,8 @@ public final class SpeechPlayer: @unchecked Sendable {
             guard !isRetired else { completion(false); return }
             let go = { [self] in
                 if interrupt { cancelOnQueue() }
-                // One utterance renders at a time, in order: a second write while the first was rendering played their
-                // buffers interleaved (a typed word and its punctuation queued together).
-                let job = { [self] in
-                    render(request.text, requestedAt: requestedAt, voice: request.voice, rate: request.rate,
-                           pitch: request.pitch, source: request.source, onStart: onStart, completion: completion)
-                }
-                if rendering { waiting.append((job, completion, request.source)) } else { job() }
+                enqueueRendering(request, id: id, outputGeneration: outputGeneration, requestedAt: requestedAt,
+                                 onStart: onStart, completion: completion)
             }
             if holdWhileOutputStarts(go, speech: (completion, request.source, interrupt)) { return }
             go()
@@ -982,7 +1152,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// interruption or cancel may drop; tones, pauses and resumes keep their place.
     private func holdWhileOutputStarts(_ run: @escaping () -> Void, speech: (completion: @Sendable (Bool) -> Void, source: String?, interrupt: Bool)?, keepOnCancel: Bool = false) -> Bool {
         if warmup == nil {
-            guard queueWatch.awaitingNewOutput else { return false }
+            guard queueWatch.holdingPlayback else { return false }
             warmup = OutputWarmup()
         }
         if let s = speech, s.interrupt { _ = dropHeldSpeech(source: nil) }
@@ -991,7 +1161,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     }
     /// Drops held speech (all of it, or one source's) with completion false; false when nothing is being held for a new output.
     private func dropHeldSpeech(source: String?) -> Bool {
-        guard var w = warmup else { return queueWatch.awaitingNewOutput }
+        guard var w = warmup else { return queueWatch.holdingPlayback }
         var dropped: [@Sendable (Bool) -> Void] = []
         w.held.removeAll { item in
             guard let s = item.speech else { return source == nil && !item.keepOnCancel }
@@ -1008,6 +1178,20 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// called from main and the list is read by the watchdog's thread.
     package struct UnheardRequest: Sendable {
         package let text: String, voice: String?, rate: Float?, pitch: Float?, source: String?
+        fileprivate var progressRange: ClosedRange<Double> = 0...1
+        var hasWords: Bool { text.contains { $0.isLetter || $0.isNumber } }
+
+        fileprivate func suffix(from start: String.Index?) -> UnheardRequest {
+            guard let start else { return self }
+            let lower = progress(at: start.utf16Offset(in: text), total: text.utf16.count)
+            return UnheardRequest(text: String(text[start...]), voice: voice, rate: rate, pitch: pitch,
+                                  source: source, progressRange: lower...progressRange.upperBound)
+        }
+
+        fileprivate func progress(at offset: Int, total: Int) -> Double {
+            let fraction = Double(offset) / Double(max(1, total))
+            return progressRange.lowerBound + fraction * (progressRange.upperBound - progressRange.lowerBound)
+        }
     }
 
     /// 2 Dec 2026 review: Say All stops on a cut completion and advances when a chunk starts. Transfer
@@ -1056,41 +1240,93 @@ public final class SpeechPlayer: @unchecked Sendable {
         fileprivate struct Entry: Sendable {
             let id: UInt64
             let request: UnheardRequest
+            let hasWords: Bool
             let callbacks: PlaybackCallbacks?
             var owner: UInt64
+            var resumeAt: String.Index?
+            var confirmedParts: [String.Index: String.Index] = [:]
+            var remainingRequest: UnheardRequest { request.suffix(from: resumeAt) }
         }
 
         private struct State: Sendable {
             var next: UInt64 = 0
             var items: [Entry] = []
             var tones: [(id: UInt64, play: ToneRequest)] = []
+            var checkingOutput = false
             var handingOffOutput = false
             var warmingOutput = false
             var paused = false
             var pauseRevision: UInt64 = 0
+            var monitorsOutput = true
+            var recoveryRequest: UInt64?
+            var recoveryDemand: SpeechRecoveryDemand?
+            var spokenProgress: (id: UInt64, fraction: Double)?
+
+            mutating func updateRecoveryDemand() {
+                let request = monitorsOutput && !paused ? items.first(where: \.hasWords)?.id : nil
+                guard request != recoveryRequest else { return }
+                recoveryDemand?.invalidate()
+                recoveryRequest = request
+                recoveryDemand = request.map { _ in SpeechRecoveryDemand() }
+            }
         }
 
         private let state = OSAllocatedUnfairLock(initialState: State())
 
         fileprivate func note(_ request: UnheardRequest, interrupt: Bool, callbacks: PlaybackCallbacks?,
                               owner: UInt64, carryingOutput: Bool) -> UInt64 {
-            state.withLock { s in
+            let hasWords = request.hasWords
+            return state.withLock { s in
                 if interrupt {
                     s.items.removeAll()
                     s.paused = false
                     s.pauseRevision &+= 1
                 }
                 s.next &+= 1
-                s.items.append(Entry(id: s.next, request: request, callbacks: callbacks, owner: owner))
+                s.items.append(Entry(id: s.next, request: request, hasWords: hasWords, callbacks: callbacks, owner: owner))
                 // 2 Dec 2026 review: keep the ordinary stall's eight-request limit. A route handoff
                 // has a known destination, so keep the whole held queue, including its first replay.
-                if !s.handingOffOutput, !s.warmingOutput, !carryingOutput, s.items.count > Self.ordinaryLimit {
+                if !s.checkingOutput, !s.handingOffOutput, !s.warmingOutput, !carryingOutput, s.items.count > Self.ordinaryLimit {
                     s.items.removeFirst(s.items.count - Self.ordinaryLimit)
                 }
+                s.updateRecoveryDemand()
                 return s.next
             }
         }
-        func done(_ id: UInt64) { state.withLock { $0.items.removeAll { $0.id == id } } }
+        func done(_ id: UInt64) {
+            state.withLock {
+                $0.items.removeAll { $0.id == id }
+                $0.updateRecoveryDemand()
+            }
+        }
+        fileprivate func noteProgress(_ fraction: Double, id: UInt64) {
+            state.withLock { s in
+                guard !s.checkingOutput, !s.handingOffOutput, !s.warmingOutput,
+                      s.items.contains(where: { $0.id == id }) else { return }
+                if let previous = s.spokenProgress, previous.id == id, previous.fraction > fraction { return }
+                s.spokenProgress = (id, fraction)
+            }
+        }
+        fileprivate var spokenProgress: Double? {
+            state.withLock { s in
+                guard let progress = s.spokenProgress, s.items.contains(where: { $0.id == progress.id }) else { return nil }
+                return progress.fraction
+            }
+        }
+        fileprivate func confirmPart(_ id: UInt64, _ range: Range<String.Index>) {
+            state.withLock { s in
+                guard !s.handingOffOutput, let index = s.items.firstIndex(where: { $0.id == id }) else { return }
+                var entry = s.items[index]
+                var next = entry.resumeAt ?? entry.request.text.startIndex
+                guard range.lowerBound >= next else { return }
+                entry.confirmedParts[range.lowerBound] = range.upperBound
+                // Even if acknowledgements arrive out of order, replay can only drop a contiguous
+                // prefix that reached playback. Any gap leaves that sentence in the carried text.
+                while let end = entry.confirmedParts.removeValue(forKey: next) { next = end }
+                entry.resumeAt = next
+                s.items[index] = entry
+            }
+        }
         @discardableResult
         func clear(source: String? = nil) -> UInt64 {
             state.withLock {
@@ -1099,9 +1335,18 @@ public final class SpeechPlayer: @unchecked Sendable {
                     $0.paused = false
                     $0.pauseRevision &+= 1
                 }
+                $0.updateRecoveryDemand()
                 return $0.pauseRevision
             }
         }
+        func monitorRequiredOutput(_ required: Bool) {
+            state.withLock {
+                $0.monitorsOutput = required
+                $0.updateRecoveryDemand()
+            }
+        }
+        var recoveryDemand: SpeechRecoveryDemand? { state.withLock { $0.recoveryDemand } }
+        func setCheckingOutput(_ checking: Bool) { state.withLock { $0.checkingOutput = checking } }
         func beginOutputHandoff() { state.withLock { $0.handingOffOutput = true } }
         func setWarmingOutput(_ warming: Bool) { state.withLock { $0.warmingOutput = warming } }
         func discardTones() { state.withLock { $0.tones.removeAll() } }
@@ -1111,6 +1356,7 @@ public final class SpeechPlayer: @unchecked Sendable {
                 state.withLock {
                     $0.paused = newValue
                     $0.pauseRevision &+= 1
+                    $0.updateRecoveryDemand()
                 }
             }
         }
@@ -1118,6 +1364,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             state.withLock {
                 guard $0.pauseRevision == revision else { return }
                 $0.paused = false
+                $0.updateRecoveryDemand()
             }
         }
         var hasSpeech: Bool { state.withLock { !$0.items.isEmpty } }
@@ -1130,11 +1377,10 @@ public final class SpeechPlayer: @unchecked Sendable {
             }
         }
 
-        fileprivate func claimTone(_ id: UInt64) -> Bool {
+        fileprivate func finishedTone(_ id: UInt64) {
             state.withLock {
-                guard !$0.handingOffOutput, let index = $0.tones.firstIndex(where: { $0.id == id }) else { return false }
-                $0.tones.remove(at: index)
-                return true
+                guard !$0.handingOffOutput else { return }
+                $0.tones.removeAll { $0.id == id }
             }
         }
 
@@ -1150,10 +1396,11 @@ public final class SpeechPlayer: @unchecked Sendable {
                 s.items.removeAll()
                 s.tones.removeAll()
                 s.paused = false
+                s.updateRecoveryDemand()
                 return transfer
             }
         }
-        package var requests: [UnheardRequest] { state.withLock { $0.items.map(\.request) } }
+        package var requests: [UnheardRequest] { state.withLock { $0.items.map(\.remainingRequest) } }
         var toneCount: Int { state.withLock { $0.tones.count } }
     }
     package let unheard = UnheardList()
@@ -1167,7 +1414,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             onOutputChange?("speech: \(carried.speech.count) request(s) the previous player did not finish, said by the fresh one")
         }
         for (n, entry) in carried.speech.enumerated() {
-            speak(entry.request, interrupt: !carried.output && n == 0, requestedAt: mach_absolute_time(),
+            speak(entry.remainingRequest, interrupt: !carried.output && n == 0, requestedAt: mach_absolute_time(),
                   callbacks: carried.output ? entry.callbacks : nil, owner: entry.owner, carryingOutput: carried.output)
         }
         if carried.output { for tone in carried.tones { queueTone(tone) } }
@@ -1175,6 +1422,55 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     private var rendering = false
     private var waiting: [(job: () -> Void, completion: (@Sendable (Bool) -> Void)?, source: String?)] = []
+
+    /// Keep natural sentence boundaries as restart points for managed output recovery. Hold the
+    /// original request and callbacks until every sentence finishes, in the same render order.
+    private func enqueueRendering(_ request: UnheardRequest, id: UInt64, outputGeneration: UInt64, requestedAt: UInt64,
+                                  onStart: (@Sendable () -> Void)?, completion: @escaping @Sendable (Bool) -> Void) {
+        let text = request.text
+        var ranges: [Range<String.Index>] = []
+        var start = text.startIndex
+        if onQueueStuck != nil || selectedOutputForTesting != nil {
+            text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: [.bySentences, .substringNotRequired]) { _, _, enclosing, _ in
+                let end = enclosing.upperBound
+                guard end > start, end < text.endIndex else { return }
+                ranges.append(start..<end)
+                start = end
+            }
+        }
+        ranges.append(start..<text.endIndex)
+        let remaining = OSAllocatedUnfairLock(initialState: ranges.count)
+        let completePart: @Sendable (Bool) -> Void = { finished in
+            let complete = remaining.withLock { remaining in
+                guard remaining > 0 else { return false }
+                remaining = finished ? remaining - 1 : 0
+                return remaining == 0
+            }
+            if complete { completion(finished) }
+        }
+        let totalLength = text.utf16.count
+        var startOffset = 0
+        for (index, range) in ranges.enumerated() {
+            let part = String(text[range])
+            let endOffset = startOffset + part.utf16.count
+            let progress = onStart.map { _ in
+                (id: id, range: request.progress(at: startOffset, total: totalLength)...request.progress(at: endOffset, total: totalLength))
+            }
+            startOffset = endOffset
+            let list = unheard
+            let onPlayedThrough: (@Sendable () -> Void)?
+            if index < ranges.count - 1 { onPlayedThrough = { list.confirmPart(id, range) } }
+            else { onPlayedThrough = nil }
+            let job = { [self] in
+                render(part, outputGeneration: outputGeneration, requestedAt: requestedAt, voice: request.voice, rate: request.rate, pitch: request.pitch,
+                       source: request.source, onStart: index == 0 ? onStart : nil, progress: progress, onPlayedThrough: onPlayedThrough,
+                       completion: completePart)
+            }
+            waiting.append((job, completePart, request.source))
+        }
+        // Only one write at a time, so adjacent requests cannot interleave their buffers.
+        if !rendering { renderNext() }
+    }
 
     /// A voice from outside the Mac's speech (Kokoro, on the maintainer's Mac, 12 Oct 2026): a voice identifier starting
     /// "external:" is rendered by this, which delivers its audio buffers and then nil, and returns a way to cancel; nil
@@ -1195,18 +1491,21 @@ public final class SpeechPlayer: @unchecked Sendable {
         waiting.removeFirst().job()
     }
 
-    private func render(_ text: String, requestedAt: UInt64, voice: String?, rate rateOverride: Float? = nil, pitch: Float? = nil, source: String? = nil, onStart: (@Sendable () -> Void)?, completion: (@Sendable (Bool) -> Void)?) {
+    private func render(_ text: String, outputGeneration: UInt64, requestedAt: UInt64, voice: String?, rate rateOverride: Float? = nil, pitch: Float? = nil, source: String? = nil, onStart: (@Sendable () -> Void)?, progress: (id: UInt64, range: ClosedRange<Double>)?, onPlayedThrough: (@Sendable () -> Void)?, completion: (@Sendable (Bool) -> Void)?) {
         guard !isRetired else { completion?(false); return }
         // The notice can reach the independent route queue after this request passed the hold in speak().
-        if queueWatch.awaitingNewOutput {
+        if queueWatch.holdingPlayback {
             _ = holdWhileOutputStarts({}, speech: ({ completion?($0) }, source, false))
             return
         }
         do {
             let state = UtteranceState(completion: completion)
+            state.onPlayedThrough = onPlayedThrough
+            state.progress = progress
             state.source = source
             state.hasWords = text.contains { $0.isLetter || $0.isNumber }
-            state.outputIncident = outputHealth.request(hasWords: state.hasWords, now: Self.outputClock)
+            state.outputGeneration = outputGeneration
+            state.outputIncident = outputHealth.request(hasWords: state.hasWords, now: Self.outputClock, generation: outputGeneration)
             ensureRunning(reason: "before a render")   // an utterance with no cancel before it waited on a stopped engine (the code review, 17 Oct 2026)
             rendering = true
             // Only a cancel moves the generation on. Moving it for every utterance dropped the buffers of one still
@@ -1246,7 +1545,7 @@ public final class SpeechPlayer: @unchecked Sendable {
                         self.pending.removeAll { $0 === state }; self.noteBusy()
                         self.rendering = false
                         let mac = self.fallbackVoiceIdentifier.isEmpty ? nil : self.fallbackVoiceIdentifier
-                        self.render(text, requestedAt: requestedAt, voice: mac ?? AVSpeechSynthesisVoice(language: nil)?.identifier ?? "com.apple.voice.compact.en-GB.Daniel", rate: rateOverride, pitch: pitch, source: source, onStart: onStart, completion: completion)
+                        self.render(text, outputGeneration: outputGeneration, requestedAt: requestedAt, voice: mac ?? AVSpeechSynthesisVoice(language: nil)?.identifier ?? "com.apple.voice.compact.en-GB.Daniel", rate: rateOverride, pitch: pitch, source: source, onStart: onStart, progress: progress, onPlayedThrough: onPlayedThrough, completion: completion)
                     }
                 }
                 doing("external voice render")
@@ -1267,17 +1566,20 @@ public final class SpeechPlayer: @unchecked Sendable {
                 }
                 return
             }
-            let started = Flag(), onQueue = synthQueue
+            let started = Flag(), onQueue = synthQueue, writingSynth = ObjectIdentifier(synth)
             nonisolated(unsafe) let writer = synth
             nonisolated(unsafe) let toWrite = utterance
             queue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                guard let self, !self.playbackDisabled, !started.isSet, gen == self.generation, self.synth === writer else { return }
+                guard let self, !self.playbackDisabled, !started.isSet,
+                      gen == self.generation, ObjectIdentifier(self.synth) == writingSynth else { return }
                 self.onOutputChange?("speech: a synthesizer didn't start writing in 1.5 s; left behind")
                 self.freshSynth(because: "a write didn't start", cut: false)
                 self.endRender(state, gen: gen)
             }
-            onQueue.async { [weak self] in started.set(); if self?.playbackDisabled == true { return }   // a write queued before retiring is not started
-                self?.audioCalls.withLock { $0 += 1 }; writer.write(toWrite) { [weak self] buffer in
+            onQueue.async { [weak self] in
+                started.set()
+                guard let self, !self.playbackDisabled else { return }   // a write queued before retiring is not started
+                self.audioCalls.withLock { $0 += 1 }; writer.write(toWrite) { [weak self] buffer in
                 guard let self, !self.playbackDisabled, let pcm = buffer as? AVAudioPCMBuffer else { return }   // retired: the buffer is dropped
                 self.queue.async {
                     guard !self.playbackDisabled, gen == self.generation else { return }
@@ -1294,37 +1596,7 @@ public final class SpeechPlayer: @unchecked Sendable {
                     }
                     guard let out = self.convert(pcm), out.frameLength > 0 else { return }
                     self.applyVolume(out)
-                    self.outputHealth.scheduledFrames(for: state.outputIncident, sampleTime: self.outputSampleTime())
-                    if timing.value.firstBufferAt == nil {
-                        timing.value.firstBufferAt = mach_absolute_time()
-                        self.onFirstAudio?(timing.value)
-                    }
-                    guard !self.playbackDisabled else { return }
-                    state.scheduled += 1
-                    state.frames += AVAudioFramePosition(out.frameLength)
-                    if state.scheduled == 1, let onStart {
-                        // The utterance's first buffer: report when it is rendered (about to leave), so
-                        // Say All can move the caret to the chunk as it starts, NVDA's lineReached.
-                        let length = AVAudioFramePosition(out.frameLength)
-                        self.player.scheduleBuffer(out, completionCallbackType: .dataRendered) { _ in
-                            guard !self.playbackDisabled else { return }
-                            self.noteStart(state, length: length)
-                            onStart()
-                            self.queue.async {
-                                self.outputHealth.playbackProgress(for: state.outputIncident)
-                                state.played += 1
-                                self.finishIfDone(state)
-                            }
-                        }
-                    } else {
-                        self.player.scheduleBuffer(out, completionCallbackType: .dataPlayedBack) { _ in
-                            self.queue.async {
-                                self.outputHealth.playbackProgress(for: state.outputIncident)
-                                state.played += 1
-                                self.finishIfDone(state)
-                            }
-                        }
-                    }
+                    self.scheduleSpeechBuffer(out, state: state, gen: gen, timing: timing, onStart: onStart)
                 }
             } }
         }
@@ -1341,64 +1613,69 @@ public final class SpeechPlayer: @unchecked Sendable {
             if state.eq == nil { state.eq = SpeechEQ(self.eq, sampleRate: out.format.sampleRate) }
             state.eq?.run(out)
             self.applyVolume(out)
-            self.outputHealth.scheduledFrames(for: state.outputIncident, sampleTime: self.outputSampleTime())
+            self.scheduleSpeechBuffer(out, state: state, gen: gen, timing: timing, onStart: onStart)
+        }
+    }
+
+    private func scheduleSpeechBuffer(_ buffer: AVAudioPCMBuffer, state: UtteranceState, gen: UInt64,
+                                      timing: TimingBox, onStart: (@Sendable () -> Void)?) {
+        let length = AVAudioFramePosition(buffer.frameLength)
+        state.scheduled += 1
+        state.frames += length
+        let first = state.scheduled == 1
+        onSettledOutput { [self] in
+            guard gen == generation, !state.done else { return }
+            outputHealth.scheduledFrames(for: state.outputIncident, sampleTime: outputSampleTime())
             if timing.value.firstBufferAt == nil {
                 timing.value.firstBufferAt = mach_absolute_time()
-                self.onFirstAudio?(timing.value)
+                onFirstAudio?(timing.value)
             }
-            state.scheduled += 1
-            state.frames += AVAudioFramePosition(out.frameLength)
-            let first = state.scheduled == 1 && onStart != nil
-            let length = AVAudioFramePosition(out.frameLength)
-            guard !self.playbackDisabled else { return }
-            self.doing("schedule a buffer")
-            self.player.scheduleBuffer(out, completionCallbackType: first ? .dataRendered : .dataPlayedBack) { _ in
-                guard !self.playbackDisabled else { return }
-                if first { self.noteStart(state, length: length); onStart?() }
-                self.queue.async {
-                    self.outputHealth.playbackProgress(for: state.outputIncident)
-                    state.played += 1
-                    self.finishIfDone(state)
+            let played: @Sendable () -> Void = { [weak self] in
+                guard let self else { return }
+                queue.async { [self] in
+                    onSettledOutput { [self] in
+                        guard gen == generation, !state.done else { return }
+                        if first {
+                            if let progress = state.progress {
+                                unheard.noteProgress(progress.range.lowerBound, id: progress.id)
+                            }
+                            onStart?()
+                        }
+                        outputHealth.playbackProgress(for: state.outputIncident)
+                        state.played += 1
+                        finishIfDone(state)
+                        if first, state.progress != nil, !state.done {
+                            // This runs on the speech queue. Asking the player from its own callback can
+                            // deadlock with node stop (19 Oct 2026, Say All and arrows).
+                            doing("render time (start)")
+                            state.startSample = outputSampleTime().map { max(0, $0 - length) }
+                        }
+                    }
                 }
             }
+            doing("schedule a buffer")
+            if let hooks = playbackTestHooks {
+                if let schedule = hooks.playBuffer { schedule(played) } else { played() }
+            } else {
+                player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played() }
+            }
         }
     }
 
-    /// The player's sample time as an utterance's first buffer finished rendering: where that utterance began.
-    /// Called from the player's own completion callback: it must not touch the player there. AVAudioPlayerNode.stop()
-    /// waits for its callbacks to finish while holding the node, and this callback asked the node for its time:
-    /// each waited for the other for ever (19 Oct 2026: the stress test of say all and arrows, "player stop" the
-    /// speech queue's last call; a tester's five restarts on build 20). The player is asked on the speech queue.
-    private func noteStart(_ state: UtteranceState, length: AVAudioFramePosition) {
-        queue.async { [self] in
-            guard !playbackDisabled, warmup == nil else { return }
-            doing("render time (start)")
-            guard let t = player.lastRenderTime, let p = player.playerTime(forNodeTime: t) else { return }
-            state.startSample = max(0, p.sampleTime - length)
-        }
-    }
-
-    /// How far through the utterance now playing the reading is, 0 to 1 (nil if nothing is): asked before a cancel,
-    /// so say all can leave the caret on the word it stopped at.
+    /// The last measured position in the original reading request, for Say All's stop gesture on main.
     public func progressOfCurrent() -> Double? {
-        // Asked on the main thread: never waits more than a fifth of a second for this queue (it waited for ever behind
-        // a synthesizer that didn't stop, and took the main thread with it: 19 Oct 2026).
-        final class Answer: @unchecked Sendable { var value: Double? }
-        let answer = Answer(), done = DispatchSemaphore(value: 0)
-        queue.async { [self] in answer.value = progressOnQueue(); done.signal() }
-        return done.wait(timeout: .now() + 0.2) == .success ? answer.value : nil
+        isRetired ? nil : unheard.spokenProgress
     }
-    private func progressOnQueue() -> Double? {
-        guard !playbackDisabled, warmup == nil else { return nil }
-        do {
-            doing("render time (progress)")
-            guard let t = player.lastRenderTime, let p = player.playerTime(forNodeTime: t) else { return nil }
-            let now = p.sampleTime
-            let playing = pending.filter { !$0.done && $0.startSample != nil && $0.frames > 0 }
-                .last { now >= ($0.startSample ?? 0) }
-            guard let u = playing, let start = u.startSample else { return nil }
-            return min(1, max(0, Double(now - start) / Double(u.frames)))
-        }
+
+    private func noteProgress(_ state: UtteranceState, sample: AVAudioFramePosition) {
+        guard let start = state.startSample, let progress = state.progress, state.renderFinished else { return }
+        let elapsed = sample - start
+        // While the renderer still writes, the scheduled frame count is only a partial length.
+        // Only played callbacks can confirm that a sentence reached its end.
+        guard elapsed >= 0, elapsed < state.frames else { return }
+        let range = progress.range
+        let fraction = Double(elapsed) / Double(state.frames)
+        unheard.noteProgress(range.lowerBound + fraction * (range.upperBound - range.lowerBound), id: progress.id)
     }
 
     private final class UtteranceState: @unchecked Sendable {   // the speech queue's
@@ -1411,6 +1688,7 @@ public final class SpeechPlayer: @unchecked Sendable {
         var voice = ""
         var hasWords = false
         var source: String?
+        var outputGeneration: UInt64 = 0
         var outputIncident: SpeechOutputIncident?
         /// The EQ as the utterance's first buffer came, its filters carried from buffer to buffer.
         var eq: SpeechEQ?
@@ -1418,16 +1696,25 @@ public final class SpeechPlayer: @unchecked Sendable {
         /// sample time as the first of them started.
         var frames: AVAudioFramePosition = 0
         var startSample: AVAudioFramePosition?
+        var progress: (id: UInt64, range: ClosedRange<Double>)?
+        var onPlayedThrough: (@Sendable () -> Void)?
         let completion: (@Sendable (Bool) -> Void)?
         init(completion: (@Sendable (Bool) -> Void)?) { self.completion = completion }
     }
     private var pending: [UtteranceState] = []
 
     private func finishIfDone(_ state: UtteranceState) {
-        guard !playbackDisabled, !state.done, state.renderFinished, state.played >= state.scheduled else { return }
-        state.done = true
-        pending.removeAll { $0 === state }; noteBusy()
-        state.completion?(true)
+        guard state.renderFinished, state.played >= state.scheduled else { return }
+        onSettledOutput { [self] in
+            guard !state.done else { return }
+            state.done = true
+            pending.removeAll { $0 === state }; noteBusy()
+            if state.scheduled > 0, let confirm = state.onPlayedThrough {
+                confirm()
+                if let progress = state.progress { unheard.noteProgress(progress.range.upperBound, id: progress.id) }
+            }
+            state.completion?(true)
+        }
     }
 
     /// Pause where it is, and carry on from there (VoiceOver's Control; 6 Oct 2026). A cancel ends the pause.
@@ -1459,7 +1746,8 @@ public final class SpeechPlayer: @unchecked Sendable {
             let go = { [self] in
                 outputHealth.setPaused(false)
                 for state in pending where !state.done {
-                    state.outputIncident = outputHealth.request(hasWords: state.hasWords, now: Self.outputClock)
+                    state.outputIncident = outputHealth.request(hasWords: state.hasWords, now: Self.outputClock,
+                                                                generation: state.outputGeneration)
                     if state.frames > 0 { outputHealth.scheduledFrames(for: state.outputIncident, sampleTime: outputSampleTime()) }
                 }
                 busyLock.lock(); paused = false; busyLock.unlock()
@@ -1542,34 +1830,42 @@ public final class SpeechPlayer: @unchecked Sendable {
     // 22 Nov 2026, issue 350: a player the watchdog replaced was simply dropped, its queue still holding a backlog of 5-second
     // node.play() calls on a wedged engine (twice on 21 Nov, after moving the sound to AirPods Max). When the last of
     // them ended nothing held the player, it was freed while a synthesizer of its own was still writing, and Apple's
-    // TextToSpeech framework then retained a freed object (objc_retain, segmentation fault on main). So a retired
-    // player is kept for the life of the process: a stall is rare and the leak is small.
-    // The rule after retirement: only the shut-down block may touch the engine, the nodes or a synthesizer; every
-    // playback entry point checks playbackDisabled when it runs. That also silences a player awaiting replacement,
-    // while speak() and cancel() continue to update its unheard requests.
+    // TextToSpeech framework then retained a freed object (objc_retain, segmentation fault on main). Each stage of
+    // teardown retains the player through its last framework call. A blocked call keeps the player alive until it drains.
+    // Playback entry points check playbackDisabled before they touch the engine, nodes or synthesizer. A player
+    // awaiting replacement also stops playing while speak() and cancel() continue to update its unheard requests.
     // (A flag of its own, not queueWatch's: SpeechPlayer.current retires only the watch of a replaced player, and
     // tests put a swapped-out player back.)
-    private static let retiredPlayers = OSAllocatedUnfairLock<[SpeechPlayer]>(initialState: [])
+    private static let failedEngineTeardowns = OSAllocatedUnfairLock<[SpeechPlayer]>(initialState: [])
     private let retiredFlag = OSAllocatedUnfairLock<Bool>(initialState: false)
     private var isRetired: Bool { retiredFlag.withLock { $0 } }
-    private var playbackDisabled: Bool { isRetired || queueWatch.awaitingNewOutput }
+    private var playbackDisabled: Bool { isRetired || queueWatch.holdingPlayback }
     /// True once `retire()` has been called (readable from any thread, without the speech queue).
     package var isRetiredPlayer: Bool { isRetired }
     /// Tests only: how many writes, engine starts and node plays this player began (all stay 0 once retired).
     package let audioCalls = OSAllocatedUnfairLock<Int>(initialState: 0)
     /// Tests only: holds the speech queue until `release` is signalled.
     package func blockQueueForTesting(until release: DispatchSemaphore) { queue.async { release.wait() } }
+    /// Occupy the current renderer's queue so its real teardown must wait for the work in front of it.
+    package func blockSynthForTesting(until release: DispatchSemaphore) {
+        queue.async { [self] in synthQueue.async { release.wait() } }
+    }
     /// Tests only: runs on the speech queue; the callback is told when it has run.
     package func afterQueueForTesting(_ done: @escaping @Sendable () -> Void) { queue.async { done() } }
     /// Deliver route and configuration notices on the same queue as their system callbacks.
     package func outputChangedForTesting(to device: AudioDeviceID) {
         noteOutputNotice()
-        routeQueue.async { [self] in followOutput(device, chosen: false) }
+        let checked = notice
+        routeQueue.async { [self] in followOutput(device, chosen: false, checked: checked) }
     }
-    package func configurationChangedForTesting(device: AudioDeviceID, sampleRate: Double, channels: UInt32 = 1) {
+    package func configurationChangedForTesting(device: AudioDeviceID, sampleRate: Double?, channels: UInt32? = 1) {
         noteOutputNotice()
-        routeQueue.async { [self] in checkManagedOutput(device, sampleRate: sampleRate, channels: channels, configurationNotice: true) }
+        let checked = notice
+        routeQueue.async { [self] in
+            checkManagedOutput(device, sampleRate: sampleRate, channels: channels, configurationNotice: true, checked: checked)
+        }
     }
+    package func blockRouteForTesting(until released: DispatchSemaphore) { routeQueue.async { released.wait() } }
     package func afterRouteForTesting(_ done: @escaping @Sendable () -> Void) { routeQueue.async { done() } }
     package var isAwaitingNewOutputForTesting: Bool { queueWatch.awaitingNewOutput }
     package var heldTonesForTesting: Int { unheard.toneCount }
@@ -1598,15 +1894,16 @@ public final class SpeechPlayer: @unchecked Sendable {
         }
         guard first else { return }
         if wasPublished {
-            Self.retiredPlayers.withLock { $0.append(self) }   // never deallocated, see above
             onOutputChange?("speech: this speech player is retired; its audio is being shut down")
         }
         queueWatch.retire()
+        wakeQueueWatch.signal()
         queue.async { [self] in shutDown(wasPublished: wasPublished) }
     }
 
-    /// The only code that touches the engine, nodes and synthesizers of a retired player. Speech queue.
+    /// Stop admitting work, remove the listeners and send each engine and synthesizer to its own teardown.
     private func shutDown(wasPublished: Bool) {
+        heldOutputWork.removeAll()
         unheard.discardTones()
         if let w = warmup {
             warmup = nil
@@ -1621,8 +1918,8 @@ public final class SpeechPlayer: @unchecked Sendable {
         doing("retire: removing listeners")
         let system = AudioObjectID(kAudioObjectSystemObject)
         var defaultAddress = Self.defaultOutputAddress, devicesAddress = Self.devicesAddress
-        if let l = outputListener { AudioObjectRemovePropertyListenerBlock(system, &defaultAddress, routeQueue, l); outputListener = nil }
-        if let l = devicesListener { AudioObjectRemovePropertyListenerBlock(system, &devicesAddress, routeQueue, l); devicesListener = nil }
+        if let l = outputListener { AudioObjectRemovePropertyListenerBlock(system, &defaultAddress, notificationQueue, l); outputListener = nil }
+        if let l = devicesListener { AudioObjectRemovePropertyListenerBlock(system, &devicesAddress, notificationQueue, l); devicesListener = nil }
         if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
         outputHealth.cancel()
         generation &+= 1
@@ -1636,17 +1933,27 @@ public final class SpeechPlayer: @unchecked Sendable {
         for s in cancelled where !s.done { s.done = true; s.completion?(false) }
         externalCancel?(); externalCancel = nil
         if wasPublished {
-            // Delegate cleared first, then stopped, each on the synthesizer's own queue. The references stay (here
-            // and in the idle list), so the objects live as long as the player does.
-            for (s, q) in [(synth, synthQueue)] + idleSynths {
-                nonisolated(unsafe) let s = s
-                q.async { s.delegate = nil; s.stopSpeaking(at: .immediate) }
-            }
+            stopSynth(synth, on: synthQueue)
         }
+        idleSynths.removeAll()   // pooled synthesizers have already stopped and have no delegate
+        // A route callback may already be using the mixer. Wait for that queue to drain before stopping its engine.
+        routeQueue.async { [self] in
+            quietRecheck?.cancel(); quietRecheck = nil
+            queue.async { [self] in stopRetiredEngine() }
+        }
+    }
+
+    private func stopRetiredEngine() {
         var reason: NSString?
-        for (name, stop) in [("player", { [player] in player.stop() }), ("tone node", { [toneNode] in toneNode.stop() }), ("engine", { [engine] in engine.stop() })] as [(String, () -> Void)] {
+        for (name, stop) in [("player", { [player] in player.stop() }), ("tone node", { [toneNode] in toneNode.stop() })] as [(String, () -> Void)] {
             doing("retire: \(name) stop")
             _ = TOCatch({ stop() }, &reason)
+        }
+        doing("retire: engine stop")
+        if !TOCatch({ engine.stop() }, &reason) {
+            Self.failedEngineTeardowns.withLock { $0.append(self) }
+            onOutputChange?("speech: retained an engine after its stop failed (\(reason ?? "unknown error"))")
+            return
         }
         doing("retired")
     }
@@ -1684,25 +1991,46 @@ public final class SpeechPlayer: @unchecked Sendable {
         public let player: SpeechPlayer
         private let stall: SpeechQueueWatch.Stall
         public var seconds: TimeInterval { stall.seconds }
+        package var replacement: SpeechOutputFailure.Replacement { stall.replacement }
         public var outputChange: String? { stall.outputChange }
         public var isStillStalled: Bool { player.queueWatch.isCurrent(stall) }
         /// One thread owns startup and the HAL check. Main admits the candidate before it receives any words.
         package func rebuild(make: @escaping @Sendable (SpeechPlayer) throws -> SpeechPlayer = { try $0.makeReplacement() },
                              mayInstall: @escaping @MainActor @Sendable () -> Bool,
                              install: @escaping @MainActor @Sendable (SpeechPlayer) -> Void) -> Bool {
-            guard player.queueWatch.beginBuilding(stall) else { return false }
+            guard player.queueWatch.beginBuilding(stall, requiredSpeech: { player.unheard.recoveryDemand }) else { return false }
             let builder = Thread {
                 do {
+                    if outputChange != nil, !player.waitForReplacementSilence(for: stall) {
+                        player.queueWatch.rejectBuild(stall, because: .routeChanged)
+                        return
+                    }
                     let fresh = try make(player)
                     guard fresh.validateOutputForReplacement(of: player) else {
                         reject(fresh)
                         return
+                    }
+                    if outputChange == nil {
+                        // A recovered heartbeat should still win until a usable candidate is ready.
+                        guard player.queueWatch.beginSilencing(for: stall) else {
+                            reject(fresh)
+                            return
+                        }
+                        player.routeQueue.async { player.silenceSpeechForReplacement() }
+                        guard player.waitForReplacementSilence(for: stall) else {
+                            reject(fresh)
+                            return
+                        }
                     }
                     // Keep ownership on the builder until main decides. Rejection and final disposal
                     // of a candidate can then never block main in Core Audio teardown.
                     let installed = DispatchQueue.main.sync {
                         guard mayInstall(), takeReplacement(fresh) else { return false }
                         install(fresh)
+                        fresh.routeQueue.async {
+                            fresh.outputValidation.withLock { $0.publishing = false }
+                            fresh.checkSelectedOutput(configurationNotice: true)
+                        }
                         return true
                     }
                     if !installed { reject(fresh) }
@@ -1724,10 +2052,22 @@ public final class SpeechPlayer: @unchecked Sendable {
         }
 
         package func takeReplacement(_ fresh: SpeechPlayer) -> Bool {
-            guard fresh.outputValidationIsCurrent(for: player) else { return false }
-            guard player.queueWatch.takeReplacement(for: stall) else { return false }
-            player.outputReplacements.installed()
-            return true
+            guard player.replacementSilenceConfirmed else { return false }
+            let uid = player.chosenUID
+            // Lock only the claim and its validation stamps. No HAL, app callbacks or replay under either lock.
+            // Keep the new player's first buffer behind a second route check after publication.
+            return player.outputValidation.withLock { previous in
+                let previousNotice = previous.notice
+                return fresh.outputValidation.withLock { output in
+                    guard output.matches(previousNotice: previousNotice, uid: uid),
+                          player.queueWatch.takeReplacement(for: stall) else { return false }
+                    output.publishing = true
+                    output.notice &+= 1
+                    fresh.unheard.setCheckingOutput(true)
+                    player.outputReplacements.installed()
+                    return true
+                }
+            }
         }
 
         fileprivate init(player: SpeechPlayer, stall: SpeechQueueWatch.Stall) {
@@ -1752,7 +2092,9 @@ public final class SpeechPlayer: @unchecked Sendable {
     private func doing(_ what: String) { queueWatch.noteDoing(what) }
     private let wakeQueueWatch = DispatchSemaphore(value: 0)
     private func reportReplacementFailure() {
-        if let failure = queueWatch.replacementFailure() { onOutputUnavailable?(self, failure) }
+        if let failure = queueWatch.replacementFailure(requiredSpeech: { unheard.recoveryDemand }) {
+            onOutputUnavailable?(self, failure)
+        }
     }
 
     private func watchQueue() {
@@ -1787,7 +2129,8 @@ public final class SpeechPlayer: @unchecked Sendable {
 
     /// The engine running, started again if it stopped (speech queue).
     private func ensureRunning(reason: String) {
-        guard !playbackDisabled else { return }
+        // A restart here could conceal the stopped graph and let its discarded buffers count as heard.
+        guard !playbackDisabled, outputValidation.withLock({ $0.settled == $0.notice }) else { return }
         guard playbackTestHooks == nil else { return }
         if engine.isRunning { return }
         audioCalls.withLock { $0 += 1 }
@@ -1817,7 +2160,9 @@ public final class SpeechPlayer: @unchecked Sendable {
     private static var outputClock: TimeInterval { Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 }
 
     private func outputSampleTime() -> Int64? {
-        guard !playbackDisabled, engine.isRunning, player.isPlaying, let time = player.lastRenderTime else { return nil }
+        guard !playbackDisabled else { return nil }
+        if let sampleTime = playbackTestHooks?.sampleTime { return sampleTime() }
+        guard engine.isRunning, player.isPlaying, let time = player.lastRenderTime else { return nil }
         return player.playerTime(forNodeTime: time)?.sampleTime
     }
 
@@ -1825,11 +2170,20 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// reach the four-second deadline. A stuck queue is handled separately by watchQueue.
     private func watchOutput() {
         queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, !self.playbackDisabled else { return }   // a retired player's health check ends here
-            if self.warmup == nil, self.outputHealth.isWaiting {
-                let queued = self.pending.contains { !$0.done && $0.scheduled > $0.played }
-                if let failure = self.outputHealth.poll(now: Self.outputClock, sampleTime: self.outputSampleTime(), hasQueuedAudio: queued) {
-                    self.onOutputUnavailable?(self, failure)
+            guard let self, !self.isRetired else { return }
+            if !self.playbackDisabled, self.warmup == nil {
+                let waiting = self.outputHealth.isWaiting
+                let reading = self.pending.last { !$0.done && $0.startSample != nil }
+                if waiting || reading != nil {
+                    self.doing("render time (watch)")
+                    let sample = self.outputSampleTime()
+                    if let reading, let sample { self.noteProgress(reading, sample: sample) }
+                    if waiting {
+                        let queued = self.pending.contains { !$0.done && $0.scheduled > $0.played }
+                        if let failure = self.outputHealth.poll(now: Self.outputClock, sampleTime: sample, hasQueuedAudio: queued) {
+                            self.onOutputUnavailable?(self, failure)
+                        }
+                    }
                 }
             }
             self.watchOutput()
@@ -1841,8 +2195,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     }
 
     private func cancelOnQueue() {
-        outputHealth.cancel()
-        outputHealth.setPaused(false)
+        outputHealth.stoppedPlayback()
         if isRetired {
             // Bookkeeping and completions only: no engine, node or synthesizer call, no voice-silent report.
             generation &+= 1
@@ -1856,7 +2209,7 @@ public final class SpeechPlayer: @unchecked Sendable {
             for s in cancelled where !s.done { s.done = true; s.completion?(false) }
             return
         }
-        guard !queueWatch.awaitingNewOutput else { return }
+        guard !queueWatch.holdingPlayback else { return }
         ensureRunning(reason: "before a cancel")
         let t0 = DispatchTime.now().uptimeNanoseconds
         defer { lastCancelMs = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000 }
@@ -1898,7 +2251,7 @@ public final class SpeechPlayer: @unchecked Sendable {
     /// Read on the main thread for every typed word: a locked count, not a hop onto the speech queue (which waited
     /// behind the synthesizer: E6 audit, 4 Oct 2026).
     public var isBusy: Bool {
-        if queueWatch.awaitingNewOutput, unheard.hasSpeech { return true }
+        if queueWatch.holdingPlayback, unheard.hasSpeech { return true }
         busyLock.lock(); defer { busyLock.unlock() }; return busyCount > 0
     }
     private let busyLock = NSLock()

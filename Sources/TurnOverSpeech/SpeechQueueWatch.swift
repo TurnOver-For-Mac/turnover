@@ -9,8 +9,16 @@ package final class SpeechQueueWatch: Sendable {
         fileprivate let generation: UInt64
         fileprivate let claim: UInt64
         package let seconds: TimeInterval
+        package let replacement: SpeechOutputFailure.Replacement
         package let outputChange: String?
         package let doing: String
+    }
+
+    private struct HandBack: Sendable {
+        let replacement: SpeechOutputFailure.Replacement
+        let demand: SpeechRecoveryDemand?
+        var due: SuspendingClock.Instant
+        var failure: (demand: SpeechRecoveryDemand, incident: SpeechOutputIncident)?
     }
 
     private struct State: Sendable {
@@ -20,16 +28,15 @@ package final class SpeechQueueWatch: Sendable {
         var pending: UInt64?
         // A driver call may never return. Keep one builder per player, even if its claim becomes stale.
         var builder: UInt64?
-        var handBackAt: ContinuousClock.Instant?
-        var failure: SpeechOutputIncident?
+        var handBack: HandBack?
         mutating func clearFailure() {
-            failure?.invalidate()
-            failure = nil
-            handBackAt = nil
+            handBack?.failure?.incident.invalidate()
+            handBack = nil
         }
         var acknowledged = false
         var retired = false
         var replacementTaken = false
+        var silencingForReplacement = false
         var outputChange: (at: Date, reason: String, notBefore: ContinuousClock.Instant?)?
         var doing = "nothing yet (stuck before its first heartbeat)"
     }
@@ -58,10 +65,21 @@ package final class SpeechQueueWatch: Sendable {
 
     package var awaitingNewOutput: Bool { state.withLock { $0.outputChange != nil } }
 
+    package var holdingPlayback: Bool { state.withLock { $0.outputChange != nil || $0.silencingForReplacement } }
+
+    /// Once replacement has asked the old engine to go quiet, a heartbeat cannot put it back in service.
+    package func beginSilencing(for stall: Stall) -> Bool {
+        state.withLock {
+            guard !$0.retired, $0.generation == stall.generation, $0.pending == stall.claim else { return false }
+            $0.silencingForReplacement = true
+            return true
+        }
+    }
+
     @discardableResult
     package func heartbeat(at now: Date = Date()) -> Bool {
         state.withLock {
-            guard $0.outputChange == nil else { return false }
+            guard $0.outputChange == nil, !$0.silencingForReplacement else { return false }
             guard !$0.retired else { return !$0.replacementTaken }
             $0.clearFailure()
             $0.at = now
@@ -80,13 +98,15 @@ package final class SpeechQueueWatch: Sendable {
     package func claim(at now: Date = Date(), uptime: ContinuousClock.Instant = .now) -> Stall? {
         state.withLock {
             let change = $0.outputChange
-            let seconds = now.timeIntervalSince(change?.at ?? $0.at)
+            let began = change?.at ?? $0.at
+            let seconds = now.timeIntervalSince(began)
             guard !$0.retired, !$0.acknowledged, $0.pending == nil, change != nil || seconds > 4 else { return nil }
             if let notBefore = change?.notBefore, uptime < notBefore { return nil }
             $0.nextClaim &+= 1
             $0.pending = $0.nextClaim
-            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, outputChange: change?.reason,
-                         doing: $0.doing)
+            let replacement = SpeechOutputFailure.Replacement(began: began, outputChanged: change != nil)
+            return Stall(generation: $0.generation, claim: $0.nextClaim, seconds: seconds, replacement: replacement,
+                         outputChange: change?.reason, doing: $0.doing)
         }
     }
 
@@ -94,12 +114,15 @@ package final class SpeechQueueWatch: Sendable {
         state.withLock { !$0.retired && $0.generation == stall.generation && $0.pending == stall.claim }
     }
 
-    /// The deadline releases VoiceOver even when the builder and the speech queue are both stuck.
+    /// The deadline permits handback for required words even when the builder and the speech queue are both stuck.
     /// It does not expire a usable engine that finishes later (AirPods Max review, 3 Dec 2026).
-    package func beginBuilding(_ stall: Stall, at now: ContinuousClock.Instant = .now) -> Bool {
+    package func beginBuilding(_ stall: Stall, at now: SuspendingClock.Instant = .now,
+                               requiredSpeech: @Sendable () -> SpeechRecoveryDemand?) -> Bool {
         state.withLock {
             guard !$0.retired, $0.pending == stall.claim else { return false }
-            if $0.handBackAt == nil { $0.handBackAt = now.advanced(by: .seconds(3)) }
+            if $0.handBack == nil {
+                $0.handBack = HandBack(replacement: stall.replacement, demand: requiredSpeech(), due: now.advanced(by: .seconds(3)))
+            }
             guard $0.builder == nil else { return false }
             $0.builder = stall.claim
             return true
@@ -108,24 +131,32 @@ package final class SpeechQueueWatch: Sendable {
 
     package enum BuildRejection { case startFailed, routeChanged }
 
-    package func rejectBuild(_ stall: Stall, because reason: BuildRejection, at now: ContinuousClock.Instant = .now) {
+    package func rejectBuild(_ stall: Stall, because reason: BuildRejection, at now: SuspendingClock.Instant = .now) {
         state.withLock {
             guard $0.builder == stall.claim else { return }
             $0.builder = nil
             guard !$0.retired, $0.pending == stall.claim else { return }
             // A second route arriving mid-build gets the remainder of the original deadline to settle.
-            if reason == .startFailed { $0.handBackAt = now }
+            if reason == .startFailed, let due = $0.handBack?.due { $0.handBack?.due = min(due, now) }
             $0.pending = nil
         }
     }
 
     /// Poll on the independent watchdog thread. Main rechecks the incident and the reader choice before handback.
-    package func replacementFailure(at now: ContinuousClock.Instant = .now) -> SpeechOutputFailure? {
+    package func replacementFailure(at now: SuspendingClock.Instant = .now,
+                                    requiredSpeech: @Sendable () -> SpeechRecoveryDemand?) -> SpeechOutputFailure? {
         state.withLock {
-            guard !$0.retired, let due = $0.handBackAt, now >= due else { return nil }
-            if $0.failure?.isPending != true { $0.failure = SpeechOutputIncident() }
-            guard let incident = $0.failure else { return nil }
-            return SpeechOutputFailure(stage: .replacement, incident: incident)
+            guard !$0.retired, let handBack = $0.handBack, now >= handBack.due else { return nil }
+            guard let demand = requiredSpeech() else { return nil }
+            // A failure can be ready when nobody is waiting for words, or left over from a cancelled request.
+            // Give the current request its own time without starting another builder on a blocked driver.
+            if demand !== handBack.demand, now < demand.since.advanced(by: .seconds(3)) { return nil }
+            if handBack.failure?.demand !== demand {
+                handBack.failure?.incident.invalidate()
+                $0.handBack?.failure = (demand, SpeechOutputIncident())
+            }
+            guard let incident = $0.handBack?.failure?.incident, incident.isPending else { return nil }
+            return SpeechOutputFailure(stage: .replacement, incident: incident, replacement: handBack.replacement, demand: demand)
         }
     }
 

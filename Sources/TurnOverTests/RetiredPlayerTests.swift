@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A speech player the watchdog has replaced is retired (22 Nov 2026): kept alive, shut down, and inert afterwards.
+// A speech player the watchdog has replaced is retired: kept alive through teardown and inert afterwards.
 // Tests run with AudioOutput.muted, so nothing is played; a real player is made only to hold the queue and flags.
 import AVFoundation
 import Foundation
 import os
+import TurnOverCore
 import TurnOverSpeech
 
 private func makePlayer() -> SpeechPlayer? {
@@ -81,10 +82,16 @@ func retiredPlayerTests() {
         let oldMuteCount = OSAllocatedUnfairLock(initialState: 0)
         let freshMuteCount = OSAllocatedUnfairLock(initialState: 0)
         let old = SpeechPlayer(pendingSpeechForTesting: true,
-                               playbackForTesting: .init(silenceSpeech: { oldMuteCount.withLock { $0 += 1 } }),
+                               playbackForTesting: .init(silenceSpeech: {
+            oldMuteCount.withLock { $0 += 1 }
+            return true
+        }),
                                onQueueStuck: { _ in notified.signal(); return true })
         let fresh = SpeechPlayer(pendingSpeechForTesting: false,
-                                 playbackForTesting: .init(silenceSpeech: { freshMuteCount.withLock { $0 += 1 } }))
+                                 playbackForTesting: .init(silenceSpeech: {
+            freshMuteCount.withLock { $0 += 1 }
+            return true
+        }))
         let release = DispatchSemaphore(value: 0)
         old.blockQueueForTesting(until: release)
         defer {
@@ -137,7 +144,7 @@ func retiredPlayerTests() {
         engine.connect(speech, to: mixer, fromBus: 0, toBus: speechBus, format: format)
         engine.attach(tone)
         engine.connect(tone, to: mixer, format: format)
-        let silence = SpeechPlayer.makeSpeechSilencer(mixer: mixer, bus: speechBus, player: speech)
+        let silence = SpeechPlayer.makeSpeechSilencer(mixer: mixer, bus: speechBus)
 
         let speechLevel: Float = 0.25
         let toneLevel: Float = 0.125
@@ -239,18 +246,39 @@ func retiredPlayerTests() {
     test("output change: the owner gets one immediate handoff with all surviving speech in order") {
         let claims = OSAllocatedUnfairLock<[SpeechPlayer.QueueStall]>(initialState: [])
         let notified = DispatchSemaphore(value: 0)
-        let installed = DispatchSemaphore(value: 0)
-        let old = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { request in
+        let build = DispatchSemaphore(value: 0)
+        let rendered = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let installed = OSAllocatedUnfairLock(initialState: false)
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false, outputDeviceForTesting: 456, selectedOutputForTesting: {
+            SpeechPlayer.OutputRoute(device: 456, sampleRate: 48_000, channels: 1)
+        }, onQueueStuck: { _ in false })
+        let release = DispatchSemaphore(value: 0)
+        fresh.blockQueueForTesting(until: release)
+        let old = SpeechPlayer(pendingSpeechForTesting: false, outputDeviceForTesting: 1, selectedOutputForTesting: {
+            SpeechPlayer.OutputRoute(device: 1, sampleRate: 48_000, channels: 1)
+        }, onQueueStuck: { request in
             claims.withLock { $0.append(request) }
-            notified.signal()
-            return installed.wait(timeout: .now() + 10) == .success
+            return request.rebuild(make: { _ in
+                notified.signal()
+                build.wait()
+                return fresh
+            }, mayInstall: { Speech.player === request.player }, install: { replacement in
+                SpeechOutputRecovery.install(replacement, replacing: request.player, active: true)
+                installed.withLock { $0 = true }
+            })
         })
+        let previous = Speech.player
+        let previousMode = Speech.mode
+        old.externalRenderer = bufferRenderer(recording: rendered)
+        Speech.player = old
+        Speech.mode = .talk
         let releaseOld = DispatchSemaphore(value: 0)
         old.blockQueueForTesting(until: releaseOld)
         defer {
-            old.retire()
-            releaseOld.signal()
-            installed.signal()
+            Speech.mode = previousMode
+            Speech.player = previous
+            build.signal(); releaseOld.signal(); release.signal()
+            old.retire(); fresh.retire()
         }
         let calls = old.audioCalls.withLock { $0 }
         let results = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
@@ -294,24 +322,13 @@ func retiredPlayerTests() {
         expect(results.withLock { $0 }, ["superseded": false, "cancelled": false], "only interrupted or cancelled speech completed")
         expect(old.audioCalls.withLock { $0 }, calls, "notifications, held speech and controls made no audio calls on the old player")
 
-        let fresh = SpeechPlayer(pendingSpeechForTesting: false, outputDeviceForTesting: 456, selectedOutputForTesting: {
-            SpeechPlayer.OutputRoute(device: 456, sampleRate: 48_000, channels: 1)
-        }, onQueueStuck: { _ in false })
-        let release = DispatchSemaphore(value: 0)
-        fresh.blockQueueForTesting(until: release)
-        defer {
-            fresh.retire()
-            release.signal()
-            check(drain(fresh), "the replacement queue drained")
+        build.signal()
+        let installDeadline = Date().addingTimeInterval(5)
+        while !installed.withLock({ $0 }), Date() < installDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }
-        check(!claim.takeReplacement(fresh), "replay cannot be admitted before final route validation")
-        check(fresh.validateOutputForReplacement(of: old), "the candidate verified the final route")
-        guard claim.takeReplacement(fresh) else {
-            return Harness.fail("the route and configuration notices invalidated the original claim")
-        }
-        check(!claim.takeReplacement(fresh), "the same claim cannot install twice")
-        fresh.carryUnheard(from: old)
-        fresh.carryUnheard(from: old)
+        guard installed.withLock({ $0 }) else { return Harness.fail("the final route was not installed") }
+        check(Speech.player === fresh, "the app published the replacement as its current reader")
         check(fresh.isPaused, "the fresh player inherited the final pause before replay")
         expect(fresh.heldTonesForTesting, 2, "the tone and bell moved to the fresh queue exactly once")
         let carried = fresh.unheard.requests
@@ -329,25 +346,133 @@ func retiredPlayerTests() {
         check(expected.allSatisfy { finished[$0] == nil }, "retiring the old engine cannot stop the carried reading")
         expect(finished["late"], false, "the retired player cut new speech as well")
         expect(old.audioCalls.withLock { $0 }, calls, "we never returned to the old audio path")
-        fresh.resume()
+        Speech.togglePause()
         check(!fresh.isPaused, "resume clears the inherited pause")
-        fresh.retire()
         release.signal()
-        check(drain(fresh), "the replacement completed its cancelled requests")
-        check(expected.allSatisfy { text in results.withLock { $0[text] == false } }, "the replacement owns their completions")
+        let finishDeadline = Date().addingTimeInterval(5)
+        while !expected.allSatisfy({ text in results.withLock { $0[text] == true } }), Date() < finishDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+        }
+        expect(rendered.withLock { $0 }, expected, "the published replacement rendered each surviving request in order")
+        check(expected.allSatisfy { text in results.withLock { $0[text] == true } }, "the replacement finished their playback")
+
     }
 
-    test("retired player: stays alive after its last outside reference goes") {
+    test("retired player: releases after the engine stops and the renderer queue drains") {
         weak var weakPlayer: SpeechPlayer?
+        let releaseSynth = DispatchSemaphore(value: 0)
         do {
-            guard let p = makePlayer() else { return }
+            let p = SpeechPlayer(pendingSpeechForTesting: false)
             weakPlayer = p
+            p.blockSynthForTesting(until: releaseSynth)
             p.retire()
             check(drain(p), "the shut-down block ran")
+            let routeDrained = DispatchSemaphore(value: 0)
+            p.afterRouteForTesting { routeDrained.signal() }
+            check(routeDrained.wait(timeout: .now() + 5) == .success, "the route queue handed back the engine")
+            check(drain(p), "the engine's teardown ran")
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        check(weakPlayer != nil, "a retired player is never freed")
-        check(weakPlayer?.isRetiredPlayer == true, "and says it is retired")
+        check(weakPlayer?.isRetiredPlayer == true, "the blocked renderer teardown still owns the retired player")
+        releaseSynth.signal()
+        let deadline = Date().addingTimeInterval(5)
+        while weakPlayer != nil, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        check(weakPlayer == nil, "the completed teardown releases its last reference")
+    }
+
+    test("Say All: Stop reads the last measured original position while playback is blocked") {
+        let scheduled = DispatchSemaphore(value: 0)
+        let played = OSAllocatedUnfairLock<[@Sendable () -> Void]>(initialState: [])
+        let sampled = DispatchSemaphore(value: 0)
+        let sampledPastEnd = DispatchSemaphore(value: 0)
+        let sample = OSAllocatedUnfairLock<AVAudioFramePosition>(initialState: 240)
+        let player = SpeechPlayer(pendingSpeechForTesting: false, selectedOutputForTesting: { nil }, playbackForTesting: .init(
+            playBuffer: { callback in played.withLock { $0.append(callback) }; scheduled.signal() },
+            sampleTime: {
+                let now = sample.withLock { $0 }
+                if now == 840 { sampled.signal() }
+                if now == 1500 { sampledPastEnd.signal() }
+                return now
+            }))
+        let release = DispatchSemaphore(value: 0)
+        defer { player.retire(); release.signal() }
+        player.externalRenderer = { _, _, _, deliver in
+            let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+            let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 240)!
+            pcm.frameLength = 240
+            deliver(pcm)
+            deliver(pcm)
+            deliver(nil)
+            return {}
+        }
+        player.speak("First. Second.", interrupt: false, voice: "external:progress-test", onStart: {})
+        for _ in 0..<4 {
+            guard scheduled.wait(timeout: .now() + 3) == .success else {
+                return Harness.fail("both sentences did not schedule two buffers")
+            }
+        }
+        let callbacks = played.withLock { $0 }
+        callbacks[0]()
+        callbacks[1]()
+        check(drain(player), "the first sentence played")
+        sample.withLock { $0 = 720 }
+        callbacks[2]()
+        check(drain(player), "the second sentence started")
+        sample.withLock { $0 = 840 }
+        check(sampled.wait(timeout: .now() + 3) == .success && drain(player), "the health tick measured playback")
+        expect(player.progressOfCurrent(), 0.875, "three quarters through the second sentence in the original request")
+        sample.withLock { $0 = 1500 }
+        check(sampledPastEnd.wait(timeout: .now() + 3) == .success && drain(player), "the health tick saw the clock run past the data")
+        expect(player.progressOfCurrent(), 0.875, "the sample clock alone cannot confirm a sentence ended")
+
+        let blocked = DispatchSemaphore(value: 0)
+        player.afterQueueForTesting { blocked.signal(); release.wait() }
+        guard blocked.wait(timeout: .now() + 3) == .success else { return Harness.fail("the speech queue never blocked") }
+        let began = DispatchTime.now()
+        expect(player.progressOfCurrent(), 0.875, "Stop gets the last measured reading position")
+        check(DispatchTime.now().uptimeNanoseconds - began.uptimeNanoseconds < 150_000_000,
+              "Stop reads without waiting for the blocked speech queue")
+        player.cancel()
+        expect(player.progressOfCurrent(), nil, "cancel immediately clears the request the estimate belongs to")
+    }
+
+    test("output description: Settings reads immediately with playback blocked") {
+        let player = SpeechPlayer(pendingSpeechForTesting: false)
+        let release = DispatchSemaphore(value: 0)
+        player.blockQueueForTesting(until: release)
+        defer { release.signal(); player.retire() }
+        let began = DispatchTime.now()
+        expect(player.outputDescription, "the current output", "no named hardware in the fixture")
+        check(DispatchTime.now().uptimeNanoseconds - began.uptimeNanoseconds < 250_000_000,
+              "the description finished before the previous 300 ms wait could expire")
+    }
+
+    test("speech startup: a blocked engine builder leaves main free and returns only after setup") {
+        let began = OSAllocatedUnfairLock(initialState: false)
+        let builderOnMain = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+        var result: Result<SpeechPlayer, any Error>?
+        let start = Task { @MainActor in
+            do {
+                let player = try await SpeechPlayer.startOffMain {
+                    builderOnMain.withLock { $0 = Thread.isMainThread }
+                    began.withLock { $0 = true }
+                    _ = release.wait(timeout: .now() + 5)
+                    return SpeechPlayer(pendingSpeechForTesting: false)
+                }
+                result = .success(player)
+            } catch { result = .failure(error) }
+        }
+        defer { start.cancel(); release.signal() }
+        let firstDeadline = Date().addingTimeInterval(3)
+        while !began.withLock({ $0 }), Date() < firstDeadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        check(began.withLock { $0 }, "the builder ran")
+        check(!builderOnMain.withLock { $0 }, "the audio builder ran off main")
+        check(result == nil, "main kept running while the output was unfinished")
+        release.signal()
+        let secondDeadline = Date().addingTimeInterval(3)
+        while result == nil, Date() < secondDeadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        guard case .success(let player)? = result else { return Harness.fail("the finished player did not return to main") }
+        player.discardUnpublishedReplacement()
     }
 
     test("retired player: speech and cancels complete false and start no audio") {

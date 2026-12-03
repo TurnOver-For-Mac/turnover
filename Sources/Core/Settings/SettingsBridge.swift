@@ -93,6 +93,23 @@ public enum SettingsBridge {
         return made
     }
 
+    private static var refreshingOutputDevices = false
+    private static func outputDeviceState() -> [[String: String]] {
+        if let devices = SpeechPlayer.cachedOutputDevices {
+            return devices.map { ["uid": $0.uid, "name": $0.name] }
+        }
+        if !refreshingOutputDevices {
+            refreshingOutputDevices = true
+            SpeechPlayer.refreshOutputDevices {
+                onMain {
+                    refreshingOutputDevices = false
+                    if SpeechPlayer.cachedOutputDevices != nil { sendState() }
+                }
+            }
+        }
+        return []
+    }
+
     /// The settings as they are now, and the ones kept outside the file, for the app to show: to the one that asked,
     /// or to every open Settings window.
     static func sendState(to reply: (@Sendable ([String: Any]) -> Void)? = nil) {
@@ -114,7 +131,7 @@ public enum SettingsBridge {
         dict["_speechVoice"] = KokoroVoice.speechVoiceID
         dict["_naturalVoiceEntries"] = KokoroVoice.voiceEntries.map { ["id": $0.id, "name": $0.name] }
         dict["_coexist"] = Coexist.wouldBeOn
-        dict["_outputDevices"] = SpeechPlayer.outputDevices().map { ["uid": $0.uid, "name": $0.name] }
+        dict["_outputDevices"] = outputDeviceState()
         dict["_speechPortApps"] = SpeechPort.shared.appDecisions.map { ["id": $0.id, "name": $0.name, "allowed": $0.allowed] }
         dict["_otherLanguages"] = otherLanguagesState()
         // The app the window's "For this app" means: the last ordinary app in front that isn't TurnOver's own.
@@ -192,8 +209,12 @@ public enum SettingsBridge {
             // The hooks the menu's own items run (the Settings window is the menu's equal since 21 Oct 2026).
             if before.general.screenCurtain != next.general.screenCurtain { TurnOverMenu.shared.onScreenCurtainChanged?() }
             if before.speech.outputDevice != next.speech.outputDevice {
-                Speech.player.outputDeviceUID = next.speech.outputDevice.isEmpty ? nil : next.speech.outputDevice
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Speech.speakMessage(String(localized: "Speech on \(Speech.player.outputDescription)", comment: "Speech moved to an audio device: %@ is the device")) }
+                let output = next.speech.outputDevice
+                Speech.player.outputDeviceUID = output.isEmpty ? nil : output
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    guard config.speech.outputDevice == output, let player = Speech.player else { return }
+                    Speech.speakMessage(String(localized: "Speech on \(player.outputDescription)", comment: "Speech moved to an audio device: %@ is the device"))
+                }
             }
             if before.general.keyboardStyle != next.general.keyboardStyle { GlobalCommands.setKeyboardStyle(next.general.style) }
             if before.braille.bluetooth != next.braille.bluetooth, next.braille.bluetooth { BrailleDisplays.shared.lookNow() }

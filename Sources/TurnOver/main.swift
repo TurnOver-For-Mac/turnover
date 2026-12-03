@@ -14,6 +14,7 @@ import TurnOverControl
 final class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate(set) var app: TurnOverApp?
     private var trustTimer: Timer?
+    private var readerStartup: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // An Edit menu, though TurnOver shows no menu bar of its own: without one, Command V does nothing in its text
@@ -185,20 +186,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startReader() {
-        do {
-            let a = try TurnOverApp()
-            app = a
-            a.start()
-        } catch {
-            Log.error("could not start: \(error)")
-            // Said, not only logged: VoiceOver reads the alert (code review, 16 Oct 2026; before, TurnOver "did nothing").
-            let a = NSAlert(); a.messageText = String(localized: "TurnOver could not start", comment: "An alert's title"); a.informativeText = String(localized: "\(String(describing: error))\n\nVoiceOver is still on. Check for an update from the TurnOver menu next time, or send feedback.", comment: "An alert: %@ is the error")
-            a.addButton(withTitle: String(localized: "Quit", comment: "An alert's button")); a.runModal(); NSApp.terminate(nil)
+        guard app == nil, readerStartup == nil else { return }
+        readerStartup = Task { [weak self] in
+            guard let self else { return }
+            defer { readerStartup = nil }
+            do {
+                let a = try await TurnOverApp()
+                app = a
+                a.start()
+            } catch is CancellationError {
+                return
+            } catch {
+                Log.error("could not start: \(error)")
+                // Said, not only logged: VoiceOver reads the alert (code review, 16 Oct 2026; before, TurnOver "did nothing").
+                let a = NSAlert(); a.messageText = String(localized: "TurnOver could not start", comment: "An alert's title"); a.informativeText = String(localized: "\(String(describing: error))\n\nVoiceOver is still on. Check for an update from the TurnOver menu next time, or send feedback.", comment: "An alert: %@ is the error")
+                a.addButton(withTitle: String(localized: "Quit", comment: "An alert's button")); a.runModal(); NSApp.terminate(nil)
+            }
         }
     }
 
     /// Opened again from Applications or the Dock while running: say so, and open the menu.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard app != nil else { return false }
         // Only while TurnOver is reading: opened under VoiceOver, the menu sat open unseen and would have taken every
         // key on the next switch to Mail (4 Oct 2026).
         // Opened again from Applications: say so and offer the menu, whichever reader has the app (the code review, 17 Oct 2026).
@@ -220,6 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         HandOver.shutdown.begin()   // first: no hand-over may turn VoiceOver off from here on (18 Nov 2026)
+        readerStartup?.cancel()
         ScreenCurtain.off()   // macOS would restore the displays anyway; say so in the log
         app?.shutDown()   // the tap first: nothing of TurnOver's takes a key once it is going
         // TurnOver gone: VoiceOver comes back so the user is never left with no speech (the guide promised it;

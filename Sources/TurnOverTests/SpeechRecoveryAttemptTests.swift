@@ -16,7 +16,6 @@ func speechRecoveryAttemptTests() {
         expect(notices.withLock { $0 }, 1, "the synthetic observer is registered")
 
         let unblock = DispatchSemaphore(value: 0)
-        let finished = DispatchSemaphore(value: 0)
         weak var discarded: SpeechPlayer?
         do {
             let candidate = SpeechPlayer(pendingSpeechForTesting: false, configurationObserverForTesting: observer)
@@ -25,12 +24,21 @@ func speechRecoveryAttemptTests() {
             candidate.discardUnpublishedReplacement()
             candidate.discardUnpublishedReplacement()
             check(candidate.isRetiredPlayer, "discard invalidates the candidate before its queue drains")
-            candidate.afterQueueForTesting { finished.signal() }
+            let listenersRemoved = DispatchSemaphore(value: 0)
+            candidate.afterQueueForTesting { listenersRemoved.signal() }
+            unblock.signal()
+            check(listenersRemoved.wait(timeout: .now() + 3) == .success, "discard removed listeners on the speech queue")
+            center.post(name: notice, object: nil)
+            expect(notices.withLock { $0 }, 1, "the discarded candidate no longer observes notices")
+
+            // Teardown lets outstanding route callbacks finish before it stops the engine on the speech queue.
+            let routeDrained = DispatchSemaphore(value: 0)
+            candidate.afterRouteForTesting { routeDrained.signal() }
+            check(routeDrained.wait(timeout: .now() + 3) == .success, "the route queue handed back the engine")
+            let engineStopped = DispatchSemaphore(value: 0)
+            candidate.afterQueueForTesting { engineStopped.signal() }
+            check(engineStopped.wait(timeout: .now() + 3) == .success, "the engine's teardown ran")
         }
-        unblock.signal()
-        check(finished.wait(timeout: .now() + 3) == .success, "discard completed on the speech queue")
-        center.post(name: notice, object: nil)
-        expect(notices.withLock { $0 }, 1, "the discarded candidate no longer observes notices")
         check(discarded == nil, "discard does not keep the unused player alive")
     }
 }
