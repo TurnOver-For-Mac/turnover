@@ -22534,7 +22534,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nächstes Element im Fenster: Springt zum nächsten Element, unabhängig davon, ob es den Fokus erhalten kann"
+            "value" : "Springt zum nächsten Element im Fenster, unabhängig davon, ob es den Fokus erhalten kann"
           }
         },
         "ru" : {
