@@ -11,28 +11,6 @@ import TurnOverSpeech
 import TurnOverControl
 import AXFixtures
 
-// The samples below are English. Keep the system-checker integration tests
-// independent of the Mac's spelling preferences and restore those preferences
-// even when a test fails.
-private func englishSpellingTest(_ name: String, _ body: () throws -> Void) {
-    test(name) {
-        let checker = NSSpellChecker.shared
-        let previousLanguage = checker.language()
-        let previousAutomatic = checker.automaticallyIdentifiesLanguages
-        defer {
-            _ = checker.setLanguage(previousLanguage)
-            checker.automaticallyIdentifiesLanguages = previousAutomatic
-        }
-        checker.automaticallyIdentifiesLanguages = false
-        let available = checker.availableLanguages
-        guard let english = ["en_US", "en", "en_GB"].first(where: { available.contains($0) }),
-              checker.setLanguage(english) else {
-            return Harness.fail("English spelling dictionary unavailable")
-        }
-        try body()
-    }
-}
-
 func pureTests() {
     test("status menus: failed AX press remembers a menu that opened and closed before the check") {
         let before = Date(timeIntervalSinceReferenceDate: 100)
@@ -1135,7 +1113,7 @@ func pureTests() {
         check(!WebBuffer.continues(lines, 2), "a different element is not a continuation")
         check(!WebBuffer.continues(lines, 3), "entering the element again is a new one")
     }
-    englishSpellingTest("spelling: the word at the caret's edge is found, and the Mac's checker finds every word") {
+    test("spelling: the word at the caret's edge is found, and the Mac's checker finds every word") {
         // "Thiss is a toste of spelling ": Safari's comment box, 14 Oct 2026.
         let words = [NSRange(location: 0, length: 5), NSRange(location: 11, length: 5)]
         expect(EditableText.misspellingTarget(words, caret: 0, forward: true, placedHere: false)?.location, 0, "forward from the start finds the first word")
@@ -1149,7 +1127,7 @@ func pureTests() {
             types: NSTextCheckingResult.CheckingType.spelling.rawValue, options: nil, inSpellDocumentWithTag: 0, orthography: nil, wordCount: nil)
         expect(found.map(\.range.location), [0, 11], "both words, not only the first")
     }
-    englishSpellingTest("spelling: ordinary apps supplement partial marks without duplicating them") {
+    test("spelling: ordinary apps supplement partial marks without duplicating them") {
         let text = NSMutableAttributedString(string: "Thiss is a toste of spelling ")
         text.addAttribute(NSAttributedString.Key("AXMarkedMisspelled"), value: true, range: NSRange(location: 0, length: 6))
         text.addAttribute(NSAttributedString.Key("AXMisspelled"), value: true, range: NSRange(location: 0, length: 5))
@@ -1199,7 +1177,7 @@ func pureTests() {
             expect(EditableText.misspellingTarget(words, caret: 0, forward: true, placedHere: true), nil, "no additional error after Word's mark")
         }
     }
-    englishSpellingTest("spelling: Word falls back to the system checker without usable marks") {
+    test("spelling: Word falls back to the system checker without usable marks") {
         BuiltInModules.register()
         guard let type = AppModuleHandler.shared.moduleType(for: "com.microsoft.Word") else { return Harness.fail("Word's module is registered") }
         let module = type.init(pid: 0, bundleIdentifier: "com.microsoft.Word", appName: "Word")
@@ -1209,7 +1187,7 @@ func pureTests() {
         text.addAttribute(NSAttributedString.Key("AXMarkedMisspelled"), value: true, range: NSRange(location: 5, length: 1))
         expect(EditableText.misspellingRanges(in: text, appModule: module), expected, "a whitespace-only mark still needs the fallback")
     }
-    englishSpellingTest("spelling: the module's preference controls supplementation") {
+    test("spelling: the module's preference controls supplementation") {
         final class OwnDictionaryModule: AppModule {
             override var supplementsSpellingMarks: Bool { false }
         }
