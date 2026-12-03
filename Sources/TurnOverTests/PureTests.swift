@@ -196,6 +196,13 @@ func pureTests() {
         expect(brief("In text, the start of the text; elsewhere the first item in the group (VO-Home)"), "In text, the start of the text")
         expect(brief("Arrow-key Quick Nav on or off: Left and Right move the VoiceOver cursor (VO-Shift-Q)"), "Arrow-key Quick Nav on or off")
         expect(brief("Reports the cell's note; twice, shows it (NVDA+Alt+C)"), "Reports the cell's note")
+        let script = Script(name: "testMultiPress", description: "Reports the time. Pressed twice, reports the date", category: "System", owner: nil) { _ in }
+        expect(script.brief, "Reports the time", "the default help remains short")
+        script.inputHelpDescription = "Reports the time. Pressed twice, reports the date."
+        expect(script.brief, script.inputHelpDescription, "explicit help keeps second and third actions")
+        expect(GlobalCommands.shared.script(named: "dateTime")?.brief, "Reports the time. Pressed twice, reports the date.", "the time command has complete help")
+        let vo = VoiceOverKeysPlugin()
+        expect(vo.script(named: "vo_word")?.brief, "Reads the current word. Pressed twice, spells it; three times, spells it phonetically.", "triple press help")
     }
     test("silent failures: essential keys stay the user's; a zero-width line is nothing to say") {
         for id in ["kb:escape", "kb:turnover+space", "kb:command+control+,", "kb:command+control+."] {

@@ -589,12 +589,12 @@ public final class BrowseModeDocument: ScriptableObject {
         for (table, windows) in [(BrowseModeDocument.quickNav, true), (BrowseModeDocument.voiceOverQuickNav, false)] {
             let prefix = windows ? "" : "vo_"
             for q in table {
-                let next = script("\(prefix)next\(q.name)", String(localized: "Moves to the next \(q.spoken)", comment: "A command: %@ is a kind of thing to find (heading)"), gestures: ["kb:\(q.key)"], category: "Quick navigation") { [weak self] g in
+                let next = script("\(prefix)next\(q.name)", q.commandDescription(forward: true), gestures: ["kb:\(q.key)"], category: "Quick navigation") { [weak self] g in
                     guard let self else { return }
                     if !singleLetterNavigation { g.send(); return }
                     quickNav(q, forward: true)
                 }
-                let previous = script("\(prefix)previous\(q.name)", String(localized: "Moves to the previous \(q.spoken)", comment: "A command: %@ is a kind of thing to find (heading)"), gestures: ["kb:shift+\(q.key)"], category: "Quick navigation") { [weak self] g in
+                let previous = script("\(prefix)previous\(q.name)", q.commandDescription(forward: false), gestures: ["kb:shift+\(q.key)"], category: "Quick navigation") { [weak self] g in
                     guard let self else { return }
                     if !singleLetterNavigation { g.send(); return }
                     quickNav(q, forward: false)
@@ -616,7 +616,108 @@ public final class BrowseModeDocument: ScriptableObject {
         }.isAvailable = { config.general.windowsKeys }
     }
 
-    public struct QuickNavType { public let name: String; public let key: String; public let spoken: String; let searchKey: String; let roles: Set<String>? }
+    public struct QuickNavType {
+        public let name: String; public let key: String; public let spoken: String; let searchKey: String; let roles: Set<String>?
+
+        // Translate complete commands, not a sentence assembled from a role's name: articles and adjectives
+        // must agree with the role's grammatical gender in languages such as German.
+        fileprivate func commandDescription(forward: Bool) -> String {
+            if name.hasPrefix("Heading"), let level = Int(name.dropFirst("Heading".count)), (1...9).contains(level) {
+                let number = String(level)
+                return forward ? String(localized: "Moves to the next heading level \(number)", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous heading level \(number)", comment: "A command, as the key list and keyboard help say it")
+            }
+            switch name {
+            case "Heading":
+                return forward ? String(localized: "Moves to the next heading", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous heading", comment: "A command, as the key list and keyboard help say it")
+            case "Link":
+                return forward ? String(localized: "Moves to the next link", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous link", comment: "A command, as the key list and keyboard help say it")
+            case "VisitedLink":
+                return forward ? String(localized: "Moves to the next visited link", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous visited link", comment: "A command, as the key list and keyboard help say it")
+            case "UnvisitedLink":
+                return forward ? String(localized: "Moves to the next unvisited link", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous unvisited link", comment: "A command, as the key list and keyboard help say it")
+            case "FormField":
+                return forward ? String(localized: "Moves to the next form field", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous form field", comment: "A command, as the key list and keyboard help say it")
+            case "List":
+                return forward ? String(localized: "Moves to the next list", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous list", comment: "A command, as the key list and keyboard help say it")
+            case "Button":
+                return forward ? String(localized: "Moves to the next button", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous button", comment: "A command, as the key list and keyboard help say it")
+            case "Edit":
+                return forward ? String(localized: "Moves to the next edit field", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous edit field", comment: "A command, as the key list and keyboard help say it")
+            case "Frame":
+                return forward ? String(localized: "Moves to the next frame", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous frame", comment: "A command, as the key list and keyboard help say it")
+            case "RadioButton":
+                return forward ? String(localized: "Moves to the next radio button", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous radio button", comment: "A command, as the key list and keyboard help say it")
+            case "ComboBox":
+                return forward ? String(localized: "Moves to the next combo box", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous combo box", comment: "A command, as the key list and keyboard help say it")
+            case "CheckBox":
+                return forward ? String(localized: "Moves to the next check box", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous check box", comment: "A command, as the key list and keyboard help say it")
+            case "Graphic":
+                return forward ? String(localized: "Moves to the next graphic", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous graphic", comment: "A command, as the key list and keyboard help say it")
+            case "BlockQuote":
+                return forward ? String(localized: "Moves to the next block quote", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous block quote", comment: "A command, as the key list and keyboard help say it")
+            case "Landmark":
+                return forward ? String(localized: "Moves to the next landmark", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous landmark", comment: "A command, as the key list and keyboard help say it")
+            case "Table":
+                return forward ? String(localized: "Moves to the next table", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous table", comment: "A command, as the key list and keyboard help say it")
+            case "Annotation":
+                return forward ? String(localized: "Moves to the next annotation", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous annotation", comment: "A command, as the key list and keyboard help say it")
+            case "SpellingError":
+                return forward ? String(localized: "Moves to the next spelling error", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous spelling error", comment: "A command, as the key list and keyboard help say it")
+            case "Paragraph":
+                return forward ? String(localized: "Moves to the next paragraph", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous paragraph", comment: "A command, as the key list and keyboard help say it")
+            case "NotLinkBlock":
+                return forward ? String(localized: "Moves to the next text after links", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous text after links", comment: "A command, as the key list and keyboard help say it")
+            case "ListItem":
+                return forward ? String(localized: "Moves to the next list item", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous list item", comment: "A command, as the key list and keyboard help say it")
+            case "Separator":
+                return forward ? String(localized: "Moves to the next separator", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous separator", comment: "A command, as the key list and keyboard help say it")
+            case "EmbeddedObject":
+                return forward ? String(localized: "Moves to the next embedded object", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous embedded object", comment: "A command, as the key list and keyboard help say it")
+            case "SameLevelHeading":
+                return forward ? String(localized: "Moves to the next heading at the same level", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous heading at the same level", comment: "A command, as the key list and keyboard help say it")
+            case "TextField":
+                return forward ? String(localized: "Moves to the next text field", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous text field", comment: "A command, as the key list and keyboard help say it")
+            case "Control":
+                return forward ? String(localized: "Moves to the next control", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous control", comment: "A command, as the key list and keyboard help say it")
+            case "RadioGroup":
+                return forward ? String(localized: "Moves to the next radio group", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous radio group", comment: "A command, as the key list and keyboard help say it")
+            case "DifferentItem":
+                return forward ? String(localized: "Moves to the next different item", comment: "A command, as the key list and keyboard help say it")
+                    : String(localized: "Moves to the previous different item", comment: "A command, as the key list and keyboard help say it")
+            default:
+                return forward ? String(localized: "Moves to the next \(spoken)", comment: "A command: %@ is a kind of thing to find (heading)")
+                    : String(localized: "Moves to the previous \(spoken)", comment: "A command: %@ is a kind of thing to find (heading)")
+            }
+        }
+    }
     public static let quickNav: [QuickNavType] = [
         .init(name: "Heading", key: "h", spoken: String(localized: "heading", comment: "A kind of thing to find, after next or previous"), searchKey: "AXHeadingSearchKey", roles: nil),
         .init(name: "Heading1", key: "1", spoken: Phrases.headingLevel(1), searchKey: "AXHeadingLevel1SearchKey", roles: nil),

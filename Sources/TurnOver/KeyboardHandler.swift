@@ -106,7 +106,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             59: (String(localized: "key.control", defaultValue: "control", comment: "A modifier key's name"), .maskControl),
             62: (String(localized: "right control", comment: "A modifier key's name"), .maskControl),
             63: (String(localized: "function", comment: "The Fn key's name, as keyboard help says it"), .maskSecondaryFn),
-            57: (capsIsTurnOver ? String(localized: "caps lock, the TurnOver key", comment: "Keyboard help: Caps Lock as the TurnOver key") : String(localized: "key.capsLock", defaultValue: "caps lock", comment: "A key's name"), nil),
+            57: (capsIsTurnOver ? String(localized: "Caps Lock, the TurnOver key. Pressed twice, toggles Caps Lock.", comment: "A short keyboard help description, including repeated presses") : String(localized: "key.capsLock", defaultValue: "caps lock", comment: "A key's name"), nil),
         ]
         guard let (name, mask) = names[code] else { return }
         if let mask, !flags.contains(mask) { return }   // the key going up
