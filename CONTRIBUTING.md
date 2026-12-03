@@ -83,6 +83,8 @@ isn't. Anything a person hears or reads (speech, menus, settings, alerts) is wri
 that file with the code. A new language is a translation in that file, in Xcode or as JSON, and needs no code.
 The reasons macOS shows when it asks for a permission are translated in Resources/InfoPlist.xcstrings, by their
 Info.plist keys; their English stays in Info.plist.
+The Settings app's own name is translated separately in Resources/Settings/InfoPlist.xcstrings so it cannot change
+the display name of the reader or key helper.
 
 ## Signing off your work (DCO)
 

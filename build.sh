@@ -263,6 +263,7 @@ printf 'APPL????' > "$KEYAPP/Contents/PkgInfo"
 # The translations, as <language>.lproj in each of the three apps: macOS picks the person's language, and English
 # where there is none (make-strings.py).
 python3 make-strings.py compile "$APP/Contents/Resources" "$SETAPP/Contents/Resources" "$KEYAPP/Contents/Resources" || { echo "STOP: make-strings.py compile failed"; exit 1; }
+python3 make-strings.py compile-settings "$SETAPP/Contents/Resources" || { echo "STOP: make-strings.py compile-settings failed"; exit 1; }
 # Bundle lookup gives a non-localized resource priority, so keep both guides in language folders.
 # English is the bundle's development language and supplies the guide when the selected language has no copy.
 mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/ru.lproj"

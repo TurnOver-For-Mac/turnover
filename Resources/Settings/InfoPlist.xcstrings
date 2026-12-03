@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "The Settings application's display name in the macOS app switcher (Info.plist)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Einstellungen"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "The Settings application's name (Info.plist)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver-Einstellungen"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
