@@ -1,214 +1,234 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AXFixtures
 import Foundation
 import os
 import TurnOverCore
+import TurnOverAX
 import TurnOverSpeech
 
 func speechQueueWatchTests() {
     let start = Date(timeIntervalSince1970: 1_000)
 
-    test("speech recovery: a failed build offers handback immediately and keeps retrying after twenty seconds") {
-        let now = SuspendingClock.now
-        let demand = SpeechRecoveryDemand(since: now)
+    test("speech recovery: failed builds keep retrying without giving owed words a new deadline") {
+        let health = SpeechOutputHealth()
         let watch = SpeechQueueWatch(now: start)
-        check(watch.outputChanged("device changed", at: start), "the route starts recovery")
-        guard let first = watch.claim(at: start) else { return Harness.fail("no route claim") }
-        check(watch.beginBuilding(first, at: now) { demand }, "one builder starts")
-        watch.rejectBuild(first, because: .startFailed, at: now)
-        guard let failure = watch.replacementFailure(at: now, requiredSpeech: { demand }) else { return Harness.fail("no handback after failure") }
-        expect(failure.stage, .replacement)
-        let later = now.advanced(by: .seconds(60))
-        guard let next = watch.claim(at: start.addingTimeInterval(60)) else { return Harness.fail("no late retry") }
-        check(watch.beginBuilding(next, at: later) { demand }, "the same player can retry after twenty seconds")
-        guard let retry = watch.replacementFailure(at: later, requiredSpeech: { demand }) else { return Harness.fail("retry lost the handback") }
-        check(failure.claim(), "VoiceOver can take the failure")
-        check(!retry.claim(), "duplicate deliveries release the reader only once")
+        check(watch.outputChanged("device changed", at: start), "even idle output needs rebuilding")
+        guard let first = watch.claim(at: start), watch.beginBuilding(first) else {
+            return Harness.fail("no first build")
+        }
+        watch.rejectBuild(first)
+
+        let lateRetry = start.addingTimeInterval(60)
+        let firstWord = SuspendingClock.now
+        check(health.failure(at: firstWord, replacement: watch.replacement) == nil, "idle output cannot hand back")
+        guard let second = watch.claim(at: lateRetry), watch.beginBuilding(second) else {
+            return Harness.fail("no late retry")
+        }
+        health.submit(1, hasWords: true, interrupting: false, source: nil, at: firstWord)
+        check(health.failure(at: firstWord, replacement: watch.replacement) == nil, "an old build has not made new words overdue")
+        watch.rejectBuild(second)
+        guard let final = watch.claim(at: lateRetry.addingTimeInterval(2)), watch.beginBuilding(final) else {
+            return Harness.fail("no retry for the final route")
+        }
+        let due = firstWord.advanced(by: .seconds(4))
+        expect(health.failure(at: due, replacement: watch.replacement)?.stage, .replacement,
+               "retrying does not move the deadline for unheard words")
     }
 
-    test("speech recovery: a hung builder offers handback without expiring a slow usable replacement") {
-        let now = SuspendingClock.now
-        let demand = SpeechRecoveryDemand(since: now)
+    test("speech recovery: a hung builder does not expire a slow usable replacement") {
         let watch = SpeechQueueWatch(now: start)
         check(watch.outputChanged("device changed", at: start), "the route starts recovery")
         guard let claim = watch.claim(at: start) else { return Harness.fail("no route claim") }
-        check(watch.beginBuilding(claim, at: now) { demand }, "one builder starts")
+        check(watch.beginBuilding(claim), "one builder starts")
         watch.complete(claim, accepted: true)
-        check(watch.replacementFailure(at: now) { demand } == nil, "a prompt start gets time")
-        let later = now.advanced(by: .seconds(60))
         check(watch.claim(at: start.addingTimeInterval(60)) == nil, "a blocked build cannot spawn more threads")
-        guard let failure = watch.replacementFailure(at: later, requiredSpeech: { demand }) else { return Harness.fail("no independent handback") }
         check(watch.takeReplacement(for: claim), "a slow valid engine can still install")
-        check(!failure.claim(), "install invalidated a handback still waiting on main")
     }
 
-    test("speech recovery: a switch during startup retries the final route within the original handback deadline") {
-        let now = SuspendingClock.now
-        let demand = SpeechRecoveryDemand(since: now)
-        let watch = SpeechQueueWatch(now: start)
-        check(watch.outputChanged("device changed", at: start), "the route starts recovery")
-        guard let first = watch.claim(at: start) else { return Harness.fail("no route claim") }
-        check(watch.beginBuilding(first, at: now) { demand }, "the first engine starts")
-        watch.rejectBuild(first, because: .routeChanged, at: now)
-        check(watch.replacementFailure(at: now) { demand } == nil, "a quick second switch leaves reading with TurnOver")
-        guard let next = watch.claim(at: start) else { return Harness.fail("no retry for the final route") }
-        check(watch.beginBuilding(next, at: now.advanced(by: .seconds(2))) { demand }, "the new route can start")
-        check(watch.replacementFailure(at: now.advanced(by: .seconds(3))) { demand } != nil, "a succession of stale builds cannot extend silence")
-    }
-
-    test("speech recovery: an idle failed replacement gives a later request its own deadline") {
-        let now = SuspendingClock.now
-        let watch = SpeechQueueWatch(now: start)
-        check(watch.outputChanged("device changed", at: start), "the route starts recovery even when idle")
-        guard let first = watch.claim(at: start) else { return Harness.fail("no route claim") }
-        check(watch.beginBuilding(first, at: now) { nil }, "an idle engine still needs replacing")
-        watch.rejectBuild(first, because: .startFailed, at: now)
-        let later = now.advanced(by: .seconds(10))
-        check(watch.replacementFailure(at: later) { nil } == nil, "an idle reader never owes speech")
-        let demand = SpeechRecoveryDemand(since: later)
-        check(watch.replacementFailure(at: later) { demand } == nil, "new words cannot be failed by the old deadline")
-        check(watch.replacementFailure(at: later.advanced(by: .seconds(3))) { demand } != nil, "still-owed speech can hand back")
-    }
-
-    test("speech recovery: on-demand words can hand back while the queue and builder are blocked") {
-        let offered = DispatchSemaphore(value: 0)
-        let delivered = OSAllocatedUnfairLock<SpeechOutputFailure?>(initialState: nil)
+    func withBlockedSpeech(_ body: (SpeechPlayer) -> Void) {
         let release = DispatchSemaphore(value: 0)
-        let starts = OSAllocatedUnfairLock(initialState: 0)
         let releaseBuilder = DispatchSemaphore(value: 0)
-        let old = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { stall in
+        let building = DispatchSemaphore(value: 0)
+        let old = SpeechPlayer(pendingSpeechForTesting: false, outputDeviceForTesting: 1, selectedOutputForTesting: {
+            SpeechPlayer.OutputRoute(device: 1, sampleRate: 48_000, channels: 1)
+        }, onQueueStuck: { stall in
             stall.rebuild(make: { _ in
-                starts.withLock { $0 += 1 }
+                building.signal()
                 releaseBuilder.wait()
                 throw SpeechPlayer.Error.noOutputFormat
             }, mayInstall: { false }, install: { _ in Harness.fail("a blocked builder installed") })
         })
-        old.onOutputUnavailable = { _, failure in
-            guard failure.stage == .replacement else { return }
-            delivered.withLock { $0 = failure }
-            offered.signal()
-        }
+        let savedPlayer = Speech.player, savedMode = Speech.mode
+        let savedVoiceOver = Speech.voiceOverEnabledForOutput
+        let savedEnqueue = Speech.enqueueTestDriver, savedOutput = Speech.outputTestDriver
+        Speech.player = old
+        Speech.mode = .talk
+        Speech.voiceOverEnabledForOutput = { false }
+        Speech.enqueueTestDriver = nil
+        Speech.outputTestDriver = nil
         old.blockQueueForTesting(until: release)
-        defer { old.retire(); release.signal(); releaseBuilder.signal() }
-        old.speak("Words requested on demand")
+        defer {
+            Speech.player = savedPlayer
+            Speech.mode = savedMode
+            Speech.voiceOverEnabledForOutput = savedVoiceOver
+            Speech.enqueueTestDriver = savedEnqueue
+            Speech.outputTestDriver = savedOutput
+            old.retire()
+            release.signal()
+            releaseBuilder.signal()
+        }
         old.outputChangedForTesting(to: 123)
-        guard offered.wait(timeout: .now() + 8) == .success, let failure = delivered.withLock({ $0 }) else {
-            return Harness.fail("the independent watch did not deliver a failure")
+        guard building.wait(timeout: .now() + 2) == .success else {
+            return Harness.fail("a confirmed change did not start the builder")
         }
-        var handbacks = 0
-        check(!SpeechOutputRecovery.receive(failure, from: old, isCurrent: true, active: true, mode: .off, waking: { false }) {
-            handbacks += 1
-        }, "speech mode off declines the same failure")
-        let accepted = SpeechOutputRecovery.receive(failure, from: old, isCurrent: true, active: true, mode: .onDemand, waking: { false }) {
-            handbacks += 1
-        }
-        check(accepted, "the production reader path accepted an actual on-demand request")
-        expect(handbacks, 1)
-        expect(starts.withLock { $0 }, 1, "there was only one blocked builder")
+        body(old)
     }
 
-    test("speech recovery: Stop and new words invalidate a builder error already delivered to the owner") {
-        let offered = DispatchSemaphore(value: 0)
-        let delivered = OSAllocatedUnfairLock<SpeechOutputFailure?>(initialState: nil)
-        let release = DispatchSemaphore(value: 0)
-        let old = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { stall in
-            stall.rebuild(make: { _ in throw SpeechPlayer.Error.noOutputFormat },
-                          mayInstall: { true }, install: { _ in Harness.fail("a failed builder installed") })
-        })
-        old.blockQueueForTesting(until: release)
-        defer { old.retire(); release.signal() }
-        old.onOutputUnavailable = { _, failure in
-            guard failure.stage == .replacement else { return }
-            delivered.withLock { $0 = failure }
-            offered.signal()
-        }
-        old.speak("The first request")
-        old.outputChangedForTesting(to: 123)
-        guard offered.wait(timeout: .now() + 2) == .success, let failure = delivered.withLock({ $0 }) else {
-            return Harness.fail("the build error did not offer handback before the slow-build deadline")
-        }
-        old.cancel()
-        check(!SpeechOutputRecovery.receive(failure, from: old, isCurrent: true, active: true, mode: .onDemand, waking: { false }) {
-            Harness.fail("an idle reader handed back after Stop")
-        }, "Stop invalidates delivery before the blocked speech queue processes it")
-        old.speak("A new request")
-        check(!SpeechOutputRecovery.receive(failure, from: old, isCurrent: true, active: true, mode: .onDemand, waking: { false }) {
-            Harness.fail("a delivery for the old words handed back while new words were owed")
-        }, "a new request does not rearm the posted failure")
+    @discardableResult
+    func receive(_ failure: SpeechOutputFailure, from old: SpeechPlayer, mode: SpeechMode? = nil,
+                 handBack: () -> Void) -> Bool {
+        SpeechOutputRecovery.receive(failure, from: old, isCurrent: Speech.player === old, active: true,
+                                     mode: mode ?? Speech.mode, waking: { false }, handBack: handBack)
     }
 
-    test("speech recovery: wake grace uses the same original stall for installation and handback") {
+    test("speech recovery: the independent watch hands back during held navigation with a stuck builder") {
+        withBlockedSpeech { old in
+            let delivered = OSAllocatedUnfairLock<(failure: SpeechOutputFailure, at: SuspendingClock.Instant)?>(initialState: nil)
+            old.onOutputUnavailable = { _, failure in
+                delivered.withLock {
+                    if $0 == nil { $0 = (failure, .now) }
+                }
+            }
+            let savedDemand = Speech.demandedUntil
+            Speech.mode = .onDemand
+
+            AXReplay.load(.init(app: "Navigation sample", bundle: "test.turnover.speech-recovery",
+                                recorded: "synthetic", root: 1, application: 0, focus: 1, nodes: [
+                .init(id: 0, attrs: ["AXRole": .string("AXApplication")]),
+                .init(id: 1, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0)])
+            ]))
+            let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedDocument = API.focusTreeInterceptor
+            let savedPass = InputManager.passNextKey, savedHelp = InputManager.isInputHelpActive, savedCapture = InputManager.captureNext
+            InputManager.passNextKey = false
+            InputManager.isInputHelpActive = false
+            InputManager.captureNext = nil
+            let focus = TurnOverObject(element: AXReplay.element(1))
+            var line = 0
+            var firstRequest: SuspendingClock.Instant?
+            var postedFailure: SpeechOutputFailure?
+            focus.script("readLineForSpeechRecovery", "Read the next sample line", gestures: ["kb:downArrow"]) { _ in
+                line += 1
+                Speech.cancel()
+                if let postedFailure {
+                    check(!receive(postedFailure, from: old) {}, "there are no words owed between cancelling and speaking")
+                }
+                if firstRequest == nil { firstRequest = .now }
+                Speech.speakOnly("Public sample line \(line)")
+            }
+            API.setFocusObject(focus, ancestors: [])
+            defer {
+                Speech.demandedUntil = savedDemand
+                API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedDocument)
+                InputManager.passNextKey = savedPass
+                InputManager.isInputHelpActive = savedHelp
+                InputManager.captureNext = savedCapture
+                AXReplay.unload()
+            }
+
+            @MainActor func press(repeating: Bool) {
+                let down = KeyboardGesture(keyCode: 125, modifiers: [], characters: "\u{F701}", timestamp: 0,
+                                           isRepeat: repeating, flags: [])
+                check(InputManager.handleKeyDown(down), "the key runs the focused object's script")
+                RunLoop.current.run(until: Date().addingTimeInterval(0.12))
+            }
+            press(repeating: false)
+            guard let firstRequest else { return Harness.fail("the first navigation script did not run") }
+            let limit = firstRequest.advanced(by: .seconds(7))
+            while SuspendingClock.now < limit, delivered.withLock({ $0 == nil }) {
+                press(repeating: true)
+            }
+            guard let delivery = delivered.withLock({ $0 }) else {
+                return Harness.fail("the independent watch did not deliver during repeat navigation")
+            }
+            check(line > 1, "the watch delivered while navigation was repeating")
+            let elapsed = firstRequest.duration(to: delivery.at)
+            check(elapsed >= .seconds(4) && elapsed <= .seconds(7), "the watch used the first request's deadline")
+            expect(delivery.failure.stage, .replacement)
+
+            postedFailure = delivery.failure
+            let lineAtDelivery = line
+            press(repeating: true)
+            expect(line, lineAtDelivery + 1, "navigation kept running after the failure was posted")
+            expect(old.unheard.requests.map(\.text), ["Public sample line \(line)"], "each key replaces the previous words")
+            check(!receive(delivery.failure, from: old, mode: .off) {}, "speech mode off declines the posted failure")
+            check(receive(delivery.failure, from: old) {}, "on-demand speech can hand back once words are owed again")
+        }
+    }
+
+    test("speech recovery: Stop withdraws a builder failure already delivered to the reader") {
+        withBlockedSpeech { old in
+            Speech.speakOnly("The first request")
+            let deadline = SuspendingClock.now.advanced(by: .seconds(4))
+            guard let failure = old.outputFailureForTesting(at: deadline) else {
+                return Harness.fail("the blocked builder did not offer handback")
+            }
+            @MainActor func rejectPostedFailure() {
+                check(!receive(failure, from: old) {}, "the posted failure cannot hand back after Stop")
+            }
+            Speech.cancel(explicit: true)
+            rejectPostedFailure()
+            check(old.outputFailureForTesting(at: deadline) == nil, "Stop leaves no speech owed")
+            Speech.speakOnly("A new request")
+            rejectPostedFailure()
+            check(old.outputFailureForTesting(at: deadline) == nil, "the new words have a fresh deadline after Stop")
+        }
+    }
+
+    test("speech recovery: wake grace uses the original ordinary stall") {
         let now = SuspendingClock.now
         let watch = SpeechQueueWatch(now: start)
-        let demand = SpeechRecoveryDemand(since: now)
-        guard let stall = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no ordinary stall") }
-        check(watch.beginBuilding(stall, at: now) { demand }, "the ordinary stall starts its build before sleep")
-        let later = now.advanced(by: .seconds(60))
-        guard let failure = watch.replacementFailure(at: later, requiredSpeech: { demand }), let replacement = failure.replacement else {
-            return Harness.fail("a stalled replacement supplied no wake context")
+        guard let stall = watch.claim(at: start.addingTimeInterval(6)), watch.beginBuilding(stall) else {
+            return Harness.fail("no ordinary stall")
         }
+        let health = SpeechOutputHealth()
+        health.submit(1, hasWords: true, interrupting: false, source: nil, at: now)
+        guard let failure = health.failure(at: now.advanced(by: .seconds(4)), replacement: watch.replacement),
+              let replacement = failure.replacement else { return Harness.fail("no wake context") }
         expect(replacement, stall.replacement)
         expect(replacement.began, start)
-        check(!replacement.outputChanged, "an ordinary stall remains ordinary at handback")
+        check(!replacement.outputChanged, "an ordinary stall stays ordinary")
         let wake = start.addingTimeInterval(60), end = wake.addingTimeInterval(30)
-        let player = SpeechPlayer(pendingSpeechForTesting: false)
-        defer { player.retire() }
-        var handbacks = 0
         for wallClock in [wake, wake.addingTimeInterval(5), end] {
-            let accepted = SpeechOutputRecovery.receive(failure, from: player, isCurrent: true, active: true, mode: .onDemand, waking: {
-                SpeechOutputRecovery.wakeGraceCovers(replacement, at: wallClock, until: end, awakeAt: wake,
-                                                     sessionLocked: false, handingBack: true)
-            }) { handbacks += 1 }
+            let waking = SpeechOutputRecovery.wakeGraceCovers(replacement, at: wallClock, until: end, awakeAt: wake,
+                                                              sessionLocked: false, handingBack: true)
+            let accepted = SpeechOutputRecovery.receive(failure, isCurrent: true, state: waking ? .waking : .required) {}
             expect(accepted, wallClock == end, "only the still-owed failure after grace hands back")
         }
-        expect(handbacks, 1)
-        let routeChange = SpeechOutputFailure.Replacement(began: start, outputChanged: true)
-        check(!SpeechOutputRecovery.wakeGraceCovers(routeChange, at: wake, until: end, awakeAt: wake, sessionLocked: false),
-              "a route change may recover immediately after unlocking")
-        check(SpeechOutputRecovery.wakeGraceCovers(routeChange, at: wake, until: end, awakeAt: wake, sessionLocked: true),
-              "no replacement can make a locked session hand back")
     }
 
-    test("speech recovery: a pre-unlock route failure waits while a fresh route failure can hand back") {
+    test("speech recovery: a pre-unlock route failure keeps its remaining awake time and wakes with grace") {
         let now = SuspendingClock.now
-        let demand = SpeechRecoveryDemand(since: now)
         let wake = start.addingTimeInterval(60), end = wake.addingTimeInterval(30)
         let watch = SpeechQueueWatch(now: start)
         check(watch.outputChanged("device changed before lock", at: start), "the old route starts recovery")
-        guard let first = watch.claim(at: start) else { return Harness.fail("no old route claim") }
-        check(watch.beginBuilding(first, at: now) { demand }, "the old route starts a builder")
-        let twoSecondsAwake = now.advanced(by: .seconds(2))
-        check(watch.replacementFailure(at: twoSecondsAwake) { demand } == nil, "time asleep does not consume the builder deadline")
-        watch.rejectBuild(first, because: .startFailed, at: twoSecondsAwake)
-        guard let oldFailure = watch.replacementFailure(at: twoSecondsAwake, requiredSpeech: { demand }),
-              let oldRoute = oldFailure.replacement else { return Harness.fail("no failure from the old route") }
+        let health = SpeechOutputHealth()
+        health.submit(1, hasWords: true, interrupting: false, source: nil, at: now)
+        let early = now.advanced(by: .seconds(2))
+        check(health.failure(at: early, replacement: watch.replacement) == nil, "wall time asleep does not spend the deadline")
+        guard let failure = health.failure(at: now.advanced(by: .seconds(4)), replacement: watch.replacement),
+              let oldRoute = failure.replacement else { return Harness.fail("no pre-unlock route failure") }
 
-        let player = SpeechPlayer(pendingSpeechForTesting: false)
-        defer { player.retire() }
-        var handbacks = 0
-        let protectedMoments = [(wake, true), (wake, false), (wake.addingTimeInterval(2), false), (wake.addingTimeInterval(3), false)]
-        for (wallClock, locked) in protectedMoments {
-            let accepted = SpeechOutputRecovery.receive(oldFailure, from: player, isCurrent: true, active: true, mode: .onDemand, waking: {
-                SpeechOutputRecovery.wakeGraceCovers(oldRoute, at: wallClock, until: end, awakeAt: wake,
-                                                     sessionLocked: locked, handingBack: true)
-            }) { handbacks += 1 }
-            expect(accepted, wallClock == wake.addingTimeInterval(3), "an expired failure waits for three unlocked seconds")
+        func grace(_ route: SpeechOutputFailure.Replacement, at time: Date? = nil, locked: Bool = false,
+                   handingBack: Bool = true) -> Bool {
+            SpeechOutputRecovery.wakeGraceCovers(route, at: time ?? wake, until: end, awakeAt: wake,
+                                                  sessionLocked: locked, handingBack: handingBack)
         }
-
-        let freshAt = wake.addingTimeInterval(1)
-        let freshUptime = now.advanced(by: .seconds(1))
-        let fresh = SpeechQueueWatch(now: freshAt)
-        check(fresh.outputChanged("device changed after unlock", at: freshAt), "the fresh route starts recovery")
-        guard let next = fresh.claim(at: freshAt) else { return Harness.fail("no fresh route claim") }
-        check(fresh.beginBuilding(next, at: freshUptime) { demand }, "the fresh route starts a builder")
-        fresh.rejectBuild(next, because: .startFailed, at: freshUptime)
-        guard let freshFailure = fresh.replacementFailure(at: freshUptime, requiredSpeech: { demand }),
-              let freshRoute = freshFailure.replacement else { return Harness.fail("no failure from the fresh route") }
-        let accepted = SpeechOutputRecovery.receive(freshFailure, from: player, isCurrent: true, active: true, mode: .onDemand, waking: {
-            SpeechOutputRecovery.wakeGraceCovers(freshRoute, at: freshAt, until: end, awakeAt: wake,
-                                                 sessionLocked: false, handingBack: true)
-        }) { handbacks += 1 }
-        check(accepted, "a device that actually fails after unlock does not wait for wake grace")
-        expect(handbacks, 2)
+        check(grace(oldRoute, locked: true), "nothing hands back while locked")
+        check(!grace(oldRoute, handingBack: false), "a replacement may restore speech immediately after unlock")
+        check(grace(oldRoute, at: wake.addingTimeInterval(2)), "a pre-unlock failure gets three seconds of grace")
+        check(!grace(oldRoute, at: wake.addingTimeInterval(3)), "the expired failure can then hand back")
+        let fresh = SpeechOutputFailure.Replacement(began: wake.addingTimeInterval(1), outputChanged: true)
+        check(!grace(fresh, at: fresh.began), "a failure on a route chosen after unlock does not wait for grace")
     }
 
     test("output change: the last selected device is checked after the burst without another notice") {
@@ -294,28 +314,21 @@ func speechQueueWatchTests() {
         expect(watch.claim(at: changedAt)?.outputChange, "device changed")
     }
 
-    test("speech recovery: a deferred stall retries after grace and stops once accepted") {
+    test("speech recovery: one claim retries through grace until accepted or a fresh heartbeat arrives") {
         let watch = SpeechQueueWatch(now: start)
         check(watch.claim(at: start.addingTimeInterval(4)) == nil, "four seconds is not yet a stall")
-        var attempts = 0
         for second in [6.0, 8.0, 10.0] {
-            guard let stall = watch.claim(at: start.addingTimeInterval(second)) else { return Harness.fail("deferred stall was lost") }
-            attempts += 1
+            let poll = start.addingTimeInterval(second)
+            guard let stall = watch.claim(at: poll) else { return Harness.fail("deferred stall was lost") }
             check(watch.isCurrent(stall), "the current request can be used for recovery")
+            check(watch.claim(at: poll) == nil, "only one recovery owns a heartbeat generation")
             expect(stall.seconds, second)
-            // The same decision the app returns during sleep/wake grace: leave the claim available to retry.
             watch.complete(stall, accepted: second == 10)
         }
-        expect(attempts, 3)
-        check(watch.claim(at: start.addingTimeInterval(12)) == nil, "accepted recovery is not repeated")
-    }
-
-    test("speech recovery: a claimed stall cannot start overlapping recovery") {
-        let watch = SpeechQueueWatch(now: start)
-        guard let stall = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no initial stall") }
-        check(watch.claim(at: start.addingTimeInterval(8)) == nil, "only one recovery can own a heartbeat generation")
-        watch.complete(stall, accepted: false)
-        check(watch.claim(at: start.addingTimeInterval(10)) != nil, "deferring releases the claim")
+        let heartbeat = start.addingTimeInterval(12)
+        check(watch.claim(at: heartbeat) == nil, "accepted recovery is not repeated")
+        watch.heartbeat(at: heartbeat)
+        check(watch.claim(at: start.addingTimeInterval(18)) != nil, "a fresh heartbeat can stall independently")
     }
 
     test("speech recovery: resumed speech invalidates the outstanding recovery request") {
@@ -361,16 +374,6 @@ func speechQueueWatchTests() {
         watch.complete(stall, accepted: false)
         watch.heartbeat(at: start.addingTimeInterval(7))
         check(watch.claim(at: start.addingTimeInterval(20)) == nil, "neither completion nor an old queued heartbeat rearms a retired player")
-    }
-
-    test("speech recovery: a fresh heartbeat rearms recovery after an accepted stall") {
-        let watch = SpeechQueueWatch(now: start)
-        guard let first = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no initial stall") }
-        watch.complete(first, accepted: true)
-        watch.heartbeat(at: start.addingTimeInterval(9))
-        guard let next = watch.claim(at: start.addingTimeInterval(15)) else { return Harness.fail("a different stall was lost") }
-        watch.complete(first, accepted: false)
-        check(watch.isCurrent(next), "the first stall cannot release the second claim")
     }
 
     test("speech recovery: a stalled request keeps a consistent operation snapshot") {

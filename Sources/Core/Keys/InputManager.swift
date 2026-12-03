@@ -184,7 +184,7 @@ public enum InputManager {
             // up with fast typing (letting each echo finish first left it seconds behind an e-mail address, 3 Oct).
             // Except a kept key while "browse mode" for the one before is still said (17 Nov 2026), so the word can
             // come at once. Say all still stops, below.
-            if !sparesSpeech.value { Speech.cancel() }
+            if !sparesSpeech.value { Speech.interrupt() }
             if saysWord { Speech.finishTypedWord() } else if endsWord { Speech.clearTypedWordBuffer() }
             SayAll.stop(byGesture: true)
         }

@@ -2,11 +2,13 @@
 import Foundation
 import os
 
-/// Evidence that required speech failed to progress through the output pipeline, not a measurement of audibility.
+/// Evidence that owed speech failed to progress through the output pipeline.
 public struct SpeechOutputFailure: Sendable {
     public enum Stage: Sendable { case rendering, playback, replacement }
     public let stage: Stage
-    private let incident: SpeechOutputIncident
+    private weak var health: SpeechOutputHealth?
+    private let generation: UInt64
+
     package struct Replacement: Equatable, Sendable {
         package let began: Date
         package let outputChanged: Bool
@@ -16,162 +18,213 @@ public struct SpeechOutputFailure: Sendable {
         }
     }
     package let replacement: Replacement?
-    private let demand: SpeechRecoveryDemand?
 
-    init(stage: Stage, incident: SpeechOutputIncident, replacement: Replacement? = nil, demand: SpeechRecoveryDemand? = nil) {
+    fileprivate init(stage: Stage, health: SpeechOutputHealth, generation: UInt64, replacement: Replacement?) {
         self.stage = stage
-        self.incident = incident
+        self.health = health
+        self.generation = generation
         self.replacement = replacement
-        self.demand = demand
     }
 
-    /// The main-actor owner claims only after checking its current reader choice. Cancellation or recovered output
-    /// invalidates an unclaimed delivery, including one already waiting on main.
-    public func claim() -> Bool {
-        if let demand { return demand.claim(incident) }
-        return incident.claim()
-    }
+    package var isPending: Bool { health?.isPending(generation) == true }
+
+    /// The owner claims after checking the current reader choice and wake grace on main.
+    public func claim() -> Bool { health?.claimFailure(generation) == true }
 }
 
-/// An outstanding request for words, visible even when the speech queue and Core Audio are blocked.
-/// Replacing or withdrawing that request invalidates deliveries that have already reached main.
-package final class SpeechRecoveryDemand: Sendable {
-    package let since: SuspendingClock.Instant
-    private let pending = OSAllocatedUnfairLock(initialState: true)
+/// One clock for owed words. The caller records intent before the speech queue, and the independent
+/// watchdog can read it even when a render, node or replacement build is blocked. The clock stops in sleep.
+package final class SpeechOutputHealth: Sendable {
+    package enum RouteCheck: Hashable, Sendable { case current, candidate }
 
-    package init(since: SuspendingClock.Instant = .now) { self.since = since }
-    func invalidate() { pending.withLock { $0 = false } }
-    fileprivate func claim(_ incident: SpeechOutputIncident) -> Bool {
-        pending.withLock { $0 && incident.claim() }
-    }
-}
-
-/// The incident is passed from the speech queue to main. Swift cannot express NSLock ownership: every read and write
-/// of pending, including cancellation, reporting, claim and teardown, holds lock. No audio or owner callback runs held.
-public final class SpeechOutputIncident: @unchecked Sendable {
-    private let lock = NSLock()
-    private var pending = true
-
-    init() {}
-    var isPending: Bool { lock.lock(); defer { lock.unlock() }; return pending }
-    func invalidate() { lock.lock(); pending = false; lock.unlock() }
-    fileprivate func claim() -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard pending else { return false }
-        pending = false
-        return true
-    }
-}
-
-/// Audio-free lifecycle used by SpeechPlayer. Rendering may finish or time out before this independent deadline:
-/// that must not discard the failure (28 Oct 2026, issue 71). All mutable state, from setup through cancellation and
-/// teardown, is under lock because main must invalidate a queued failure without waiting for audio work. Callbacks
-/// and audio operations happen outside the lock; Swift's checked Sendable cannot express this NSLock ownership.
-public final class SpeechOutputHealth: @unchecked Sendable {
-    private let lock = NSLock()
-    private let timeout: TimeInterval
-    private var enabled = true
-    private var paused = false
-    private var requestGeneration: UInt64 = 0
-    private var incident: SpeechOutputIncident?
-    private var deadline: TimeInterval = 0
-    private var hasFrames = false
-    private var scheduledAtSample: Int64?
-    private var lastSample: Int64?
-
-    public init(timeout: TimeInterval = 4) { self.timeout = timeout }
-
-    deinit { lock.lock(); clear(); lock.unlock() }
-
-    public var isWaiting: Bool {
-        lock.lock(); defer { lock.unlock() }
-        return enabled && !paused && incident?.isPending == true
+    private struct Request: Sendable {
+        let source: String?
+        var hasFrames = false
     }
 
-    public func setEnabled(_ value: Bool) {
-        lock.lock(); defer { lock.unlock() }
-        enabled = value
-        if !value { clear() }
-    }
+    private struct State: Sendable {
+        var enabled = true
+        var paused = false
+        var routeChecks: Set<RouteCheck> = []
+        var routeCheckBegan: SuspendingClock.Instant?
+        var requests: [UInt64: Request] = [:]
+        var silenceSince: SuspendingClock.Instant?
+        var interruptedAt: SuspendingClock.Instant?
+        var lastSample: Int64?
+        var generation: UInt64 = 0
+        var claimed = false
 
-    public func setPaused(_ value: Bool) {
-        lock.lock(); defer { lock.unlock() }
-        paused = value
-        if value { clear() }
-    }
+        var canClaimFailure: Bool { !claimed && !paused && routeCheckBegan == nil && !requests.isEmpty }
 
-    public func cancel() {
-        _ = prepareRequest(interrupting: true)
-    }
-
-    /// Capture intent before dispatching the render. A queued render can reach the speech queue after Stop
-    /// has already invalidated its failure on the caller's thread.
-    package func prepareRequest(interrupting: Bool) -> UInt64 {
-        lock.lock(); defer { lock.unlock() }
-        if interrupting {
-            requestGeneration &+= 1
-            clear()
+        mutating func invalidateFailure() {
+            generation &+= 1
+            claimed = false
         }
-        return requestGeneration
-    }
 
-    /// Stop the old playback on its own queue. New requests may already have captured the current generation.
-    func stoppedPlayback() {
-        lock.lock(); defer { lock.unlock() }
-        clear()
-        paused = false
-    }
-
-    /// Repeated zero-frame render attempts share the first deadline, rather than keeping silence alive indefinitely.
-    public func request(hasWords: Bool, now: TimeInterval) -> SpeechOutputIncident? {
-        request(hasWords: hasWords, now: now, generation: nil)
-    }
-
-    package func request(hasWords: Bool, now: TimeInterval, generation: UInt64?) -> SpeechOutputIncident? {
-        lock.lock(); defer { lock.unlock() }
-        guard enabled, !paused, hasWords else { return nil }
-        if let generation, generation != requestGeneration { return nil }
-        if let incident, incident.isPending { return incident }
-        let next = SpeechOutputIncident()
-        incident = next
-        deadline = now + timeout
-        hasFrames = false
-        scheduledAtSample = nil
-        return next
-    }
-
-    public func scheduledFrames(for request: SpeechOutputIncident?, sampleTime: Int64?) {
-        lock.lock(); defer { lock.unlock() }
-        guard let request, request === incident, request.isPending else { return }
-        if !hasFrames { scheduledAtSample = sampleTime }
-        hasFrames = true
-    }
-
-    public func playbackProgress(for request: SpeechOutputIncident?) {
-        lock.lock(); defer { lock.unlock() }
-        guard let request, request === incident, hasFrames else { return }
-        clear()
-    }
-
-    /// A node's advancing sample clock proves pipeline progress even when one long buffer has not completed yet.
-    /// Earlier queued speech may still be playing while the new render fails; let it finish before timing silence.
-    public func poll(now: TimeInterval, sampleTime: Int64?, hasQueuedAudio: Bool) -> SpeechOutputFailure? {
-        lock.lock(); defer { lock.unlock() }
-        defer { lastSample = sampleTime }
-        guard enabled, !paused, let incident, incident.isPending else { return nil }
-        if hasQueuedAudio, let sampleTime, let previous = lastSample, sampleTime > previous {
-            if hasFrames, scheduledAtSample.map({ sampleTime > $0 }) ?? true { clear(); return nil }
-            deadline = now + timeout
+        mutating func withdraw() {
+            requests.removeAll()
+            silenceSince = nil
+            interruptedAt = nil
+            lastSample = nil
+            invalidateFailure()
         }
-        guard now >= deadline else { return nil }
-        return SpeechOutputFailure(stage: hasFrames ? .playback : .rendering, incident: incident)
+
+        mutating func progressed(at now: SuspendingClock.Instant) {
+            silenceSince = now
+            invalidateFailure()
+        }
     }
 
-    private func clear() {
-        incident?.invalidate()
-        incident = nil
-        hasFrames = false
-        scheduledAtSample = nil
-        lastSample = nil
+    private let state = OSAllocatedUnfairLock(initialState: State())
+    private static let timeout: Duration = .seconds(4)
+
+    package init() {}
+
+    package var isWaiting: Bool { state.withLock { !$0.paused && !$0.requests.isEmpty } }
+
+    package var silenceSince: SuspendingClock.Instant? {
+        state.withLock { $0.requests.isEmpty ? nil : $0.silenceSince }
+    }
+
+    package func setEnabled(_ enabled: Bool) {
+        state.withLock {
+            $0.enabled = enabled
+            if !enabled { $0.withdraw() }
+        }
+    }
+
+    package func setPaused(_ paused: Bool, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            guard $0.paused != paused else { return }
+            $0.paused = paused
+            $0.interruptedAt = nil
+            $0.lastSample = nil
+            $0.invalidateFailure()
+            $0.silenceSince = paused || $0.requests.isEmpty ? nil : now
+        }
+    }
+
+    /// While Core Audio is identifying the route it may hold both scheduling and callbacks. That
+    /// interval supplies no evidence of a stuck player. Repeated notices are one continuous check.
+    package func setRouteChecking(_ checking: Bool, for check: RouteCheck = .current, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            if checking {
+                $0.routeChecks.insert(check)
+                guard $0.routeCheckBegan == nil else { return }
+                $0.routeCheckBegan = now
+                $0.lastSample = nil
+                $0.invalidateFailure()
+            } else if $0.routeChecks.remove(check) != nil, $0.routeChecks.isEmpty, let checkBegan = $0.routeCheckBegan {
+                $0.routeCheckBegan = nil
+                if let since = $0.silenceSince {
+                    let held = max(checkBegan, since).duration(to: now)
+                    $0.silenceSince = since.advanced(by: max(.zero, held))
+                }
+            }
+        }
+    }
+
+    package func submit(_ id: UInt64, hasWords: Bool, interrupting: Bool, source: String?,
+                        carryingSince: SuspendingClock.Instant? = nil, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            guard $0.enabled else { return }
+            if let interruptedAt = $0.interruptedAt, interruptedAt.duration(to: now) >= Self.timeout {
+                $0.withdraw()
+            }
+            if interrupting {
+                $0.requests.removeAll()
+                $0.paused = false
+                $0.lastSample = nil
+            }
+            guard hasWords else {
+                if interrupting { $0.withdraw() }
+                return
+            }
+            $0.requests[id] = Request(source: source)
+            $0.interruptedAt = nil
+            if !$0.paused, $0.silenceSince == nil { $0.silenceSince = carryingSince ?? now }
+        }
+    }
+
+    /// A renderer can give up before the watchdog expires. The words still need to be heard.
+    package func finished(_ id: UInt64, heard: Bool) {
+        guard heard else { return }
+        state.withLock {
+            guard $0.requests.removeValue(forKey: id) != nil else { return }
+            if $0.requests.isEmpty { $0.withdraw() }
+        }
+    }
+
+    package func scheduledFrames(for id: UInt64) {
+        state.withLock { $0.requests[id]?.hasFrames = true }
+    }
+
+    package func playbackProgress(for id: UInt64, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            guard !$0.paused, $0.requests[id]?.hasFrames == true else { return }
+            $0.progressed(at: now)
+        }
+    }
+
+    /// Advancing samples count only while real speech buffers are on the node. A long buffer can
+    /// keep making progress before its completion, whereas the idle player's clock proves nothing.
+    package func observePlayback(sampleTime: Int64?, hasQueuedAudio: Bool, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            guard !$0.paused, !$0.requests.isEmpty else { return }
+            let previous = $0.lastSample
+            let playingOwedAudio = hasQueuedAudio && $0.requests.values.contains(where: \.hasFrames)
+            $0.lastSample = playingOwedAudio ? sampleTime : nil
+            if playingOwedAudio, let sampleTime, let previous, sampleTime > previous { $0.progressed(at: now) }
+        }
+    }
+
+    package func cancel(preservingProgress: Bool = false, at now: SuspendingClock.Instant = .now) {
+        state.withLock {
+            // A key cuts the old audio before its script or AX event can ask for new words. Leave
+            // that gap unarmed. If the key never says anything, unrelated later speech starts fresh.
+            $0.paused = false
+            guard preservingProgress, $0.silenceSince != nil else {
+                $0.withdraw()
+                return
+            }
+            $0.requests.removeAll()
+            $0.interruptedAt = $0.interruptedAt ?? now
+            $0.lastSample = nil
+        }
+    }
+
+    package func cancel(source: String) {
+        state.withLock {
+            guard $0.requests.values.contains(where: { $0.source == source }) else { return }
+            $0.requests = $0.requests.filter { $0.value.source != source }
+            if $0.requests.isEmpty { $0.withdraw() }
+        }
+    }
+
+    package func failure(at now: SuspendingClock.Instant = .now,
+                         replacement: SpeechOutputFailure.Replacement? = nil) -> SpeechOutputFailure? {
+        state.withLock {
+            guard $0.canClaimFailure,
+                  let since = $0.silenceSince, since.duration(to: now) >= Self.timeout else { return nil }
+            let stage: SpeechOutputFailure.Stage
+            if replacement != nil {
+                stage = .replacement
+            } else {
+                stage = $0.requests.values.contains(where: \.hasFrames) ? .playback : .rendering
+            }
+            return SpeechOutputFailure(stage: stage, health: self, generation: $0.generation, replacement: replacement)
+        }
+    }
+
+    fileprivate func isPending(_ generation: UInt64) -> Bool {
+        state.withLock { $0.generation == generation && $0.canClaimFailure }
+    }
+
+    fileprivate func claimFailure(_ generation: UInt64) -> Bool {
+        state.withLock {
+            guard $0.generation == generation, $0.canClaimFailure else { return false }
+            $0.claimed = true
+            return true
+        }
     }
 }

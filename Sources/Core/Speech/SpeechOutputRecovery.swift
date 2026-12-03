@@ -11,21 +11,22 @@ public enum SpeechOutputRecovery {
     /// Publish and transfer on main so a reader command cannot interrupt the change of owner.
     package static func install(_ fresh: SpeechPlayer, replacing old: SpeechPlayer, active: Bool) {
         fresh.inheritSettings(from: old)
+        let since = old.silenceSince
         Speech.player = fresh
-        if active { fresh.carryUnheard(from: old) }
+        if active { fresh.carryUnheard(from: old, since: since) }
         old.retire()
     }
 
-    /// A live reader can hand back only for a current failure while it expects speech. Replacement failures
-    /// also claim against the outstanding words, because on-demand reading can be active while idle.
+    /// A live reader can hand back only for a current failure while it expects speech.
     @discardableResult
     package static func receive(_ failure: SpeechOutputFailure, from source: SpeechPlayer, isCurrent: Bool,
                                 active: Bool, mode: SpeechMode, waking: () -> Bool, handBack: () -> Void) -> Bool {
         guard isCurrent,
               active,
               mode == .talk || mode == .onDemand,
-              !source.isPaused else { return false }
-        return receive(failure, isCurrent: true, state: waking() ? .waking : .required, handBack: handBack)
+              !source.isPaused, !waking(), failure.isPending,
+              source.prepareForHandBack() else { return false }
+        return receive(failure, isCurrent: true, state: .required, handBack: handBack)
     }
 
     nonisolated package static func wakeGraceCovers(_ replacement: SpeechOutputFailure.Replacement, at now: Date,

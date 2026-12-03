@@ -99,7 +99,7 @@ public enum Keypad {
         guard parts.count == 2 else { return }
         Log.io("keypad \(g.identifier) → \(a)")
         // As every key: what was being said stops (the code review: keypad 9 pressed fast queued lines).
-        Speech.cancel(); SayAll.stop(byGesture: true)
+        Speech.interrupt(); SayAll.stop(byGesture: true)
         // The first keypad key in the Windows style says once what the keypad does now (12 Oct 2026).
         if windows, !UserDefaults.standard.bool(forKey: "keypadHintGiven") {
             UserDefaults.standard.set(true, forKey: "keypadHintGiven")

@@ -14,13 +14,6 @@ package final class SpeechQueueWatch: Sendable {
         package let doing: String
     }
 
-    private struct HandBack: Sendable {
-        let replacement: SpeechOutputFailure.Replacement
-        let demand: SpeechRecoveryDemand?
-        var due: SuspendingClock.Instant
-        var failure: (demand: SpeechRecoveryDemand, incident: SpeechOutputIncident)?
-    }
-
     private struct State: Sendable {
         var at: Date
         var generation: UInt64 = 0
@@ -28,11 +21,7 @@ package final class SpeechQueueWatch: Sendable {
         var pending: UInt64?
         // A driver call may never return. Keep one builder per player, even if its claim becomes stale.
         var builder: UInt64?
-        var handBack: HandBack?
-        mutating func clearFailure() {
-            handBack?.failure?.incident.invalidate()
-            handBack = nil
-        }
+        var replacement: SpeechOutputFailure.Replacement?
         var acknowledged = false
         var retired = false
         var replacementTaken = false
@@ -53,7 +42,7 @@ package final class SpeechQueueWatch: Sendable {
         state.withLock {
             guard !$0.retired, $0.outputChange == nil else { return false }
             holdSpeech()
-            $0.clearFailure()
+            $0.replacement = nil
             $0.outputChange = (now, reason, notBefore)
             // A route notice can arrive while an ordinary stall's candidate is being built (2 Dec 2026).
             // The old claim cannot install once the route has changed under it.
@@ -76,12 +65,21 @@ package final class SpeechQueueWatch: Sendable {
         }
     }
 
+    /// A confirmed output failure uses the same mute and replacement as a stuck queue.
+    package func requireSilence() -> Bool {
+        state.withLock {
+            guard !$0.retired, !$0.silencingForReplacement, $0.outputChange == nil else { return false }
+            $0.silencingForReplacement = true
+            return true
+        }
+    }
+
     @discardableResult
     package func heartbeat(at now: Date = Date()) -> Bool {
         state.withLock {
             guard $0.outputChange == nil, !$0.silencingForReplacement else { return false }
             guard !$0.retired else { return !$0.replacementTaken }
-            $0.clearFailure()
+            $0.replacement = nil
             $0.at = now
             $0.generation &+= 1
             $0.pending = nil
@@ -100,7 +98,7 @@ package final class SpeechQueueWatch: Sendable {
             let change = $0.outputChange
             let began = change?.at ?? $0.at
             let seconds = now.timeIntervalSince(began)
-            guard !$0.retired, !$0.acknowledged, $0.pending == nil, change != nil || seconds > 4 else { return nil }
+            guard !$0.retired, !$0.acknowledged, $0.pending == nil, change != nil || $0.silencingForReplacement || seconds > 4 else { return nil }
             if let notBefore = change?.notBefore, uptime < notBefore { return nil }
             $0.nextClaim &+= 1
             $0.pending = $0.nextClaim
@@ -114,56 +112,38 @@ package final class SpeechQueueWatch: Sendable {
         state.withLock { !$0.retired && $0.generation == stall.generation && $0.pending == stall.claim }
     }
 
-    /// The deadline permits handback for required words even when the builder and the speech queue are both stuck.
-    /// It does not expire a usable engine that finishes later (AirPods Max review, 3 Dec 2026).
-    package func beginBuilding(_ stall: Stall, at now: SuspendingClock.Instant = .now,
-                               requiredSpeech: @Sendable () -> SpeechRecoveryDemand?) -> Bool {
+    /// Keep only one builder per player, even when a notice supersedes its claim.
+    package func beginBuilding(_ stall: Stall) -> Bool {
         state.withLock {
-            guard !$0.retired, $0.pending == stall.claim else { return false }
-            if $0.handBack == nil {
-                $0.handBack = HandBack(replacement: stall.replacement, demand: requiredSpeech(), due: now.advanced(by: .seconds(3)))
-            }
-            guard $0.builder == nil else { return false }
+            guard !$0.retired, $0.pending == stall.claim, $0.builder == nil else { return false }
             $0.builder = stall.claim
+            $0.replacement = stall.replacement
             return true
         }
     }
 
-    package enum BuildRejection { case startFailed, routeChanged }
-
-    package func rejectBuild(_ stall: Stall, because reason: BuildRejection, at now: SuspendingClock.Instant = .now) {
+    package func rejectBuild(_ stall: Stall) {
         state.withLock {
             guard $0.builder == stall.claim else { return }
             $0.builder = nil
-            guard !$0.retired, $0.pending == stall.claim else { return }
-            // A second route arriving mid-build gets the remainder of the original deadline to settle.
-            if reason == .startFailed, let due = $0.handBack?.due { $0.handBack?.due = min(due, now) }
-            $0.pending = nil
+            if $0.pending == stall.claim { $0.pending = nil }
         }
     }
 
-    /// Poll on the independent watchdog thread. Main rechecks the incident and the reader choice before handback.
-    package func replacementFailure(at now: SuspendingClock.Instant = .now,
-                                    requiredSpeech: @Sendable () -> SpeechRecoveryDemand?) -> SpeechOutputFailure? {
+    package var replacement: SpeechOutputFailure.Replacement? {
         state.withLock {
-            guard !$0.retired, let handBack = $0.handBack, now >= handBack.due else { return nil }
-            guard let demand = requiredSpeech() else { return nil }
-            // A failure can be ready when nobody is waiting for words, or left over from a cancelled request.
-            // Give the current request its own time without starting another builder on a blocked driver.
-            if demand !== handBack.demand, now < demand.since.advanced(by: .seconds(3)) { return nil }
-            if handBack.failure?.demand !== demand {
-                handBack.failure?.incident.invalidate()
-                $0.handBack?.failure = (demand, SpeechOutputIncident())
+            guard !$0.retired else { return nil }
+            if let change = $0.outputChange {
+                return SpeechOutputFailure.Replacement(began: change.at, outputChanged: true)
             }
-            guard let incident = $0.handBack?.failure?.incident, incident.isPending else { return nil }
-            return SpeechOutputFailure(stage: .replacement, incident: incident, replacement: handBack.replacement, demand: demand)
+            return $0.replacement
         }
     }
 
     package func takeReplacement(for stall: Stall) -> Bool {
         state.withLock {
             guard !$0.retired, $0.pending == stall.claim else { return false }
-            $0.clearFailure()
+            $0.replacement = nil
             $0.retired = true
             $0.replacementTaken = true
             $0.pending = nil
@@ -182,7 +162,7 @@ package final class SpeechQueueWatch: Sendable {
 
     package func retire() {
         state.withLock {
-            $0.clearFailure()
+            $0.replacement = nil
             $0.retired = true
             $0.pending = nil
         }

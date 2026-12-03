@@ -27,7 +27,7 @@ open class Slider: TurnOverObject {
             // only if nothing was said.
             _ = Poll.pumping(every: 0.02, limit: 0.15) { Speech.lastSpoken != spokenBefore }
             if Speech.lastSpoken != spokenBefore { return }
-            Speech.cancel()
+            Speech.interrupt()
             Speech.speakMessage(now)
         }
     }

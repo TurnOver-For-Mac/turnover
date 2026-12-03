@@ -227,7 +227,7 @@ open class SelectableList: TurnOverObject {
         let obj = ObjectFactory.make(row)
         var parts = Speech.objectPropertiesSpeech(obj, reason: .focus).filter { !Phrases.isPosition($0) }
         parts.append(Phrases.position(i + 1, of: rows.count))
-        Speech.cancel()
+        Speech.interrupt()
         Speech.speakMessage(parts.joined(separator: ", "))
     }
 

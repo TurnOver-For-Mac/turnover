@@ -52,10 +52,18 @@ public enum Speech {
 
     // MARK: - Primitives
 
-    /// Stop now (NVDA: cancelSpeech). Every gesture does this before its script runs.
+    /// Stop now (NVDA: cancelSpeech).
     public static func cancel(explicit: Bool = false) {
+        // Navigation scripts can also cut speech before reporting the new selection.
+        if !explicit && ScriptHandler.isScriptRunning { interrupt(); return }
         ModeAnnouncement.cancelled(explicit: explicit)
         player?.cancel()
+    }
+
+    /// Cut the audio before a key or focus change reports its new words.
+    static func interrupt() {
+        ModeAnnouncement.cancelled(explicit: false)
+        player?.cancelForKey()
     }
 
     /// Control alone: pause speech, or carry on if it is paused (VoiceOver's way). Say All waits with it.
@@ -444,8 +452,7 @@ public enum Speech {
             dropForFocusUntil = nil
             if Date() < until,
                !words.isEmpty {
-                ModeAnnouncement.cancelled(explicit: false)
-                player?.cancel()
+                interrupt()
                 Log.io("focus moved on at once: the speech for the focus before it dropped")
             }
         }
@@ -464,7 +471,7 @@ public enum Speech {
         }
         if let until = dropForFocusUntil {
             dropForFocusUntil = nil
-            if Date() < until, !words.isEmpty { cancel(); Log.io("focus moved on at once: the speech for the focus before it dropped") }
+            if Date() < until, !words.isEmpty { interrupt(); Log.io("focus moved on at once: the speech for the focus before it dropped") }
         }
         guard !words.isEmpty else { return }
         enqueue(words)
