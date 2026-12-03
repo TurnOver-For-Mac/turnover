@@ -19,12 +19,12 @@ package final class MailAppModule: AppModule {
             guard let self, let f = API.focusObject?.element else { g.send(); return }
             self.composeMove(forward: false, from: f, g)
         }.isAvailable = { Self.place.hasPrefix("compose:") }
-        // Up and Down in the message list: the row is read before Mail has moved to it (MailReadAhead.swift).
-        script("mail_readAhead", "In the message list: reads the next or previous message at once, without waiting for Mail",
+        // Up and Down in the message list and the mailbox list: the row is read before Mail has moved to it (MailReadAhead.swift).
+        script("mail_readAhead", "In the message list and the mailbox list: reads the next or previous row at once, without waiting for Mail",
                gestures: ["kb:downArrow", "kb:upArrow"], category: "Mail") { [weak self] g in
             guard let self else { g.send(); return }
             self.readAhead(g)
-        }.isAvailable = { Self.place == "messages" && Self.readsAhead }
+        }.isAvailable = { (Self.place == "messages" || Self.place == "mailboxes") && Self.readsAhead }
         script("mail_toMailboxes", String(localized: "From the message list: the mailbox list (Shift Tab)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:shift+tab"], category: "Mail") { [weak self] g in
             guard let self, let f = API.focusObject?.element else { g.send(); return }
             self.focusList("mailboxes", from: f)
@@ -130,8 +130,13 @@ package final class MailAppModule: AppModule {
 
     private func readAhead(_ g: KeyboardGesture) {
         guard g.modifiers.isEmpty, let focus = API.focusObject?.element else { listsOwn(g); return }
-        let table = focus.string(kAXDescriptionAttribute) == "messages" ? focus : focus.element(kAXParentAttribute)
-        guard let table, table.string(kAXDescriptionAttribute) == "messages" else { listsOwn(g); return }
+        // The message list ("messages") or the mailbox list (an outline): list_downArrow in the mailbox list made 10 to
+        // 130 accessibility calls a press (200 to 530 ms, 3 Dec 2026), because it reads every row; the neighbour is
+        // fetched by its index alone, as in the message list. Rows are fetched afresh each press, so a mailbox added
+        // or removed is never missed; if Mail lands elsewhere than guessed, the row it is on is read (below).
+        func isList(_ e: AXUIElement) -> Bool { e.string(kAXDescriptionAttribute) == "messages" || e.role == "AXOutline" }
+        let table = isList(focus) ? focus : focus.element(kAXParentAttribute)
+        guard let table, isList(table) else { listsOwn(g); return }
         let selected = table.elements(kAXSelectedRowsAttribute)
         let now = ProcessInfo.processInfo.systemUptime
         // Nothing selected, or several: the list's own rules. At the top or bottom there is no next row: its edge.
@@ -327,7 +332,8 @@ package final class MailAppModule: AppModule {
         // Mail's own news of a row already read ahead: not read again. Its unread note is still taken.
         if event.kind == .selection, ahead.row != nil, !ahead.admits(event.obj.element, now: ProcessInfo.processInfo.systemUptime) {
             Log.io("mail: Mail confirmed the row read ahead")
-            if let table = event.obj.element.element(kAXParentAttribute) { MailUnread.snapshot(table) }
+            // The unread note is for the message list only; the mailbox list has no unread dots.
+            if let table = event.obj.element.element(kAXParentAttribute), table.string(kAXDescriptionAttribute) == "messages" { MailUnread.snapshot(table) }
             return
         }
         // The focus on the scroll area around a message (Mail can come back to it after Command Tab; nothing in it is

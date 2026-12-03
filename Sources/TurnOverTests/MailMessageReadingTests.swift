@@ -86,6 +86,21 @@ func mailMessageReadingTests() {
         expect(ahead.serial, s1 + 1, "each row read ahead is counted")
     }
 
+    test("Mail read ahead in the mailbox list: held Down chains row to row, and a mailbox where Mail lands instead is read") {
+        // The mailbox list uses the same bookkeeping as the message list (rows of an outline, 3 Dec 2026).
+        let inbox = AXReplay.element(1), sent = AXReplay.element(2), drafts = AXReplay.element(3)
+        var ahead = MailReadAhead()
+        ahead.readingAhead(sent, now: 5)
+        check(ahead.base(selected: inbox, now: 5.05).map { CFEqual($0, sent) } == true, "a second Down steps on from the mailbox just read")
+        ahead.readingAhead(drafts, now: 5.05)
+        check(ahead.admits(drafts, now: 5.051), "the reading of the mailbox ahead passes once")
+        check(!ahead.admits(drafts, now: 5.1), "Mail's own news of it is not read again")
+        ahead.readingAhead(sent, now: 8)
+        _ = ahead.admits(sent, now: 8.001)
+        check(ahead.admits(drafts, now: 8.05), "Mail landing on another mailbox (a mailbox added or removed) is read")
+        check(ahead.row == nil, "and the guess is dropped, so the next press reads the rows afresh")
+    }
+
     test("Mail viewer window reported as a dialog is read as a window; real dialogs are not") {
         func viewer(_ axRole: String, _ role: Role, _ title: String?) -> Bool {
             MailAppModule.isViewerSaidToBeDialog(axRole: axRole, role: role, title: title)
