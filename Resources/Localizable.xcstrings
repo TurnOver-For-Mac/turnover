@@ -19560,6 +19560,1202 @@
         }
       }
     },
+    "Moves to the next link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next visited link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten besuchten Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: посещённая ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki ziyaret edilmiş bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous visited link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen besuchten Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: посещённая ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki ziyaret edilmiş bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next unvisited link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten unbesuchten Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: непосещённая ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki ziyaret edilmemiş bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous unvisited link" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen unbesuchten Link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: непосещённая ссылка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki ziyaret edilmemiş bağlantı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next form field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Formularfeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: поле формы"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki form alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous form field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Formularfeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: поле формы"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki form alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next list" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Liste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: список"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki liste öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous list" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Liste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: список"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki liste öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next button" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Taste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: кнопка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki düğme öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous button" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Taste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: кнопка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki düğme öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next edit field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Eingabefeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: поле редактирования"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki metin alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous edit field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Eingabefeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: поле редактирования"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki metin alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next frame" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Rahmen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: фрейм"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki çerçeve öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous frame" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Rahmen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: фрейм"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki çerçeve öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next radio button" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Auswahlschalter"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: переключатель"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki radyo düğmesi öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous radio button" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Auswahlschalter"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: переключатель"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki radyo düğmesi öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next combo box" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Kombinationsfeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: комбинированное поле"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki kombinasyon kutusu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous combo box" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Kombinationsfeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: комбинированное поле"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki kombinasyon kutusu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next check box" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Kontrollkästchen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: флажок"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki onay kutusu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous check box" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Kontrollkästchen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: флажок"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki onay kutusu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next graphic" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Grafik"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: графика"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki grafik öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous graphic" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Grafik"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: графика"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki grafik öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next block quote" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Zitatblock"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: блочная цитата"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki alıntı bloğu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous block quote" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Zitatblock"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: блочная цитата"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki alıntı bloğu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next landmark" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Orientierungspunkt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: ориентир"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki yer işareti öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous landmark" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Orientierungspunkt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: ориентир"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki yer işareti öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next table" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Tabelle"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: таблица"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki tablo öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous table" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Tabelle"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: таблица"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki tablo öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next annotation" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Anmerkung"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: примечание"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki not öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous annotation" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Anmerkung"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: примечание"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki not öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next text after links" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Text nach Links"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: текст после ссылок"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki bağlantılardan sonraki metin öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous text after links" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Text nach Links"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: текст после ссылок"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki bağlantılardan sonraki metin öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next list item" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Listeneintrag"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: элемент списка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki liste öğesi öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous list item" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Listeneintrag"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: элемент списка"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki liste öğesi öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next separator" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Trennlinie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: разделитель"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki ayırıcı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous separator" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Trennlinie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: разделитель"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki ayırıcı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next embedded object" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten eingebetteten Objekt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: встроенный объект"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki gömülü nesne öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous embedded object" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen eingebetteten Objekt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: встроенный объект"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki gömülü nesne öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next heading at the same level" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Überschrift derselben Ebene"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: заголовок того же уровня"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki aynı düzeyde başlık öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous heading at the same level" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Überschrift derselben Ebene"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: заголовок того же уровня"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki aynı düzeyde başlık öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next text field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Eingabefeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: текстовое поле"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki metin alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous text field" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Eingabefeld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: текстовое поле"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki metin alanı öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next control" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Steuerelement"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: элемент управления"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki denetim öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous control" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Steuerelement"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: элемент управления"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki denetim öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next radio group" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Gruppe von Auswahlschaltern"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: группа переключателей"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki radyo grubu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous radio group" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Gruppe von Auswahlschaltern"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: группа переключателей"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki radyo grubu öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next different item" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum nächsten Element eines anderen Typs"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: другой элемент"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki farklı öğe öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous different item" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zum vorherigen Element eines anderen Typs"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: другой элемент"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki farklı öğe öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the next heading level %@" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur nächsten Überschrift der Ebene %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к следующему: уровень заголовка %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki başlık düzeyi %@ öğesine gider"
+          }
+        }
+      }
+    },
+    "Moves to the previous heading level %@" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Springt zur vorherigen Überschrift der Ebene %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещается к предыдущему: уровень заголовка %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki başlık düzeyi %@ öğesine gider"
+          }
+        }
+      }
+    },
     "Moves to the next %@" : {
       "comment" : "A command: %@ is a kind of thing to find (heading)",
       "localizations" : {
