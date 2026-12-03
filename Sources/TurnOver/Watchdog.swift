@@ -151,76 +151,25 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
     nonisolated static func sayOutside(_ text: String) {
         warning.say(text)
     }
-    nonisolated static func waitForSaying() {
-        if !warning.wait() { Log.error("speech: the recovery warning exceeded two seconds; continuing recovery") }
-    }
 
-    /// The speech queue stuck (SpeechPlayer.onQueueStuck): told with the system's voice, which needs nothing of
-    /// TurnOver's, and TurnOver started afresh, as quitting and starting it did for a tester ().
+    /// The builder may be stuck in the same driver as the old queue. Their independent watcher still polls
+    /// the handback deadline. Only a main-thread hang, watched separately, can relaunch the application.
     nonisolated func speechStuck(_ stall: SpeechPlayer.QueueStall) -> Bool {
-        // First a fresh speech player, in place of the stuck one: TurnOver keeps running and speaks again within a
-        // second (19 Oct 2026). Only if that can't be done (the main thread stuck too, or no audio engine) is TurnOver
-        // restarted, as before.
-        // Built on a thread of its own: starting an audio engine is the kind of call that was stuck, and built on main
-        // it stuck main too (98 s on 20 Oct 2026), so keys and the VoiceOver hand-back stopped with it. If the build
-        // hangs, its thread is abandoned; main stays free for the watchdog's other duties.
-        guard stall.isStillStalled else { return true }
-        // A replaced player's claim is invalidated by Speech.player's setter.
-        guard SpeechPlayer.current === stall.player else { return false }
-        // Returning false preserves the request for the next watch poll: a sleeping Mac must not consume the
-        // one recovery attempt for a queue that stays stuck after waking (#155, 28 Oct 2026).
-        let seconds = stall.seconds, old = stall.player
-        let began = Date().addingTimeInterval(-seconds)
+        let old = stall.player
+        let began = Date().addingTimeInterval(-stall.seconds)
         let outputChanged = stall.outputChange != nil
+        guard SpeechPlayer.current === old else { return false }
         guard !graceCovers(stallBegan: began, outputChanged: outputChanged) else { return false }
-        if !outputChanged, inGrace { Log.info("speech: the speech queue stuck \(Int(seconds)) s ago, after the Mac woke; a fresh speech player now") }
-        let attempt = SpeechRecoveryAttempt<SpeechPlayer>()
-        // Audio teardown can block as well: rejected candidates leave both main and this recovery watcher free.
-        defer { attempt.expire(); attempt.discardOffThread() }
-        let builder = Thread {
-            do {
-                let fresh = try old.makeReplacement()
-                guard attempt.offer(fresh) else { return }
-                DispatchQueue.main.async { MainActor.assumeIsolated {
-                    guard stall.isStillStalled, SpeechPlayer.current === old,
-                          !self.graceCovers(stallBegan: began, outputChanged: outputChanged) else {
-                        attempt.expire()
-                        return
-                    }
-                    guard let fresh = stall.takeReplacement(from: attempt) else { return }
-                    fresh.inheritSettings(from: old)
-                    Speech.player = fresh
-                    fresh.carryUnheard(from: old)   // what was asked while the old queue was stuck is said, not lost (27 Nov 2026)
-                    old.retire()   // 22 Nov 2026, issue 350: kept alive for good, and its audio shut down on its own queue once that is free; this returns at once. Not in Speech.player's didSet: tests swap players back.
-                    if let change = stall.outputChange {
-                        Log.io("speech: a fresh player is ready after \(change)")
-                    } else {
-                        Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place")
-                    }
-                } }
-            } catch { Log.error("speech: could not start a fresh player (\(error))") }
-        }
-        builder.name = "turnover.speech.rebuild"
-        builder.start()
-        Thread.sleep(forTimeInterval: 3)
-        if attempt.installed { return true }
-        attempt.expire()   // a builder or queued main callback finishing after this cannot install
-        guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
-        guard !inGrace else { return false }
-        if stall.shouldRetryReplacement() {
-            Log.io("speech: fresh player unavailable after the output changed; retrying on the next poll")
-            return false
-        }
-        Log.error("speech: no fresh player after \(stall.outputChange ?? "a stalled speech queue"); restarting TurnOver")
-        Self.sayOutside(String(localized: "TurnOver's voice stopped. Restarting TurnOver.", comment: "Spoken message"))
-        Self.waitForSaying()
-        // The queue or reader choice can change while the warning is being said. Do not restart a recovered
-        // reader or restart during a new sleep/lock grace (#155, 28 Oct 2026).
-        guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
-        guard !inGrace else { return false }
-        try? FileManager.default.createDirectory(at: AppPaths.file("restarting").deletingLastPathComponent(), withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: AppPaths.file("restarting").path, contents: nil)
-        relaunch(stuckFor: seconds)
+        return stall.rebuild(mayInstall: {
+            guard Speech.player === old else { return false }
+            return !self.graceCovers(stallBegan: began, outputChanged: outputChanged)
+        }, install: { fresh in
+            fresh.inheritSettings(from: old)
+            Speech.player = fresh
+            if Core.active { fresh.carryUnheard(from: old) }
+            old.retire()
+            Log.io("speech: installed a verified replacement after \(stall.outputChange ?? "a speech queue stall")")
+        })
     }
 
     nonisolated private func relaunch(stuckFor: TimeInterval) -> Never {

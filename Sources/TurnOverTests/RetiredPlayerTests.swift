@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A speech player the watchdog has replaced is retired (22 Nov 2026): kept alive, shut down, and inert afterwards.
 // Tests run with AudioOutput.muted, so nothing is played; a real player is made only to hold the queue and flags.
+import AVFoundation
 import Foundation
 import os
 import TurnOverSpeech
@@ -75,6 +76,166 @@ func retiredPlayerTests() {
         check(fresh.isPaused, "the inherited pause reached playback without waiting for the old queue")
     }
 
+    test("output change: stop silences the old speech without waiting for its queue") {
+        let notified = DispatchSemaphore(value: 0)
+        let oldMuteCount = OSAllocatedUnfairLock(initialState: 0)
+        let freshMuteCount = OSAllocatedUnfairLock(initialState: 0)
+        let old = SpeechPlayer(pendingSpeechForTesting: true,
+                               playbackForTesting: .init(silenceSpeech: { oldMuteCount.withLock { $0 += 1 } }),
+                               onQueueStuck: { _ in notified.signal(); return true })
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false,
+                                 playbackForTesting: .init(silenceSpeech: { freshMuteCount.withLock { $0 += 1 } }))
+        let release = DispatchSemaphore(value: 0)
+        old.blockQueueForTesting(until: release)
+        defer {
+            old.retire()
+            release.signal()
+            fresh.retire()
+        }
+        let finished = OSAllocatedUnfairLock<[Bool]>(initialState: [])
+        old.speak("held words", interrupt: false, completion: { result in finished.withLock { $0.append(result) } })
+        expect(oldMuteCount.withLock { $0 }, 0, "the old speech output started open")
+        old.outputChangedForTesting(to: 123)
+        guard notified.wait(timeout: .now() + 3) == .success else { return Harness.fail("no output handoff") }
+
+        old.cancel()
+        fresh.carryUnheard(from: old)
+        expect(oldMuteCount.withLock { $0 }, 1, "the old speech output received the mute with its queue still blocked")
+        expect(freshMuteCount.withLock { $0 }, 0, "stop left the replacement's speech output open")
+        check(fresh.unheard.requests.isEmpty, "stop also removed the words held for replay")
+        expect(finished.withLock { $0 }, [], "the old speech queue had still not run")
+        old.retire()
+        release.signal()
+        check(drain(old), "the old queue completed its shutdown")
+        expect(finished.withLock { $0 }, [false], "the held words completed as cancelled exactly once")
+    }
+
+    test("output change: the mixer mutes only the speech input in offline rendering") {
+        let engine = AVAudioEngine()
+        let speech = AVAudioPlayerNode()
+        let tone = AVAudioPlayerNode()
+        let blockSize: AVAudioFrameCount = 128
+        let inputLength: AVAudioFrameCount = 8_192
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1),
+              let speechInput = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: inputLength),
+              let toneInput = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: inputLength),
+              let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: blockSize),
+              let speechChannel = speechInput.floatChannelData?[0],
+              let toneChannel = toneInput.floatChannelData?[0],
+              let outputChannel = output.floatChannelData?[0] else {
+            return Harness.fail("could not allocate mono PCM buffers for offline rendering")
+        }
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: blockSize)
+        guard engine.isInManualRenderingMode, engine.manualRenderingMode == .offline else {
+            return Harness.fail("the audio engine did not enter offline rendering mode")
+        }
+        defer { engine.stop() }
+
+        let mixer = engine.mainMixerNode
+        let speechBus = mixer.nextAvailableInputBus
+        engine.attach(speech)
+        engine.connect(speech, to: mixer, fromBus: 0, toBus: speechBus, format: format)
+        engine.attach(tone)
+        engine.connect(tone, to: mixer, format: format)
+        let silence = SpeechPlayer.makeSpeechSilencer(mixer: mixer, bus: speechBus, player: speech)
+
+        let speechLevel: Float = 0.25
+        let toneLevel: Float = 0.125
+        speechInput.frameLength = inputLength
+        toneInput.frameLength = inputLength
+        speechChannel.update(repeating: speechLevel, count: Int(inputLength))
+        toneChannel.update(repeating: toneLevel, count: Int(inputLength))
+        speech.scheduleBuffer(speechInput)
+        tone.scheduleBuffer(toneInput)
+
+        func renderLevel() throws -> Float? {
+            let status = try engine.renderOffline(blockSize, to: output)
+            guard status == .success, output.frameLength == blockSize else { return nil }
+            return outputChannel[Int(blockSize) - 1]
+        }
+
+        try engine.start()
+        speech.play()
+        tone.play()
+        // Establish the steady mix before the cut. Core Audio ramps input gain to avoid a click.
+        var before: Float?
+        for _ in 0..<8 { before = try renderLevel() }
+        guard let before else { return Harness.fail("could not render the two inputs") }
+        check(abs(before - (speechLevel + toneLevel)) < 0.001, "both input buses were active before muting, actual level \(before)")
+        guard silence() else { return Harness.fail("could not set the speech input gain synchronously") }
+        // Both source buffers extend past the whole observation. Only the mute can remove speech.
+        for block in 1...32 {
+            guard let level = try renderLevel() else { return Harness.fail("could not render after muting speech") }
+            if abs(level - toneLevel) < 0.001 {
+                if Harness.verbose { print("     Only the tone remained after \(block * Int(blockSize)) rendered frames at 48 kHz.") }
+                return
+            }
+        }
+        Harness.fail("the muted speech was still in the mix after 4096 frames")
+    }
+
+    test("output change: a tone being generated reaches the replacement exactly once") {
+        let notified = DispatchSemaphore(value: 0)
+        let prepared = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let scheduled = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let old = SpeechPlayer(pendingSpeechForTesting: false, playbackForTesting: .init(prepareTone: {
+            prepared.signal()
+            release.wait()
+        }, scheduleTone: {
+            scheduled.withLock { $0.append("old") }
+        }), onQueueStuck: { _ in notified.signal(); return true })
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false, playbackForTesting: .init(scheduleTone: {
+            scheduled.withLock { $0.append("fresh") }
+        }))
+        defer {
+            old.retire()
+            release.signal()
+            fresh.retire()
+        }
+
+        old.playTone(frequency: 440, durationMs: 10)
+        guard prepared.wait(timeout: .now() + 3) == .success else { return Harness.fail("the tone did not reach generation") }
+        expect(old.heldTonesForTesting, 1, "the tone was still transferable after generating its buffer")
+        old.outputChangedForTesting(to: 123)
+        guard notified.wait(timeout: .now() + 3) == .success else { return Harness.fail("no output handoff") }
+
+        fresh.carryUnheard(from: old)
+        fresh.carryUnheard(from: old)
+        check(drain(fresh), "the replacement processed the tone while the old queue was held")
+        expect(scheduled.withLock { $0 }, ["fresh"], "the replacement regenerated the tone for scheduling")
+        release.signal()
+        check(drain(old), "the old queue finished generating its copy")
+        expect(scheduled.withLock { $0 }, ["fresh"], "the old copy could no longer be scheduled")
+    }
+
+    test("output change: an older source cancel cannot undo a newer pause") {
+        let notified = DispatchSemaphore(value: 0)
+        let old = SpeechPlayer(pendingSpeechForTesting: true, pendingSourceForTesting: "pointer",
+                               onQueueStuck: { _ in notified.signal(); return true })
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false)
+        let release = DispatchSemaphore(value: 0)
+        old.blockQueueForTesting(until: release)
+        defer {
+            old.retire()
+            release.signal()
+            fresh.retire()
+        }
+
+        old.cancel(source: "pointer")
+        old.pause()
+        check(old.isPaused, "the newer pause was recorded before the older cancel could run")
+        release.signal()
+        check(drain(old), "the old queue applied the cancel and pause")
+        check(!old.isBusy, "the source cancel took the path that stopped pending playback")
+        old.outputChangedForTesting(to: 123)
+        guard notified.wait(timeout: .now() + 3) == .success else { return Harness.fail("no output handoff") }
+
+        fresh.carryUnheard(from: old)
+        check(drain(fresh), "the replacement applied the transferred pause")
+        check(fresh.isPaused, "the older cancel did not erase the pause from the handoff")
+    }
+
     test("output change: the owner gets one immediate handoff with all surviving speech in order") {
         let claims = OSAllocatedUnfairLock<[SpeechPlayer.QueueStall]>(initialState: [])
         let notified = DispatchSemaphore(value: 0)
@@ -133,7 +294,9 @@ func retiredPlayerTests() {
         expect(results.withLock { $0 }, ["superseded": false, "cancelled": false], "only interrupted or cancelled speech completed")
         expect(old.audioCalls.withLock { $0 }, calls, "notifications, held speech and controls made no audio calls on the old player")
 
-        let fresh = SpeechPlayer(pendingSpeechForTesting: false, onQueueStuck: { _ in false })
+        let fresh = SpeechPlayer(pendingSpeechForTesting: false, outputDeviceForTesting: 456, selectedOutputForTesting: {
+            SpeechPlayer.OutputRoute(device: 456, sampleRate: 48_000, channels: 1)
+        }, onQueueStuck: { _ in false })
         let release = DispatchSemaphore(value: 0)
         fresh.blockQueueForTesting(until: release)
         defer {
@@ -141,13 +304,12 @@ func retiredPlayerTests() {
             release.signal()
             check(drain(fresh), "the replacement queue drained")
         }
-        let attempt = SpeechRecoveryAttempt<SpeechPlayer>()
-        check(attempt.offer(fresh), "the replacement was ready")
-        guard let replacement = claim.takeReplacement(from: attempt) else {
+        check(!claim.takeReplacement(fresh), "replay cannot be admitted before final route validation")
+        check(fresh.validateOutputForReplacement(of: old), "the candidate verified the final route")
+        guard claim.takeReplacement(fresh) else {
             return Harness.fail("the route and configuration notices invalidated the original claim")
         }
-        check(replacement === fresh, "the original claim installs the replacement")
-        check(claim.takeReplacement(from: attempt) == nil, "the same claim cannot install twice")
+        check(!claim.takeReplacement(fresh), "the same claim cannot install twice")
         fresh.carryUnheard(from: old)
         fresh.carryUnheard(from: old)
         check(fresh.isPaused, "the fresh player inherited the final pause before replay")

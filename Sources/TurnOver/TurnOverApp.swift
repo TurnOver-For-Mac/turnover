@@ -505,10 +505,19 @@ final class TurnOverApp {
         let state: SpeechOutputRecovery.ReaderState
         if !active || lead.suspended { state = .inactive }
         else if source.isPaused || (Speech.mode != .talk && Speech.mode != .onDemand) { state = .intentionallyQuiet }
-        else if lead.locked || Watchdog.shared.inGrace { state = .waking }
+        else if lead.locked { state = .waking }
+        else if failure.stage == .replacement {
+            // A route can fail just after unlocking. Once awake, the reader needs the same protection as the builder.
+            state = Watchdog.shared.graceCovers(stallBegan: Date(), outputChanged: true) ? .waking : .required
+        }
+        else if Watchdog.shared.inGrace { state = .waking }
         else { state = .required }
         SpeechOutputRecovery.receive(failure, isCurrent: Speech.player === source && HandOver.choice.value == readerChoice, state: state) {
-            Log.error("speech: required output made no \(failure.stage == .rendering ? "rendered frames" : "playback progress") within 4 s; handing back to VoiceOver")
+            switch failure.stage {
+            case .replacement: Log.error("speech: a replacement output failed or is still starting; handing back to VoiceOver")
+            case .rendering: Log.error("speech: no rendered frames within 4 s; handing back to VoiceOver")
+            case .playback: Log.error("speech: no playback progress within 4 s; handing back to VoiceOver")
+            }
             lead.suspended = true   // no automatic take-back into the failed output path; TurnOver's key retries it
             KeyboardHandler.bypass = true
             // Release first: deactivation closes the braille driver, which may wait on hardware. A speech failure

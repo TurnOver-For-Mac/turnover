@@ -3,11 +3,11 @@ import Foundation
 
 /// Evidence that required speech failed to progress through the output pipeline, not a measurement of audibility.
 public struct SpeechOutputFailure: Sendable {
-    public enum Stage: Sendable { case rendering, playback }
+    public enum Stage: Sendable { case rendering, playback, replacement }
     public let stage: Stage
     private let incident: SpeechOutputIncident
 
-    fileprivate init(stage: Stage, incident: SpeechOutputIncident) {
+    init(stage: Stage, incident: SpeechOutputIncident) {
         self.stage = stage
         self.incident = incident
     }
@@ -23,9 +23,9 @@ public final class SpeechOutputIncident: @unchecked Sendable {
     private let lock = NSLock()
     private var pending = true
 
-    fileprivate init() {}
-    fileprivate var isPending: Bool { lock.lock(); defer { lock.unlock() }; return pending }
-    fileprivate func invalidate() { lock.lock(); pending = false; lock.unlock() }
+    init() {}
+    var isPending: Bool { lock.lock(); defer { lock.unlock() }; return pending }
+    func invalidate() { lock.lock(); pending = false; lock.unlock() }
     fileprivate func claim() -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard pending else { return false }
