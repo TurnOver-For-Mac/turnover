@@ -402,6 +402,13 @@ public final class BrowseModeDocument: ScriptableObject {
             navigationHadCommand = false
             return
         }
+        // 30 Nov 2026 (issue 412): Mail's message with reading on open off waits at its top, unread. The page-loaded
+        // sound and the title above stay.
+        if MailAppModule.silencesOpening(pid: webArea.pid, isEditable: EditableWebArea.isEditable(webArea)) {
+            Log.io("browse mode: Mail's message opened with reading on open off; reading waits at its top")
+            position = 0
+            return
+        }
         if config.virtualBuffers.autoSayAllOnPageLoad {
             // Not a page the focus only passes through: Mail's message pane, on the way to the search field, had the
             // whole message read out (8 Oct 2026).
