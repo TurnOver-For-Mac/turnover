@@ -20756,6 +20756,926 @@
         }
       }
     },
+    "Reports the time. Pressed twice, reports the date." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Uhrzeit an. Zweimaliges Drücken sagt das Datum an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает время. При двойном нажатии сообщает дату."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saati söyler. İki kez basıldığında tarihi söyler."
+          }
+        }
+      }
+    },
+    "Reports the window title. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt den Fenstertitel an. Zweimaliges Drücken buchstabiert ihn."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает заголовок окна. При двойном нажатии читает его по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencere başlığını söyler. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reports text formatting. Pressed twice, gives more formatting details." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Textformatierung an. Zweimaliges Drücken liefert weitere Formatierungsdetails."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает форматирование текста. При двойном нажатии даёт больше сведений о форматировании."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin biçimlendirmesini söyler. İki kez basıldığında daha fazla biçimlendirme ayrıntısı verir."
+          }
+        }
+      }
+    },
+    "Reads the current line. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die aktuelle Zeile vor. Zweimaliges Drücken buchstabiert sie."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущую строку. При двойном нажатии читает её по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli satırı okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reads the current word. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest das aktuelle Wort vor. Zweimaliges Drücken buchstabiert es."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущее слово. При двойном нажатии читает его по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli sözcüğü okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reports the current character. Pressed twice, says its name." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt das aktuelle Zeichen an. Zweimaliges Drücken sagt dessen Namen an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает текущий символ. При двойном нажатии произносит его название."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli karakteri söyler. İki kez basıldığında adını söyler."
+          }
+        }
+      }
+    },
+    "Reads the current sentence. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses\nA command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Satz vor. Zweimaliges Drücken buchstabiert ihn."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущее предложение. При двойном нажатии читает его по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli cümleyi okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reads the current paragraph. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses\nA command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Absatz vor. Zweimaliges Drücken buchstabiert ihn."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущий абзац. При двойном нажатии читает его по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli paragrafı okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Selects text from the start marker to the review cursor. Pressed twice, copies it to the clipboard." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markiert den Text ab der Startmarkierung. Zweimaliges Drücken kopiert ihn in die Zwischenablage."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выделяет текст от начальной отметки до курсора просмотра. При двойном нажатии копирует его в буфер обмена."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç işaretinden inceleme imlecine kadar metni seçer. İki kez basıldığında panoya kopyalar."
+          }
+        }
+      }
+    },
+    "Recognises screen text. Pressed twice, recognises controls." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkennt Bildschirmtext. Zweimaliges Drücken erkennt Steuerelemente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Распознаёт текст на экране. При двойном нажатии распознаёт элементы управления."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekrandaki metni tanır. İki kez basıldığında denetimleri tanır."
+          }
+        }
+      }
+    },
+    "Reads the cell's note. Pressed twice, shows it line by line." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Zellnotiz vor. Zweimaliges Drücken zeigt sie zeilenweise an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает примечание к ячейке. При двойном нажатии показывает его построчно."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hücrenin notunu okur. İki kez basıldığında satır satır gösterir."
+          }
+        }
+      }
+    },
+    "Opens the help menu. Pressed twice, opens the command list." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Hilfemenü. Zweimaliges Drücken öffnet die Befehlsliste."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает меню справки. При двойном нажатии открывает список команд."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yardım menüsünü açar. İki kez basıldığında komut listesini açar."
+          }
+        }
+      }
+    },
+    "Opens the menu bar. Pressed twice, opens the status menus." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Menüleiste. Zweimaliges Drücken öffnet die Statusmenüs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает строку меню. При двойном нажатии открывает меню состояния."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü çubuğunu açar. İki kez basıldığında durum menülerini açar."
+          }
+        }
+      }
+    },
+    "Reports the application and its windows. Pressed twice, opens the application chooser." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Anwendung und ihre Fenster an. Zweimaliges Drücken öffnet die Anwendungsauswahl."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает приложение и его окна. При двойном нажатии открывает список приложений."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı ve pencerelerini söyler. İki kez basıldığında uygulama seçiciyi açar."
+          }
+        }
+      }
+    },
+    "Reports the window title. Pressed twice, opens the window chooser." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt den Fenstertitel an. Zweimaliges Drücken öffnet die Fensterauswahl."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает заголовок окна. При двойном нажатии открывает список окон."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencere başlığını söyler. İki kez basıldığında pencere seçiciyi açar."
+          }
+        }
+      }
+    },
+    "Describes the item, or the current word and character in text. Pressed twice in text, reports the line count." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibt das Element, im Text das aktuelle Wort und Zeichen. Zweimaliges Drücken sagt die Anzahl der Textzeilen an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Описывает элемент, а в тексте — текущее слово и символ. При двойном нажатии в тексте сообщает число строк."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öğeyi, metinde ise geçerli sözcük ve karakteri açıklar. Metinde iki kez basıldığında satır sayısını söyler."
+          }
+        }
+      }
+    },
+    "Describes the focused item. Pressed twice, gives more details." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibt das fokussierte Element. Zweimaliges Drücken liefert weitere Details."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Описывает элемент в фокусе. При двойном нажатии даёт больше сведений."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odaktaki öğeyi açıklar. İki kez basıldığında daha fazla ayrıntı verir."
+          }
+        }
+      }
+    },
+    "Describes the item under the mouse pointer. Pressed twice, reports the screen position; three times, the position in the window." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibt das Element unter dem Mauszeiger. Zweimaliges Drücken sagt die Bildschirmposition an, dreimaliges Drücken die Position im Fenster."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Описывает элемент под указателем мыши. При двойном нажатии сообщает его положение на экране, при тройном — в окне."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare işaretçisinin altındaki öğeyi açıklar. İki kez basıldığında ekrandaki, üç kez basıldığında penceredeki konumu söyler."
+          }
+        }
+      }
+    },
+    "Reports the date and time. Pressed twice, reports the battery level; three times, the network status." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt Datum und Uhrzeit an. Zweimaliges Drücken sagt den Akkustand an, dreimaliges Drücken den Netzwerkstatus."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает дату и время. При двойном нажатии сообщает заряд батареи, при тройном — состояние сети."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarihi ve saati söyler. İki kez basıldığında pil düzeyini, üç kez basıldığında ağ durumunu söyler."
+          }
+        }
+      }
+    },
+    "Reads the current word. Pressed twice, spells it; three times, spells it phonetically." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest das aktuelle Wort vor. Zweimaliges Drücken buchstabiert es, dreimaliges Drücken buchstabiert es phonetisch."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущее слово. При двойном нажатии читает по буквам, при тройном — фонетически."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli sözcüğü okur. İki kez basıldığında harf harf, üç kez basıldığında fonetik olarak heceler."
+          }
+        }
+      }
+    },
+    "Reports the current character. Pressed twice, spells it phonetically. In tables, reads the column header; pressed twice, reads the rest of the column." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt das aktuelle Zeichen an. Zweimaliges Drücken buchstabiert es phonetisch. In Tabellen: Spaltenüberschrift, zweimaliges Drücken liest die restliche Spalte vor."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает текущий символ. При двойном нажатии произносит его фонетически. В таблице читает заголовок столбца, при двойном нажатии — оставшуюся часть столбца."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli karakteri söyler. İki kez basıldığında fonetik olarak okur. Tablolarda sütun başlığını, iki kez basıldığında sütunun kalanını okur."
+          }
+        }
+      }
+    },
+    "Reports text attributes. Pressed twice, gives more formatting details." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Textattribute an. Zweimaliges Drücken liefert weitere Formatierungsdetails."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает атрибуты текста. При двойном нажатии даёт больше сведений о форматировании."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin özniteliklerini söyler. İki kez basıldığında daha fazla biçimlendirme ayrıntısı verir."
+          }
+        }
+      }
+    },
+    "Reads the row header. Pressed twice, reads the rest of the row." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Zeilenüberschrift vor. Zweimaliges Drücken liest die restliche Zeile vor."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает заголовок строки. При двойном нажатии читает оставшуюся часть строки."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satır başlığını okur. İki kez basıldığında satırın kalanını okur."
+          }
+        }
+      }
+    },
+    "Reports the row and column number. Pressed twice, reports the table size." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Zeilen- und Spaltennummer an. Zweimaliges Drücken sagt die Tabellengröße an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает номер строки и столбца. При двойном нажатии сообщает размер таблицы."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satır ve sütun numarasını söyler. İki kez basıldığında tablonun boyutunu söyler."
+          }
+        }
+      }
+    },
+    "Performs a mouse click. Pressed twice, performs a double click." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führt einen Mausklick aus. Zweimaliges Drücken führt einen Doppelklick aus."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняет щелчок мышью. При двойном нажатии выполняет двойной щелчок."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fare tıklaması yapar. İki kez basıldığında çift tıklar."
+          }
+        }
+      }
+    },
+    "Reports the window size and location. Pressed twice, reports its exact position in pixels." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Fenstergröße und Lage an. Zweimaliges Drücken sagt die genaue Position in Pixeln an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает размер и расположение окна. При двойном нажатии сообщает точное положение в пикселях."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencerenin boyutunu ve yerini söyler. İki kez basıldığında piksel cinsinden tam konumunu söyler."
+          }
+        }
+      }
+    },
+    "Reports the item size and location. Pressed twice, reports its exact position in pixels." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Elementgröße und Lage an. Zweimaliges Drücken sagt die genaue Position in Pixeln an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает размер и расположение элемента. При двойном нажатии сообщает точное положение в пикселях."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öğenin boyutunu ve yerini söyler. İki kez basıldığında piksel cinsinden tam konumunu söyler."
+          }
+        }
+      }
+    },
+    "Reports the current character. Pressed twice, says its name; three times, its character code." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt das aktuelle Zeichen an. Zweimaliges Drücken sagt dessen Namen an, dreimaliges Drücken dessen Zeichencode."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает текущий символ. При двойном нажатии произносит его название, при тройном — код символа."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli karakteri söyler. İki kez basıldığında adını, üç kez basıldığında karakter kodunu söyler."
+          }
+        }
+      }
+    },
+    "Reads the line up to the cursor. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die Zeile bis zum Cursor vor. Zweimaliges Drücken buchstabiert sie."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает строку до курсора. При двойном нажатии читает её по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmlece kadar satırı okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reads from the cursor to the end of the line. Pressed twice, spells the text." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest ab dem Cursor bis zum Zeilenende vor. Zweimaliges Drücken buchstabiert den Text."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает от курсора до конца строки. При двойном нажатии читает текст по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleçten satırın sonuna kadar okur. İki kez basıldığında metni harf harf okur."
+          }
+        }
+      }
+    },
+    "Reads the selected text. Pressed twice, spells it." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den markierten Text vor. Zweimaliges Drücken buchstabiert ihn."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает выделенный текст. При двойном нажатии читает его по буквам."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili metni okur. İki kez basıldığında harf harf okur."
+          }
+        }
+      }
+    },
+    "Reports the time with seconds. Pressed twice, reports the week of the year." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Uhrzeit mit Sekunden an. Zweimaliges Drücken sagt die Kalenderwoche an."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает время с секундами. При двойном нажатии сообщает номер недели года."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saati saniyelerle söyler. İki kez basıldığında yılın hafta numarasını söyler."
+          }
+        }
+      }
+    },
+    "Caps Lock, the TurnOver key. Pressed twice, toggles Caps Lock." : {
+      "comment" : "A short keyboard help description, including repeated presses",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feststelltaste, die TurnOver-Taste. Zweimaliges Drücken schaltet die Feststellfunktion um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lock, клавиша TurnOver. При двойном нажатии переключает Caps Lock."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lock, TurnOver tuşu. İki kez basıldığında Caps Lock'u açar veya kapatır."
+          }
+        }
+      }
+    },
+    "Reports text formatting. Pressed twice, gives more formatting details. (NVDA+F)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Textformatierung an. Zweimaliges Drücken liefert weitere Formatierungsdetails. (NVDA+F)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает форматирование текста. При двойном нажатии даёт больше сведений о форматировании. (NVDA+F)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin biçimlendirmesini söyler. İki kez basıldığında daha fazla biçimlendirme ayrıntısı verir. (NVDA+F)"
+          }
+        }
+      }
+    },
+    "Reads the current paragraph. Pressed twice, spells it. (VO-P)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Absatz vor. Zweimaliges Drücken buchstabiert ihn. (VO-P)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущий абзац. При двойном нажатии читает его по буквам. (VO-P)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli paragrafı okur. İki kez basıldığında harf harf okur. (VO-P)"
+          }
+        }
+      }
+    },
+    "Reads the current sentence. Pressed twice, spells it. (VO-S)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den aktuellen Satz vor. Zweimaliges Drücken buchstabiert ihn. (VO-S)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущее предложение. При двойном нажатии читает его по буквам. (VO-S)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli cümleyi okur. İki kez basıldığında harf harf okur. (VO-S)"
+          }
+        }
+      }
+    },
+    "Reports text attributes. Pressed twice, gives more formatting details. (VO-T)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Textattribute an. Zweimaliges Drücken liefert weitere Formatierungsdetails. (VO-T)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает атрибуты текста. При двойном нажатии даёт больше сведений о форматировании. (VO-T)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin özniteliklerini söyler. İki kez basıldığında daha fazla biçimlendirme ayrıntısı verir. (VO-T)"
+          }
+        }
+      }
+    },
+    "Reads the current line. Pressed twice, spells it. (VO-L)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest die aktuelle Zeile vor. Zweimaliges Drücken buchstabiert sie. (VO-L)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает текущую строку. При двойном нажатии читает её по буквам. (VO-L)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli satırı okur. İki kez basıldığında harf harf okur. (VO-L)"
+          }
+        }
+      }
+    },
+    "Reports the window size and location. Pressed twice, reports its exact position in pixels. (VO-Command-F2)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Fenstergröße und Lage an. Zweimaliges Drücken sagt die genaue Position in Pixeln an. (VO-Command-F2)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает размер и расположение окна. При двойном нажатии сообщает точное положение в пикселях. (VO-Command-F2)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencerenin boyutunu ve yerini söyler. İki kez basıldığında piksel cinsinden tam konumunu söyler. (VO-Komut-F2)"
+          }
+        }
+      }
+    },
+    "Reports the item size and location. Pressed twice, reports its exact position in pixels. (VO-Command-F3)" : {
+      "comment" : "A command, as the key list and keyboard help say it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt die Elementgröße und Lage an. Zweimaliges Drücken sagt die genaue Position in Pixeln an. (VO-Command-F3)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщает размер и расположение элемента. При двойном нажатии сообщает точное положение в пикселях. (VO-Command-F3)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öğenin boyutunu ve yerini söyler. İki kez basıldığında piksel cinsinden tam konumunu söyler. (VO-Komut-F3)"
+          }
+        }
+      }
+    },
     "Moves to the next %@" : {
       "comment" : "A command: %@ is a kind of thing to find (heading)",
       "localizations" : {

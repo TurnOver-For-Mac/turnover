@@ -48,7 +48,7 @@ extension VoiceOverKeysPlugin {
             if count() >= 2, let w = Self.unitText(.word) { Speech.speakMessage(Self.phonetic(w)); return }
             run("reportCurrentWord", g)
         }
-        add("line", String(localized: "Reads the line (VO-L)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+l"]) { g in run("reportCurrentLine", g) }
+        add("line", String(localized: "Reads the current line. Pressed twice, spells it. (VO-L)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+l"]) { g in run("reportCurrentLine", g) }
         add("selectAllText", String(localized: "Selects all the text in the VoiceOver cursor (VO-Shift-A)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+a"]) { _ in
             guard let f = API.focusObject, f.hasNavigableText else { Speech.speakMessage(String(localized: "not in text", comment: "Spoken message")); return }
             KeyboardGesture(identifier: "kb:command+a")?.send()
@@ -111,11 +111,11 @@ extension VoiceOverKeysPlugin {
             let kids = rows.isEmpty ? (API.focusObject?.element.elements(kAXSelectedChildrenAttribute) ?? []) : rows
             Speech.speakMessage(kids.isEmpty ? String(localized: "nothing selected", comment: "Spoken message") : kids.prefix(10).map { ObjectFactory.make($0).name }.joined(separator: ", "))
         }
-        add("windowGeometry", String(localized: "The window's size and where it is on the screen (VO-Command-F2)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+f2"]) { _ in
+        add("windowGeometry", String(localized: "Reports the window size and location. Pressed twice, reports its exact position in pixels. (VO-Command-F2)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+f2"]) { _ in
             guard let w = Self.cursorElement()?.element(kAXWindowAttribute) ?? API.focusObject?.element.element(kAXWindowAttribute) else { Speech.speakMessage(String(localized: "no window", comment: "Spoken message")); return }
             Speech.speakMessage(Self.geometry(w, overlaps: count() > 0))
         }
-        add("itemGeometry", String(localized: "The item's size and where it is on the screen (VO-Command-F3)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+f3"]) { _ in
+        add("itemGeometry", String(localized: "Reports the item size and location. Pressed twice, reports its exact position in pixels. (VO-Command-F3)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+f3"]) { _ in
             guard let e = Self.cursorElement() else { return }
             Speech.speakMessage(Self.geometry(e, overlaps: count() > 0))
         }

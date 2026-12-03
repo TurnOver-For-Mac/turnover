@@ -65,9 +65,9 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
         add("keyboardHelp", String(localized: "Keyboard help: every key says what it does (VO-K)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+k"]) { _ in InputManager.toggleInputHelp() }
         // VO-H (the commands list) is left out: TurnOver+H is Word's next heading, and TurnOver+slash lists the
         // shortcuts everywhere (4 Oct 2026).
-        add("paragraph", String(localized: "Reads the paragraph (VO-P)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+p"]) { g in run("reportCurrentParagraph", g) }
-        add("sentence", String(localized: "Reads the sentence (VO-S)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+s"]) { g in run("reportCurrentSentence", g) }
-        add("attributes", String(localized: "Reads the text attributes (VO-T)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+t"]) { g in run("reportFormatting", g) }
+        add("paragraph", String(localized: "Reads the current paragraph. Pressed twice, spells it. (VO-P)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+p"]) { g in run("reportCurrentParagraph", g) }
+        add("sentence", String(localized: "Reads the current sentence. Pressed twice, spells it. (VO-S)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+s"]) { g in run("reportCurrentSentence", g) }
+        add("attributes", String(localized: "Reports text attributes. Pressed twice, gives more formatting details. (VO-T)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+t"]) { g in run("reportFormatting", g) }
         add("repeatLast", String(localized: "Repeats the last thing spoken (VO-Z)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+z"]) { _ in
             let t = Speech.lastRaw.isEmpty ? Speech.lastSpoken : Speech.lastRaw
             if t.isEmpty { Speech.speakMessage(String(localized: "nothing spoken yet", comment: "Spoken message"), remember: false) } else { Speech.speakText(t) }
@@ -243,6 +243,27 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
         addVoiceOverParity2(add)
         // the decisions on VoiceOver keys TurnOver had given to its own commands (VoiceOverDecisions.swift).
         addVoiceOverDecisions(add)
+        // These commands do something different on a second or third press; keep every action in keyboard help.
+        script(named: "vo_line")?.inputHelpDescription = String(localized: "Reads the current line. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_sentence")?.inputHelpDescription = String(localized: "Reads the current sentence. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_paragraph")?.inputHelpDescription = String(localized: "Reads the current paragraph. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_recognizeScreen")?.inputHelpDescription = String(localized: "Recognises screen text. Pressed twice, recognises controls.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_helpMenu")?.inputHelpDescription = String(localized: "Opens the help menu. Pressed twice, opens the command list.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_menuBar")?.inputHelpDescription = String(localized: "Opens the menu bar. Pressed twice, opens the status menus.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_appSummary")?.inputHelpDescription = String(localized: "Reports the application and its windows. Pressed twice, opens the application chooser.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_windowSummary")?.inputHelpDescription = String(localized: "Reports the window title. Pressed twice, opens the window chooser.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_describeOrWordAndCharacter")?.inputHelpDescription = String(localized: "Describes the item, or the current word and character in text. Pressed twice in text, reports the line count.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_describeItem")?.inputHelpDescription = String(localized: "Describes the focused item. Pressed twice, gives more details.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_pointerItem")?.inputHelpDescription = String(localized: "Describes the item under the mouse pointer. Pressed twice, reports the screen position; three times, the position in the window.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_dateTime")?.inputHelpDescription = String(localized: "Reports the date and time. Pressed twice, reports the battery level; three times, the network status.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_word")?.inputHelpDescription = String(localized: "Reads the current word. Pressed twice, spells it; three times, spells it phonetically.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_columnHeaderOrCharacter")?.inputHelpDescription = String(localized: "Reports the current character. Pressed twice, spells it phonetically. In tables, reads the column header; pressed twice, reads the rest of the column.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_attributes")?.inputHelpDescription = String(localized: "Reports text attributes. Pressed twice, gives more formatting details.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_rowHeader")?.inputHelpDescription = String(localized: "Reads the row header. Pressed twice, reads the rest of the row.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_tablePosition")?.inputHelpDescription = String(localized: "Reports the row and column number. Pressed twice, reports the table size.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_click")?.inputHelpDescription = String(localized: "Performs a mouse click. Pressed twice, performs a double click.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_windowGeometry")?.inputHelpDescription = String(localized: "Reports the window size and location. Pressed twice, reports its exact position in pixels.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "vo_itemGeometry")?.inputHelpDescription = String(localized: "Reports the item size and location. Pressed twice, reports its exact position in pixels.", comment: "A short keyboard help description, including repeated presses")
     }
 }
 

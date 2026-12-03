@@ -39,6 +39,7 @@ extension ExcelAppModule {
                 }
             }
         }.isAvailable = windows
+        script(named: "excel_note")?.inputHelpDescription = String(localized: "Reads the cell's note. Pressed twice, shows it line by line.", comment: "A short keyboard help description, including repeated presses")
         script("excel_elementsList", String(localized: "Elements list; lists the workbook's sheets and the cells with notes; Enter goes there (NVDA+F7)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+f7"], category: "Microsoft Excel") { _ in
             Speech.speakMessage(String(localized: "elements", comment: "Spoken message"))
             Self.queue.async {
