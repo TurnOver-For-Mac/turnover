@@ -57,5 +57,11 @@ enum EmbeddedResources {{
     }}
 }}
 '''
-open(OUT, "w", encoding="utf-8").write(src)
+# Written only when it changes: a rewritten file is compiled again, in build.sh --fast too.
+try:
+    unchanged = open(OUT, encoding="utf-8").read() == src
+except OSError:
+    unchanged = False
+if not unchanged:
+    open(OUT, "w", encoding="utf-8").write(src)
 print(f"make-embedded: {len(recipes)} recipes, {len(official)} official listings, {len(keymaps)} keymaps")
