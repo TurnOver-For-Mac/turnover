@@ -987,7 +987,10 @@ func scriptPlatformTests() {
         expect(level([.keys, .hearSpeech, .everywhere]).number, 3, "the highest of any decides")
         expect(level([.read]).reason, "It only reads and speaks in the apps it names, so it has no reviewer: the automatic checks run, and your own approval is the safeguard.", "the low reason")
         check(level([.everywhere, .keys]).reason.contains("work in every app") && level([.everywhere, .keys]).reason.contains("press keys"), "the higher reason names what decided it: \(level([.everywhere, .keys]).reason)")
-        check(level([.hearSpeech, .clipboardRead]).reason.contains("hear what TurnOver says to you and read what you copy"), "the highest reason: \(level([.hearSpeech, .clipboardRead]).reason)")
+        // The surrounding sentence falls back to English in the bare test executable, but
+        // ListFormatter uses the Mac's locale (for example "und" on a German Mac).
+        let highestList = ListFormatter.localizedString(byJoining: ["hear what TurnOver says to you", "read what you copy"])
+        check(level([.hearSpeech, .clipboardRead]).reason.contains(highestList), "the highest reason: \(level([.hearSpeech, .clipboardRead]).reason)")
         check(level([.hearSpeech]).summary.hasPrefix("Review level 3. "), "the summary starts with the level")
         // The abilities the plugin really has decide, profile rules included.
         let plugin = load(["abilities": "[\"read\", \"clipboardRead\"]"])
