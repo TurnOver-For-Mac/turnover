@@ -116,7 +116,7 @@ public extension AXUIElement {
             return AXQueryResult(value: value, status: .returned(value == nil ? .noValue : .success), elapsedNanoseconds: 0, wasAttempted: false)
         }
         var value: CFTypeRef?
-        let execution = AXHealth.query(self, policy: policy) { AXUIElementCopyAttributeValue(self, name as CFString, &value) }
+        let execution = AXHealth.query(self, policy: policy, attribute: name) { AXUIElementCopyAttributeValue(self, name as CFString, &value) }
         return execution.result(value)
     }
 

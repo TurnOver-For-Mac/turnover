@@ -92,19 +92,38 @@ public enum AXHealth {
     }
 
     /// Ask, unless the application is resting; note a timeout, or a slow drip.
-    @inline(__always) static func ask(_ element: AXUIElement, _ body: () -> AXError) -> AXError {
-        query(element, policy: .respectBackoff, body).legacyError
+    @inline(__always) static func ask(_ element: AXUIElement, attribute: String? = nil, attributes: [String] = [], _ body: () -> AXError) -> AXError {
+        query(element, policy: .respectBackoff, attribute: attribute, attributes: attributes, body).legacyError
     }
 
-    static func query(_ element: AXUIElement, policy: AXQueryPolicy, _ body: () -> AXError) -> AXQueryExecution {
+    static func query(_ element: AXUIElement, policy: AXQueryPolicy, attribute: String? = nil, attributes: [String] = [], _ body: () -> AXError) -> AXQueryExecution {
         var p: pid_t = 0
         AXUIElementGetPid(element, &p)
-        return query(pid: p, policy: policy, element: element, body)
+        return query(pid: p, policy: policy, element: element, attribute: attribute, attributes: attributes, body)
     }
+
+    /// A question that took longer than this is written to the log, with what the main thread was doing (4 December
+    /// 2026). Fifty Tabs in four days waited two seconds behind a notification, and the log could not say which
+    /// question it was. A quick question costs one comparison here and nothing more.
+    package static let slowQuestionNs: UInt64 = 500_000_000
+    /// One question that was slow to come back: the process asked, how long it took, whether the main thread asked it,
+    /// and the attribute's name where the caller passed it (the plain attribute reads, and the names of a read of several at once). Never the answer.
+    public struct SlowQuestion: Sendable, Equatable {
+        public let pid: pid_t
+        public let ns: UInt64
+        public let onMain: Bool
+        public let attribute: String?
+        public init(pid: pid_t, ns: UInt64, onMain: Bool, attribute: String?) {
+            self.pid = pid; self.ns = ns; self.onMain = onMain; self.attribute = attribute
+        }
+    }
+    /// Called on the thread that asked, once for each slow question (the core writes the log line).
+    nonisolated(unsafe) public static var onSlowQuestion: (@Sendable (SlowQuestion) -> Void)?   // set once at start
 
     /// The clock/provider seam is package-only: tests exercise the same admission/accounting without sleeping
     /// or delaying a real app. Calls and callbacks still run outside the health lock (28 Oct 2026, #166).
     package static func query(pid p: pid_t, policy: AXQueryPolicy = .respectBackoff, element: AXUIElement? = nil,
+                              attribute: String? = nil, attributes: [String] = [],
                               clock: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
                               _ body: () -> AXError) -> AXQueryExecution {
         guard AXReadScope.shouldContinue else {
@@ -125,6 +144,11 @@ public enum AXHealth {
         AXStats.note(took)
         if e == .cannotComplete { note(e, pid: p, ns: took, element: element) }
         if took > dripCallNs { noteDrip(pid: p, ns: took) }
+        if took > slowQuestionNs, let slow = onSlowQuestion {
+            // A read of several at once names them all; the names are joined only here, for a slow question.
+            slow(SlowQuestion(pid: p, ns: took, onMain: Thread.isMainThread,
+                              attribute: attribute ?? (attributes.isEmpty ? nil : attributes.joined(separator: ", "))))
+        }
         AXReadScope.report(.returned(e))
         return AXQueryExecution(status: .returned(e), elapsedNanoseconds: took, wasAttempted: true)
     }
@@ -389,12 +413,12 @@ public extension AXUIElement {
     func attr(_ name: String) -> CFTypeRef? {
         if let snapshot = AXSnapshot.current { return snapshot.attribute(name, of: self) }
         var v: CFTypeRef?
-        return AXHealth.ask(self) { AXUIElementCopyAttributeValue(self, name as CFString, &v) } == .success ? v : nil
+        return AXHealth.ask(self, attribute: name) { AXUIElementCopyAttributeValue(self, name as CFString, &v) } == .success ? v : nil
     }
     func attrError(_ name: String) -> (CFTypeRef?, AXError) {
         if let snapshot = AXSnapshot.current { let v = snapshot.attribute(name, of: self); return (v, v == nil ? .noValue : .success) }
         var v: CFTypeRef?
-        let e = AXHealth.ask(self) { AXUIElementCopyAttributeValue(self, name as CFString, &v) }
+        let e = AXHealth.ask(self, attribute: name) { AXUIElementCopyAttributeValue(self, name as CFString, &v) }
         return (v, e)
     }
     func string(_ name: String) -> String? { attr(name) as? String }
@@ -403,7 +427,7 @@ public extension AXUIElement {
     func attrs(_ names: [String]) -> [String: AnyObject] {
         if let snapshot = AXSnapshot.current { return Dictionary(uniqueKeysWithValues: names.compactMap { n in snapshot.attribute(n, of: self).map { (n, $0) } }) }
         var out: CFArray?
-        guard AXHealth.ask(self, { AXUIElementCopyMultipleAttributeValues(self, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &out) }) == .success,
+        guard AXHealth.ask(self, attributes: names, { AXUIElementCopyMultipleAttributeValues(self, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &out) }) == .success,
               let values = out as? [AnyObject], values.count == names.count else { return [:] }
         var d: [String: AnyObject] = [:]
         for (n, v) in zip(names, values) {

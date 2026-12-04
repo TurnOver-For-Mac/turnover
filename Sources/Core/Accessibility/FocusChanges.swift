@@ -62,9 +62,13 @@ extension AXHandler {
         let newsBefore = lastBrowserFocusNewsAt
         if !verifiedHidden { lastBrowserFocusNewsAt = Date() }
         let module = AppModuleHandler.shared.appModule(for: pid)
+        // Each step is named for the watchdog and the slow-key line (4 December 2026). A rule's name is a literal in
+        // focusRules, so naming it allocates nothing.
+        Core.noteMainStep("focus: the app module's redirect")
         var target = module.redirectFocus(element) ?? element
         for (name, rule) in focusRules {
             if verifiedHidden, Self.hiddenSkippedRules.contains(name) { continue }
+            Core.noteMainStep(name)
             switch rule(target, pid, element) {
             // SHORTCOMINGS rule 3 (27 Nov 2026): in a process that holds a web page, a focus a rule set aside is said in the
             // log, by rule and role, as many rules do not say it themselves. Seven silent Tabs on a page left nothing to
@@ -160,7 +164,10 @@ extension AXHandler {
            (AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute).map { $0.role == "AXWindow" } ?? true) {
             Log.io("focus to \(helper.bundleIdentifier ?? "a helper")'s untitled window; ignored, reading the real focus")
             let active = activePid
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.refocus(pid: active) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                Core.noteMainWork("delayed after a helper's window", pid: active, step: "the app's focus asked again")
+                self?.refocus(pid: active)
+            }
             return .done
         }
         return .go(target)
@@ -198,6 +205,7 @@ extension AXHandler {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 guard let self else { return }
                 self.backgroundRecheckPending = false
+                Core.noteMainWork("delayed after focus in a background window", pid: pid, step: "the app's focus asked again")
                 if pid == self.activePid, let f = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute), f.isSame(element) {
                     // Still the application's focus: the window is the front one after all.
                     if let w = f.element(kAXWindowAttribute), let fw = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute), w.isSame(fw) { self.focusChanged(f, pid: pid) }
@@ -305,6 +313,7 @@ extension AXHandler {
     func followIfPageWent(_ document: BrowseModeDocument, tries: Int, gaveUp: (() -> Void)? = nil) {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.pageWatchInterval) { [weak self] in
             guard let self, API.focusTreeInterceptor === document else { return }
+            Core.noteMainWork("delayed page watch", pid: document.webArea.pid, step: "whether the page went, and the new one")
             let app = AXUIElementCreateApplication(document.webArea.pid)
             if let focused = app.element(kAXFocusedUIElementAttribute), focused.role == "AXWebArea",
                !focused.isSame(document.webArea), !focused.elements(kAXChildrenAttribute).isEmpty {
@@ -431,7 +440,9 @@ extension AXHandler {
                 // The cursor goes to the new app too, not left in the one that was left (22 Nov 2026, issue 351).
                 ObjectNavigator.shared.focusMoved(to: target, pid: pid)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                    guard let self, API.focusPid == pid, let f = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute),
+                    guard let self, API.focusPid == pid else { return }
+                    Core.noteMainWork("delayed after a nameless focus", pid: pid, step: "the app's focus asked again")
+                    guard let f = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute),
                           !f.isSame(target), f.role != "AXUnknown" else { return }
                     Log.io("focus asked again: \(f.role)")
                     self.focusChanged(f, pid: pid)
@@ -560,6 +571,7 @@ extension AXHandler {
     func recheckFieldFocus(_ field: AXUIElement, pid: pid_t) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             guard let self, API.focusObject?.element.isSame(field) == true else { return }
+            Core.noteMainWork("delayed field focus check", pid: pid, step: "whether the field still has the keys")
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, 0.25)
             let fieldStillSays = (field.attr(kAXFocusedAttribute) as? Bool) == true
@@ -599,6 +611,7 @@ extension AXHandler {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 guard let self else { return }
                 self.menuGapRecheckPending = false
+                Core.noteMainWork("delayed after a menu closed", pid: pid, step: "whether another menu opened")
                 let waited = self.menuGapTarget
                 self.menuGapTarget = nil
                 guard !self.isMenuOpen else { return }
@@ -694,6 +707,7 @@ extension AXHandler {
         Log.io("focus to the window \"\(Log.words(name))\" after \(f.axRole) let go; held a moment")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self, self.lastGainFocus?.1 == since, API.focusPid == pid else { return }
+            Core.noteMainWork("delayed window focus", pid: pid, step: "focus: the window presented")
             Log.io("focus: nothing followed the window \"\(Log.words(name))\"; the window")
             self.present(target, pid: pid)
         }
@@ -736,11 +750,13 @@ extension AXHandler {
 
     /// The focus is `target`: the ancestors newly entered, then the focus itself, as events.
     func present(_ target: AXUIElement, pid: pid_t) {
+        Core.noteMainStep("focus: the object and its ancestors")
         let (obj, ancestors): (TurnOverObject, [TurnOverObject]) = {
             if let m = madeForFocus, m.element.isSame(target) { return (m.obj, m.ancestors) }
             let o = ObjectFactory.make(target); return (o, o.ancestors)
         }()
         madeForFocus = nil
+        Core.noteMainStep("focus: the window question")
         let window = target.element(kAXWindowAttribute)
         let old = API.focusObject
         let oldAncestors = API.focusAncestors
@@ -769,6 +785,7 @@ extension AXHandler {
         } else {
             beforeNamelessStop = nil
         }
+        Core.noteMainStep("focus: the page document for it")
         var interceptor = BrowseModeHandler.shared.document(for: obj, ancestors: ancestors)
         // A focus whose parents give out before any web area, window or application keeps the page that had the focus,
         // when that page's window is still the app's focused one (27 Nov 2026; BrowseModeDocument.keepsPageForCutLoose).
@@ -785,6 +802,7 @@ extension AXHandler {
         // not the person's: no group it passes into is said. Tab, a click or the app's own move is said as ever.
         let ownFocusMove = interceptor?.isOwnCaretFocusMove(to: target, fromOutside: fromOutside) ?? false
         if ownFocusMove { Log.io("focus: automatic focus mode's own move to the \(target.role) it named; groups entered not said") }
+        Core.noteMainStep("focus: the ancestors entered")
         for a in ancestors.reversed() where a.isPresentableFocusAncestor {
             if ownFocusMove { continue }
             if known.contains(where: { $0.isSameElement(as: a) }) || old?.isSameElement(as: a) == true { continue }
@@ -796,14 +814,18 @@ extension AXHandler {
             if a.role == .groupBox, Date().timeIntervalSince(BrowseModeDocument.lastTabFromCaretAt) < 1.0 { continue }
             lastEntered = (a.element, Date())
             EventHandler.queue(Event(.focusEntered, a))
+            Core.noteMainStep("focus: the ancestors entered")   // the event, run at once, named its own step
         }
         lastGainFocus = (target, Date())
         // Into a document from outside it (another app, the window around the page): its focus event is told, as NVDA's
         // tree interceptor is (_enteringFromOutside).
         interceptor?.focusFromOutside = fromOutside
+        Core.noteMainStep("focus: setting the focus object")
         API.setFocusObject(obj, ancestors: ancestors, interceptor: interceptor)
         ObjectNavigator.shared.focusMoved(to: obj.element, pid: pid)
+        Core.noteMainStep("focus: the gain focus event")
         EventHandler.queue(Event(.gainFocus, obj))
+        Core.noteMainStep("focus: the check for a hidden control with the keys")
         // 24 Nov 2026: the focus is presented as it always was; then, in the background, a check for a control that the
         // browser hides inside it and that has the keyboard (Steam's wishlist rows). Found, it is presented in turn.
         interceptor?.checkAfterArrival(at: target, role: obj.axRole)

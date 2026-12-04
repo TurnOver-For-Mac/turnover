@@ -46,7 +46,12 @@ public enum EventHandler {
 
     /// Let notifications arrive without executing them (NVDA: api.processPendingEvents(processEventQueue=False)).
     public static func pumpPendingEvents() {
+        // News that arrives during the pump labels the main thread's work as its own (AXHandler.notification). The script
+        // that pumped carries on under its own label afterwards, so that its slow questions are not put down to that news
+        // in the log (4 December 2026).
+        let work = Core.mainWork.value
         CFRunLoopRunInMode(runLoopMode, 0.0005, true)
+        Core.mainWork.value = work
     }
 
     /// Execute queued events in order (main thread).
@@ -62,6 +67,8 @@ public enum EventHandler {
 
     /// Run one event through the chain now (NVDA: executeEvent).
     public static func execute(_ event: Event) {
+        // The event's kind names the step (4 December 2026): its raw value is a constant, so nothing is built.
+        Core.noteMainStep(event.kind.rawValue)
         ModeAnnouncement.begin()
         defer { ModeAnnouncement.end() }
         if InputManager.isAsleep(event.obj.pid) { return }   // NVDA's sleep mode: nothing said for this app

@@ -515,6 +515,7 @@ open class TurnOverObject: ScriptableObject {
     open func event_foreground() { Speech.cancel() }
     open func event_valueChange() {
         guard API.focusObject?.isSameElement(as: self) == true else { return }
+        Core.noteMainStep("focus object: its role and value")   // 4 December 2026
         SilentArrowWatch.noteEvent()
         // A progress bar that beeps (ProgressWatch) isn't also read out at every percent, as NVDA's focus isn't.
         if role == .progressBar, ["beep", "both"].contains(config.presentation.progressBars) { return }
@@ -529,6 +530,7 @@ open class TurnOverObject: ScriptableObject {
             let el = element
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 guard API.focusObject?.element.isSame(el) == true else { return }
+                Core.noteMainWork("delayed check state", pid: el.pid, step: "focus object: its check state")
                 Speech.speakCheckState(of: el)
             }
             return
@@ -555,6 +557,7 @@ open class TurnOverObject: ScriptableObject {
         return now.timeIntervalSince(last.at) < within
     }
     open func event_nameChange() {
+        Core.noteMainStep("focus object: its role and name")   // 4 December 2026
         guard role != .window, API.focusObject?.isSameElement(as: self) == true else { return }
         let n = name
         if let last = TurnOverObject.lastName, CFEqual(last.element, element), last.name == n { return }
