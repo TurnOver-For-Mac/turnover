@@ -31,11 +31,28 @@ public enum Core {
     /// What the main thread last began, and when, for the watchdog's trip line (17 Nov 2026): twice on 16 Nov the main
     /// thread stopped 6 s and the log could not say in what (it was Mail's selection questions). Set at each notification
     /// and script, read on the watchdog's thread; a lock and a store, nothing formatted until a trip.
+    /// 4 December 2026: also the step inside it (a focus rule, the event run at once, a delayed look), so that a wait
+    /// is named by the question's step and not only by the news that began it. Labels are string literals: storing one
+    /// copies a pointer and allocates nothing.
     nonisolated public struct MainWork: Sendable { public var what: String; public var pid: pid_t; public var at: UInt64
-        public init(what: String, pid: pid_t, at: UInt64) { self.what = what; self.pid = pid; self.at = at } }
+        public var step: String = ""; public var stepAt: UInt64 = 0
+        public init(what: String, pid: pid_t, at: UInt64) { self.what = what; self.pid = pid; self.at = at }
+        public init(what: String, pid: pid_t, at: UInt64, step: String, stepAt: UInt64) {
+            self.what = what; self.pid = pid; self.at = at; self.step = step; self.stepAt = stepAt } }
     nonisolated public static let mainWork = Locked(MainWork(what: "", pid: 0, at: 0))
-    nonisolated public static func noteMainWork(_ what: String, pid: pid_t = 0) {
-        mainWork.value = MainWork(what: what, pid: pid, at: DispatchTime.now().uptimeNanoseconds)
+    /// New work for the main thread, with its first step if it has one. Delayed work labels itself here as it starts,
+    /// so that it never runs under the label of the news that scheduled it (4 December 2026).
+    nonisolated public static func noteMainWork(_ what: String, pid: pid_t = 0, step: String = "") {
+        let now = DispatchTime.now().uptimeNanoseconds
+        mainWork.value = MainWork(what: what, pid: pid, at: now, step: step, stepAt: now)
+    }
+    /// The step the current work has reached: a lock, two stores and a clock read; nothing formatted, nothing asked.
+    nonisolated public static func noteMainStep(_ step: String) {
+        let now = DispatchTime.now().uptimeNanoseconds
+        mainWork.lock.lock()
+        mainWork.unsafeValue.step = step
+        mainWork.unsafeValue.stepAt = now
+        mainWork.lock.unlock()
     }
     /// For the trip line: "notification AXRowCountChanged (pid 123), begun 6.0 s ago". Old news is still said, with its
     /// age: work that sets no label may have come after it.
@@ -44,7 +61,23 @@ public enum Core {
     }
     nonisolated public static func describe(_ w: MainWork, now: UInt64) -> String {
         guard !w.what.isEmpty else { return "nothing labelled yet" }
-        return "\(w.what)\(w.pid > 0 ? " (pid \(w.pid))" : ""), begun \(String(format: "%.1f", Double(now &- w.at) / 1e9)) s ago"
+        let begun = "\(w.what)\(w.pid > 0 ? " (pid \(w.pid))" : ""), begun \(String(format: "%.1f", Double(now &- w.at) / 1e9)) s ago"
+        guard !w.step.isEmpty else { return begun }
+        return begun + "; step: \(w.step), begun \(String(format: "%.1f", Double(now &- w.stepAt) / 1e9)) s ago"
+    }
+
+    /// The log line for one slow question (4 December 2026): how long, which process, on which thread, the attribute
+    /// when it is known, and, for the main thread, what it had begun. No answer and no text from the app. Pure.
+    nonisolated public static func slowQuestionLine(_ q: AXHealth.SlowQuestion, work: MainWork, now: UInt64) -> String {
+        let attribute = q.attribute.map { "asking \($0)" } ?? "attribute not known here"
+        let thread = q.onMain ? "on the main thread, which had begun: \(describe(work, now: now))" : "off the main thread"
+        return "slow question: \(q.ns / 1_000_000) ms to pid \(q.pid), \(attribute), \(thread)"
+    }
+
+    /// The words added to the "not answering" line (4 December 2026): which thread asked, and what the main thread had
+    /// begun when the question was asked. Pure.
+    nonisolated public static func unansweredContext(onMain: Bool, work: MainWork, now: UInt64) -> String {
+        "asked \(onMain ? "on" : "off") the main thread; the main thread had begun: \(describe(work, now: now))"
     }
 
     public static func start() throws {
@@ -58,18 +91,29 @@ public enum Core {
         startStep = "accessibility"
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2.0)
         // E12: an application that stops answering is left alone for a few seconds; say so, for the one in front.
+        // A question slower than half a second is named in the log, with the main thread's step (4 December 2026).
+        // The line is worded on the thread that asked, while the label is still the one it asked under; the log is
+        // written on the main thread, as the other health lines are.
+        AXHealth.onSlowQuestion = { q in
+            let line = Core.slowQuestionLine(q, work: Core.mainWork.value, now: DispatchTime.now().uptimeNanoseconds)
+            DispatchQueue.main.async { Log.io(line) }
+        }
         AXHealth.onSlowRest = { pid in DispatchQueue.main.async { Log.info("pid \(pid) slow to answer; resting it 1.5 s") } }
+        // What the main thread was doing when the question went unanswered is read here, on the thread that asked,
+        // before the hop to the main thread can change it (4 December 2026).
         AXHealth.onUnresponsive = { pid in
+            let onMain = Thread.isMainThread, work = Core.mainWork.value, askedAt = DispatchTime.now().uptimeNanoseconds
             DispatchQueue.main.async {
+                let context = Core.unansweredContext(onMain: onMain, work: work, now: askedAt)
                 // A new stall starts clean: what was said of an earlier one that was never heard to end (forgotten
                 // after ten minutes) is not held against this one.
                 Core.saidNotResponding[pid] = nil
                 guard let app = NSRunningApplication(processIdentifier: pid) ?? NSWorkspace.shared.frontmostApplication,
                       NSWorkspace.shared.frontmostApplication.map({ $0.processIdentifier == pid || app.bundleIdentifier?.hasPrefix("com.apple.WebKit") == true }) ?? false else {
-                    Log.info("pid \(pid) not answering (in the background)"); return
+                    Log.info("pid \(pid) not answering (in the background); \(context)"); return
                 }
                 let name = app.bundleIdentifier?.hasPrefix("com.apple.WebKit") == true ? (NSWorkspace.shared.frontmostApplication?.localizedName ?? "the page") : (app.localizedName ?? "the application")
-                Log.error("\(name) (pid \(pid)) not answering; leaving it for 3 s")
+                Log.error("\(name) (pid \(pid)) not answering; leaving it for 3 s; \(context)")
                 StallSample.take(pid: pid, name: name, bundleID: app.bundleIdentifier, logPath: Log.path)
                 // "Please wait", not "not responding": a slow answer is usually the app busy (a page loading), and
                 // "not responding" alarmed for something that came right a moment later (5 Oct 2026). Once in 10 s.

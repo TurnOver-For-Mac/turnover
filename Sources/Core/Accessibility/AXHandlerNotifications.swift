@@ -41,7 +41,9 @@ extension AXHandler {
     }
 
     func notification(_ name: String, _ element: AXUIElement, _ info: [String: Any]?) {
-        Core.noteMainWork(name, pid: element.pid)   // for the watchdog's trip line (17 Nov 2026)
+        // For the watchdog's trip line (17 Nov 2026). From 4 December 2026 each kind of news below also names the step
+        // it has reached (Core.noteMainStep), so that a wait in it is named by the question being asked.
+        Core.noteMainWork(name, pid: element.pid)
         lastNewsAt[element.pid] = Date()
         AXHealth.heardFrom(pid: element.pid)   // a sign of life: what was silent in the app is looked at again now
         guard running else { return }
@@ -50,12 +52,14 @@ extension AXHandler {
         // (a tester, 6 Oct 2026). The banner is a group of subrole AXNotificationCenterAlert, with title, subtitle and
         // body texts, in a "Notification Center" window (measured 8 Oct 2026).
         if pid == notificationCentrePid, [kAXCreatedNotification, kAXWindowCreatedNotification, kAXLayoutChangedNotification].contains(name) {
+            Core.noteMainStep("Notification Centre banner")
             NotificationCentrePanel.cursorBackIfStranded()
             announceNotificationsSoon()
             return
         }
         switch name {
         case kAXFocusedUIElementChangedNotification:
+            Core.noteMainStep("focus news: the web area role question")
             if API.focusTreeInterceptor != nil, element.role == "AXWebArea" {
                 if Date().timeIntervalSince(lastWebAreaFocus) < 0.2 { webAreaFocusSkipped += 1; return }
                 if webAreaFocusSkipped > 0 { Log.io("skipped \(webAreaFocusSkipped) web area focus events in a burst"); webAreaFocusSkipped = 0 }
@@ -63,7 +67,9 @@ extension AXHandler {
             }
             focusChanged(element, pid: pid)
         case kAXFocusedWindowChangedNotification:
+            Core.noteMainStep("window news: the window's object and title")
             foregroundChanged(element, appName: nil)
+            Core.noteMainStep("window news: the app's focus question")
             // The window's own focus follows; if the app does not say, ask it.
             if let app = observers[pid].map({ _ in AXUIElementCreateApplication(pid) }), let f = app.element(kAXFocusedUIElementAttribute), !f.isSame(element) {
                 focusChanged(f, pid: pid)
@@ -72,6 +78,7 @@ extension AXHandler {
             // nothing: only "Document1, window" was heard (7 Oct 2026). Ask again once it has settled.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 guard let self, pid == self.activePid else { return }
+                Core.noteMainWork("delayed after window news", pid: pid, step: "the app's focus asked again")
                 let app = AXUIElementCreateApplication(pid)
                 // (Only while TurnOver's focus is still in another window: Word's table cells are TurnOver's own
                 // objects, and asking again took the caret "out of table" as a table was inserted.)
@@ -82,13 +89,19 @@ extension AXHandler {
                 self.focusChanged(f, pid: pid)
             }
         case kAXSelectedTextChangedNotification:
+            Core.noteMainStep("caret news: the caret event")
             EventHandler.queue(Event(.caret, object(for: element)))
         case kAXValueChangedNotification:
             // Safari sends a thousand of these a second for dying elements while a page loads; only the focus's matter,
             // and elements a plugin watches (a status line, a progress bar) in the application in front.
             // The progress bar being watched beeps as it moves (ProgressWatch); the event goes on as before.
+            Core.noteMainStep("value news: the watched progress bar")
             ProgressWatch.valueChanged(element)
-            if let f = API.focusObject, f.isSameElement(as: element) { EventHandler.queue(Event(.valueChange, f)); return }
+            if let f = API.focusObject, f.isSameElement(as: element) {
+                Core.noteMainStep("value news: the focus's value event")
+                EventHandler.queue(Event(.valueChange, f)); return
+            }
+            Core.noteMainStep("value news: a profile's watch rule")
             if pid == activePid, !ProfileStore.shared.profiles(for: ProfileStore.shared.bundle(of: pid)).isEmpty,
                ProfileStore.shared.watchRule(for: element, pid: pid) != nil {
                 EventHandler.queue(Event(.valueChange, ObjectFactory.make(element)))
@@ -99,6 +112,7 @@ extension AXHandler {
             // retitles its window as mail arrives.
             // The app in front first: Mail retitles its window as mail arrives, and asking a busy background app its
             // role cost the main thread a wait (17 Nov 2026). Only the order changed; each test is free of side effects.
+            Core.noteMainStep("title news: the front window's role and title")
             if pid == activePid, let w = focusWindow, w.isSame(element), element.role == "AXWindow",
                Date().timeIntervalSince(InputManager.lastKeyDownAt) < 2, Self.switchesView(InputManager.lastKeyIdentifier),
                let t = element.string(kAXTitleAttribute), !t.isEmpty, t != lastForegroundTitle {
@@ -113,8 +127,10 @@ extension AXHandler {
                 }
             }
             guard let f = API.focusObject, f.isSameElement(as: element) else { return }
+            Core.noteMainStep("title news: the focus's name event")
             EventHandler.queue(Event(.nameChange, f))
         case kAXMenuOpenedNotification:
+            Core.noteMainStep("menu news: the menu's role and whether it is the page's own")
             // Claude 5.1231.2, macOS 27.2, 14 Nov 2026: slash suggestions and Effort
             // submenus announce AXGroup, not AXMenu. Let the opt-in module own them.
             if element.role == "AXGroup", AppModuleHandler.shared.appModule(for: pid).handlesGroupMenus {
@@ -132,6 +148,7 @@ extension AXHandler {
             }
             menuOpened(element)
         case kAXMenuClosedNotification:
+            Core.noteMainStep("menu closed news: the menu's role")
             if element.role == "AXGroup", AppModuleHandler.shared.appModule(for: pid).handlesGroupMenus {
                 guard pid == activePid else { return }
                 EventHandler.queue(Event(.menuEnd, ObjectFactory.make(element)))
@@ -146,9 +163,11 @@ extension AXHandler {
             // open) closing made the next focus wait and the window get read ("Boson - Wikipedia, window").
             if openMenus.isEmpty, before > 0 || element.role == "AXMenu" { lastMenuClosed = (pid, Date()) }
         case kAXMenuItemSelectedNotification:
+            Core.noteMainStep("menu item news")
             // A keyboard shortcut also "selects" its menu item (Cmd+A: "Select All"); only a menu the user is in counts.
             if isMenuOpen { focusChanged(element, pid: pid) } else { Log.debug("menu item selected by shortcut: \(Self.logDescription(pid: pid, activePid: activePid) { element.string(kAXTitleAttribute) ?? "" })") }
         case kAXLayoutChangedNotification, "AXLiveRegionChanged", "AXLoadComplete":
+            Core.noteMainStep("page news: the live region event and the page marked changed")
             if name == "AXLiveRegionChanged", pid == activePid { EventHandler.queue(Event(.liveRegionChange, ObjectFactory.make(element))) }
             if let d = API.focusTreeInterceptor, d.webArea.pid == pid {
                 d.buffer.isDirty = true
@@ -158,6 +177,7 @@ extension AXHandler {
                     DispatchQueue.main.asyncAfter(deadline: .now() + (name == "AXLoadComplete" ? 0.1 : 0.6)) { [weak self] in
                         self?.navigationCheckPending = false
                         guard let d2 = API.focusTreeInterceptor, d2 === d, !ScriptHandler.isScriptRunning else { return }
+                        Core.noteMainWork("delayed after \(name)", pid: pid, step: "whether the page changed, read again if so")
                         if d2.refreshIfNavigated(announce: !d2.passThrough) { Log.io("browse mode: page changed under the document (\(name))") }
                         else { d2.loadedAfterBlank(announce: !d2.passThrough) }
                     }
@@ -169,6 +189,7 @@ extension AXHandler {
             // Role and title only, and at most 20 a second: a loading page or an 800-row list sends hundreds, each
             // costing the main thread four round trips for a log line (a code review, 14 Oct 2026).
             // A second window: does this app list every window's elements under each (Qt Quick)? Checked once it does.
+            Core.noteMainStep("created or changed news: the front app's role and title, for the log")
             if name == kAXWindowCreatedNotification {
                 if !ForeignChildren.contains(pid) { ForeignChildren.check(pid: pid) }
             }
@@ -181,6 +202,7 @@ extension AXHandler {
             }
             else if loggedOnlyCount == 21 { Log.io("notifications: more than 20 this second; the rest not logged") }
         case kAXSelectedCellsChangedNotification:
+            Core.noteMainStep("selected cells news: the grid's cells")
             // A grid that moves its selection without moving the focus: Excel says only "selected cells changed" on
             // each arrow, and its focused cell catches up seconds later, if at all (Day 2, 10 Oct 2026). Where the
             // focus is in this grid, the one cell selected is the new focus (a range keeps the focus where it is).
@@ -204,6 +226,7 @@ extension AXHandler {
             // how many are selected, as VoiceOver does; the first selected row was said every time (16 Oct
             // 2026). Counted first, so a whole column of a million never comes across; at most 200 rows fetched.
             // Whether the focus is in this list is known without asking the app, so it is decided first (17 Nov 2026).
+            Core.noteMainStep("selection news: the list's selected rows")
             let focused = API.focusObject.map { f in f.isSameElement(as: element) || API.focusAncestors.contains(where: { $0.isSameElement(as: element) }) } ?? false
             if Self.skipsSelectionQuestions(pid: pid, activePid: activePid, containerHoldsFocus: focused, focusPid: API.focusObject?.pid,
                                             comesToFront: NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular) {
@@ -246,8 +269,10 @@ extension AXHandler {
                 EventHandler.queue(Event(.selection, ObjectFactory.make(selected)))
             }
         case kAXRowExpandedNotification, kAXRowCollapsedNotification:
+            Core.noteMainStep("row news: the state event")
             EventHandler.queue(Event(.stateChange, object(for: element)))
         case kAXSheetCreatedNotification:
+            Core.noteMainStep("sheet news: the sheet's object")
             if let (last, at) = lastSheet, last.isSame(element), Date().timeIntervalSince(at) < 1 { return }
             lastSheet = (element, Date())
             lastEntered = (element, Date())
@@ -257,6 +282,7 @@ extension AXHandler {
             API.setForegroundObject(obj)
             EventHandler.queue(Event(.focusEntered, obj))
         case kAXAnnouncementRequestedNotification:
+            Core.noteMainStep("announcement news")
             // Safari announces "Page Menu, Reader Available" as each page loads, sometimes twice: the same news once.
             if let text = info?["AXAnnouncementKey"] as? String, !text.isEmpty {
                 // Every announcement, with its app and priority, before any skip (review of #396, 27 Nov 2026): an app
