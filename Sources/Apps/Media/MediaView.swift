@@ -909,7 +909,7 @@ public final class MediaView {
     /// These arrows don't move the review cursor, and TV makes its shelves anew as the page scrolls, so the cursor's item
     /// and the keyboard's button were gone and VO-J said "no linked item" (TV, 8 Nov 2026). Nil in a video, while a
     /// catalog has the page (its own position), when the model is another window's, or when the item has gone (Codex).
-    package func readingPosition() -> (element: AXUIElement, movedAt: Date)? {
+    package func readingPosition(checkingIdentity: Bool = false) -> (element: AXUIElement, movedAt: Date)? {
         if inVideo { return nil }
         if catalogHasThePage { return nil }
         guard let window = modelWindow else { return nil }
@@ -917,6 +917,9 @@ public final class MediaView {
         guard CFEqual(window, front) else { return nil }
         guard let item = currentItem() else { return nil }
         if item.element.role == "?" { return nil }
+        // A menu acts on the item. Music can reuse an element that still has a role for a different item
+        // (4 Dec 2026, #348), so use the same identity check as Enter when the caller is going to act on it.
+        if checkingIdentity, !isCurrent(item) { return nil }
         return (item.element, navigatedAt)
     }
 

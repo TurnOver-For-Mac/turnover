@@ -624,6 +624,34 @@ func mediaWorkTests() {
         expect(rig.view.currentItem()?.label, a.label, "Down after the window spot advances through its page")
     }
 
+    test("media context menu: prefers the live reading item and falls back when it is missing or recycled") {
+        mediaActionFixture(); defer { AXReplay.unload() }
+        let rig = MediaTestRig(); defer { rig.view.stop(); rig.worker.sync {} }
+        let review = AXReplay.element(101), focus = AXReplay.element(1)
+        let missing = GlobalCommands.contextMenuTarget(mediaItem: rig.view.readingPosition(checkingIdentity: true)?.element,
+                                                       fallback: review)
+        expect(AXReplay.id(of: missing.element), 101, "with no reading item, keep the review element")
+        check(!missing.fromMediaReader, "the review element is a fallback")
+
+        rig.load(items: [mediaPlayable("A", element: 100)])
+        let live = GlobalCommands.contextMenuTarget(mediaItem: rig.view.readingPosition(checkingIdentity: true)?.element,
+                                                    fallback: review)
+        expect(AXReplay.id(of: live.element), 100, "the live reading item wins over review")
+        check(live.fromMediaReader, "the chosen element is from the media reader")
+
+        rig.load(items: [mediaPlayable("A", element: 99)])
+        let recycled = GlobalCommands.contextMenuTarget(mediaItem: rig.view.readingPosition(checkingIdentity: true)?.element,
+                                                        fallback: review)
+        expect(AXReplay.id(of: recycled.element), 101, "an element with a role but a different identity cannot win")
+        check(!recycled.fromMediaReader, "a recycled element uses the fallback")
+
+        rig.load(items: [mediaPlayable("A", element: 102)])
+        let gone = GlobalCommands.contextMenuTarget(mediaItem: rig.view.readingPosition(checkingIdentity: true)?.element,
+                                                    fallback: focus)
+        expect(AXReplay.id(of: gone.element), 1, "when the reading element has gone and there is no review, use focus")
+        check(!gone.fromMediaReader, "the focus element is a fallback")
+    }
+
     test("media announcements: global position off applies to page sidebar player and toolbar") {
         withMediaAnnouncements { view, said in
             config.presentation.verbosity = Config.Verbosity()
