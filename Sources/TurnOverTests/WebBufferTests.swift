@@ -89,8 +89,8 @@ func webBufferTests() {
     // 3 Dec 2026, Mail: Down held through the mailboxes, and a nameless view over the message Mail was loading reported
     // focus without giving the list's window; it was followed to the message's page and the next Down read the message.
     test("a list the app still names as holding the keyboard keeps the focus against a nameless report from outside its window") {
-        func holds(inList: Bool = true, key: String = "kb:downArrow", ago: Double = 0.1) -> Bool {
-            AXHandler.listKeepsFocus(appFocusIsInList: inList, lastKey: key, secondsSinceKey: ago)
+        func holds(inList: Bool = true, inFront: Bool = true, key: String = "kb:downArrow", ago: Double = 0.1) -> Bool {
+            AXHandler.listKeepsFocus(appFocusIsInList: inList, listWindowIsInFront: inFront, lastKey: key, secondsSinceKey: ago)
         }
         check(holds(), "Down just pressed and the app says the list has the keyboard: the report is not a move")
         check(holds(key: "kb:shift+upArrow"), "nor after Shift Up")
@@ -102,6 +102,8 @@ func webBufferTests() {
         check(!holds(key: "kb:turnover+rightArrow"), "a TurnOver command with an arrow in it is not a move within the list")
         check(holds(key: "kb:tab", ago: 3), "a Tab long ago does not count: the app's answer decides")
         check(!holds(inList: false, key: "kb:tab", ago: 3), "and that answer still has to name the list")
+        check(!holds(inFront: false), "another window is in front: it has the keyboard, whatever the app says of its focus")
+        check(!holds(inFront: false, key: "kb:tab", ago: 3), "nor long after a key (a window that opened by itself, or slowly)")
 
         AXReplay.load(.init(app: "Mail public sample", bundle: "test.mail.lists", recorded: "", root: 0, application: nil, focus: nil, nodes: [
             .init(id: 0, attrs: ["AXRole": .string("AXOutline"), "AXDescription": .string("mailboxes"), "AXFocused": .bool(false), "AXChildren": .elements([1])]),
