@@ -43,8 +43,11 @@ final class WordDocument: EditableText {
         // A plain or Option Right on the Mac reads what it passed over (EditableText.readMove, speak nil): the page is
         // the one that text is on. From the full stop ending page 4, Right says "new line" and the caret is at the start
         // of page 5; "page 5" belongs with the next Right, on its first letter, as VoiceOver says it (2 Dec 2026).
+        // Command-Right with the VoiceOver style at the end of a line at the foot of a page whose paragraph goes on
+        // to the next: Word gives the caret the next page's first offset, but it stands at the end of the line, and
+        // VoiceOver stays on the page ("page 2, n" was said; the owner, 4 Dec 2026). The line's last character says the page.
         let passedOver = unit == nil && config.general.macKeys && gesture.keyName == "rightArrow"
-        announcePageIfChanged(info, readingBack: passedOver)
+        announcePageIfChanged(info, readingBack: passedOver, lineEnd: WordPages.endsLine(key: gesture, macKeys: config.general.macKeys))
         super.caretMoved(speak: unit, gesture: gesture, info: info)
     }
 
@@ -53,10 +56,12 @@ final class WordDocument: EditableText {
     /// page last read is kept by the module, not by this page's object. The page's object kept it until 2 Dec
     /// 2026, and the first move after crossing a page had nothing to compare with. Back to the previous page and
     /// moves by character or word stayed silent, since the next page's area had the caret before the move.
-    private func announcePageIfChanged(_ info: TextInfo?, readingBack: Bool = false) {
+    private func announcePageIfChanged(_ info: TextInfo?, readingBack: Bool = false, lineEnd: Bool = false) {
         guard let caret = info ?? (try? makeTextInfo(.caret)) else { return }
         module?.lastSelected = (caret.start, caret.end)
-        announcePage(at: readingBack ? max(0, caret.start - 1) : caret.start)
+        // An empty line's end is its start: the character before it is the line before's mark, maybe on the page before.
+        let before = lineEnd && caret.start > 0 ? caret.textRange(caret.start - 1, caret.start) : ""
+        announcePage(at: WordPages.offset(caret: caret.start, readsBack: readingBack, lineEndAfter: before))
     }
     private func announcePage(at offset: Int) {
         guard let module, let page = module.pageNumber(containing: offset, near: element) else { return }
@@ -413,6 +418,18 @@ public enum WordPages {
     public static func pageToSay(last: Int?, now: Int, sameWindow: Bool) -> Int? {
         guard sameWindow, let last, last != now else { return nil }
         return now
+    }
+    /// Whether a key takes the caret to the end of its line and the line's last character is read: Command-Right with the
+    /// VoiceOver style. With the NVDA and JAWS styles, End and Command-Right read the next line's first character, as NVDA
+    /// does in Word on Windows (the owner, 4 Dec 2026), so that character's page is said.
+    public static func endsLine(key: KeyboardGesture, macKeys: Bool) -> Bool {
+        macKeys && key.keyName == "rightArrow" && key.modifiers == [.command]
+    }
+    /// The offset whose page is said for a caret move: the character before the caret when the key read it, or when the
+    /// caret went to the end of a line (`lineEndAfter`, the character the line ended with) that is not empty.
+    public static func offset(caret: Int, readsBack: Bool, lineEndAfter: String = "") -> Int {
+        let endOfLine = !lineEndAfter.isEmpty && !lineEndAfter.allSatisfy(\.isNewline)
+        return readsBack || endOfLine ? max(0, caret - 1) : caret
     }
     /// The offset whose page a selection is read on: the character just selected or let go, at the end that moved.
     public static func selectionOffset(before: (Int, Int), start: Int, end: Int) -> Int {

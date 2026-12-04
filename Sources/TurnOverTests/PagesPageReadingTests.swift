@@ -27,4 +27,12 @@ func pagesPageReadingTests() {
         expect(PagesPageReading.selectionOffset(before: (11, 20), start: 12, end: 20), 11, "Shift Right letting go of page 1's paragraph mark: page 1")
         expect(PagesPageReading.selectionOffset(before: nil, start: 5, end: 14), 13, "no selection before: its last character")
     }
+    test("Pages pages: the end of a line is read on the page of its last character (4 Dec 2026)") {
+        expect(PagesPageReading.endsLine(key: KeyboardGesture(identifier: "kb:command+rightArrow")!, macKeys: true), true, "Command-Right with the VoiceOver style")
+        expect(PagesPageReading.endsLine(key: KeyboardGesture(identifier: "kb:command+rightArrow")!, macKeys: false), false, "Command-Right with the NVDA and JAWS styles")
+        expect(PagesPageReading.endsLine(key: KeyboardGesture(identifier: "kb:end")!, macKeys: false), false, "End with the NVDA and JAWS styles")
+        expect(PagesPageReading.endsLine(key: KeyboardGesture(identifier: "kb:rightArrow")!, macKeys: true), false, "Right")
+        expect(PagesPageReading.offset(caret: 12, readsBack: false, lineEndAfter: "t"), 11, "the end of page 1's last line: page 1")
+        expect(PagesPageReading.offset(caret: 12, readsBack: false, lineEndAfter: "\n"), 12, "an empty line at the top of page 2: page 2")
+    }
 }
