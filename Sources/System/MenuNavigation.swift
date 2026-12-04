@@ -70,6 +70,29 @@ public enum MenuBarOwner {
         if closedWithEscape, frontKnown, menuIsAnotherApps { return frontPid }
         return menuPid
     }
+
+    /// What leaving a menu TurnOver opened from the bar does (Control-F2, Command alone, F10, VO-M then Down).
+    public enum AfterMenu: Equatable { case backToDock, inDock, app }
+
+    /// Left without a choice (Escape, or the menu key again), the keys go back where they were before the menu
+    /// opened, in all three styles, as the held bar already does (`leaving`): on Windows, Escape from a menu always
+    /// returns you there (a review, 8 Nov 2026). In the bar's own app the closing menu gives them back itself, and
+    /// that app's focus is read, as before. The Dock lets go of them as the menu opens (7 Nov 2026, JAWS keys: within
+    /// 60 ms of Command alone its list had nothing selected, and still nothing 10 s after Escape), so TurnOver presses
+    /// Control-F3, and the Dock comes back on the item it was left on (six times in the logs, 27 Oct to 13 Nov 2026,
+    /// going by the names' lengths). If the Dock still has them, Control-F3 would take them out: it is read instead.
+    /// After Return or Space, the chosen item's effect speaks for itself.
+    public static func afterMenu(fromDock: Bool, choseItem: Bool, dockHasKeys: Bool) -> AfterMenu {
+        guard fromDock, !choseItem else { return .app }
+        return dockHasKeys ? .inDock : .backToDock
+    }
+
+    /// The item the keys are on when `element` is the Dock's list (TurnOver's focus in the Dock): the Dock selects an
+    /// item only while it has them ("left with nothing selected" is its leaving, DockAppModule). nil anywhere else.
+    public static func dockItemWithKeys(_ element: AXUIElement) -> AXUIElement? {
+        guard DockAppModule.isDockList(element) else { return nil }
+        return element.elements(kAXChildrenAttribute).first { ($0.attr(kAXSelectedAttribute) as? Bool) == true }
+    }
 }
 
 final class MenuNavigationPlugin: GlobalPlugin {
@@ -190,12 +213,13 @@ final class MenuNavigationPlugin: GlobalPlugin {
         let titles = bar.elements(kAXChildrenAttribute)
         guard titles.count > 1 else { g.send(); return }
         Self.menuBarPid = pid
+        Self.noteDock(menuPid: pid)
         // The application hands focus back to its window as its menu opens (Safari's page, Mail's message body): that
         // focus is held back as in the gap between two menus, and dropped when the menu opens (a tester, 7 Oct 2026).
         AXHandler.shared.menuAboutToOpen(pid: pid)
         let r = AXUIElementPerformAction(titles[0], kAXPressAction as CFString)
         Log.io("menu bar: open \"\(titles[0].string(kAXTitleAttribute).map(Log.words) ?? "Apple")\" in pid \(pid) → \(describeError(r))")
-        if r != .success { g.send() }
+        if r != .success { Self.dockBeforeMenu = nil; g.send() }
     }
 
     /// Return, Space or Escape went to the application: watch for the menu to close, then read the focus.
@@ -203,6 +227,7 @@ final class MenuNavigationPlugin: GlobalPlugin {
         guard AXHandler.shared.isMenuOpen, ["enter", "numpadEnter", "space", "escape"].contains(g.keyName) else { return }
         let menuPid = AXHandler.shared.openMenus.last?.pid ?? Self.menuBarPid
         let pid = MenuBarOwner.focusOwnerAfterMenu(menuPid: menuPid, frontPid: AXHandler.shared.activePid, key: g.keyName)
+        let dock = Self.dockBefore(menuPid: menuPid)
         watchToken += 1
         let token = watchToken
         var done = false
@@ -212,11 +237,79 @@ final class MenuNavigationPlugin: GlobalPlugin {
                 done = true
                 lastItem = nil; lastSpoken = nil
                 Log.io("menu closed after \(g.keyName)")
-                AXHandler.shared.refocus(pid: pid)
+                Self.backFromMenu(dock: dock, chose: g.keyName != "escape", pid: pid)
             }
         }
     }
     private var watchToken = 0
+
+    // MARK: Back from a menu opened from the bar (all styles)
+
+    /// The Dock, when the keys were in it as TurnOver opened a menu of the bar: TurnOver's focus there (the Dock's
+    /// list), the item selected, and whose menu it was (MenuBarOwner.afterMenu).
+    static var dockBeforeMenu: (list: TurnOverObject, item: AXUIElement, menuPid: pid_t)?
+    /// The Dock the keys went back to after a menu, and when (see `keysBackInDock`).
+    private static var dockAfterMenu: (list: TurnOverObject, item: AXUIElement, at: Date)?
+
+    /// The menu of `menuPid` is about to open: the Dock is remembered if the keys are in it, else nothing. (Asked of
+    /// the Dock's own list only: any other list would have every row asked whether it is a Dock item.)
+    static func noteDock(menuPid: pid_t) {
+        dockBeforeMenu = nil
+        guard let f = API.focusObject, f is DockList, let item = MenuBarOwner.dockItemWithKeys(f.element) else { return }
+        dockBeforeMenu = (f, item, menuPid)
+    }
+
+    /// The Dock the keys were in when the menu of `menuPid` was opened from the bar; nil for any other menu.
+    static func dockBefore(menuPid: pid_t?) -> (list: TurnOverObject, item: AXUIElement)? {
+        guard let d = dockBeforeMenu, d.menuPid == menuPid else { return nil }
+        return (d.list, d.item)
+    }
+
+    /// A menu opened from the bar has closed, after Escape or the menu key again, or after Return or Space (`chose`):
+    /// the keys go back to the Dock they came from, or `pid`'s focus is read, as before (MenuBarOwner.afterMenu).
+    static func backFromMenu(dock: (list: TurnOverObject, item: AXUIElement)?, chose: Bool, pid: pid_t) {
+        dockBeforeMenu = nil
+        let dockHasKeys = dock.map { MenuBarOwner.dockItemWithKeys($0.list.element) != nil } ?? false
+        switch MenuBarOwner.afterMenu(fromDock: dock != nil, choseItem: chose, dockHasKeys: dockHasKeys) {
+        case .app:
+            AXHandler.shared.refocus(pid: pid)
+        case .inDock:
+            guard let d = dock else { return }
+            dockAfterMenu = (d.list, d.item, Date())
+            AXHandler.shared.refocus(pid: d.list.pid)
+        case .backToDock:
+            guard let d = dock else { return }
+            dockAfterMenu = (d.list, d.item, Date())
+            Log.io("menu: the keys back to the Dock they came from (Control F3)")
+            KeyboardGesture(identifier: "kb:control+f3")?.send()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard let item = MenuBarOwner.dockItemWithKeys(d.list.element) else {
+                    // The Dock did not take them, or has been left again: the application has them, as before.
+                    Log.io("menu: no Dock item selected half a second after Control F3; the application's focus read")
+                    dockAfterMenu = nil
+                    AXHandler.shared.refocus(pid: pid)
+                    return
+                }
+                Log.io("menu: the keys back in the Dock, on \(item.isSame(d.item) ? "the item they left" : "another item than the one they left")")
+            }
+        }
+    }
+
+    /// Whether reading `pid`'s focus now would read the application where the keys have just gone back to the Dock:
+    /// the closing menu handed that application its focus, and its reading can come a moment later (the menu gap,
+    /// the menu's end), over the Dock's item. Only while the Dock still has the keys: Escape there reads the
+    /// application, as ever.
+    static func keysBackInDock(refocusing pid: pid_t) -> Bool {
+        guard let d = dockAfterMenu, pid != d.list.pid, Date().timeIntervalSince(d.at) < 2 else { return false }
+        return MenuBarOwner.dockItemWithKeys(d.list.element) != nil
+    }
+
+    /// A menu closed some other way (a click, Command-Tab): the Dock it was opened from is forgotten once no menu
+    /// has opened again (Left and Right along the bar close one menu before opening the next).
+    private static func forgetDockSoon() {
+        guard dockBeforeMenu != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !AXHandler.shared.isMenuOpen { dockBeforeMenu = nil } }
+    }
 
     // MARK: The menu bar held across (Mac style)
 
@@ -328,16 +421,18 @@ final class MenuNavigationPlugin: GlobalPlugin {
                     })
                 } else {
                     releaseBar()
+                    noteDock(menuPid: item.pid)
                     StatusMenus.press(title, owner: item.pid, name: item.name)
                 }
                 return
             }
             heldBar = nil
             menuBarPid = h.pid
+            noteDock(menuPid: h.pid)
             AXHandler.shared.menuAboutToOpen(pid: h.pid)
             let r = AXUIElementPerformAction(title, kAXPressAction as CFString)
             Log.io("menu bar: open \"\(title.string(kAXTitleAttribute).map(Log.words) ?? "Apple")\" in pid \(h.pid) → \(describeError(r))")
-            if r != .success { Tones.edge() }
+            if r != .success { dockBeforeMenu = nil; Tones.edge() }
         case "escape":
             heldBar = nil; heldStatus = nil
             Braille.releaseItem()
@@ -748,6 +843,7 @@ final class MenuNavigationPlugin: GlobalPlugin {
             // passes) cleared this, and the item it had just said was said again.
             guard !AXHandler.shared.isMenuOpen else { return }
             lastItem = nil; lastSpoken = nil; lastHeading = nil
+            Self.forgetDockSoon()
             if API.focusObject?.role == .menuItem || API.focusObject?.role == .menu {
                 let pid = event.obj.pid
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !AXHandler.shared.isMenuOpen { AXHandler.shared.refocus(pid: pid) } }
