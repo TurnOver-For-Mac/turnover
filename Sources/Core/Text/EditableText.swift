@@ -468,17 +468,42 @@ open class EditableText: TurnOverObject {
         guard let info = try? makeTextInfo(.caret) else { gesture.send(); return }
         let bookmark = info.bookmark
         let lengthBefore = info.storyLength()
+        // Where the line break will go: the caret, or the start of the selection it replaces.
+        let caretBefore = (try? makeTextInfo(.selection)).map { min($0.start, $0.end) } ?? info.start
         gesture.send()
+        let keys = ScriptHandler.keysArrivedCount
         Speech.speakTypedCharacter("\r", inEditable: true)
         let (moved, newInfo) = hasCaretMoved(from: bookmark)
-        guard moved, let newInfo, let line = try? makeTextInfo(.caret) else { return }
-        // Return sent what was typed (Claude's prompt, a chat box): the text got shorter, not a line longer. Nothing
-        // to say ("new line" was heard as Claude's prompt sent, 7 Oct 2026).
-        if lengthBefore > 0, line.storyLength() < lengthBefore { Log.io("Return sent the text; no new line"); appModule.returnSentText(inField: name); return }
+        guard moved, var caret = newInfo, var line = try? makeTextInfo(.caret) else { return }
+        // Return sent what was typed (Claude's prompt, a chat box): the text got shorter and the caret did not go on.
+        // Nothing to say ("new line" was heard as Claude's prompt sent, 7 Oct 2026). The length alone called two things
+        // a send that are not (ReturnOutcome): Return over a selection, and Mail's message body on 3 Dec 2026.
+        var lengthAfter = line.storyLength(), caretAfter = line.start
+        var outcome = ReturnOutcome.decide(lengthBefore: lengthBefore, lengthAfter: lengthAfter, caretBefore: caretBefore, caretAfter: caretAfter)
+        var looks = 1
+        if outcome == .sentText {
+            // A send is looked at once more, 30 ms on, before it is believed: a page part way through its update can
+            // read short with the caret not yet moved on (Mail read short 67 ms after the key). Another key, or a
+            // command waiting, ends the wait at once and the first look stands.
+            var waitedOut = true
+            for _ in 0..<6 {
+                if ScriptHandler.isScriptWaiting || ScriptHandler.keysArrivedCount != keys { waitedOut = false; break }
+                usleep(5000)
+            }
+            if waitedOut, let again = try? makeTextInfo(.caret) {
+                looks = 2
+                lengthAfter = again.storyLength(); caretAfter = again.start
+                outcome = ReturnOutcome.decide(lengthBefore: lengthBefore, lengthAfter: lengthAfter, caretBefore: caretBefore, caretAfter: caretAfter)
+                if outcome == .newLine, let fresh = try? makeTextInfo(.caret) { caret = again; line = fresh }
+            }
+        }
+        // Numbers only, never the text: what the field reported, for the log review.
+        Log.io("Return in a text field: \(outcome == .sentText ? "sent the text; no new line" : "a line made") (length \(lengthBefore) to \(lengthAfter), caret \(caretBefore) to \(caretAfter)\(looks == 2 ? ", looked twice" : ""))")
+        if outcome == .sentText { appModule.returnSentText(inField: name); return }
         // Say the new line was made (the owner asked, 4 Oct 2026), then anything already on it (a list number).
         if config.keyboard.speakNewLine { Speech.speakOnly(String(localized: "new line", comment: "Spoken message")) }   // the display shows the new line itself
         line.expand(.line)
-        line.setEndPoint(newInfo, .endToStart)
+        line.setEndPoint(caret, .endToStart)
         if line.isCollapsed { return }
         Speech.speakTextInfo(line, unit: .line, reason: .caret)
     }
