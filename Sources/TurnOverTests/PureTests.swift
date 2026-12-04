@@ -30,18 +30,26 @@ func pureTests() {
         }
         expect(speech, "pasted")
     }
-    test("clipboard: either privacy marker keeps paste private in an ordinary field") {
-        for name in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
-            let marker = ClipboardAnnouncer.privacyMarker(in: [.string, NSPasteboard.PasteboardType(name)])
-            var reasons: [String] = []
-            let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: false, marker: marker,
-                                                         logPrivate: { reasons.append($0) }) {
-                check(false, "the clipboard text must never be read")
-                return "test password"
-            }
-            expect(speech, "pasted")
-            expect(reasons, [name])
+    test("clipboard: the concealed marker keeps paste private in an ordinary field") {
+        let name = "org.nspasteboard.ConcealedType"
+        let marker = ClipboardAnnouncer.privacyMarker(in: [.string, NSPasteboard.PasteboardType(name)])
+        var reasons: [String] = []
+        let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: false, marker: marker,
+                                                     logPrivate: { reasons.append($0) }) {
+            check(false, "the clipboard text must never be read")
+            return "test password"
         }
+        expect(speech, "pasted")
+        expect(reasons, [name])
+    }
+    test("clipboard: the transient marker alone is no secret, so the text is read") {
+        let marker = ClipboardAnnouncer.privacyMarker(in: [.string, NSPasteboard.PasteboardType("org.nspasteboard.TransientType")])
+        expect(marker == nil, true)
+        let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: false, marker: marker,
+                                                     logPrivate: { _ in check(false, "a transient item needs no privacy log line") }) {
+            "expanded snippet"
+        }
+        expect(speech, "pasted, expanded snippet")
     }
     test("clipboard: ordinary paste still reads the text") {
         let marker = ClipboardAnnouncer.privacyMarker(in: [.string])

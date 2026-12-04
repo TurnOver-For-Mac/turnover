@@ -6,7 +6,8 @@ import Foundation
 import AppKit
 
 public enum ClipboardAnnouncer {
-    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    // The concealed marker is the one that means a secret (nspasteboard.org). The transient one only keeps an item out
+    // of clipboard histories: text expanders and TurnOver's own spelling fixes set it, and their text is still read.
     private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
     /// Called on main while deciding a key down, before the key reaches the application.
@@ -43,7 +44,7 @@ public enum ClipboardAnnouncer {
     }
 
     package static func privacyMarker(in types: [NSPasteboard.PasteboardType]?) -> NSPasteboard.PasteboardType? {
-        types?.first { $0 == concealedType || $0 == transientType }
+        types?.first { $0 == concealedType }
     }
 
     /// The version was captured before checking the types. A replacement item needs its own marker check.

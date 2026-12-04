@@ -86,13 +86,7 @@ extension GlobalCommands {
             Speech.speakMessage(String(localized: "pass next key through", comment: "Spoken message"))
         }
         add("reportClipboard", String(localized: "Reports the text on the clipboard (NVDA+C)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+c"]) { _ in
-            let board = NSPasteboard.general
-            let version = board.changeCount
-            guard ClipboardAnnouncer.privacyMarker(in: board.types) == nil,
-                  let t = ClipboardAnnouncer.textForSpeech(from: board, version: version), !t.isEmpty else {
-                Speech.speakMessage(String(localized: "There is no text on the clipboard", comment: "Spoken message"))
-                return
-            }
+            guard let t = NSPasteboard.general.string(forType: .string), !t.isEmpty else { Speech.speakMessage(String(localized: "There is no text on the clipboard", comment: "Spoken message")); return }
             if t.count > 1024 { Speech.speakMessage(String(localized: "The clipboard contains a large amount of text. It is \(String(t.count)) characters long", comment: "NVDA+C on a long clipboard")) }
             else { Speech.speakPrivate(t) }
         }
