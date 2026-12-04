@@ -399,6 +399,20 @@ extension AXHandler {
                 return .ignore
             }
         }
+        // The windows did not match, or the report gave none: the app's own answer to "which element has the keyboard"
+        // decides. Mail, 3 Dec 2026, 15:24:57: Down held through the mailboxes, each mailbox's first message loading in
+        // a view that reported focus twice, 16 ms apart, and did not give the list's window. The second report had the
+        // message's page inside and was followed: the list lost the focus with nothing said and the next Down read the
+        // message. While the app still names the list, or something in it, the report is the pane it loaded, as above,
+        // in any app. A key just pressed that is not a move within a list is left to the rules below (listKeepsFocus).
+        if !sameWindow, current.pid == pid, !current.element.isSame(target), let list = Self.listAround(current.element) {
+            let appFocus = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute)
+            let inList = appFocus.map { Self.isInside($0, list) } ?? false
+            let holds = Self.listKeepsFocus(appFocusIsInList: inList, lastKey: InputManager.lastKeyIdentifier,
+                                            secondsSinceKey: Date().timeIntervalSince(InputManager.lastKeyDownAt))
+            Log.io("focus on a nameless \(axRole) outside the window of the \(list.role) TurnOver is on: the app's focus is \(appFocus?.role ?? "not answered"), \(inList ? "in" : "not in") the list; \(holds ? "ignored" : "left to the rules below")")
+            if holds { return .ignore }
+        }
         if let web = target.firstDescendant(role: "AXWebArea", maxVisited: 300) {
             if sameWindow, axRole == "AXUnknown" { Log.io("focus on a nameless \(axRole) in the same window; ignored"); return .ignore }
             // A text field TurnOver is on still says it has the keyboard: the report is Safari's, around the page, not a
@@ -575,12 +589,42 @@ extension AXHandler {
     /// The list, table or outline the focus is in (the focus itself, or a row or cell of it), if it still says it
     /// has the keyboard.
     static func listHoldingKeys(from e: AXUIElement) -> AXUIElement? {
+        guard let list = listAround(e) else { return nil }
+        return (list.attr(kAXFocusedAttribute) as? Bool) == true ? list : nil
+    }
+
+    /// The list, table or outline that `e` is, or is in (a row, a cell), by up to 4 parents; whether or not it says it
+    /// has the keyboard.
+    package static func listAround(_ e: AXUIElement) -> AXUIElement? {
         var x: AXUIElement? = e; var hops = 0
         while let y = x, hops < 4 {
-            if ["AXList", "AXTable", "AXOutline"].contains(y.role) { return (y.attr(kAXFocusedAttribute) as? Bool) == true ? y : nil }
+            if ["AXList", "AXTable", "AXOutline"].contains(y.role) { return y }
             x = y.element(kAXParentAttribute); hops += 1
         }
         return nil
+    }
+
+    /// `e` is `list` or within it (a row, a cell, a cell's text), by up to 6 parents.
+    package static func isInside(_ e: AXUIElement, _ list: AXUIElement) -> Bool {
+        var x: AXUIElement? = e; var hops = 0
+        while let y = x, hops < 6 {
+            if y.isSame(list) { return true }
+            x = y.element(kAXParentAttribute); hops += 1
+        }
+        return false
+    }
+
+    /// Whether a list keeps TurnOver's focus against a nameless report from outside its window (ruleNamelessContainer):
+    /// only while the app itself still names the list as holding the keyboard. Apart from the accessibility calls, so
+    /// that it can be tested.
+    package nonisolated static func listKeepsFocus(appFocusIsInList: Bool, lastKey: String, secondsSinceKey: TimeInterval) -> Bool {
+        guard appFocusIsInList else { return false }
+        // No key lately: nothing the person did moved the keyboard. A key just pressed that is not a move within a list
+        // (Tab, Return, Command O, a TurnOver command) may be their own way out, and an app's answer can trail its
+        // report by a moment: not held, so the rules below decide as they did before.
+        guard secondsSinceKey < 1.5 else { return true }
+        let key = lastKey.replacingOccurrences(of: "kb:", with: "").replacingOccurrences(of: "shift+", with: "")
+        return ["downArrow", "upArrow", "leftArrow", "rightArrow", "pageDown", "pageUp", "home", "end"].contains(key)
     }
 
     static let menuRoles: Set<Role> = [.menu, .menuItem, .checkMenuItem, .radioMenuItem, .menuBar, .popupMenu]
