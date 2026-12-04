@@ -647,7 +647,7 @@ final class TurnOverApp {
     /// Quit from the menu while coexisting: VoiceOver gets its apps back first, then TurnOver goes.
     func quitRestoringVoiceOver() {
         lead.suspended = true
-        deactivate()
+        deactivate(quitting: true)
         NSApp.terminate(nil)   // applicationShouldTerminate removes the Activity first when coexisting (main.swift)
     }
 
@@ -665,7 +665,7 @@ final class TurnOverApp {
         Log.info("quit: the keyboard tap stopped")
     }
 
-    private func deactivate() {
+    private func deactivate(quitting: Bool = false) {
         SecureInputWatch.stop()
         Watchdog.shared.active = false
         let wasActive = active
@@ -679,7 +679,7 @@ final class TurnOverApp {
         }
         // This also covers a reader choice which cancelled activation before this call.
         if TurnOverMenu.shared.isOpen { TurnOverMenu.shared.close() }
-        Core.deactivate()
+        Core.deactivate(quitting: quitting)
         refreshWindowsLayer()
         ScreenCurtain.off()   // VoiceOver's own takes over (its setting stays as the user left it)
     }
