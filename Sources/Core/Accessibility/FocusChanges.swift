@@ -386,7 +386,8 @@ extension AXHandler {
         let obj = ObjectFactory.make(target)
         guard obj.name.isEmpty else { return .go(target) }
         let window = target.element(kAXWindowAttribute)
-        let sameWindow = current.element.element(kAXWindowAttribute).map { w in window.map { $0.isSame(w) } ?? false } ?? false
+        let currentWindow = current.element.element(kAXWindowAttribute)
+        let sameWindow = currentWindow.map { w in window.map { $0.isSame(w) } ?? false } ?? false
         // What TurnOver is on (a list, a table, a button) still says it has the keyboard: the report is the app
         // announcing a pane it loaded, not a move. Outlook does it as each message loads, half a second after Down;
         // TurnOver followed it into the reading pane (or onto an empty group, before the pane had a page) and the
@@ -396,6 +397,32 @@ extension AXHandler {
             let holder = Self.listHoldingKeys(from: current.element) ?? ((current.element.attr(kAXFocusedAttribute) as? Bool) == true ? current.element : nil)
             if let holder {
                 Log.io("focus on a nameless \(axRole) while the \(holder.role) \"\(Log.words(holder.string(kAXDescriptionAttribute) ?? holder.string(kAXTitleAttribute) ?? ""))\" still reports focus; ignored")
+                return .ignore
+            }
+        }
+        // The windows did not match, or the report gave none: the app's own answer to "which element has the keyboard"
+        // decides. Mail, 3 Dec 2026, 15:24:57: Down held through the mailboxes, each mailbox's first message loading in
+        // a view that reported focus twice, 16 ms apart, and did not give the list's window. The second report had the
+        // message's page inside and was followed: the list lost the focus with nothing said and the next Down read the
+        // message. While the app still names the list, or something in it, the report is the pane it loaded, as above,
+        // in any app. A key just pressed that is not a move within a list is left to the rules below (listKeepsFocus).
+        if !sameWindow, current.pid == pid, !current.element.isSame(target), let list = Self.listAround(current.element) {
+            // The app is asked with a short limit, as recheckFieldFocus asks it: a busy app's silence is no answer, and
+            // the rules below decide as they did before.
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            let appFocus = app.element(kAXFocusedUIElementAttribute)
+            let inList = appFocus.map { Self.isInside($0, list) } ?? false
+            // The list's window must also still be the app's front window: a window that has opened has the keyboard,
+            // whatever the app says of its focused element for a moment longer (its answer can trail its report).
+            // Asked only once the app's focus has been found in the list.
+            let inFront = inList && (currentWindow.flatMap { w in app.element(kAXFocusedWindowAttribute).map { $0.isSame(w) } } ?? false)
+            let holds = Self.listKeepsFocus(appFocusIsInList: inList, listWindowIsInFront: inFront, lastKey: InputManager.lastKeyIdentifier,
+                                            secondsSinceKey: Date().timeIntervalSince(InputManager.lastKeyDownAt))
+            let answer = appFocus == nil ? "not answered" : !inList ? "not in the list" : inFront ? "in the list, its window in front" : "in the list, another window in front"
+            Log.io("focus on a nameless \(axRole) outside the window of the list TurnOver is on: the app's focus is \(answer); \(holds ? "ignored, and asked again in 0.4 s" : "left to the rules below")")
+            if holds {
+                recheckListFocus(list, from: current.element, pid: pid)
                 return .ignore
             }
         }
@@ -572,15 +599,68 @@ extension AXHandler {
         }
     }
 
+    /// Counts the reports ignored for a list, so that only the newest one's second look runs (recheckListFocus).
+    private static var listRecheckCount = 0
+
+    /// A report was ignored because the app still named the list TurnOver is on (ruleNamelessContainer). The app's
+    /// answer can trail its report, and a window can open slowly or with no key pressed at all, so the app is asked
+    /// once more 0.4 s later, as recheckFieldFocus asks for a field: if its focus has left the list by then, TurnOver
+    /// follows it, by the same rules as any report. Only the newest ignored report is looked at again (a key held
+    /// through Mail's mailboxes brings two reports a mailbox), and nothing is done when TurnOver has itself moved in
+    /// the meantime: that move had its own report. Found by the independent review of 4 Dec 2026.
+    func recheckListFocus(_ list: AXUIElement, from was: AXUIElement, pid: pid_t) {
+        Self.listRecheckCount += 1
+        let mine = Self.listRecheckCount
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self, mine == Self.listRecheckCount, API.focusObject?.element.isSame(was) == true else { return }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            guard let now = app.element(kAXFocusedUIElementAttribute), !Self.isInside(now, list) else { return }
+            Log.io("focus: the list let go after all; the app's focus is on \(now.role)")
+            self.focusChanged(now, pid: pid)
+        }
+    }
+
     /// The list, table or outline the focus is in (the focus itself, or a row or cell of it), if it still says it
     /// has the keyboard.
     static func listHoldingKeys(from e: AXUIElement) -> AXUIElement? {
+        guard let list = listAround(e) else { return nil }
+        return (list.attr(kAXFocusedAttribute) as? Bool) == true ? list : nil
+    }
+
+    /// The list, table or outline that `e` is, or is in (a row, a cell), by up to 4 parents; whether or not it says it
+    /// has the keyboard.
+    package static func listAround(_ e: AXUIElement) -> AXUIElement? {
         var x: AXUIElement? = e; var hops = 0
         while let y = x, hops < 4 {
-            if ["AXList", "AXTable", "AXOutline"].contains(y.role) { return (y.attr(kAXFocusedAttribute) as? Bool) == true ? y : nil }
+            if ["AXList", "AXTable", "AXOutline"].contains(y.role) { return y }
             x = y.element(kAXParentAttribute); hops += 1
         }
         return nil
+    }
+
+    /// `e` is `list` or within it (a row, a cell, a cell's text), by up to 6 parents.
+    package static func isInside(_ e: AXUIElement, _ list: AXUIElement) -> Bool {
+        var x: AXUIElement? = e; var hops = 0
+        while let y = x, hops < 6 {
+            if y.isSame(list) { return true }
+            x = y.element(kAXParentAttribute); hops += 1
+        }
+        return false
+    }
+
+    /// Whether a list keeps TurnOver's focus against a nameless report from outside its window (ruleNamelessContainer):
+    /// only while the app itself still names the list as holding the keyboard, and the list's window is still the
+    /// app's front window (a window that has opened has the keyboard). Apart from the accessibility calls, so that it
+    /// can be tested.
+    package nonisolated static func listKeepsFocus(appFocusIsInList: Bool, listWindowIsInFront: Bool, lastKey: String, secondsSinceKey: TimeInterval) -> Bool {
+        guard appFocusIsInList, listWindowIsInFront else { return false }
+        // No key lately: nothing the person did moved the keyboard. A key just pressed that is not a move within a list
+        // (Tab, Return, Command O, a TurnOver command) may be their own way out, and an app's answer can trail its
+        // report by a moment: not held, so the rules below decide as they did before.
+        guard secondsSinceKey < 1.5 else { return true }
+        let key = lastKey.replacingOccurrences(of: "kb:", with: "").replacingOccurrences(of: "shift+", with: "")
+        return ["downArrow", "upArrow", "leftArrow", "rightArrow", "pageDown", "pageUp", "home", "end"].contains(key)
     }
 
     static let menuRoles: Set<Role> = [.menu, .menuItem, .checkMenuItem, .radioMenuItem, .menuBar, .popupMenu]

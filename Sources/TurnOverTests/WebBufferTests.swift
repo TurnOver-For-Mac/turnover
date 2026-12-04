@@ -86,6 +86,40 @@ func webBufferTests() {
         check(!AXHandler.fieldHoldsKeyboard(AXReplay.element(3), group, page: page), "nor does a control that is not a text field (other rules decide)")
         check(!AXHandler.fieldHoldsKeyboard(AXReplay.element(0), group, page: page), "the group itself is not a field holding the keyboard")
     }
+    // 3 Dec 2026, Mail: Down held through the mailboxes, and a nameless view over the message Mail was loading reported
+    // focus without giving the list's window; it was followed to the message's page and the next Down read the message.
+    test("a list the app still names as holding the keyboard keeps the focus against a nameless report from outside its window") {
+        func holds(inList: Bool = true, inFront: Bool = true, key: String = "kb:downArrow", ago: Double = 0.1) -> Bool {
+            AXHandler.listKeepsFocus(appFocusIsInList: inList, listWindowIsInFront: inFront, lastKey: key, secondsSinceKey: ago)
+        }
+        check(holds(), "Down just pressed and the app says the list has the keyboard: the report is not a move")
+        check(holds(key: "kb:shift+upArrow"), "nor after Shift Up")
+        check(holds(key: "kb:pageDown"), "nor after Page Down")
+        check(!holds(inList: false), "the app's focus has left the list: the rules below decide")
+        check(!holds(key: "kb:tab"), "Tab just pressed is the person's own way out")
+        check(!holds(key: "kb:enter"), "Return just pressed as well")
+        check(!holds(key: "kb:command+o"), "and Command O, which opens a window")
+        check(!holds(key: "kb:turnover+rightArrow"), "a TurnOver command with an arrow in it is not a move within the list")
+        check(holds(key: "kb:tab", ago: 3), "a Tab long ago does not count: the app's answer decides")
+        check(!holds(inList: false, key: "kb:tab", ago: 3), "and that answer still has to name the list")
+        check(!holds(inFront: false), "another window is in front: it has the keyboard, whatever the app says of its focus")
+        check(!holds(inFront: false, key: "kb:tab", ago: 3), "nor long after a key (a window that opened by itself, or slowly)")
+
+        AXReplay.load(.init(app: "Mail public sample", bundle: "test.mail.lists", recorded: "", root: 0, application: nil, focus: nil, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXOutline"), "AXDescription": .string("mailboxes"), "AXFocused": .bool(false), "AXChildren": .elements([1])]),
+            .init(id: 1, attrs: ["AXRole": .string("AXRow"), "AXParent": .element(0), "AXChildren": .elements([2])]),
+            .init(id: 2, attrs: ["AXRole": .string("AXCell"), "AXParent": .element(1), "AXChildren": .elements([3])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Inbox"), "AXParent": .element(2)]),
+            .init(id: 4, attrs: ["AXRole": .string("AXWebArea")]),
+        ]))
+        defer { AXReplay.unload() }
+        let outline = AXReplay.element(0)
+        check(AXHandler.listAround(AXReplay.element(1)).map { $0.isSame(outline) } == true, "a row's list is found whether or not the list says it has the keyboard")
+        check(AXHandler.listAround(AXReplay.element(4)) == nil, "a page is in no list")
+        check(AXHandler.isInside(AXReplay.element(3), outline), "a cell's text is inside the list")
+        check(AXHandler.isInside(outline, outline), "the list is inside itself")
+        check(!AXHandler.isInside(AXReplay.element(4), outline), "the message's page is not")
+    }
     // 19 Nov 2026: H on a long AppleVis heading said its first wrapped line, Down Arrow the rest (the WebKit-search path
     // passed no element to speakQuickNavText). Logic only: WebKit's search cannot be replayed, so this drives the call that
     // path now makes (the element given) and the copy's own search; a real page's wording is the owner's ear.
