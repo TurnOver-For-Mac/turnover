@@ -90,7 +90,9 @@ enum Harness {
     /// In a copy, a crash writes the crashing thread's call stack to the copy's output, which the run prints, then ends
     /// the copy by the same signal. A crash seen only on the build machines (4 Dec 2026, signal 11, not met here in 18
     /// runs of 2 to 4 copies or 48 random sets of test files) then says where it was.
-    static func reportCrashes() {
+    /// Not on the main actor: the handler runs on whichever thread crashed (the build machines, 4 Dec 2026: a background
+    /// queue, and the runtime warned that a main-actor function was called off the main thread).
+    nonisolated static func reportCrashes() {
         for sig in [SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE] {
             signal(sig, { sig in
                 // Only calls that are safe in a signal handler, and nothing allocated on the heap: write, backtrace,

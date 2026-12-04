@@ -3,6 +3,7 @@ import Foundation
 import ApplicationServices
 import TurnOverAX
 import AXFixtures
+import TurnOverCore
 
 func axQueryResultTests() {
     let fakePID = pid_t(Int32.max - 100)
@@ -146,5 +147,32 @@ func axQueryResultTests() {
             check(!slot.wasAttempted && slot.error == nil, "no invented per-slot provider failure")
         }
         expect(AXStats.calls, before, "none of the deferred wrappers reach the provider")
+    }
+    // The build machines, 4 Dec 2026: a web page walk a test had started was still reading on a background queue when
+    // the next test unloaded its recording, and the shim called the emptied callback (signal 11).
+    test("AX replay: reads from another thread while recordings load and unload do not crash") {
+        let names = (0..<16).map { "AXAttribute\($0)" }
+        let fixture = AXFixture(app: "Public sample", bundle: "test.ax", recorded: "", root: 0, application: nil, focus: nil, nodes: [
+            .init(id: 0, attrs: Dictionary(uniqueKeysWithValues: names.map { ($0, AXFixture.Value.string("public")) })),
+        ])
+        let running = Locked(true), reads = Locked(0)
+        let done = DispatchSemaphore(value: 0)
+        let reader: @Sendable () -> Void = {
+            let element = AXReplay.element(0)
+            while running.value {
+                var values: CFArray?
+                _ = AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &values)
+                var value: CFTypeRef?
+                _ = AXUIElementCopyAttributeValue(element, "AXAttribute0" as CFString, &value)
+                reads.value += 1
+            }
+            done.signal()
+        }
+        DispatchQueue.global().async(execute: reader)
+        let until = Date().addingTimeInterval(0.5)
+        while Date() < until { AXReplay.load(fixture); AXReplay.unload() }
+        running.value = false
+        done.wait()
+        check(reads.value > 0, "the other thread read while recordings came and went")
     }
 }
