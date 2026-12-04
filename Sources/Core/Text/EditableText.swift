@@ -493,7 +493,8 @@ open class EditableText: TurnOverObject {
             if waitedOut, let again = try? makeTextInfo(.caret) {
                 looks = 2
                 lengthAfter = again.storyLength(); caretAfter = again.start
-                outcome = ReturnOutcome.decide(lengthBefore: lengthBefore, lengthAfter: lengthAfter, caretBefore: caretBefore, caretAfter: caretAfter)
+                // A caret that has gone back keeps the send, whatever now fills the field (confirmSend).
+                outcome = ReturnOutcome.confirmSend(lengthBefore: lengthBefore, lengthAfter: lengthAfter, caretBefore: caretBefore, caretAfter: caretAfter)
                 if outcome == .newLine, let fresh = try? makeTextInfo(.caret) { caret = again; line = fresh }
             }
         }
