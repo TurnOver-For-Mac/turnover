@@ -489,6 +489,100 @@ func longPageTests() {
         expect(AXSnapshot.takeMissed().count, 0, "taken once")
     }
 
+    // MARK: Links, headings, pictures, lists, buttons and landmarks read short (4 Dec 2026)
+
+    /// A page of the light kinds: a landmark group holding a heading, a link, a picture and a list of two, and a button,
+    /// with a text box and a password box (which are never light) and a tick box beside them.
+    func lightPage() -> AXFixture {
+        var f = AXFixture(app: "T", bundle: "t", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        func n(_ id: Int, _ role: String, _ parent: Int, _ children: [Int] = [], _ extra: [String: AXFixture.Value] = [:]) -> AXFixture.Node {
+            var a: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent)]
+            if !children.isEmpty { a["AXChildren"] = .elements(children) }
+            for (k, v) in extra { a[k] = v }
+            return .init(id: id, attrs: a)
+        }
+        f.nodes = [n(0, "AXWebArea", 1, [10, 20, 30, 31, 32, 40], ["AXURL": .url("https://example.com/light")]),
+                   .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("T"), "AXChildren": .elements([0])]),
+                   n(10, "AXGroup", 0, [11, 13, 15, 17], ["AXSubrole": .string("AXLandmarkMain"), "AXDescription": .string("Content")]),
+                   n(11, "AXHeading", 10, [12], ["AXValue": .number(2)]), n(12, "AXStaticText", 11, [], ["AXValue": .string("Welcome")]),
+                   n(13, "AXLink", 10, [14], ["AXURL": .url("https://example.com/next"), "AXTitle": .string("Next")]), n(14, "AXStaticText", 13, [], ["AXValue": .string("Next page")]),
+                   n(15, "AXImage", 10, [], ["AXDescription": .string("A red door")]),
+                   n(17, "AXList", 10, [18, 20], ["AXSubrole": .string("AXContentList")]),
+                   n(18, "AXGroup", 17, [19], ["AXSubrole": .string("AXListItem")]), n(19, "AXStaticText", 18, [], ["AXValue": .string("One")]),
+                   n(20, "AXGroup", 0, [21], ["AXSubrole": .string("AXListItem")]), n(21, "AXStaticText", 20, [], ["AXValue": .string("Two")]),
+                   n(30, "AXButton", 0, [], ["AXTitle": .string("Send"), "AXEnabled": .bool(true), "AXRequired": .bool(true)]),
+                   n(31, "AXTextField", 0, [], ["AXTitle": .string("Name"), "AXValue": .string("Ann")]),
+                   n(32, "AXTextField", 0, [], ["AXTitle": .string("Password"), "AXSubrole": .string("AXSecureTextField"), "AXValue": .string("hunter2")]),
+                   n(40, "AXCheckBox", 0, [], ["AXTitle": .string("Remember me"), "AXValue": .number(1)])]
+        return f
+    }
+    @MainActor func readLight(_ page: AXFixture, plain: Bool = true, light: Bool) -> (buffer: WebBuffer, light: Int, nodes: [ElementKey: AXSnapshot.Node], questions: Int) {
+        AXReplay.load(page)
+        var limits = WebBufferCollection.Limits()
+        limits.plainElementsShort = plain
+        limits.lightElementsShort = light
+        let fixed = limits
+        let counts = OSAllocatedUnfairLock<(Int, [ElementKey: AXSnapshot.Node])>(initialState: (0, [:]))
+        let b = WebBuffer(webArea: AXReplay.root!) { root, focus, request in
+            let c = WebBufferCollection.collect(root: root, focus: focus, request: request, limits: fixed)
+            counts.withLock { $0 = (c.lightElements, c.snapshot.nodes) }
+            return c
+        }
+        b.collectionLimits = fixed
+        let before = AXStats.calls
+        b.build(); waitForBuffer(b)
+        let c = counts.withLock { $0 }
+        return (b, c.0, c.1, AXStats.calls - before)
+    }
+
+    test("page collection: links, headings, pictures, lists, buttons and landmarks read short give the same page, with fewer questions") {
+        defer { AXReplay.unload() }
+        let on = readLight(lightPage(), light: true)
+        let off = readLight(lightPage(), light: false)
+        check(off.buffer.lines.count >= 6, "the page was read (\(off.buffer.lines.count) lines)")
+        expect(on.buffer.text as String, off.buffer.text as String, "the same text")
+        expect(on.buffer.lines.map { [$0.start, $0.end] }, off.buffer.lines.map { [$0.start, $0.end] }, "the same lines")
+        expect(on.buffer.lines.map { $0.fields.joined(separator: "/") }, off.buffer.lines.map { $0.fields.joined(separator: "/") }, "the same words for each control")
+        expect(on.buffer.lines.map { $0.entering.count }, off.buffer.lines.map { $0.entering.count }, "the same containers announced")
+        expect(on.buffer.containers.count, off.buffer.containers.count, "the same containers")
+        expect(off.light, 0, "nothing read light with it off")
+        // The landmark, the heading, the link, the picture, the list and the button; not the text box, the password box or the tick box.
+        expect(on.light, 6, "the landmark, heading, link, picture, list and button")
+        check(on.questions < off.questions, "fewer questions (\(on.questions) against \(off.questions))")
+        expect(AXSnapshot.takeMissed().count, 0, "and nothing asked of them that was not collected")
+    }
+
+    test("page collection: a name asked of a light element that was not collected is counted with its role") {
+        let link = AXUIElementCreateApplication(910_020), plainText = AXUIElementCreateApplication(910_021)
+        let snapshot = AXSnapshot(nodes: [ElementKey(link): .init(attributes: ["AXRole": .string("AXLink"), "AXTitle": .string("Next")], isLight: true),
+                                          ElementKey(plainText): .init(attributes: ["AXRole": .string("AXStaticText")], isPlain: true)])
+        _ = AXSnapshot.takeMissed()
+        snapshot.with {
+            expect(link.string(kAXTitleAttribute), "Next")
+            check(link.attr("AXRequired") == nil && link.attr("AXVisited") == nil, "absent")
+            _ = link.actionNamesResult(); _ = link.attributeSettableResult("AXDisclosing")
+            check(plainText.attr("AXVisited") == nil, "absent of a plain text too")
+        }
+        expect(AXSnapshot.takeMissed(), ["AXVisited of AXLink": 1, "actions of AXLink": 1, "settable AXDisclosing of AXLink": 1, "AXVisited": 1])
+    }
+
+    test("page collection: no text entry and no secure field is ever read light") {
+        for (role, sub) in [("AXTextField", nil), ("AXTextArea", nil), ("AXComboBox", nil), ("AXSecureTextField", nil), ("AXTextField", "AXSecureTextField"),
+                            ("AXLink", "AXSecureTextField"), ("AXButton", "AXSecureTextField"), ("AXWebArea", nil), ("AXTable", nil), ("AXColumn", nil),
+                            ("AXGroup", nil), ("AXGroup", "AXListItem"), ("AXCheckBox", nil), ("AXPopUpButton", nil)] as [(String, String?)] {
+            check(!AXSnapshot.isLight(role: role, subrole: sub), "\(role) \(sub ?? "-") is not light")
+        }
+        for (role, sub) in [("AXLink", nil), ("AXHeading", nil), ("AXImage", nil), ("AXList", "AXContentList"), ("AXButton", nil), ("AXGroup", "AXLandmarkMain")] as [(String, String?)] {
+            check(AXSnapshot.isLight(role: role, subrole: sub), "\(role) \(sub ?? "-") is light")
+        }
+        defer { AXReplay.unload() }
+        let on = readLight(lightPage(), light: true)
+        let roles = on.nodes.values.filter(\.isLight).compactMap { node -> String? in if case .string(let r)? = node.attributes["AXRole"] { return r }; return nil }
+        check(!roles.contains("AXTextField") && !roles.contains("AXCheckBox"), "none of the boxes among the light ones")
+        let password = on.nodes.values.first { if case .string("AXSecureTextField")? = $0.attributes["AXSubrole"] { return true }; return false }
+        check(password != nil && password?.isLight == false && password?.attributes["AXValue"] == nil, "the password box read in full, and its value left out")
+    }
+
     // 17 Nov 2026: VO Shift End pressed three times on a long Claude chat said nothing: each press cancelled the read on
     // the one before had started. Unhappy cases: another key between the presses, and a different key after them.
     func withBottomRead(_ body: (BrowseModeDocument, Script, () -> String) -> Void) {
