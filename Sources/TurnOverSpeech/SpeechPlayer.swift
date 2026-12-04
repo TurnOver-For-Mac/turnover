@@ -411,6 +411,56 @@ public final class SpeechPlayer: @unchecked Sendable {
         if gen == generation { renderNext() }
     }
 
+    // MARK: A render that stops delivering part way
+
+    /// The audit of 3 Dec 2026 (pass 1, finding 4): a synthesizer (Apple's, or a hung, not crashed, external helper)
+    /// that delivered some audio and then went quiet with no finish left `rendering` set, so all later speech waited
+    /// until a key cancelled: part of a sentence, then silence, and Say All stopped mid-paragraph. The other timers
+    /// don't cover it: the 3 s one needs no buffer at all, the 1.5 s one a write that never started, and the 2 s one
+    /// an empty buffer last. So once a render has delivered, a gap of `renderStallLimit` with no buffer and no finish
+    /// ends it the way a cancel ends a stuck synthesizer (it is swapped out), and the waiting speech goes on.
+    /// 5 s: write() renders far faster than real time (100 short utterances in 1.2 s, first buffer 2-4 ms warm,
+    /// measured 30 Sep 2026), so a pause written into the text arrives as silent samples, not as a gap; the external
+    /// helper's first audio was at most 70 ms over the 302 logs on the owner's Mac (4 Dec 2026); and the existing
+    /// timers already call 2 s after an empty buffer and 3 s with nothing at all the end. A slow first buffer is not
+    /// timed here (the deadline starts with the first buffer), and a paused player only waits.
+    private var renderStallLimit: TimeInterval = 5   // the speech queue's
+    package func setRenderStallLimitForTesting(_ seconds: TimeInterval) { queue.async { [self] in renderStallLimit = seconds } }
+
+    /// A buffer arrived for `state` (speech queue): counted, and with the first one the deadline is set.
+    private func noteBuffer(_ state: UtteranceState, gen: UInt64, stop: @escaping @Sendable () -> Void) {
+        state.buffers += 1
+        state.lastBufferAt = Self.outputClock
+        if state.buffers == 1 { checkForStall(state, gen: gen, after: renderStallLimit, stop: stop) }
+    }
+
+    private func checkForStall(_ state: UtteranceState, gen: UInt64, after wait: TimeInterval, stop: @escaping @Sendable () -> Void) {
+        queue.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            guard !self.isRetired else { return }              // a retired player's shutdown has ended everything
+            guard gen == self.generation else { return }      // a cancel (or an output change's cut) got there first
+            guard !state.renderFinished else { return }       // finished, or ended by another timer
+            if self.isPaused {                                 // the person paused: their pause, not a stall
+                self.checkForStall(state, gen: gen, after: self.renderStallLimit, stop: stop); return
+            }
+            let gap = Self.outputClock - state.lastBufferAt
+            if gap < self.renderStallLimit {                   // a buffer came meanwhile: wait out the rest
+                self.checkForStall(state, gen: gen, after: self.renderStallLimit - gap, stop: stop); return
+            }
+            self.onOutputChange?("speech: WARN render stalled: \(state.buffers) buffer(s), then nothing and no finish for \(Int(gap * 1000)) ms; ended, the next speech goes on")
+            state.stalled = true   // anything it sends later is dropped
+            stop()                 // the stuck synthesizer swapped out, or the external voice told to stop
+            self.endRender(state, gen: gen)   // keeps what was scheduled playing, then the waiting speech
+        }
+    }
+
+    /// The Mac synthesizer that stalled is put aside as a cancel does (retireSynth), if it is still the one in use:
+    /// an output change may already have put a fresh one in its place.
+    private func retireStalledSynth(_ writer: AVSpeechSynthesizer) {
+        guard synth === writer else { return }
+        retireSynth()
+    }
+
     /// A short tone, mixed with speech rather than queued behind it (NVDA: tones.beep). 5 ms fades.
     /// A small bell: each note struck and left to fade (a quick attack, an exponential decay, a soft octave above for
     /// warmth), the next note starting while the last still rings. One buffer, so the notes never stutter.
@@ -664,13 +714,15 @@ public final class SpeechPlayer: @unchecked Sendable {
                     }
                 }
                 doing("external voice render")
+                let stopExternal = StopBox()   // this render's own cancel, for the stall deadline (externalCancel is the latest render's)
                 let cancel = external(text, String(wanted.dropFirst("external:".count)), rateOverride ?? rate) { [weak self] pcm in
                     guard let self else { return }
                     guard !self.isRetired else { return }
                     guard let pcm else { self.queue.async { guard !self.isRetired else { return }; if state.buffers == 0 { fallback() } else { self.endRender(state, gen: gen) } }; return }
-                    self.deliver(pcm, state: state, gen: gen, timing: timing, onStart: onStart)
+                    self.deliver(pcm, state: state, gen: gen, timing: timing, onStart: onStart, stop: { stopExternal.value?() })
                 }
                 guard let cancel else { fallback(); return }
+                stopExternal.value = cancel
                 externalCancel = cancel
                 // A second to start when nothing else is playing; while reading goes on ahead of it, longer, so a long
                 // paragraph isn't said in the Mac's voice in the middle of the natural one (18 Oct 2026).
@@ -695,7 +747,8 @@ public final class SpeechPlayer: @unchecked Sendable {
                 guard let self, !self.isRetired, let pcm = buffer as? AVAudioPCMBuffer else { return }   // retired: the buffer is dropped
                 self.queue.async {
                     guard !self.isRetired, gen == self.generation else { return }
-                    state.buffers += 1
+                    guard !state.stalled else { return }   // a late buffer from a render ended as stalled
+                    self.noteBuffer(state, gen: gen, stop: { [weak self] in self?.retireStalledSynth(writer) })
                     if pcm.frameLength == 0 {
                         // An empty buffer ends a part, not always the utterance: the delegate says when it is done.
                         // Should a voice never say, nothing more arriving within 2 s ends it.
@@ -745,10 +798,11 @@ public final class SpeechPlayer: @unchecked Sendable {
     private var externalCancel: (@Sendable () -> Void)?
 
     /// An external voice's buffer, on its way through the same steps as the Mac voice's: converted, volume, scheduled.
-    private func deliver(_ pcm: AVAudioPCMBuffer, state: UtteranceState, gen: UInt64, timing: TimingBox, onStart: (@Sendable () -> Void)?) {
+    private func deliver(_ pcm: AVAudioPCMBuffer, state: UtteranceState, gen: UInt64, timing: TimingBox, onStart: (@Sendable () -> Void)?, stop: @escaping @Sendable () -> Void) {
         queue.async {
             guard !self.isRetired, gen == self.generation, !state.renderFinished || state.buffers > 0 else { return }
-            state.buffers += 1
+            guard !state.stalled else { return }   // a late buffer from a render ended as stalled
+            self.noteBuffer(state, gen: gen, stop: stop)
             guard pcm.frameLength > 0, let out = self.convert(pcm), out.frameLength > 0 else { return }
             if state.eq == nil { state.eq = SpeechEQ(self.eq, sampleRate: out.format.sampleRate) }
             state.eq?.run(out)
@@ -817,6 +871,9 @@ public final class SpeechPlayer: @unchecked Sendable {
         var played = 0
         var buffers = 0
         var renderFinished = false
+        /// When the last buffer came (outputClock), and whether the stall deadline ended the render (see noteBuffer).
+        var lastBufferAt: TimeInterval = 0
+        var stalled = false
         var done = false
         var voice = ""
         var hasWords = false
@@ -1213,6 +1270,12 @@ final class Guarded<T>: @unchecked Sendable {
         get { lock.lock(); defer { lock.unlock() }; return _value }
         set { lock.lock(); _value = newValue; lock.unlock() }
     }
+}
+
+/// One render's external-voice cancel, set on the speech queue after the renderer returns it and read there by the
+/// stall deadline. The renderer's deliver closure captures the box before the cancel exists, hence the box.
+private final class StopBox: @unchecked Sendable {   // the speech queue's: written and read only there
+    var value: (@Sendable () -> Void)?
 }
 
 final class Flag: @unchecked Sendable {
