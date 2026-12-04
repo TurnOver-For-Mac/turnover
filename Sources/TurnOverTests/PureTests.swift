@@ -12,6 +12,46 @@ import TurnOverControl
 import AXFixtures
 
 func pureTests() {
+    test("clipboard: paste stays private after focus leaves a password field") {
+        var reasons: [String] = []
+        let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: true, secureNow: false, marker: nil,
+                                                     logPrivate: { reasons.append($0) }) {
+            check(false, "the clipboard text must never be read")
+            return "test password"
+        }
+        expect(speech, "pasted")
+        expect(reasons, ["password field at key down"])
+    }
+    test("clipboard: a password field reached after the key still keeps paste private") {
+        let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: true, marker: nil,
+                                                     logPrivate: { _ in check(false, "the usual secure focus check needs no log line") }) {
+            check(false, "the clipboard text must never be read")
+            return "test password"
+        }
+        expect(speech, "pasted")
+    }
+    test("clipboard: either privacy marker keeps paste private in an ordinary field") {
+        for name in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
+            let marker = ClipboardAnnouncer.privacyMarker(in: [.string, NSPasteboard.PasteboardType(name)])
+            var reasons: [String] = []
+            let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: false, marker: marker,
+                                                         logPrivate: { reasons.append($0) }) {
+                check(false, "the clipboard text must never be read")
+                return "test password"
+            }
+            expect(speech, "pasted")
+            expect(reasons, [name])
+        }
+    }
+    test("clipboard: ordinary paste still reads the text") {
+        let marker = ClipboardAnnouncer.privacyMarker(in: [.string])
+        let speech = ClipboardAnnouncer.pastedSpeech(secureAtKeyDown: false, secureNow: false, marker: marker,
+                                                     logPrivate: { _ in check(false, "ordinary paste needs no privacy log line") }) {
+            " ordinary text "
+        }
+        expect(speech, "pasted, ordinary text")
+    }
+
     test("announcements: only high priority cuts off what is being said") {
         let key = NSAccessibility.NotificationUserInfoKey.priority.rawValue
         check(key == "AXPriorityKey", "the key an app's announcement carries its priority under")
