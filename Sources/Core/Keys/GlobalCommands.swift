@@ -510,12 +510,28 @@ public final class GlobalCommands: ScriptableObject {
     /// Whether the Dock's own list has an item selected: the Dock has the keyboard (Control F3; Option alone in the
     /// Windows style). The Dock never activates, so this asks the Dock rather than the focus.
     static func dockItemSelected() -> Bool {
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first.map { dock -> Bool in
-            let app = AXUIElementCreateApplication(dock.processIdentifier)
-            return app.elements(kAXChildrenAttribute).contains { list in
-                list.role == "AXList" && list.elements(kAXChildrenAttribute).contains { ($0.attr(kAXSelectedAttribute) as? Bool) == true }
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return false }
+        return dockItemSelected(in: AXUIElementCreateApplication(dock.processIdentifier))
+    }
+
+    /// Asked on the key's own path, before Control F3 is sent (a code review, 8 Nov 2026), so asked briefly: the list's
+    /// selected children rather than each of its items, and a tenth of a second for each element asked rather than the
+    /// 2 s any question may wait. With 26 items in the Dock the old way took 29 questions, about 2.5 ms while the Dock
+    /// answers; this way takes 3, or 4 with an item selected, about 0.2 ms (macOS 27.2, 20 Nov 2026). The list's
+    /// selected children are the item the arrows are on: TurnOver's selection events in the Dock are read from them
+    /// (its items have no AXFocused). They are still asked whether they are selected, as each item was: while Command
+    /// Tab's switcher is up it is a list of the Dock's too, its highlighted application a selected child but not
+    /// selected. A timeout stays with the element it was set on, so it goes on these, made for this question alone.
+    public static func dockItemSelected(in dock: AXUIElement,
+                                        setTimeout: (AXUIElement) -> Void = { _ = AXUIElementSetMessagingTimeout($0, 0.1) }) -> Bool {
+        setTimeout(dock)
+        return dock.elements(kAXChildrenAttribute).contains { list in
+            setTimeout(list)
+            return list.role == "AXList" && list.elements(kAXSelectedChildrenAttribute).contains { item in
+                setTimeout(item)
+                return (item.attr(kAXSelectedAttribute) as? Bool) == true
             }
-        } ?? false
+        }
     }
 
     /// Whether, half a second after Option alone sent Control F3, TurnOver says the Dock didn't take the focus. Only
