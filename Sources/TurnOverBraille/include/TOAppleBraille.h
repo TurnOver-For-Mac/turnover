@@ -55,6 +55,9 @@ typedef NS_ENUM(NSInteger, TOBrailleReleaseState) {
 /// completion arrives on main after the one unload attempt returns, as Released or Failed; no timeout is success.
 /// Failure retains the driver for the process lifetime, without retrying or moving it to another thread.
 - (void)closeWithCompletion:(void (^)(TOBrailleReleaseState state))completion;
+/// On main at process quit, wait at most half a second for the detected display's release attempt.
+/// NO means the wait expired. YES means the attempt finished; releaseState says whether unload succeeded.
+- (BOOL)closeForQuit;
 /// Called outside the braille thread: waits for the release attempt, including an in-flight call. This legacy
 /// API can wait indefinitely; inspect releaseState afterwards because an unload failure is not a release.
 - (void)close;

@@ -149,6 +149,10 @@ static void checkPendingPhase(NSString *phase) {
     if ([phase isEqual:@"blank"] || [phase isEqual:@"unload"]) waitFor(gate.entered);
     [display closeWithCompletion:completed];
     check(display.releaseState == TOBrailleReleaseStatePending, @"held driver phase keeps release pending");
+    if ([phase isEqual:@"unload"]) {
+        check(![display closeForQuit], @"quit stops waiting for a late unload");
+        check(display.releaseState == TOBrailleReleaseStatePending, @"the deadline does not release the display");
+    }
 
     __block BOOL mainRan = NO, rejected = NO;
     dispatch_async(dispatch_get_main_queue(), ^{ mainRan = YES; });
@@ -170,6 +174,23 @@ static void checkPendingPhase(NSString *phase) {
     [display closeWithCompletion:completed];
     runUntil(^BOOL { return completions == 3; });
     check(driver.unloadCalls == 1, @"repeated completed close does not unload again");
+}
+
+static void checkQuitWithStuckWrite(void) {
+    dispatch_semaphore_t entered = dispatch_semaphore_create(0), never = dispatch_semaphore_create(0);
+    WaitingDriver *driver = [WaitingDriver new];
+    TOAppleBrailleDisplay *display = displayFor(driver);
+    driver.duringWrite = ^{
+        dispatch_semaphore_signal(entered);
+        dispatch_semaphore_wait(never, DISPATCH_TIME_FOREVER);
+    };
+    send(display, 1);
+    waitFor(entered);
+    NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+    check(![display closeForQuit], @"quit can continue when the braille thread never answers");
+    check(NSProcessInfo.processInfo.systemUptime - start < 1.5, @"the driver wait fits inside the signal handler's cleanup budget");
+    check(display.releaseState == TOBrailleReleaseStatePending, @"a stuck write still owns the display");
+    // Leave the driver blocked. The caller drops the display and the test process must exit normally.
 }
 
 int main(void) { @autoreleasepool {
@@ -198,7 +219,7 @@ int main(void) { @autoreleasepool {
         [weakDisplay writeCellsAsync:frame(5) completion:^(BOOL ok) { check(ok, @"latest read-time write accepted"); wrote5 = YES; }];
     };
     [display readInputEvents]; runUntil(^BOOL { return wrote5; });
-    [display close];
+    check([display closeForQuit], @"quit waits for a responsive driver to finish");
     check([driver.frames isEqual:@[@1, @3, @5]], @"latest frames survive nested write and poll callbacks");
     checkClosed(display, driver);
 
@@ -217,7 +238,7 @@ int main(void) { @autoreleasepool {
             completed = YES;
         }];
         runUntil(^BOOL { return completed; });
-        [failed close];
+        check([failed closeForQuit], @"a failed unload answered before the deadline");
     }
     check(failedDisplay != nil && failedDriver != nil, @"failed session retains display and driver ownership");
     check(failedDisplay.releaseState == TOBrailleReleaseStateFailed, @"failed release remains unconfirmed");
@@ -232,5 +253,6 @@ int main(void) { @autoreleasepool {
     WaitingDriver *orphan = [WaitingDriver new];
     @autoreleasepool { TOAppleBrailleDisplay *unused = displayFor(orphan); (void)unused; }
     check(orphan.unloaded && orphan.maxDepth == 1 && orphan.wrongThreadCalls == 0, @"last owner releases an idle display on its thread");
+    checkQuitWithStuckWrite();   // last: the braille thread never returns from this write
     puts("braille thread tests: all passed");
 } return 0; }

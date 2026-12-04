@@ -41,9 +41,22 @@ final class AppleBrailleDriver: BrailleDisplayDriver {
     }
 
     func close() {
+        _ = close(quitting: false)
+    }
+
+    /// Whether the driver answered the close request. Only a quitting reader can leave that answer pending.
+    func close(quitting: Bool) -> Bool {
         closed = true
         repeatTimer?.invalidate(); repeatTimer = nil; repeating = false   // (a held dot 7 kept deleting after the display went, 8 Oct 2026)
-        display.close()
+        if quitting {
+            guard display.closeForQuit() else {
+                Log.warning("quitting: the braille driver did not stop in time")
+                return false
+            }
+        } else {
+            display.close()
+        }
+        return true
     }
 
     /// The braille keyboard's keys held now, and all held since the chord began (kind 2: keys 0 to 7 are dots 1 to 8,

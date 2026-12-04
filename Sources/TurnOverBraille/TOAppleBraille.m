@@ -474,6 +474,13 @@ static NSMutableString *btReport;
     dispatch_group_notify(finished, dispatch_get_main_queue(), ^{ completion(self.releaseState); });
 }
 
+- (BOOL)closeForQuit {
+    // A stuck driver kept VoiceOver off at quit (4 Dec 2026). Allow half a second of SIGTERM's 1.5 s for
+    // main-thread cleanup. Only the quit handler restores speech, even if the driver answers later.
+    dispatch_time_t deadline = dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC);
+    return dispatch_group_wait([self requestClose], deadline) == 0;
+}
+
 - (void)close {
     dispatch_group_t finished = [self requestClose];
     if (!_thread || [NSThread currentThread] == _thread) {

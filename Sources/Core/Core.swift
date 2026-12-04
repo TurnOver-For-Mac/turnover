@@ -230,7 +230,9 @@ public enum Core {
     }
 
     /// The reader is quiet (VoiceOver has the keyboard).
-    public static func deactivate() {
+    public static func deactivate() { deactivate(quitting: false) }
+
+    package static func deactivate(quitting: Bool) {
         // VoiceOver has the keyboard: Find's prompt closes, and keys already queued for it do nothing (Codex's review).
         FindPrompt.shared.close(because: "the reader stopped")
         FormattingFeedback.shared.cancel()
@@ -242,13 +244,13 @@ public enum Core {
         InputManager.isInputHelpActive = false
         SayAll.stop()
         AXHandler.shared.stop()
-        BrailleDisplays.shared.stop()   // VoiceOver drives the display again
+        BrailleDisplays.shared.stop(quitting: quitting)   // VoiceOver drives the display again
         Speech.cancel()
         Ducking.stop()   // VoiceOver reads now: other apps' sound goes back to them, unmuted
     }
 
     public static func stop() {
-        deactivate()
+        deactivate(quitting: true)
         GlobalPluginHandler.shared.terminateAll()
         started = false
     }
