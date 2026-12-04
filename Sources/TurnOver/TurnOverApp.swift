@@ -56,7 +56,7 @@ final class TurnOverApp {
         }
         startDeadline.name = "turnover.start-deadline"
         startDeadline.start()
-        try Core.start()
+        try Core.start { stall in Watchdog.shared.speechStuck(stall) }
         BuiltInModules.register()   // the app modules live in TurnOverCore (so the probes see them too, 8 Oct 2026)
         // Apps with a module of their own are slow by nature and TurnOver is built round it: no drip rest for them
         // (AXHealth, the slow drip). Asked off the main thread, only for a slow question.
@@ -159,7 +159,6 @@ final class TurnOverApp {
         lead.onCoexistLead = { [weak self] turnOver in if turnOver { self?.activate() } else { self?.deactivate() } }
         lead.onUnlockedAndFree = { [weak self] in self?.readerAfterUnlock() }
         MenuAnywhere.shared.turnOverActive = { [weak self] in self?.active ?? false }
-        Speech.player?.onQueueStuck = { stall in Watchdog.shared.speechStuck(stall) }
         Speech.player?.onOutputUnavailable = { [weak self] source, failure in
             let choice = HandOver.choice.value
             onMain { [weak self] in self?.speechOutputUnavailable(failure, from: source, readerChoice: choice) }

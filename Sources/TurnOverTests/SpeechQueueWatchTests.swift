@@ -6,6 +6,28 @@ import TurnOverSpeech
 func speechQueueWatchTests() {
     let start = Date(timeIntervalSince1970: 1_000)
 
+    test("speech recovery: an output change requests one replacement without waiting for a stall") {
+        let watch = SpeechQueueWatch(now: start)
+        check(!watch.awaitingNewOutput, "a healthy player has no output change pending")
+        let changedAt = start.addingTimeInterval(1)
+        check(watch.outputChanged("device changed", at: changedAt), "the first notice starts recovery")
+        check(watch.awaitingNewOutput, "playback should hold for the new output")
+        guard let first = watch.claim(at: changedAt) else { return Harness.fail("the change did not produce an immediate claim") }
+        expect(first.seconds, 0)
+        expect(first.outputChange, "device changed")
+        check(!watch.heartbeat(at: changedAt), "a responsive queue cannot cancel the route recovery")
+        check(!watch.outputChanged("configuration changed", at: changedAt), "a related notice cannot start a second recovery")
+        check(!watch.outputChanged("device changed again", at: changedAt), "a second route still uses the replacement already requested")
+        check(watch.claim(at: changedAt) == nil, "the owner already has the claim")
+        check(watch.isCurrent(first), "the original request remains current")
+        watch.complete(first, accepted: false)
+        guard let retry = watch.claim(at: changedAt) else { return Harness.fail("a deferred route request could not retry") }
+        expect(retry.outputChange, first.outputChange)
+        watch.complete(retry, accepted: true)
+        check(!watch.heartbeat(at: start.addingTimeInterval(8)), "the old player still holds once recovery is accepted")
+        check(watch.claim(at: start.addingTimeInterval(20)) == nil, "later polls cannot repeat an accepted route change")
+    }
+
     test("speech recovery: a deferred stall retries after grace and stops once accepted") {
         let watch = SpeechQueueWatch(now: start)
         check(watch.claim(at: start.addingTimeInterval(4)) == nil, "four seconds is not yet a stall")
@@ -52,6 +74,19 @@ func speechQueueWatchTests() {
         check(watch.isCurrent(next), "the newer request still owns recovery")
         watch.complete(next, accepted: false)
         check(watch.claim(at: start.addingTimeInterval(10)) != nil, "the obsolete acknowledgement did not consume the stall")
+    }
+
+    test("speech recovery: a late output probe and a fresh player cannot both release speech") {
+        let watch = SpeechQueueWatch(now: start)
+        guard let first = watch.claim(at: start.addingTimeInterval(6)) else { return Harness.fail("no initial stall") }
+        check(watch.heartbeat(at: start.addingTimeInterval(7)), "the original player resumed")
+        let attempt = SpeechRecoveryAttempt<Bool>()
+        check(attempt.offer(true), "a replacement is available")
+        check(watch.takeReplacement(for: first, from: attempt) == nil, "the late replacement lost the claim")
+        guard let second = watch.claim(at: start.addingTimeInterval(13)) else { return Harness.fail("no second stall") }
+        check(watch.takeReplacement(for: second, from: SpeechRecoveryAttempt<Bool>()) == nil, "an absent candidate leaves the claim intact")
+        expect(watch.takeReplacement(for: second, from: attempt), true, "the fresh player claimed this stall")
+        check(!watch.heartbeat(at: start.addingTimeInterval(14)), "the original player cannot release held speech now")
     }
 
     test("speech recovery: a replaced player cannot retry or accept a late replacement") {

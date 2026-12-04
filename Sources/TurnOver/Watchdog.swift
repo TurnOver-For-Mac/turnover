@@ -33,11 +33,9 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
     nonisolated var lastTrip: Date? { lock.lock(); defer { lock.unlock() }; return _lastTrip }
 
     /// TurnOver is reading (VoiceOver off): set by the app, read by the watch.
-    /// No fresh player and no relaunch while the Mac is asleep or locked, nor for 30 s after it wakes: the audio
-    /// system is away then, speech sticks for a while by rights, and a relaunch at the lock screen made copy after copy
-    /// of TurnOver (a tester, 20 Oct 2026: "many instances", speech as an echo, VoiceOver unstartable). Since 14 Nov
-    /// 2026 a queue that got stuck later than 3 s after the wake, with the lock screen gone, gets its fresh player
-    /// within the 30 s (graceCovers); the relaunch still waits out the whole grace.
+    /// A relaunch waits while the Mac is asleep or locked and for 30 s after it wakes. A relaunch at the lock
+    /// screen made copy after copy of TurnOver (a tester, 20 Oct 2026: "many instances", speech as an echo,
+    /// VoiceOver unstartable). graceCovers applies the shorter wait for a fresh player.
     nonisolated(unsafe) private var graceUntil = Date.distantPast
     /// When the Mac last woke or was unlocked (nil while it is asleep or locked). Under `lock`.
     nonisolated(unsafe) private var awakeAt: Date?
@@ -49,14 +47,15 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
     /// after the unlock, the queue stuck in starting playback, and with the fresh player held back for the grace there
     /// was no speech until the owner restarted TurnOver 13 s later (14 Nov 2026). Such a queue gets its fresh player at once;
     /// the relaunch keeps the whole grace (`inGrace`), for the lock screen's sake.
-    nonisolated func graceCovers(stallBegan began: Date) -> Bool {
+    nonisolated func graceCovers(stallBegan began: Date, outputChanged: Bool = false) -> Bool {
         // The lock screen itself, asked of the session, whatever the notices said: "session active" can come while it is
         // still up (Codex's review, 14 Nov 2026), and the lock screen keeps the whole grace.
         if Self.sessionLocked { return true }
         lock.lock(); defer { lock.unlock() }
         guard Date() < graceUntil else { return false }
         guard let awakeAt else { return true }   // asleep or locked
-        return began.timeIntervalSince(awakeAt) < 3
+        // An output notice has already stopped speech on the old player. Rebuild as soon as the Mac is awake.
+        return !outputChanged && began.timeIntervalSince(awakeAt) < 3
     }
     /// The session says its screen is locked (any thread; the same question as LeadWatcher.screenIsLocked).
     nonisolated static var sessionLocked: Bool {
@@ -165,30 +164,40 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         // Built on a thread of its own: starting an audio engine is the kind of call that was stuck, and built on main
         // it stuck main too (98 s on 20 Oct 2026), so keys and the VoiceOver hand-back stopped with it. If the build
         // hangs, its thread is abandoned and TurnOver restarts; main stays free for the watchdog's other duties.
-        guard stall.isStillStalled, SpeechPlayer.current === stall.player else { return true }
+        guard stall.isStillStalled else { return true }
+        // A route notice can arrive between starting a candidate and publishing it. Its watcher retries
+        // when it becomes current. A replaced player's claim is invalidated by Speech.player's setter.
+        guard SpeechPlayer.current === stall.player else { return false }
         // Returning false preserves the request for the next watch poll: a sleeping Mac must not consume the
         // one recovery attempt for a queue that stays stuck after waking (#155, 28 Oct 2026).
         let seconds = stall.seconds, old = stall.player
         let began = Date().addingTimeInterval(-seconds)
-        guard !graceCovers(stallBegan: began) else { return false }
-        if inGrace { Log.info("speech: the speech queue stuck \(Int(seconds)) s ago, after the Mac woke; a fresh speech player now") }
+        let outputChanged = stall.outputChange != nil
+        guard !graceCovers(stallBegan: began, outputChanged: outputChanged) else { return false }
+        if !outputChanged, inGrace { Log.info("speech: the speech queue stuck \(Int(seconds)) s ago, after the Mac woke; a fresh speech player now") }
         let attempt = SpeechRecoveryAttempt<SpeechPlayer>()
         // Audio teardown can block as well: rejected candidates leave both main and this recovery watcher free.
         defer { attempt.expire(); attempt.discardOffThread() }
         let builder = Thread {
             do {
-                let fresh = try old.freshCopy()
+                let fresh = try old.makeReplacement()
                 guard attempt.offer(fresh) else { return }
                 DispatchQueue.main.async { MainActor.assumeIsolated {
-                    guard stall.isStillStalled, SpeechPlayer.current === old, !self.graceCovers(stallBegan: began) else {
+                    guard stall.isStillStalled, SpeechPlayer.current === old,
+                          !self.graceCovers(stallBegan: began, outputChanged: outputChanged) else {
                         attempt.expire()
                         return
                     }
-                    guard let fresh = attempt.takeForInstallation() else { return }
+                    guard let fresh = stall.takeReplacement(from: attempt) else { return }
+                    fresh.inheritSettings(from: old)
                     Speech.player = fresh
                     fresh.carryUnheard(from: old)   // what was asked while the old queue was stuck is said, not lost (27 Nov 2026)
                     old.retire()   // 22 Nov 2026, issue 350: kept alive for good, and its audio shut down on its own queue once that is free; this returns at once. Not in Speech.player's didSet: tests swap players back.
-                    Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place")
+                    if let change = stall.outputChange {
+                        Log.io("speech: a fresh player is ready after \(change)")
+                    } else {
+                        Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place")
+                    }
                 } }
             } catch { Log.error("speech: no fresh speech player (\(error)); restarting TurnOver") }
         }
@@ -199,7 +208,7 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         attempt.expire()   // a builder or queued main callback finishing after this cannot install
         guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
         guard !inGrace else { return false }
-        Log.error("speech: the speech queue has not run for \(Int(seconds)) s; restarting TurnOver")
+        Log.error("speech: no fresh player after \(stall.outputChange ?? "a stalled speech queue"); restarting TurnOver")
         Self.sayOutside(String(localized: "TurnOver's voice stopped. Restarting TurnOver.", comment: "Spoken message"))
         Self.waitForSaying()
         // The queue or reader choice can change while the warning is being said. Do not restart a recovered
