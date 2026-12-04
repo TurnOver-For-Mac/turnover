@@ -71,4 +71,18 @@ func edgeBumpTests() {
         check(!Speech.wholeValueIsWhitespace(lineText: "", storyLength: 0, isField: true), "empty is the old rule's")
         check(!Speech.wholeValueIsWhitespace(lineText: "a", storyLength: 1, isField: true), "a letter")
     }
+    test("line end: Command-Right with the VoiceOver style at a line that goes on reads the line's last character (4 Dec 2026)") {
+        let commandRight = KeyboardGesture(identifier: "kb:command+rightArrow")!
+        // "... lima mike " then "november ...": the end of the first line is offset 40, the second line's start.
+        check(EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 40, before: " "), "Command-Right: the space before the next line")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 20, before: "e"), "a line ending at its paragraph mark: the caret is on the mark")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 40, before: "\n"), "an empty line")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 0, lineStart: 0, before: ""), "the start of the text")
+        for other in ["kb:end", "kb:rightArrow", "kb:command+shift+rightArrow", "kb:command+end", "kb:home"] {
+            check(!EditableText.endsWrappedLine(key: KeyboardGesture(identifier: other)!, macKeys: true, caret: 40, lineStart: 40, before: " "), other)
+        }
+        for k in ["kb:command+rightArrow", "kb:end"] {
+            check(!EditableText.endsWrappedLine(key: KeyboardGesture(identifier: k)!, macKeys: false, caret: 40, lineStart: 40, before: " "), "\(k) with the NVDA and JAWS styles: the next line's first character")
+        }
+    }
 }
