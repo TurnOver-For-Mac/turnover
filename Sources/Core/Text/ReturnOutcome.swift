@@ -24,4 +24,14 @@ public enum ReturnOutcome: Equatable {
         if lengthBefore > 0, lengthAfter < lengthBefore, caretAfter <= caretBefore { return .sentText }
         return .newLine
     }
+
+    /// The second look at a send, 30 ms on (EditableText.newLineScript), with the numbers read afresh. The send stands
+    /// when the caret has gone back: the field was emptied, and what fills it now is not what was typed. A field that
+    /// reports its placeholder as its text reads longer the moment the placeholder shows, and a message shorter than
+    /// the placeholder would have lost "sent" at this look (the independent review, 4 Dec 2026). A line made moves the
+    /// caret on, never back. With the caret where it was, or further on, the numbers are judged as at the first look.
+    public static func confirmSend(lengthBefore: Int, lengthAfter: Int, caretBefore: Int, caretAfter: Int) -> ReturnOutcome {
+        if caretAfter < caretBefore { return .sentText }
+        return decide(lengthBefore: lengthBefore, lengthAfter: lengthAfter, caretBefore: caretBefore, caretAfter: caretAfter)
+    }
 }

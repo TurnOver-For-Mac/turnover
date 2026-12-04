@@ -46,4 +46,23 @@ func returnOutcomeTests() {
         // the caret's places, so that a real case can be told apart when one is found.
         expect(outcome(length: (5, 7), caret: (5, 0)), .newLine)
     }
+
+    test("Return outcome: at the second look a send stands when the caret has gone back, whatever now fills the field") {
+        func second(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
+            ReturnOutcome.confirmSend(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
+        }
+        expect(second(length: (5, 0), caret: (5, 0)), .sentText, "still empty")
+        expect(second(length: (5, 17), caret: (5, 0)), .sentText, "placeholder text longer than the message now fills the field")
+        expect(second(length: (40, 17), caret: (40, 0)), .sentText, "placeholder text shorter than the message")
+    }
+
+    test("Return outcome: at the second look a caret that went on, or stayed with the text no shorter, is a line made") {
+        func second(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
+            ReturnOutcome.confirmSend(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
+        }
+        expect(second(length: (412, 413), caret: (120, 121)), .newLine, "Mail: the line shows once its update is done")
+        expect(second(length: (412, 413), caret: (120, 120)), .newLine, "longer text, the caret read where it was")
+        expect(second(length: (11, 12), caret: (0, 0)), .newLine, "no caret to read: the length decides")
+        expect(second(length: (11, 0), caret: (0, 0)), .sentText, "no caret to read, and still shorter")
+    }
 }
