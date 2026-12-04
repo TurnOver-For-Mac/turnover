@@ -36,18 +36,24 @@ extension AXHandler {
     }
 
     /// After the context-menu command succeeded on `element`: if no menu-opened notice comes, look for the menu.
-    /// `whenNone` runs when the looks end with no menu found and none announced.
-    @MainActor public func watchForContextMenu(of element: AXUIElement, whenNone: (@MainActor () -> Void)? = nil) {
+    /// `onResult` reports whether a menu was announced or found. `whenNone` runs when neither happened.
+    @MainActor public func watchForContextMenu(of element: AXUIElement, onResult: (@MainActor (Bool) -> Void)? = nil,
+                                              whenNone: (@MainActor () -> Void)? = nil) {
         let startedWith = lastMenuStart
         func look(_ triesLeft: Int) {
-            if lastMenuStart != startedWith { return }   // the process announced it: the usual path has it
+            if lastMenuStart != startedWith {
+                onResult?(true)
+                return   // the process announced it: the usual path has it
+            }
             if let menu = Self.contextMenuCandidates(of: element).first {
                 Log.io("context menu: found \(menu.role) by looking; the process sent no notice")
                 registerLookedMenu(menu, submenu: false, announce: true)
+                onResult?(true)
                 return
             }
             guard triesLeft > 0 else {
                 Log.io("context menu: no menu opened on \(element.role) after 1.6 s of looking")
+                onResult?(false)
                 whenNone?()
                 return
             }

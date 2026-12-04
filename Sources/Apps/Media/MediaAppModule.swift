@@ -108,10 +108,14 @@ final class MediaAppModule: AppModule {
     }
 
     override func readingPosition() -> (element: AXUIElement, movedAt: Date)? {
+        readingPosition(checkingIdentity: false)
+    }
+
+    func readingPosition(checkingIdentity: Bool) -> (element: AXUIElement, movedAt: Date)? {
         // Only while this reader has the keys: not in a search field, a menu, a dialog or sheet, or a video (Codex,
         // 8 Nov 2026: in Music's "delete these songs?" alert, VO-J would have started behind it).
         guard readerHasTheKeys() else { return nil }
-        return view.readingPosition()
+        return view.readingPosition(checkingIdentity: checkingIdentity)
     }
 
     override func handleEvent(_ event: Event, next: () -> Void) {

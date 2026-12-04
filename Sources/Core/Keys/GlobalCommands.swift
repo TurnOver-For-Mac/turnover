@@ -668,23 +668,41 @@ public final class GlobalCommands: ScriptableObject {
     /// the item's: the click, or the key, landed where no item was (an AppleVis reader). With nothing to open a menu
     /// for, TurnOver says so rather than clicking whatever lies under the pointer.
     public static func contextMenuForItem() -> Bool {
-        guard var e = ObjectNavigator.shared.reviewElement ?? API.focusObject?.element else {
+        // Music's arrows move the media reader's own item (4 Dec 2026, #348). Ask where it is through the same
+        // guarded position as VO-J. The catalog has a cursor of its own and gives us no native item.
+        let media = API.focusPid.flatMap { AppModuleHandler.shared.appModule(for: $0) as? MediaAppModule }
+        let target = contextMenuTarget(mediaItem: media?.readingPosition(checkingIdentity: true)?.element,
+                                       fallback: ObjectNavigator.shared.reviewElement ?? API.focusObject?.element)
+        guard var e = target.element else {
+            if media != nil { Log.io("media context menu: role=none, mediaReader=false, route=none") }
             Speech.speakMessage(String(localized: "No item to open a menu for", comment: "Spoken message")); return true
         }
         // In a list, outline or table the item is the selected row, not the list: Finder's list answered AXShowMenu
         // with a two-second timeout and the click would land on whichever row is at the list's middle.
-        if ["AXOutline", "AXTable", "AXList"].contains(e.role),
+        if !target.fromMediaReader, ["AXOutline", "AXTable", "AXList"].contains(e.role),
            let row = e.elements(kAXSelectedRowsAttribute).first ?? e.elements(kAXSelectedChildrenAttribute).first { e = row }
+        let mediaRole = media == nil ? nil : e.role
+        let logMediaRoute: @MainActor (String) -> Void = { route in
+            if let mediaRole {
+                Log.io("media context menu: role=\(mediaRole), mediaReader=\(target.fromMediaReader), route=\(route)")
+            }
+        }
         var acts: CFArray?
         if AXUIElementCopyActionNames(e, &acts) == .success, ((acts as? [String]) ?? []).contains("AXShowMenu") {
             TurnOverObject.contextMenuRequestedAt = Date()
             AXUIElementSetMessagingTimeout(e, 0.3)   // never a long wait on main for a menu (AGENTS.md)
             let r = AXUIElementPerformAction(e, "AXShowMenu" as CFString)
             AXUIElementSetMessagingTimeout(e, 0)
-            Log.io("context menu: AXShowMenu on \(e.role) → \(r.rawValue)")
-            if r == .success { AXHandler.shared.watchForContextMenu(of: e); return true }
+            if media == nil { Log.io("context menu: AXShowMenu on \(e.role) → \(r.rawValue)") }
+            if r == .success {
+                AXHandler.shared.watchForContextMenu(of: e, onResult: { opened in
+                    logMediaRoute(opened ? "AXShowMenu" : "none (AXShowMenu attempted)")
+                })
+                return true
+            }
         }
         guard let frame = TurnOverObject.frame(e), frame.width > 0, frame.height > 0 else {
+            logMediaRoute("none")
             Speech.speakMessage(String(localized: "No item to open a menu for", comment: "Spoken message")); return true
         }
         // The click goes where the item can be reached. Four crash dialogs lay unannounced over Finder's rows and the
@@ -697,14 +715,24 @@ public final class GlobalCommands: ScriptableObject {
             return h.pid
         }
         let coverName = cover.map { NSRunningApplication(processIdentifier: $0)?.localizedName ?? "another program" }
-        Log.io("context menu: right click on \(e.role) at (\(Int(p.x)), \(Int(p.y)))\(coverName.map { "; \($0) (pid \(cover!)) is over every point tried" } ?? (p.x == frame.midX ? "" : "; its middle is covered"))")
+        if media == nil {
+            Log.io("context menu: right click on \(e.role) at (\(Int(p.x)), \(Int(p.y)))\(coverName.map { "; \($0) (pid \(cover!)) is over every point tried" } ?? (p.x == frame.midX ? "" : "; its middle is covered"))")
+        }
         rightClick(at: p)
-        AXHandler.shared.watchForContextMenu(of: e) {
+        AXHandler.shared.watchForContextMenu(of: e, onResult: { opened in
+            logMediaRoute(opened ? "right click" : "none (right click attempted)")
+        }) {
             // Only once no menu has come: the item may belong to one process and be drawn by another, and then the
             // menu opens all the same.
             if let coverName { Speech.speakMessage(String(localized: "No menu opened: \(coverName) is over the item", comment: "Spoken message; the name of an app")) }
         }
         return true
+    }
+
+    package static func contextMenuTarget(mediaItem: AXUIElement?, fallback: @autoclosure () -> AXUIElement?)
+        -> (element: AXUIElement?, fromMediaReader: Bool) {
+        if let mediaItem { return (mediaItem, true) }
+        return (fallback(), false)
     }
 
     /// Where on an item to right click for its menu: its middle, or the first point along it that nothing of another
