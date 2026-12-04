@@ -33,7 +33,9 @@ package final class FinderAppModule: AppModule {
         script("finder_openSelected", String(localized: "Opens the selected item (Command Down); a folder is asked for again if Finder ignored it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+downArrow"], category: cat) { [weak self] g in
             guard let self else { g.send(); return }
             FinderRows.openSelection(in: API.focusObject?.element) {
+                let keys = ScriptHandler.keysArrivedCount
                 self.sendAgainIfIgnored(g, what: "Command Down", foldersOnly: true)
+                self.waitForListToFill(after: "Command Down", keysBefore: keys)
             }
         }.isAvailable = { [weak self] in
             guard let self, inFileView(), let f = API.focusObject else { return false }
@@ -46,7 +48,9 @@ package final class FinderAppModule: AppModule {
             self.arrowUnderQuickLook(g)
         }.isAvailable = { [weak self] in self?.quickLookHasFocus() ?? false }
         script("finder_enclosingFolder", String(localized: "Goes to the enclosing folder (Command Up); asked for again if Finder ignored it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+upArrow"], category: cat) { [weak self] g in
+            let keys = ScriptHandler.keysArrivedCount
             self?.sendAgainIfIgnored(g, what: "Command Up", foldersOnly: false)
+            self?.waitForListToFill(after: "Command Up", keysBefore: keys)
         }.isAvailable = { [weak self] in self?.inFileView() ?? false }
         // Windows style only: in Mac style Finder keeps its own keys (Return renames, Command Down opens), the muscle
         // memory VoiceOver users have (6 Oct 2026).
@@ -222,6 +226,47 @@ package final class FinderAppModule: AppModule {
         if foldersOnly, let f = API.focusObject, !Self.selectedIsFolder(in: f.element) { Log.io("finder: \(what) did nothing within 350 ms on a file; not sent again"); return }
         Log.io("finder: \(what) did nothing within 350 ms (Finder ignored the key, 21 Oct 2026); sent again")
         g.send()
+    }
+
+    /// How long a list that reads as empty right after opening a folder is given to fill before it is called empty.
+    /// 3 Dec 2026 log: Finder posted the new row count 320 ms after the script ended and 300 ms after "list view, empty"
+    /// was said; a limit of 500 ms covers that with margin. A truly empty folder is then said to be empty 0.5 s late at
+    /// most, and only after opening a folder. A folder that fills later than this (a slow network disk) is said to be
+    /// empty as before; its rows are then found by the next arrow key.
+    static let fillLimit: TimeInterval = 0.5
+
+    /// After Command Down or Command Up: the focus event that follows reads the list, and read it empty because Finder
+    /// had not filled it yet (the script ends first; events run after it). Waits here, inside the script, so that the
+    /// read comes after the rows. Only when Finder is still in front (opening a file brings another app up) and the file
+    /// view is a list, outline or table with no rows and nothing selected; icon and column views are never waited for.
+    /// The wait is on the main thread, so it has a way out as well as a limit: another key pressed since this one
+    /// (`keysBefore` is the count when the command began), or a command waiting, ends it at the next look, 20 ms at
+    /// most, and that key is not held behind a folder that is slow to fill.
+    private func waitForListToFill(after what: String, keysBefore: Int) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+        let outcome = FinderRows.settleEmptyList(limit: Self.fillLimit, isEmpty: { [pid] in Self.listReadsEmpty(pid: pid) },
+                                                 giveWay: { ScriptHandler.isScriptWaiting || ScriptHandler.keysArrivedCount != keysBefore })
+        switch outcome {
+        case .notEmpty: break
+        case .filled: Log.io("finder: after \(what) the list read empty and then filled; said after the rows came")
+        case .empty: Log.io("finder: after \(what) the list stayed empty for \(Int(Self.fillLimit * 1000)) ms; said to be empty")
+        case .gaveWay: Log.io("finder: after \(what) the list read empty; the wait ended early for the next key")
+        }
+    }
+
+    /// The focused list (else the window's file view) has no rows and no selection. A count of rows only, never the rows.
+    private static func listReadsEmpty(pid: pid_t) -> Bool {
+        var view: AXUIElement?
+        if let f = API.focusObject, f.pid == pid, ["AXOutline", "AXTable", "AXList"].contains(f.element.role) { view = f.element }
+        else if let w = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute) { view = fileView(in: w) }
+        guard let view, ["AXOutline", "AXTable", "AXList"].contains(view.role) else { return false }
+        guard (view.string(kAXDescriptionAttribute) ?? "").lowercased() != "sidebar" else { return false }
+        if !(view.elements(kAXSelectedRowsAttribute) + view.elements(kAXSelectedChildrenAttribute)).isEmpty { return false }
+        var count: CFIndex = 0
+        AXUIElementGetAttributeValueCount(view, kAXRowsAttribute as CFString, &count)
+        // A plain list holds its items as children; an outline or table's children are its columns (as Speech reads it).
+        if count == 0, view.role == "AXList" { AXUIElementGetAttributeValueCount(view, kAXChildrenAttribute as CFString, &count) }
+        return count == 0
     }
 
     /// The window's title and the selected row's identity, as a view-change check.
@@ -541,6 +586,21 @@ public enum FinderRows {
             return item.elements(kAXChildrenAttribute).prefix(32).contains { isApplication($0, depth: depth + 1) }
         }
         return selected.prefix(32).contains { isApplication($0, depth: 0) }
+    }
+
+    public enum FillOutcome: Equatable { case notEmpty, filled, empty, gaveWay }
+    /// A list that reads as empty just after a folder was opened is looked at again for up to `limit` seconds before it
+    /// is called empty: Finder fills it a moment later (3 Dec 2026). Not empty at the first look: no waiting at all.
+    /// `giveWay` is asked before each later look; true ends the wait at once (another key has been pressed).
+    public static func settleEmptyList(limit: TimeInterval, isEmpty: () -> Bool, giveWay: () -> Bool = { false }) -> FillOutcome {
+        guard isEmpty() else { return .notEmpty }
+        var gave = false
+        let ended = Poll.pumping(every: 0.02, limit: limit) {
+            if giveWay() { gave = true; return true }
+            return !isEmpty()
+        }
+        if gave { return .gaveWay }
+        return ended ? .filled : .empty
     }
 
     /// The window's file view, outside the sidebar and the toolbar (the toolbar rule's way back, and its test).
