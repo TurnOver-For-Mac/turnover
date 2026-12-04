@@ -109,6 +109,25 @@ func fixtureTests() {
         expect(directions, [false], "the old part callback is retired")
         expect(fallbackCount, 1, "the existing global fallback still handles another list")
     }
+    test("dialog: scroll areas reuse their children for a table or ordinary text") {
+        AXReplay.load(.init(app: "Public dialog", bundle: "test.dialog-scroll", recorded: "synthetic", root: 0, application: nil, focus: nil, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXSheet"), "AXChildren": .elements([1, 2, 3])]),
+            .init(id: 1, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements([4])]),
+            .init(id: 2, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements([5])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements([])]),
+            .init(id: 4, attrs: ["AXRole": .string("AXTable"), "AXRows": .elements([6])]),
+            .init(id: 5, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Example text")]),
+            .init(id: 6, attrs: ["AXRole": .string("AXRow"), "AXChildren": .elements([7, 8])]),
+            .init(id: 7, attrs: ["AXRole": .string("AXCell"), "AXValue": .string("Pages")]),
+            .init(id: 8, attrs: ["AXRole": .string("AXCell"), "AXValue": .string("1")])
+        ]))
+        defer { AXReplay.reads = nil; AXReplay.unload() }
+        let dialog = Dialog(element: AXReplay.element(0))
+        AXReplay.reads = []
+        expect(dialog.dialogText, "Pages 1, Example text", "wrapped tables and ordinary scroll content are both read")
+        let scrollReads = (AXReplay.reads ?? []).filter { (1...3).contains($0.id) && $0.attribute == kAXChildrenAttribute }
+        expect(scrollReads.map(\.id), [1, 2, 3, 1, 2, 3], "one read per scroll area for choices, then one for text")
+    }
     test("dialog: unnamed fields stay navigable without filling the opening or description") {
         let sink = Speech.sink
         var said: [String] = []
