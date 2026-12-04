@@ -56,6 +56,9 @@ open class Dialog: TurnOverObject {
         while !queue.isEmpty, visited < 600, texts.count < 16 {
             let e = queue.removeFirst(); visited += 1
             let r = e.role
+            // A scroll area's children can change between accessibility reads (4 Dec 2026).
+            let scrollChildren = r == "AXScrollArea" ? e.elements(kAXChildrenAttribute) : nil
+            let firstChild = scrollChildren?.first
             if r == "AXStaticText" {
                 // Its value, or (iPad-style apps: Podcasts' "Get Notified About New Episodes" sheet, 7 Oct 2026) its
                 // description: the sheet said only "dialog".
@@ -63,9 +66,8 @@ open class Dialog: TurnOverObject {
                 if let v, !choiceNames.contains(v), !texts.contains(v) { texts.append(v) }
             } else if (r == "AXTextArea" || r == "AXTextField"), Self.isReadOnlyText(e) {
                 if let v = e.string(kAXValueAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty, !texts.contains(v) { texts.append(v) }
-            } else if r == "AXTable" || r == "AXScrollArea" && e.elements(kAXChildrenAttribute).first?.role == "AXTable" {
+            } else if let table = r == "AXTable" ? e : (firstChild?.role == "AXTable" ? firstChild : nil) {
                 // A small table of figures (Word's Word Count: "Pages 1", "Words 11"…): each row as one line.
-                let table = r == "AXTable" ? e : e.elements(kAXChildrenAttribute)[0]
                 for row in table.elements(kAXRowsAttribute).prefix(20) {
                     let cells = row.elements(kAXChildrenAttribute).compactMap { c -> String? in
                         let v = (c.string(kAXValueAttribute) ?? c.string(kAXTitleAttribute) ?? ObjectFactory.make(c).name).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -74,7 +76,7 @@ open class Dialog: TurnOverObject {
                     if !cells.isEmpty { texts.append(cells.joined(separator: " ")) }
                 }
             } else if Self.containerRoles.contains(r) {
-                queue.append(contentsOf: e.elements(kAXChildrenAttribute))
+                queue.append(contentsOf: scrollChildren ?? e.elements(kAXChildrenAttribute))
             } else if let l = e.element(kAXTitleUIElementAttribute)?.string(kAXValueAttribute) { labels.insert(l.trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
         return texts.filter { !labels.contains($0) }.joined(separator: ", ")
