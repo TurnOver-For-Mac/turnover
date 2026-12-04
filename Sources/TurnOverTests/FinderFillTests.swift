@@ -24,4 +24,20 @@ func finderFillTests() {
         let took = Date().timeIntervalSince(began)
         check(took >= 0.1 && took < 0.5, "waited about the limit, took \(took)")
     }
+
+    test("Finder fill wait: another key ends the wait at once, with the list still empty") {
+        var asked = 0
+        let began = Date()
+        let outcome = FinderRows.settleEmptyList(limit: 2.0, isEmpty: { true }, giveWay: { asked += 1; return asked >= 3 })
+        expect(outcome, .gaveWay)
+        expect(asked, 3, "asked before each later look")
+        check(Date().timeIntervalSince(began) < 0.5, "did not wait out the limit")
+    }
+
+    test("Finder fill wait: a key already pressed gives way before the list is looked at again") {
+        var looks = 0
+        let outcome = FinderRows.settleEmptyList(limit: 2.0, isEmpty: { looks += 1; return true }, giveWay: { true })
+        expect(outcome, .gaveWay)
+        expect(looks, 1, "only the first look")
+    }
 }

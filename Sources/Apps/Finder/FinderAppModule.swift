@@ -33,8 +33,9 @@ package final class FinderAppModule: AppModule {
         script("finder_openSelected", String(localized: "Opens the selected item (Command Down); a folder is asked for again if Finder ignored it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+downArrow"], category: cat) { [weak self] g in
             guard let self else { g.send(); return }
             FinderRows.openSelection(in: API.focusObject?.element) {
+                let keys = ScriptHandler.keysArrivedCount
                 self.sendAgainIfIgnored(g, what: "Command Down", foldersOnly: true)
-                self.waitForListToFill(after: "Command Down")
+                self.waitForListToFill(after: "Command Down", keysBefore: keys)
             }
         }.isAvailable = { [weak self] in
             guard let self, inFileView(), let f = API.focusObject else { return false }
@@ -47,8 +48,9 @@ package final class FinderAppModule: AppModule {
             self.arrowUnderQuickLook(g)
         }.isAvailable = { [weak self] in self?.quickLookHasFocus() ?? false }
         script("finder_enclosingFolder", String(localized: "Goes to the enclosing folder (Command Up); asked for again if Finder ignored it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+upArrow"], category: cat) { [weak self] g in
+            let keys = ScriptHandler.keysArrivedCount
             self?.sendAgainIfIgnored(g, what: "Command Up", foldersOnly: false)
-            self?.waitForListToFill(after: "Command Up")
+            self?.waitForListToFill(after: "Command Up", keysBefore: keys)
         }.isAvailable = { [weak self] in self?.inFileView() ?? false }
         // Windows style only: in Mac style Finder keeps its own keys (Return renames, Command Down opens), the muscle
         // memory VoiceOver users have (6 Oct 2026).
@@ -237,13 +239,18 @@ package final class FinderAppModule: AppModule {
     /// had not filled it yet (the script ends first; events run after it). Waits here, inside the script, so that the
     /// read comes after the rows. Only when Finder is still in front (opening a file brings another app up) and the file
     /// view is a list, outline or table with no rows and nothing selected; icon and column views are never waited for.
-    private func waitForListToFill(after what: String) {
+    /// The wait is on the main thread, so it has a way out as well as a limit: another key pressed since this one
+    /// (`keysBefore` is the count when the command began), or a command waiting, ends it at the next look, 20 ms at
+    /// most, and that key is not held behind a folder that is slow to fill.
+    private func waitForListToFill(after what: String, keysBefore: Int) {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
-        let outcome = FinderRows.settleEmptyList(limit: Self.fillLimit, isEmpty: { [pid] in Self.listReadsEmpty(pid: pid) })
+        let outcome = FinderRows.settleEmptyList(limit: Self.fillLimit, isEmpty: { [pid] in Self.listReadsEmpty(pid: pid) },
+                                                 giveWay: { ScriptHandler.isScriptWaiting || ScriptHandler.keysArrivedCount != keysBefore })
         switch outcome {
         case .notEmpty: break
         case .filled: Log.io("finder: after \(what) the list read empty and then filled; said after the rows came")
         case .empty: Log.io("finder: after \(what) the list stayed empty for \(Int(Self.fillLimit * 1000)) ms; said to be empty")
+        case .gaveWay: Log.io("finder: after \(what) the list read empty; the wait ended early for the next key")
         }
     }
 
@@ -581,13 +588,19 @@ public enum FinderRows {
         return selected.prefix(32).contains { isApplication($0, depth: 0) }
     }
 
-    public enum FillOutcome: Equatable { case notEmpty, filled, empty }
+    public enum FillOutcome: Equatable { case notEmpty, filled, empty, gaveWay }
     /// A list that reads as empty just after a folder was opened is looked at again for up to `limit` seconds before it
     /// is called empty: Finder fills it a moment later (3 Dec 2026). Not empty at the first look: no waiting at all.
-    public static func settleEmptyList(limit: TimeInterval, isEmpty: () -> Bool) -> FillOutcome {
+    /// `giveWay` is asked before each later look; true ends the wait at once (another key has been pressed).
+    public static func settleEmptyList(limit: TimeInterval, isEmpty: () -> Bool, giveWay: () -> Bool = { false }) -> FillOutcome {
         guard isEmpty() else { return .notEmpty }
-        let filled = Poll.pumping(every: 0.02, limit: limit) { !isEmpty() }
-        return filled ? .filled : .empty
+        var gave = false
+        let ended = Poll.pumping(every: 0.02, limit: limit) {
+            if giveWay() { gave = true; return true }
+            return !isEmpty()
+        }
+        if gave { return .gaveWay }
+        return ended ? .filled : .empty
     }
 
     /// The window's file view, outside the sidebar and the toolbar (the toolbar rule's way back, and its test).
