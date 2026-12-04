@@ -6,6 +6,11 @@ func returnOutcomeTests() {
     func outcome(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
         ReturnOutcome.decide(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
     }
+    /// The second look at a send (ReturnOutcome.confirmSend). Declared here, beside `outcome`, and not inside a test's
+    /// closure: a function declared in the closure is not on the main actor, and could not call it.
+    func second(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
+        ReturnOutcome.confirmSend(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
+    }
 
     test("Return outcome: a line made at the end, in the middle and at the start of the text is a new line") {
         for caret in [10, 5, 0] { expect(outcome(length: (10, 11), caret: (caret, caret + 1)), .newLine, "caret \(caret)") }
@@ -48,18 +53,12 @@ func returnOutcomeTests() {
     }
 
     test("Return outcome: at the second look a send stands when the caret has gone back, whatever now fills the field") {
-        func second(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
-            ReturnOutcome.confirmSend(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
-        }
         expect(second(length: (5, 0), caret: (5, 0)), .sentText, "still empty")
         expect(second(length: (5, 17), caret: (5, 0)), .sentText, "placeholder text longer than the message now fills the field")
         expect(second(length: (40, 17), caret: (40, 0)), .sentText, "placeholder text shorter than the message")
     }
 
     test("Return outcome: at the second look a caret that went on, or stayed with the text no shorter, is a line made") {
-        func second(length: (Int, Int), caret: (Int, Int)) -> ReturnOutcome {
-            ReturnOutcome.confirmSend(lengthBefore: length.0, lengthAfter: length.1, caretBefore: caret.0, caretAfter: caret.1)
-        }
         expect(second(length: (412, 413), caret: (120, 121)), .newLine, "Mail: the line shows once its update is done")
         expect(second(length: (412, 413), caret: (120, 120)), .newLine, "longer text, the caret read where it was")
         expect(second(length: (11, 12), caret: (0, 0)), .newLine, "no caret to read: the length decides")
