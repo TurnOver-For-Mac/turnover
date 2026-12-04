@@ -86,11 +86,41 @@ enum Harness {
         parentWatch = timer
     }
     static var parentWatch: DispatchSourceTimer?   // keeps the timer alive
+
+    /// In a copy, a crash writes the crashing thread's call stack to the copy's output, which the run prints, then ends
+    /// the copy by the same signal. A crash seen only on the build machines (4 Dec 2026, signal 11, not met here in 18
+    /// runs of 2 to 4 copies or 48 random sets of test files) then says where it was.
+    static func reportCrashes() {
+        for sig in [SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE] {
+            signal(sig, { sig in
+                // Only calls that are safe in a signal handler, and nothing allocated on the heap: write, backtrace,
+                // backtrace_symbols_fd, signal, raise, with the frames on the stack.
+                let said: StaticString = "\ncrashed; the call stack (the run names the signal):\n"
+                write(STDERR_FILENO, said.utf8Start, said.utf8CodeUnitCount)
+                withUnsafeTemporaryAllocation(of: UnsafeMutableRawPointer?.self, capacity: 64) { frames in
+                    backtrace_symbols_fd(frames.baseAddress, backtrace(frames.baseAddress, 64), STDERR_FILENO)
+                }
+                signal(sig, SIG_DFL)
+                raise(sig)
+            })
+        }
+    }
     static var signalSources: [DispatchSourceSignal] = []   // keeps the parallel run's signal handlers alive
+
+    // A copy that crashes takes its unwritten output with it, so each copy also writes the file and test it is about
+    // to run to its own trail in the claims folder, unbuffered; the run names the last one for a copy that died
+    // (review, 4 Dec 2026: a crash seen only side by side does not show in a run of one copy).
+    static let trail: Int32 = claims.map { open($0 + "/trail-\(getpid())", O_CREAT | O_WRONLY | O_APPEND, 0o600) } ?? -1
+    static func leaveTrail(_ file: String, _ name: String) {
+        guard trail >= 0 else { return }
+        let line = Array("\(file)\t\(name)\n".utf8)
+        _ = line.withUnsafeBytes { write(trail, $0.baseAddress, $0.count) }
+    }
 
     static func test(_ name: String, file: String = #fileID, _ body: () throws -> Void) {
         if let f = filter, !name.localizedCaseInsensitiveContains(f) { return }
         guard runsHere(file) else { return }
+        leaveTrail(file, name)
         switch attempt(name, secondTry: secondTryAllowed(), body) {
         case .passed: passed += 1; if verbose { print("ok   \(name)") }
         case .passedOnSecondTry: passed += 1; passedOnSecondTry.append(name); print("ok   \(name) (on the second try)")
@@ -149,7 +179,7 @@ enum Harness {
                 total.passed += a; total.failed += b; lines.removeLast()
             } else {
                 lost += 1
-                lines.append("copy \(n) ended without its summary (status \(p.terminationStatus)): it stopped, or a test crashed; run turnover-tests without --parallel to see which")
+                lines.append(lostCopy(n, p, trail: claims.appendingPathComponent("trail-\(p.processIdentifier)")))
             }
             if !lines.isEmpty { print(lines.joined(separator: "\n")) }
         }
@@ -158,6 +188,20 @@ enum Harness {
         if none { print("no test ran") }
         print("\(total.passed) passed, \(total.failed + lost + (none ? 1 : 0)) failed")
         end(total.failed == 0 && lost == 0 && !none ? 0 : 1)
+    }
+
+    /// What the run says of a copy that ended without its summary: how it ended, and the file and test it was in.
+    static func lostCopy(_ n: Int, _ p: Process, trail: URL) -> String {
+        let how = p.terminationReason == .uncaughtSignal
+            ? "signal \(p.terminationStatus), \(String(cString: strsignal(p.terminationStatus)))"
+            : "status \(p.terminationStatus)"
+        let last = ((try? String(contentsOf: trail, encoding: .utf8)) ?? "")
+            .split(separator: "\n").last?.split(separator: "\t", maxSplits: 1).map(String.init)
+        guard let last, last.count == 2 else {
+            return "copy \(n) ended without its summary (\(how)) before it began a test"
+        }
+        return "copy \(n) ended without its summary (\(how)) in \(last[0]), "
+            + "during or after \"\(last[1])\""
     }
 
     static func finish() -> Never {

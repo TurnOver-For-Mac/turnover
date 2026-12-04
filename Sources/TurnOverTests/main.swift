@@ -25,7 +25,7 @@ if !AXReplay.isAvailable, ProcessInfo.processInfo.environment["TURNOVER_TESTS_RE
 // starts (seen on CI as /bin/echo ending with status 6). Done here, before any other thread exists.
 unsetenv("DYLD_INSERT_LIBRARIES")
 if CommandLine.arguments.contains("--parallel"), Harness.claims == nil { Harness.runParallel() }
-if Harness.claims != nil { Harness.watchParent() }
+if Harness.claims != nil { Harness.watchParent(); Harness.reportCrashes() }
 Log.level = .error
 // A long page's rest is not read on by itself while the tests run: a test that wants it turns it on.
 WebBuffer.fillsOn = false

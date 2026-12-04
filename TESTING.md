@@ -27,7 +27,8 @@ swift build -c release --scratch-path ~/Library/Developer/TurnOver/build --produ
 
 `turnover-tests --parallel` runs copies side by side, one per processor (`--parallel 4` for four), as build.sh
 does: each copy takes the next test file no copy has taken and runs its tests in order. A test file must not rely on
-another file having run first; what several need is set up at the top of main.swift.
+another file having run first; what several need is set up at the top of main.swift. A copy that crashes prints
+its call stack, and the run names the signal, the file and the last test that copy began.
 
 `turnover-tests <word>` runs only the tests whose name contains the word. The files: PureTests.swift (functions
 with no application behind them), FixtureTests.swift (objects and views against recorded windows, and the scale
