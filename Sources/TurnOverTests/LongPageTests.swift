@@ -552,6 +552,84 @@ func longPageTests() {
         expect(AXSnapshot.takeMissed().count, 0, "and nothing asked of them that was not collected")
     }
 
+    /// A richer page for the equality check: three landmarks, headings at levels 1 to 4, links, buttons and pictures, a
+    /// list with a nested list, a list of links inside a navigation landmark, and a plain group holding more of each.
+    func richLightPage() -> AXFixture {
+        var f = AXFixture(app: "T", bundle: "t", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        func n(_ id: Int, _ role: String, _ parent: Int, _ children: [Int] = [], _ extra: [String: AXFixture.Value] = [:]) -> AXFixture.Node {
+            var a: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent)]
+            if !children.isEmpty { a["AXChildren"] = .elements(children) }
+            for (k, v) in extra { a[k] = v }
+            return .init(id: id, attrs: a)
+        }
+        func text(_ id: Int, _ parent: Int, _ s: String) -> AXFixture.Node { n(id, "AXStaticText", parent, [], ["AXValue": .string(s)]) }
+        func heading(_ id: Int, _ parent: Int, _ level: Int, _ s: String) -> [AXFixture.Node] { [n(id, "AXHeading", parent, [id + 1], ["AXValue": .number(Double(level))]), text(id + 1, id, s)] }
+        func link(_ id: Int, _ parent: Int, _ s: String) -> [AXFixture.Node] { [n(id, "AXLink", parent, [id + 1], ["AXURL": .url("https://example.com/\(id)"), "AXTitle": .string(s)]), text(id + 1, id, s)] }
+        func item(_ id: Int, _ parent: Int, _ s: String) -> [AXFixture.Node] { [n(id, "AXGroup", parent, [id + 1], ["AXSubrole": .string("AXListItem")]), text(id + 1, id, s)] }
+        func holder(_ id: Int, _ parent: Int, _ children: [Int]) -> AXFixture.Node { n(id, "AXGroup", parent, children, ["AXSubrole": .string("AXListItem")]) }
+        f.nodes = [n(0, "AXWebArea", 1, [10, 30, 60], ["AXURL": .url("https://example.com/rich")]),
+                   .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("T"), "AXChildren": .elements([0])]),
+                   n(10, "AXGroup", 0, [11, 13], ["AXSubrole": .string("AXLandmarkBanner"), "AXDescription": .string("Top")]),
+                   n(13, "AXGroup", 10, [14], ["AXSubrole": .string("AXLandmarkNavigation"), "AXDescription": .string("Menu")]),
+                   n(14, "AXList", 13, [15, 18], ["AXSubrole": .string("AXContentList")]),
+                   holder(15, 14, [16]), holder(18, 14, [19]),
+                   n(30, "AXGroup", 0, [31, 33, 35, 36, 46, 48, 56], ["AXSubrole": .string("AXLandmarkMain"), "AXDescription": .string("Content")]),
+                   n(35, "AXImage", 30, [], ["AXDescription": .string("A red door")]),
+                   n(36, "AXList", 30, [37, 44], ["AXSubrole": .string("AXContentList")]),
+                   holder(37, 36, [38, 39]), text(38, 37, "First"),
+                   n(39, "AXList", 37, [40, 42], ["AXSubrole": .string("AXContentList")]),
+                   n(48, "AXGroup", 30, [50, 52, 54, 55]),
+                   n(54, "AXButton", 48, [], ["AXTitle": .string("Save"), "AXEnabled": .bool(true)]),
+                   n(55, "AXImage", 48, [], ["AXDescription": .string("A blue gate")]),
+                   n(56, "AXButton", 30, [], ["AXTitle": .string("Send"), "AXEnabled": .bool(true)]),
+                   n(60, "AXGroup", 0, [61, 63, 65], ["AXSubrole": .string("AXLandmarkContentInfo")]),
+                   n(65, "AXButton", 60, [], ["AXTitle": .string("Top of page"), "AXEnabled": .bool(true)])]
+        f.nodes += heading(11, 10, 1, "Site title") + link(16, 15, "Home") + link(19, 18, "About")
+        f.nodes += heading(31, 30, 2, "News") + heading(33, 30, 3, "Older") + item(40, 39, "Inner one") + item(42, 39, "Inner two")
+        f.nodes += item(44, 36, "Second") + heading(46, 30, 4, "Deep") + heading(50, 48, 2, "Group news") + link(52, 48, "More")
+        f.nodes += heading(61, 60, 2, "Contact") + link(63, 60, "Mail us")
+        return f
+    }
+    /// What a read of the page gave, written in element numbers so that two reads of the same fixture compare.
+    @MainActor func richSummary(_ b: WebBuffer) -> [String: [String]] {
+        func id(_ e: AXUIElement?) -> String { e.flatMap { AXReplay.id(of: $0) }.map(String.init) ?? "-" }
+        var out: [String: [String]] = [:]
+        out["text"] = [b.text as String]
+        out["lines"] = b.lines.map { "\($0.start)-\($0.end) el \(id($0.element)) in \($0.entering.map(id).joined(separator: ">")) ctl \($0.isControl) \($0.fields.joined(separator: "/")) brk \($0.hasBreak) tbl \(id($0.table)) row \(id($0.row))" }
+        out["containers"] = b.containers.map { "\($0.start)-\($0.end) \(id($0.element))" }
+        out["segments"] = b.segments.map { "\($0.start)-\($0.end) \(id($0.element)) link \($0.isLink)" }
+        func search(_ key: String, _ roles: Set<String>, level: Int? = nil, forward: Bool = true) {
+            var found: [String] = [], from = forward ? 0 : max(0, b.text.length - 1)
+            for _ in 0..<60 {
+                guard let hit = b.find(from: from, forward: forward, roles: roles, headingLevel: level), hit.offset != from || found.isEmpty else { break }
+                found.append("\(hit.offset) \(id(hit.element))")
+                if hit.offset == from { break }
+                from = hit.offset
+            }
+            out[key] = found
+        }
+        for level in 1...4 { search("heading \(level)", ["AXHeading"], level: level); search("heading \(level) back", ["AXHeading"], level: level, forward: false) }
+        search("heading any", ["AXHeading"]); search("heading back", ["AXHeading"], forward: false)
+        search("link", ["AXLink"]); search("button", ["AXButton"]); search("picture", ["AXImage"])
+        search("list", ["AXList"]); search("list item", ["AXListItem"]); search("landmark", ["AXLandmark"])
+        return out
+    }
+
+    test("page collection: a rich page read short and read in full gives the same items, containers and heading searches") {
+        defer { AXReplay.unload() }
+        let on = readLight(richLightPage(), light: true)
+        let a = richSummary(on.buffer)
+        let off = readLight(richLightPage(), light: false)
+        let b = richSummary(off.buffer)
+        check(off.buffer.lines.count >= 15, "the page was read (\(off.buffer.lines.count) lines)")
+        check(on.light > 10 && off.light == 0, "the short tier was used on one and not on the other (\(on.light), \(off.light))")
+        check(a["containers"]?.count ?? 0 >= 6, "the page has nested containers (\(a["containers"]?.count ?? 0))")
+        for level in 1...4 { check(a["heading \(level)"]?.isEmpty == false || a["heading \(level) back"]?.isEmpty == false, "a heading at level \(level) is found") }
+        for key in a.keys.sorted() { expect(a[key] ?? [], b[key] ?? ["missing"], "the same \(key)") }
+        expect(Set(a.keys), Set(b.keys))
+        expect(AXSnapshot.takeMissed().count, 0, "and nothing asked of them that was not collected")
+    }
+
     test("page collection: a name asked of a light element that was not collected is counted with its role") {
         let link = AXUIElementCreateApplication(910_020), plainText = AXUIElementCreateApplication(910_021)
         let snapshot = AXSnapshot(nodes: [ElementKey(link): .init(attributes: ["AXRole": .string("AXLink"), "AXTitle": .string("Next")], isLight: true),
