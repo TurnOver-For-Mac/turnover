@@ -8,6 +8,8 @@
 
 ## Findings
 
+Crossing pages, checked in Word on macOS 27.2 with the VoiceOver keyboard style (2 and 4 Dec 2026, an eight-page sample document, through the plugin tool's key trial; the owner by ear with the VoiceOver, NVDA and JAWS styles): the page is said once and before the reading, by line, character and word, forwards and back, with TurnOver's Go to page and Word's own Command-Page Up and Down (which said nothing before), and when selecting with Shift and the arrows by character and line, growing and shrinking. Right over the paragraph mark ending a page says "new line" and the next Right "page 5, P", as VoiceOver does. A selection across pages is read whole: each page's area gives only its own part of it.
+
 The scenario sent sample typing keys in a scratch document, then verified character/review-command dispatch. A separate Windows-style scenario verified previous-sentence dispatch with nonempty speech, next-sentence dispatch and a comment response. This grade covers the stated document-navigation checks. Exact spoken text, page-boundary reading, reflow, selection and the boundary-sound change were not validated by these assertions.
 
 ## Evidence

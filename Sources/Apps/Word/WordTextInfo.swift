@@ -12,8 +12,29 @@ final class WordTextInfo: AXTextInfo {
         return neighbourSelection().map { $0.location + $0.length }
     }
     override func selectionOffsets() -> (Int, Int)? {
-        if let s = super.selectionOffsets() { return s }
+        if let s = super.selectionOffsets() { return acrossPages(s) }
         return neighbourSelection().map { ($0.location, $0.location + $0.length) }
+    }
+    /// A selection across pages: each page's area gives only its own part of it (Word, macOS 27.2, 4 Dec 2026: with
+    /// the full stop and paragraph mark ending page 4 and the first letter of page 5 selected, page 4's area gave
+    /// 12819+2 and page 5's 12821+1). Read from page 4 alone, Shift Right onto page 5 changed nothing, and from page 5
+    /// the full stop read as let go. A part reaching its page's edge is joined with the next pages' parts that touch it.
+    private func acrossPages(_ own: (Int, Int)) -> (Int, Int) {
+        guard let page = cfRange(textElement.attr("AXSharedCharacterRange")) else { return own }
+        let atStart = own.0 <= page.location, atEnd = own.1 >= page.location + page.length
+        guard atStart || atEnd else { return own }
+        let shared = textElement.elements("AXSharedTextUIElements")
+        guard let i = shared.firstIndex(where: { $0.isSame(textElement) }) else { return own }
+        func part(_ j: Int) -> (Int, Int)? {
+            guard shared.indices.contains(j), let r = cfRange(shared[j].attr(kAXSelectedTextRangeAttribute)), r.location != Int.max, r.length > 0 else { return nil }
+            return (r.location, r.location + r.length)
+        }
+        var (s, e) = own
+        var j = i + 1
+        while atEnd, let r = part(j), r.0 <= e + 1, r.1 > e { e = r.1; j += 1 }
+        j = i - 1
+        while atStart, let r = part(j), r.1 >= s - 1, r.0 < s { s = r.0; j -= 1 }
+        return (s, e)
     }
     /// The pages before and after this one, when the caret has moved off it.
     private func neighbourSelection() -> CFRange? {

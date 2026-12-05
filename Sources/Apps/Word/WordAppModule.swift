@@ -408,6 +408,7 @@ final class WordAppModule: AppModule {
             // Only from one page to the next: coming back from a comment (also a Word text area) is news.
             if lastLostWasPage, let previous = lastDocument, previous.windowElement.map({ event.obj.element.element(kAXWindowAttribute)?.isSame($0) ?? false }) ?? false {
                 (event.obj as? EditableText)?.initAutoSelectDetection()
+                (event.obj as? WordDocument)?.readSelectionAfterCrossing()
                 lastDocument = (event.obj.element, event.obj.element.element(kAXWindowAttribute))
                 return
             }
@@ -452,11 +453,21 @@ final class WordAppModule: AppModule {
             if !(API.focusObject is WordDocument) { lastDocument = nil }
             next()
         case .caret where event.obj is WordDocument:
+            // Word also names the page the caret has just left, 5 ms after the next page's focus. Followed, TurnOver
+            // went back to that page, whose caret scripts are off while it is not focused, and the next arrow after a
+            // page change was not read (2 Dec 2026). Every page reports the same selection, as the index space is
+            // shared; only AXFocused tells them apart (false on the page left, true on the next).
+            if let f = API.focusObject as? WordDocument, !f.isSameElement(as: event.obj),
+               (event.obj.element.attr(kAXFocusedAttribute) as? Bool) == false, (f.element.attr(kAXFocusedAttribute) as? Bool) == true {
+                Log.io("Word: a caret notice from the page the caret left; ignored")
+                return
+            }
             caretArea = event.obj.element
             if let f = API.focusObject as? WordDocument, !f.isSameElement(as: event.obj) {
                 // The caret moved to another page before Word said so: follow it without speaking.
                 API.setFocusObject(event.obj, ancestors: API.focusAncestors)
                 (event.obj as? EditableText)?.initAutoSelectDetection()
+                (event.obj as? WordDocument)?.readSelectionAfterCrossing()
                 lastDocument = (event.obj.element, event.obj.element.element(kAXWindowAttribute))
                 return
             }
@@ -493,7 +504,26 @@ final class WordAppModule: AppModule {
         AXHandler.shared.focusChanged(area, pid: pid)
     }
 
-    override func terminate() { caretArea = nil; lastDocument = nil; pageRanges = []; pageRangeWindow = nil }
+    override func terminate() { caretArea = nil; lastDocument = nil; pageRanges = []; pageRangeWindow = nil; lastPage = nil; lastSelected = nil }
+
+    /// The page the caret was last read on, and the window it is in. It is shared by every page's object; see
+    /// WordDocument.announcePageIfChanged.
+    private var lastPage: (number: Int, window: AXUIElement?)?
+    /// The selection last read, in the offsets all the pages share (WordDocument.detectPossibleSelectionChange).
+    var lastSelected: (Int, Int)?
+    /// Note the page the caret is on now, and return it when it should be said: when it differs from the page last
+    /// noted in the same window. A first page, or one in another window, is noted silently.
+    func notePage(_ page: Int, window: AXUIElement?) -> Int? {
+        let sameWindow: Bool
+        switch (lastPage?.window, window) {
+        case (nil, nil): sameWindow = true
+        case let (a?, b?): sameWindow = CFEqual(a, b)
+        default: sameWindow = false
+        }
+        let said = WordPages.pageToSay(last: lastPage?.number, now: page, sameWindow: sameWindow)
+        lastPage = (page, window)
+        return said
+    }
 
     /// Word's own section of the TurnOver menu: how comments are announced as the caret reaches them, and the
     /// Word commands that have no key of their own.
@@ -580,6 +610,11 @@ final class WordAppModule: AppModule {
     /// reuse another document's page or old bounds (source regression, 29 Oct 2026, issue 178).
     private var pageRanges: [(area: AXUIElement, start: Int, end: Int)] = []
     private var pageRangeWindow: AXUIElement?
+    /// The number of the page holding `offset`, from its area's description ("Page 3 content").
+    func pageNumber(containing offset: Int, near element: AXUIElement) -> Int? {
+        pageArea(containing: offset, near: element).flatMap { Int(($0.string(kAXDescriptionAttribute) ?? "").filter(\.isNumber)) }
+    }
+
     func pageArea(containing offset: Int, near element: AXUIElement) -> AXUIElement? {
         guard offset >= 0 else { return nil }
         func range(of area: AXUIElement) -> (start: Int, end: Int)? {
@@ -589,16 +624,19 @@ final class WordAppModule: AppModule {
             guard !overflow else { return nil }
             return (r.location, end)
         }
-        // The end is inclusive: Word omits the paragraph mark ending a page from its shared range.
+        // The end counts only when no page holds the offset itself: Word can omit the paragraph mark ending a page
+        // from its shared range. Counted first, the start of the next page was the page before, when that page's range
+        // did hold its mark, and Right onto the next page didn't say it (2 Dec 2026).
+        func holds(_ r: (start: Int, end: Int)) -> Bool { offset >= r.start && offset < r.end }
         func contains(_ r: (start: Int, end: Int)) -> Bool { offset >= r.start && offset <= r.end }
         // Normal caret reads need one bounded range query, rather than mapping every page in a long document.
-        if let r = range(of: element), contains(r) { return element }
+        if let r = range(of: element), holds(r) { return element }
         let window = element.element(kAXWindowAttribute) ?? SettingsPanePlugin.windowOf(element)
         if window == nil || pageRangeWindow == nil || !CFEqual(window, pageRangeWindow) {
             pageRanges = []
             pageRangeWindow = window
         }
-        if let cached = pageRanges.first(where: { contains(($0.start, $0.end)) })?.area,
+        if let cached = (pageRanges.first(where: { holds(($0.start, $0.end)) }) ?? pageRanges.first(where: { contains(($0.start, $0.end)) }))?.area,
            let live = range(of: cached), contains(live) { return cached }
         let t0 = Date()
         let areas = element.elements("AXSharedTextUIElements")
@@ -607,6 +645,6 @@ final class WordAppModule: AppModule {
             return (a, r.start, r.end)
         }
         Log.debug("Word: \(pageRanges.count) page areas mapped in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
-        return pageRanges.first { contains(($0.start, $0.end)) }?.area
+        return (pageRanges.first { holds(($0.start, $0.end)) } ?? pageRanges.first { contains(($0.start, $0.end)) })?.area
     }
 }

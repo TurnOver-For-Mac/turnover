@@ -43,7 +43,7 @@ nonisolated package final class WordAutomationState: Sendable {
 final class WordScript {
     private let queue = DispatchQueue(label: "turnover.wordscript", qos: .userInitiated)
 
-    struct Landing { let moved: Bool; let level: Int?; let text: String }
+    struct Landing { let moved: Bool; let level: Int?; let text: String; var start: Int? = nil }
 
     /// Move the selection with `go to next/previous … what <item>`, collapse it to the start, and report where it landed.
     func goTo(item: String, forward: Bool, completion: @escaping @MainActor (Landing) -> Void) {
@@ -61,7 +61,8 @@ final class WordScript {
             let parts = (r ?? "").components(separatedBy: "|")
             guard parts.count >= 4 else { DispatchQueue.main.async { completion(Landing(moved: false, level: nil, text: "")) }; return }
             let landing = Landing(moved: parts[0] != parts[1], level: Int(parts[2].filter(\.isNumber)),
-                                  text: parts[3...].joined(separator: "|").trimmingCharacters(in: .whitespacesAndNewlines))
+                                  text: parts[3...].joined(separator: "|").trimmingCharacters(in: .whitespacesAndNewlines),
+                                  start: Int(parts[1].trimmingCharacters(in: .whitespaces)))
             DispatchQueue.main.async { completion(landing) }
         }
     }
