@@ -18,6 +18,7 @@ public enum StatusMenus {
     public static var lastOpened: (String, Date)?
     nonisolated struct Extra: @unchecked Sendable {
         let element: AXUIElement
+        /// The host that published the item, also used to track it across overflow refreshes.
         let pid: pid_t
         let name: String
         let x: Double
@@ -25,6 +26,7 @@ public enum StatusMenus {
         let identifier: String?
         let overflow: Overflow?
         var fromAgentWindow = false
+        var sourcePID: pid_t? = nil
     }
 
     nonisolated enum Overflow: Sendable {
@@ -245,8 +247,8 @@ public enum StatusMenus {
                     : nil
                 let source = isAgent ? AXApplicationOwner(pid: item.pid, agentPID: app.processIdentifier) : nil
                 let name = name(of: item, app: app, companionName: source?.name)
-                mine.append(Extra(element: item, pid: source?.pid ?? app.processIdentifier, name: name, x: x,
-                                  identifier: identifier, overflow: overflow))
+                mine.append(Extra(element: item, pid: app.processIdentifier, name: name, x: x,
+                                  identifier: identifier, overflow: overflow, sourcePID: source?.pid))
             }
         }
         if isAgent { mine += agentItems(of: ax, app: app, existing: mine) }
@@ -352,8 +354,8 @@ public enum StatusMenus {
                ownerName == me || name == me || name.hasPrefix(me + ",") {
                 continue
             }
-            found.append(Extra(element: button, pid: source?.pid ?? app.processIdentifier, name: name,
-                               x: slot.frame.minX, identifier: nil, overflow: nil, fromAgentWindow: true))
+            found.append(Extra(element: button, pid: app.processIdentifier, name: name, x: slot.frame.minX,
+                               identifier: nil, overflow: nil, fromAgentWindow: true, sourcePID: source?.pid))
         }
         return found
     }
@@ -464,11 +466,15 @@ public enum StatusMenus {
         latestMenuStart == menuStartBeforePress && !isMenuOpen
     }
 
-    static func press(_ element: AXUIElement, owner: pid_t, name: String) {
-        AXHandler.shared.observe(owner)
+    static func press(_ item: Extra) {
+        // The agent can publish a button owned by another process. Keep observing the host
+        // as before and also listen to the button's verified owner for menu notifications.
+        AXHandler.shared.observe(item.pid)
+        if let source = item.sourcePID { AXHandler.shared.observe(source) }
+        let name = item.name
         lastOpened = (name, Date())
         let menuStartBeforePress = AXHandler.shared.lastMenuStart
-        let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+        let result = AXUIElementPerformAction(item.element, kAXPressAction as CFString)
         Log.io("status menus: press \"\(Log.words(name))\" → \(result.rawValue)")
         guard result != .success else { return }
         // macOS 27.2, 15 Nov 2026: AXPress returned cannotComplete, then the status menu
@@ -508,7 +514,7 @@ public enum StatusMenus {
                 })
             }
             return MenuItem(verbatim: e.name, .action {
-                press(e.element, owner: e.pid, name: e.name)
+                press(e)
             })
         }
         // TurnOver's own item, at the right of the others it sits beside.
