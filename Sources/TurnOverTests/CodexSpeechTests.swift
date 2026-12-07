@@ -91,6 +91,74 @@ func codexSpeechTests() {
         }
     }
 
+    test("Codex numbered chats: the focused title is spoken while the transcript is still unavailable") {
+        let body = "The departed conversation describes Atlantic salmon."
+        withCodexSwitchReplay(body: body) { module, page, trial, posted in
+            trial.queued = []
+            let control = KeyboardGesture(identifier: "kb:control+2")!
+            guard let command = module.script(for: control) else { Harness.fail("Control-number has a Codex command"); return }
+            ScriptHandler.executeScript(command, gesture: control)
+            let title = "Second chat"
+            // The destination composer and WebArea title arrive while the window title and transcript are still old.
+            AXReplay.load(codexSwitchFixture(title: title, body: body, composerFocused: true, windowTitle: "First chat"))
+            let deadline = Date().addingTimeInterval(1.5)
+            while !trial.words.contains(title), Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+            expect(trial.words, [title], "the foreground title reaches speech without the transcript")
+            check(page.isWaitingForNavigation, "the title does not release the held reading commands")
+
+            RunLoop.current.run(until: Date().addingTimeInterval(2.6))
+            check(!page.isWaitingForNavigation, "the unconfirmed transcript reaches its own timeout")
+            expect(trial.words, [title], "the ordinary scan neither reannounces the departed title nor repeats the new one")
+            AXReplay.load(codexSwitchFixture(title: title, body: body, composerFocused: true))
+            let window = AXReplay.element(1)
+            expect(module.windowAnnouncement(for: window, title: title), "", "a late same-window foreground event stays quiet")
+            check(module.alreadyAnnouncedWindowTitle(title, in: window), "the late native title change is already handled")
+            expect(posted.withLock { $0 }, ["kb:control+2"])
+        }
+    }
+
+    test("Codex numbered chats: a pending title stays quiet after focus moves to a different window") {
+        let body = "The departed conversation describes Atlantic salmon."
+        withCodexSwitchReplay(body: body) { module, _, trial, _ in
+            trial.queued = []
+            let control = KeyboardGesture(identifier: "kb:control+2")!
+            guard let command = module.script(for: control) else { Harness.fail("Control-number has a Codex command"); return }
+            ScriptHandler.executeScript(command, gesture: control)
+            AXReplay.load(codexSwitchFixture(title: "Unsettled chat", body: body))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.18))
+            AXReplay.load(codexSwitchFixture(title: "Other window", body: body, web: 40, window: 2))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+            check(trial.words.isEmpty, "the shortcut has no title to announce in another window")
+        }
+    }
+
+    test("Codex numbered chats: a WebArea caret event identifies the document inside the focused native host") {
+        let body = "The departed conversation describes Atlantic salmon."
+        withCodexSwitchReplay(body: body) { module, page, trial, _ in
+            trial.queued = []
+            let control = KeyboardGesture(identifier: "kb:control+2")!
+            guard let command = module.script(for: control) else { Harness.fail("Control-number has a Codex command"); return }
+            ScriptHandler.executeScript(command, gesture: control)
+            let title = "Second chat"
+            AXReplay.load(codexSwitchFixture(title: title, body: body, windowTitle: "First chat", nativeHost: true))
+            var forwarded = 0
+            module.handleEvent(Event(.caret, ObjectFactory.make(AXReplay.element(41)))) { forwarded += 1 }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+            check(trial.words.isEmpty, "the sibling pane's caret cannot name the focused chat")
+
+            module.handleEvent(Event(.caret, ObjectFactory.make(AXReplay.element(10)))) { forwarded += 1 }
+            let deadline = Date().addingTimeInterval(1.1)
+            while !trial.words.contains(title), Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+            expect(trial.words, [title], "only the WebArea inside the still-focused native host names the chat")
+            expect(forwarded, 2, "both caret events continue down the ordinary event chain")
+            check(page.isWaitingForNavigation, "the caret event does not release the held reading commands")
+        }
+    }
+
     test("Codex numbered chats: the open or unassigned number releases review on the verified unchanged transcript") {
         let body = "The unchanged conversation describes Atlantic salmon."
         withCodexSwitchReplay(body: body) { module, page, trial, posted in
@@ -114,6 +182,7 @@ func codexSpeechTests() {
                 check(trial.words.isEmpty, "no transcript is spoken while the native shortcut is unresolved")
 
                 waitForCodexSwitch { !page.isWaitingForNavigation && trial.words.contains { $0.contains(body) } }
+                check(!trial.words.contains("First chat"), "the open or unassigned number does not repeat the chat title")
                 check(API.focusTreeInterceptor === page && page.buffer === buffer && buffer.text.contains(body),
                       "an unchanged chat retains the browse document and transcript")
                 expect(AXReplay.id(of: page.elementAtPosition()), 14, "Right speaks the body just after the previous heading")
@@ -154,7 +223,8 @@ func codexSpeechTests() {
             expect(AXReplay.id(of: destination.webArea), 40)
             expect(AXReplay.id(of: destination.elementAtPosition()), 14, "Right lands on the new prompt-only transcript")
             check(!page.isWaitingForNavigation && page.buffer.lines.isEmpty, "a replaced root retires its queue and stale buffer")
-            check(!trial.words.contains { $0.contains(first) || $0.contains(intermediate) || $0.contains("Codex said") },
+            expect(trial.words.filter { $0 == "Newest chat" }, ["Newest chat"], "the latest title is spoken once")
+            check(!trial.words.contains { $0.contains(first) || $0.contains(intermediate) || $0.contains("Codex said") || $0 == "Intermediate chat" },
                   "superseded review and transcript speech stays quiet")
             expect(posted.withLock { $0 }, ["kb:control+2", "kb:control+3"])
         }
@@ -373,21 +443,30 @@ private func readCodex(window: Int = 1, route: String = "https://codex.example/l
 }
 
 private func codexSwitchFixture(title: String, body: String?, web: Int = 10, composerFocused: Bool = false,
-                                prompt: Bool = false, route: String = "https://codex.example/") -> AXFixture {
-    let focus = composerFocused ? 15 : web
+                                prompt: Bool = false, route: String = "https://codex.example/", windowTitle: String? = nil,
+                                window: Int = 1, nativeHost: Bool = false) -> AXFixture {
+    let focus = nativeHost ? 16 : (composerFocused ? 15 : web)
+    let webParent = nativeHost ? 16 : window
     func node(_ id: Int, _ role: String, _ attributes: [String: AXFixture.Value]) -> AXFixture.Node {
         var attrs = attributes
         attrs["AXRole"] = .string(role)
         return .init(id: id, attrs: attrs)
     }
     var nodes = [
-        node(0, "AXApplication", ["AXFocusedWindow": .element(1), "AXFocusedUIElement": .element(focus)]),
-        node(1, "AXWindow", ["AXTitle": .string(title), "AXChildren": .elements([web]), "AXParent": .element(0)]),
+        node(0, "AXApplication", ["AXFocusedWindow": .element(window), "AXFocusedUIElement": .element(focus)]),
+        node(window, "AXWindow", ["AXTitle": .string(windowTitle ?? title), "AXChildren": .elements(nativeHost ? [16, 41] : [web]),
+                                  "AXParent": .element(0)]),
         node(web, "AXWebArea", ["AXTitle": .string(web == 10 ? title : "Codex"),
-                               "AXURL": .url(route), "AXParent": .element(1), "AXWindow": .element(1),
+                               "AXURL": .url(route), "AXParent": .element(webParent), "AXWindow": .element(window),
                                "AXChildren": .elements(body == nil ? [15] : [11, 15])]),
         node(15, "AXTextArea", ["AXParent": .element(web), "AXTitle": .string("Work with Codex"), "AXValue": .string("")]),
     ]
+    if nativeHost {
+        nodes += [
+            node(16, "AXScrollArea", ["AXParent": .element(window), "AXChildren": .elements([web])]),
+            node(41, "AXWebArea", ["AXParent": .element(window), "AXWindow": .element(window), "AXTitle": .string("Other pane")]),
+        ]
+    }
     if web != 10 {
         // The shim uses a unique synthetic PID per element, so retain its application-level lookup.
         nodes.append(node(10, "AXGroup", [:]))
@@ -401,7 +480,7 @@ private func codexSwitchFixture(title: String, body: String?, web: Int = 10, com
             node(14, "AXStaticText", ["AXParent": .element(11), "AXValue": .string(body)]),
         ]
     }
-    return .init(app: "Codex", bundle: "com.openai.codex", recorded: "synthetic", root: 1, application: 0, focus: focus, nodes: nodes)
+    return .init(app: "Codex", bundle: "com.openai.codex", recorded: "synthetic", root: window, application: 0, focus: focus, nodes: nodes)
 }
 
 private func withCodexSwitchReplay(body: String,
@@ -419,6 +498,7 @@ private func withCodexSwitchReplay(body: String,
     module.readerRunning = { true }
     AXHandler.shared.activePid = module.pid
     API.setFocusObject(page.rootObject, ancestors: [], interceptor: page)
+    _ = module.windowAnnouncement(for: AXReplay.element(1), title: "First chat")
     page.buffer.build()
     waitForBuffer(page.buffer)
     defer {

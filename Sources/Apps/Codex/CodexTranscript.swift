@@ -37,6 +37,12 @@ nonisolated package enum CodexTranscript {
         var lastTurnContent: Int?
     }
 
+    struct FocusedTitle: Equatable, Sendable {
+        let web: ElementKey
+        let name: String
+        let fromDocument: Bool
+    }
+
     static func name(_ element: AXUIElement) -> String {
         for key in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
             if let text = element.string(key)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { return text }
@@ -222,6 +228,59 @@ nonisolated package enum CodexTranscript {
         if !native.isEmpty { return native == reading.page.title }
         let document = reading.web.map { chatTitle(name($0)) } ?? ""
         return document.isEmpty || reading.page.title == document
+    }
+
+    /// A numbered switch can expose the destination title before its transcript is ready to walk.
+    static func focusedTitle(pid: pid_t, in window: ElementKey, caretWebAreas: Set<ElementKey>,
+                             request: AXWalkRequest) -> FocusedTitle? {
+        let budget = AXWalkBudget(request: request, duration: 250_000_000, maxVisits: 24, maxAXQueries: 80)
+        return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+            let app = AXUIElementCreateApplication(pid)
+            guard app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == window,
+                  let focus = app.element(kAXFocusedUIElementAttribute) else { return nil }
+            let focusedWeb = containingWebArea(focus, budget: budget)
+            guard let web = focusedWeb ?? caretWebArea(in: focus, matching: caretWebAreas, budget: budget) else { return nil }
+            if let owner = web.element(kAXWindowAttribute) {
+                guard ElementKey(owner) == window else { return nil }
+            } else if focusedWeb == nil {
+                guard windowAncestor(of: focus, budget: budget) == window else { return nil }
+            }
+            let document = chatTitle(name(web))
+            let title = document.isEmpty ? chatTitle(name(window.element)) : document
+            guard !title.isEmpty, app.element(kAXFocusedUIElementAttribute)?.isSame(focus) == true,
+                  app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == window, budget.check() else { return nil }
+            return FocusedTitle(web: ElementKey(web), name: title, fromDocument: !document.isEmpty)
+        }
+    }
+
+    private static func caretWebArea(in host: AXUIElement, matching notified: Set<ElementKey>,
+                                    budget: AXWalkBudget) -> AXUIElement? {
+        var pending = [host]
+        var seen = Set<ElementKey>()
+        var web: AXUIElement?
+        guard !notified.isEmpty, ["AXGroup", "AXScrollArea"].contains(host.role) else { return nil }
+        while let element = pending.popLast() {
+            guard budget.visit() else { return nil }
+            guard seen.insert(ElementKey(element)).inserted else { continue }
+            switch element.role {
+            case "AXWebArea":
+                guard web == nil, notified.contains(ElementKey(element)) else { return nil }
+                web = element
+            case "AXWindow", "AXApplication": return nil
+            default: pending.append(contentsOf: element.elements(kAXChildrenAttribute))
+            }
+        }
+        return web
+    }
+
+    private static func windowAncestor(of element: AXUIElement, budget: AXWalkBudget) -> ElementKey? {
+        var node: AXUIElement? = element
+        while let current = node, budget.visit() {
+            if current.role == "AXWindow" { return ElementKey(current) }
+            if current.role == "AXApplication" { break }
+            node = current.element(kAXParentAttribute)
+        }
+        return nil
     }
 
     static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false, switching: Bool = false) -> Reading? {
