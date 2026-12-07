@@ -70,7 +70,10 @@ package final class CodexAppModule: AppModule {
     private var state = CodexReplyState()
     private var announcedWindow: ElementKey?
     private var announcedTitle = ""
-    private var manualRead = false
+    // An ordinary manual read uses the focused window. A read released by a numbered switch
+    // stays with that document even if a later notification reschedules the scan.
+    private struct ManualRead { let web: ElementKey? }
+    private var manualRead: ManualRead?
     private var visit = 0
     private var completion: (page: CodexTranscript.Page, received: Date)?
     private var lastLive: (text: String, at: Date)?
@@ -82,9 +85,8 @@ package final class CodexAppModule: AppModule {
         let started = Date()
         let superseded: CodexTranscript.Reading?
         let supersededTitle: String?
-        var allowsUnchangedReplay: Bool
-        var unchangedSince: Date?
-        var lastUnchanged: (reading: CodexTranscript.Reading, observed: Date)?
+        var holding: BrowseModeDocument
+        var deferredWebFocus: Event?
         var candidate: CodexTranscript.Reading?
         var candidateAt = Date.distantPast
         var titleCandidate: (title: CodexTranscript.FocusedTitle, since: Date)?
@@ -95,15 +97,16 @@ package final class CodexAppModule: AppModule {
         var destination: BrowseModeDocument?
         var deadline: Task<Void, Never>?
 
-        init(departing: BrowseModeDocument, origin: CodexTranscript.Reading, superseded: ChatSwitch?,
-             allowsUnchangedReplay: Bool) {
+        init(departing: BrowseModeDocument, origin: CodexTranscript.Reading, superseded: ChatSwitch?) {
             self.departing = departing
             self.origin = origin
             self.superseded = superseded?.candidate
             supersededTitle = superseded?.titleCandidate?.title.name
-            self.allowsUnchangedReplay = allowsUnchangedReplay
+            holding = departing
             let navigator = ObjectNavigator.shared
-            review = navigator.isWithin(departing.webArea) ? navigator.reviewElement.map(ElementKey.init) : nil
+            review = departing.buffer.withSnapshot {
+                navigator.isWithin(departing.webArea) ? navigator.reviewElement.map(ElementKey.init) : nil
+            }
         }
     }
     private var chatSwitch: ChatSwitch?
@@ -126,15 +129,23 @@ package final class CodexAppModule: AppModule {
         super.init(pid: pid, bundleIdentifier: bundleIdentifier, appName: appName)
         script("codex_readLatest", String(localized: "Reads the latest Codex reply", comment: "A Codex reading command"),
                gestures: ["kb:turnover+shift+r"], category: "Codex") { [weak self] _ in
-            guard let self, eligible, chatSwitch == nil else { return }
-            manualRead = true
-            scan()
+            guard let self, eligible else { return }
+            if let ticket = chatSwitch, ticket.holding.deferNavigationReading({ [weak self] page in
+                self?.readLatest(on: page)
+            }) { return }
+            readLatest()
         }
         script("codex_switchChat", "Switches to a numbered Codex chat",
                gestures: (1...9).map { "kb:control+\($0)" }, category: "Codex") { [weak self] gesture in
-            self?.prepareChatSwitch()
             gesture.send()
+            self?.prepareChatSwitch()
         }
+    }
+
+    private func readLatest(on page: BrowseModeDocument? = nil) {
+        guard eligible else { return }
+        manualRead = ManualRead(web: page.map { ElementKey($0.webArea) })
+        scan()
     }
 
     package override func menuItems() -> [MenuItem] {
@@ -158,7 +169,7 @@ package final class CodexAppModule: AppModule {
         timer?.cancel()
         timer = nil
         reader.cancel()
-        manualRead = false
+        manualRead = nil
         state = CodexReplyState()
         announcedWindow = nil
         announcedTitle = ""
@@ -217,7 +228,7 @@ package final class CodexAppModule: AppModule {
             notices.removeAll()
             completion = nil
             lastLive = nil
-            manualRead = false
+            manualRead = nil
         }
         let repeated = !name.isEmpty && announcedWindow == key && announcedTitle == name
         announcedWindow = key
@@ -231,8 +242,10 @@ package final class CodexAppModule: AppModule {
         guard eligible, let page = API.focusTreeInterceptor, EventHandler.sameDocumentProcess(page.webArea.pid, pid),
               let window = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute) else { return }
         let windowKey = ElementKey(window)
-        let nativeTitle = CodexTranscript.chatTitle(CodexTranscript.name(window))
-        let focus = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute)
+        // The shortcut has already been posted. Its native title may have changed while the buffer
+        // is still the departing copy, so use the window title recorded before the key when available.
+        let nativeTitle = announcedWindow == windowKey ? announcedTitle : CodexTranscript.chatTitle(CodexTranscript.name(window))
+        let focus = API.focusObject?.element
         let earlier = chatSwitch?.candidate ?? chatSwitch?.origin
         let current = earlier ?? state.current
         let origin = page.buffer.withSnapshot {
@@ -250,13 +263,10 @@ package final class CodexAppModule: AppModule {
             baseline.firstTurn = first ?? currentReading?.firstTurn
             baseline.speaker = last ?? currentReading?.speaker
             baseline.firstTurnContent = CodexTranscript.turnContent(first, budget: budget)
-            baseline.lastTurnContent = first == last ? baseline.firstTurnContent : CodexTranscript.turnContent(last, budget: budget)
             baseline.focus = focus.map(ElementKey.init)
             return baseline
         }
-        let ticket = ChatSwitch(departing: page, origin: origin, superseded: chatSwitch,
-                                allowsUnchangedReplay: chatSwitch == nil && origin.firstTurnContent != nil &&
-                                    origin.lastTurnContent != nil && focus.map { API.focusObject?.isSameElement(as: $0) == true } == true)
+        let ticket = ChatSwitch(departing: page, origin: origin, superseded: chatSwitch)
         endChatSwitch()
         chatSwitch = ticket
         page.navigationTitleOwned = true
@@ -265,12 +275,11 @@ package final class CodexAppModule: AppModule {
         Speech.cancel(source: titleSpeechSource)
         reader.cancel()
         visit += 1
-        manualRead = false
+        manualRead = nil
         completion = nil
         notices.removeAll()
         lastLive = nil
-        // Keep the old reading position for an unassigned number or the open chat. A blocked provider must
-        // release the wait independently, and an unconfirmed destination never gets the queued commands.
+        // A blocked provider must release reading independently of the transcript scan.
         expireChatSwitch(ticket, after: .seconds(2.5))
         schedule(after: .milliseconds(65))
         scheduleChatTitle(for: ticket)
@@ -339,26 +348,58 @@ package final class CodexAppModule: AppModule {
         ticket.deadline = Task { [weak self, weak ticket] in
             do { try await Task.sleep(for: duration) } catch { return }
             guard let self, let ticket, chatSwitch === ticket else { return }
-            let unchanged = ticket.destination == nil ? verifiedUnchangedDocument(for: ticket) : nil
-            Log.io("codex: numbered chat wait ended, same chat verified \(unchanged != nil), waiting for \(ticket.waitingFor), title waiting for \(ticket.titleWaitingFor), caret WebAreas \(ticket.caretWebAreas.count), focus event \(ticket.reportedFocus == nil ? "no" : "yes")")
-            endChatSwitch(replayOn: unchanged)
+            Log.io("codex: numbered chat wait expired, waiting for \(ticket.waitingFor), title waiting for \(ticket.titleWaitingFor)")
             visit += 1
             reader.cancel()
             schedule(after: .milliseconds(65))
+            endChatSwitch(.currentDocument)
         }
     }
 
-    private func endChatSwitch(replayOn destination: BrowseModeDocument? = nil) {
+    // Focus notifications can bind a new root before the transcript confirms the switch.
+    // Move the one FIFO to that root so keys pressed on either side of the notification stay in order.
+    private func holdReading(_ ticket: ChatSwitch, on page: BrowseModeDocument) {
+        guard ticket.holding !== page else { return }
+        page.navigationTitleOwned = true
+        page.beginNavigationWait(keepingFocusMode: true, readingOnly: true)
+        ticket.holding.transferNavigationReading(to: page)
+        ticket.holding.navigationTitleOwned = false
+        ticket.holding.cancelNavigationWait()
+        ticket.holding = page
+    }
+
+    private enum SwitchEnd { case cancelled, currentDocument, confirmed }
+
+    private func endChatSwitch(_ outcome: SwitchEnd = .cancelled) {
         guard let ticket = chatSwitch else { return }
         chatSwitch = nil
         ticket.deadline?.cancel()
         titleTimer?.cancel()
         titleTimer = nil
         titleReader.cancel()
-        for page in [ticket.departing, ticket.destination].compactMap({ $0 }) {
-            page.navigationTitleOwned = false
-            if page === destination { page.finishNavigationWait(title: nil, announce: false) }
-            else { page.cancelNavigationWait() }
+        if outcome == .currentDocument, eligible, let focus = ticket.deferredWebFocus,
+           API.focusObject?.isSameElement(as: focus.obj) == true {
+            // A detached Chromium root can arrive before FocusChanges has enough ancestry to bind its document.
+            let ancestors = API.focusAncestors
+            let root = ancestors.last { $0.axRole == "AXWebArea" } ?? focus.obj
+            if API.focusTreeInterceptor?.webArea.isSame(root.element) != true {
+                let page = BrowseModeHandler.shared.document(root: root.element)
+                API.setFocusObject(focus.obj, ancestors: ancestors, interceptor: page)
+            }
+        }
+        guard outcome != .cancelled, eligible,
+              let current = API.focusTreeInterceptor, EventHandler.sameDocumentProcess(current.webArea.pid, pid) else {
+            ticket.holding.navigationTitleOwned = false
+            ticket.holding.cancelNavigationWait()
+            return
+        }
+        holdReading(ticket, on: current)
+        current.navigationTitleOwned = false
+        current.finishNavigationWait(title: nil, announce: false) {
+            guard outcome == .currentDocument, let event = ticket.deferredWebFocus,
+                  API.focusObject?.isSameElement(as: event.obj) == true else { return }
+            // Continue where this module stopped the event. FocusChanges already set the focus and ancestors.
+            current.handleEvent(event) { event.obj.handleEvent(event) }
         }
     }
 
@@ -368,11 +409,7 @@ package final class CodexAppModule: AppModule {
         guard ticket.destination == nil else { return }
         ticket.waitingFor = "focus in the transcript"
         guard reading.page.window == ticket.origin.page.window,
-              let web = reading.web, let focus = verifiedChatFocus(reading, window: window, ticket: ticket) else {
-            ticket.allowsUnchangedReplay = false
-            return
-        }
-        observeUnchangedChat(ticket, reading: reading, focus: focus)
+              let web = reading.web, let focus = verifiedChatFocus(reading, window: window, ticket: ticket) else { return }
         ticket.waitingFor = "a turn or a chat editor"
         guard reading.speaker != nil || (reading.composer != nil && !reading.page.address.isEmpty) else { return }
         ticket.waitingFor = "the selected conversation"
@@ -414,13 +451,8 @@ package final class CodexAppModule: AppModule {
               API.focusTreeInterceptor.map({ $0 === ticket.departing || $0.webArea.isSame(web) }) ?? reading.focusedByEvent else { return }
         let current = API.focusTreeInterceptor
         let destination = current.flatMap { $0.webArea.isSame(web) ? $0 : nil } ?? BrowseModeHandler.shared.document(root: web)
-        if destination !== ticket.departing {
-            destination.navigationTitleOwned = true
-            destination.beginNavigationWait(keepingFocusMode: true, readingOnly: true)
-            ticket.departing.transferNavigationReading(to: destination)
-            ticket.departing.cancelNavigationWait()
-            ticket.departing.buffer.newPage()
-        }
+        holdReading(ticket, on: destination)
+        if destination !== ticket.departing { ticket.departing.buffer.newPage() }
         ticket.destination = destination
         ticket.waitingFor = "the updated reading buffer"
         // A slow transcript gets its own deadline. Cancelling a web buffer drops its completion callbacks.
@@ -437,7 +469,7 @@ package final class CodexAppModule: AppModule {
             guard let self, let ticket, let destination, chatSwitch === ticket else { return }
             guard eligible, API.focusTreeInterceptor === destination, verifiedChatFocus(reading, window: window, ticket: ticket) != nil,
                   !destination.buffer.lines.isEmpty else {
-                endChatSwitch()
+                endChatSwitch(.currentDocument)
                 return
             }
             destination.position = anchors.lazy.compactMap { destination.buffer.offset(of: $0) }.first
@@ -453,50 +485,8 @@ package final class CodexAppModule: AppModule {
             let name = document.isEmpty || document == ticket.origin.documentTitle ? reading.page.title : document
             announceChatTitle(name, in: reading.page.window, numberedSwitch: true)
             receive(reading, manual: false)
-            endChatSwitch(replayOn: destination)
+            endChatSwitch(.confirmed)
         }
-    }
-
-    private func observeUnchangedChat(_ ticket: ChatSwitch, reading: CodexTranscript.Reading, focus: AXUIElement) {
-        guard ticket.allowsUnchangedReplay else { return }
-        let origin = ticket.origin
-        guard let web = reading.web, origin.web?.isSame(web) == true, origin.page.sameChat(as: reading.page),
-              origin.page.title == reading.page.title, origin.documentTitle == reading.documentTitle,
-              origin.focus == ElementKey(focus), API.focusObject?.isSameElement(as: focus) == true,
-              origin.firstTurn == reading.firstTurn, origin.speaker == reading.speaker,
-              origin.firstTurnContent == reading.firstTurnContent, origin.lastTurnContent == reading.lastTurnContent,
-              API.focusTreeInterceptor === ticket.departing else {
-            ticket.allowsUnchangedReplay = false
-            return
-        }
-        let now = Date()
-        if ticket.unchangedSince == nil { ticket.unchangedSince = now }
-        var evidence = reading
-        evidence.reply = ""
-        ticket.lastUnchanged = (evidence, now)
-    }
-
-    /// A number without a different destination may replay only while the captured document still owns native focus.
-    private func verifiedUnchangedDocument(for ticket: ChatSwitch) -> BrowseModeDocument? {
-        let now = Date()
-        guard eligible, chatSwitch === ticket, ticket.destination == nil, ticket.allowsUnchangedReplay,
-              let since = ticket.unchangedSince, now.timeIntervalSince(since) >= 0.35,
-              let evidence = ticket.lastUnchanged, now.timeIntervalSince(evidence.observed) <= 0.45,
-              API.focusTreeInterceptor === ticket.departing, !ticket.departing.buffer.lines.isEmpty,
-              let focus = verifiedChatFocus(evidence.reading, window: ticket.origin.page.window.element, ticket: ticket),
-              API.focusObject?.isSameElement(as: focus) == true else { return nil }
-        let origin = ticket.origin
-        let budget = AXWalkBudget(request: AXWalkRequest(), duration: 60_000_000, maxVisits: 400, maxAXQueries: 240)
-        let transcriptMatches = AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
-            let root = ticket.departing.webArea
-            let first = CodexTranscript.boundarySpeaker(in: root, budget: budget)
-            let last = CodexTranscript.boundarySpeaker(in: root, budget: budget, fromEnd: true)
-            guard first == origin.firstTurn, last == origin.speaker else { return false }
-            let firstContent = CodexTranscript.turnContent(first, budget: budget)
-            let lastContent = first == last ? firstContent : CodexTranscript.turnContent(last, budget: budget)
-            return budget.check() && firstContent == origin.firstTurnContent && lastContent == origin.lastTurnContent
-        }
-        return transcriptMatches ? ticket.departing : nil
     }
 
     private func verifiedChatFocus(_ reading: CodexTranscript.Reading, window: AXUIElement, ticket: ChatSwitch) -> AXUIElement? {
@@ -509,9 +499,12 @@ package final class CodexAppModule: AppModule {
         if reading.focusedByEvent {
             return stillReported(focusKey, in: ElementKey(web), for: ticket) ? focusKey.element : nil
         }
-        guard let focus = app.element(kAXFocusedUIElementAttribute), ElementKey(focus) == focusKey,
-              CodexTranscript.inside(focus, web: web) else { return nil }
-        return focus
+        guard let focus = app.element(kAXFocusedUIElementAttribute), ElementKey(focus) == focusKey else { return nil }
+        let budget = AXWalkBudget(request: AXWalkRequest(), duration: 30_000_000, maxVisits: 32, maxAXQueries: 64)
+        let inside = AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+            CodexTranscript.inside(focus, web: web, budget: budget)
+        }
+        return inside && budget.check() ? focus : nil
     }
 
     private func schedule(after delay: Duration) {
@@ -529,16 +522,17 @@ package final class CodexAppModule: AppModule {
             endChatSwitch()
             state = CodexReplyState()
             notices.removeAll()
-            manualRead = false
+            manualRead = nil
             schedule(after: .seconds(2))
             return
         }
-        let process = pid, generation = visit, manual = manualRead, switching = chatSwitch != nil
+        let process = pid, generation = visit, switching = chatSwitch != nil
+        let manual = manualRead != nil, manualWeb = manualRead?.web
         let focusEvidence = chatSwitch.map { switchFocusEvidence(for: $0) }
         notices.removeAll { $0.needsRead && Date().timeIntervalSince($0.changedAt) > 30 }
         let pending = switching ? [] : notices.filter { $0.needsRead }
         reader.submit(collect: { request in
-            let reading = CodexTranscript.collect(pid: process, request: request, latest: manual, switchEvidence: focusEvidence)
+            let reading = CodexTranscript.collect(pid: process, request: request, latest: manual, switchEvidence: focusEvidence, manualWeb: manualWeb)
             var text: [ElementKey: String] = [:]
             if let reading {
                 let budget = AXWalkBudget(request: request, duration: 500_000_000, startedAt: DispatchTime.now().uptimeNanoseconds)
@@ -553,7 +547,12 @@ package final class CodexAppModule: AppModule {
             return Scan(reading: reading, regionText: text)
         }, publish: { [weak self] result in
             guard let self, generation == visit else { return }
+            manualRead = nil
             let reading = result.reading
+            if let manualWeb, API.focusTreeInterceptor.map({ ElementKey($0.webArea) }) != manualWeb {
+                schedule(after: .milliseconds(65))
+                return
+            }
             let currentWindow = AXUIElementCreateApplication(process).element(kAXFocusedWindowAttribute)
             // A fresh focused-window check protects the short interval between collection and publication.
             if eligible, let reading, let currentWindow, CodexTranscript.present(reading, window: currentWindow) {
@@ -569,16 +568,17 @@ package final class CodexAppModule: AppModule {
                 if let chatSwitch {
                     if let destination = chatSwitch.destination {
                         if API.focusTreeInterceptor !== destination || reading.web?.isSame(destination.webArea) != true {
-                            endChatSwitch()
+                            schedule(after: .milliseconds(65))
+                            endChatSwitch(.currentDocument)
+                            return
                         }
                     } else { observeChatSwitch(chatSwitch, reading: reading, window: currentWindow) }
                 } else { receive(reading, manual: manual) }
             } else if eligible {
-                chatSwitch?.allowsUnchangedReplay = false
                 if !missedSnapshot { Log.io("codex: could not confirm a current chat snapshot"); missedSnapshot = true }
                 if manual { Speech.speakMessage(String(localized: "no conversation", comment: "Spoken message")) }
             }
-            manualRead = false
+            if manualRead != nil { return }  // Releasing the switch may already have started a manual scan.
             schedule(after: chatSwitch != nil ? .milliseconds(100) :
                 .seconds(reading?.responding == true || notices.contains(where: { $0.needsRead }) ? 0.8 : 1.4))
         })
@@ -683,10 +683,18 @@ package final class CodexAppModule: AppModule {
            EventHandler.sameDocumentProcess(event.obj.pid, pid), event.obj.axRole == "AXWebArea" {
             ticket.caretWebAreas.insert(ElementKey(event.obj.element))
         }
-        if event.kind == .gainFocus, let ticket = chatSwitch, eligible, API.focusObject?.isSameElement(as: event.obj) == true {
+        if event.kind == .gainFocus, let ticket = chatSwitch, eligible,
+           EventHandler.sameDocumentProcess(event.obj.pid, pid), API.focusObject?.isSameElement(as: event.obj) == true {
             ticket.reportedFocus = ["AXTextArea", "AXWebArea"].contains(event.obj.axRole) ? ElementKey(event.obj.element) : nil
+            ticket.deferredWebFocus = nil
+            if let page = API.focusTreeInterceptor, EventHandler.sameDocumentProcess(page.webArea.pid, pid) {
+                holdReading(ticket, on: page)
+            }
+            if event.obj.axRole == "AXWebArea" {
+                ticket.deferredWebFocus = event
+                return
+            }
         }
-        if chatSwitch != nil, eligible, event.kind == .gainFocus, event.obj.axRole == "AXWebArea" { return }
         if event.kind == .gainFocus, event.obj.axRole == "AXHeading", eligible,
            ["ChatGPT said:", "Codex said:", "You said:"].contains(event.obj.name) {
             schedule(after: .milliseconds(180))

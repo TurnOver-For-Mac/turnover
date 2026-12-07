@@ -35,7 +35,6 @@ nonisolated package enum CodexTranscript {
         var focusedByEvent = false
         var firstTurn: ElementKey?
         var firstTurnContent: Int?
-        var lastTurnContent: Int?
     }
 
     struct FocusedTitle: Equatable, Sendable {
@@ -360,7 +359,7 @@ nonisolated package enum CodexTranscript {
     }
 
     static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false,
-                        switchEvidence: SwitchFocusEvidence? = nil) -> Reading? {
+                        switchEvidence: SwitchFocusEvidence? = nil, manualWeb: ElementKey? = nil) -> Reading? {
         let budget = AXWalkBudget(request: request, duration: latest ? 3_000_000_000 : 1_500_000_000, maxVisits: 7500, maxAXQueries: 20000)
         return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
             let app = AXUIElementCreateApplication(pid)
@@ -372,6 +371,11 @@ nonisolated package enum CodexTranscript {
                 reading = read(window: window, web: selected.web, budget: budget, latest: latest, switching: true)
                 reading?.focus = ElementKey(selected.focus)
                 reading?.focusedByEvent = selected.reported
+            } else if let web = manualWeb?.element {
+                // A held read-latest command belongs to the document that released it, even in a multi-pane window.
+                guard web.role == "AXWebArea" else { return nil }
+                if let owner = web.element(kAXWindowAttribute), !owner.isSame(window) { return nil }
+                reading = read(window: window, web: web, budget: budget, latest: true)
             } else if let web = window.firstDescendant(role: "AXWebArea", maxVisited: 110) {
                 reading = read(window: window, web: web, budget: budget, latest: latest)
             } else {
@@ -397,10 +401,10 @@ nonisolated package enum CodexTranscript {
         return nil
     }
 
-    static func inside(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget? = nil) -> Bool {
+    static func inside(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget) -> Bool {
         var node: AXUIElement? = element
         for _ in 0..<50 {
-            guard let current = node, budget?.visit() != false else { return false }
+            guard let current = node, budget.visit() else { return false }
             if current.isSame(web) { return true }
             if ["AXWebArea", "AXWindow", "AXApplication"].contains(current.role) { return false }
             node = current.element(kAXParentAttribute)
@@ -456,10 +460,6 @@ nonisolated package enum CodexTranscript {
                 if kind == .user && latest { continue }
                 reading.speaker = ElementKey(element)
                 if kind == .assistant { reading.reply = reply(after: element, budget: budget) }
-                if switching {
-                    let text = kind == .assistant ? reading.reply : reply(after: element, budget: budget)
-                    reading.lastTurnContent = text.isEmpty ? nil : text.hashValue
-                }
                 return budget.check() ? reading : nil
             }
             if !["AXStaticText", "AXLink", "AXImage"].contains(role) { stack.append(contentsOf: element.elements(kAXChildrenAttribute)) }
