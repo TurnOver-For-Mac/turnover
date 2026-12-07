@@ -233,7 +233,9 @@ public enum ScriptHandler {
     /// then the global commands. (VoiceOver's VO-U finds Word's elements list this way.)
     public static func findScript(named name: String) -> Script? {
         if let pid = API.focusPid, let s = AppModuleHandler.shared.appModule(for: pid).script(named: name) { return s }
-        if let d = API.focusTreeInterceptor, !d.passThrough, let s = d.script(named: name) { return s }
+        if let d = API.focusTreeInterceptor,
+           !d.passThrough || (d.holdsNavigationReading && d.registeredBrowseScript(named: name).map(BrowseModeDocument.canHoldNavigationScript) == true),
+           let s = d.script(named: name) { return s }
         if let f = API.focusObject {
             if let s = f.script(named: name) { return s }
             for a in API.focusAncestors { if let s = a.script(named: name) { return s } }

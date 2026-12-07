@@ -520,6 +520,7 @@ extension VoiceOverKeysPlugin {
 extension BrowseModeDocument {
     /// VoiceOver's find-by-kind on a page: WebKit's search key from where the reading is, then read it there.
     public func searchKey(_ key: String, spoken: String, forward: Bool) {
+        if deferNavigationReading({ $0.searchKey(key, spoken: spoken, forward: forward) }) { return }
         if deferInitialContent({ [weak self] in self?.searchKey(key, spoken: spoken, forward: forward) }) { return }
         guard ensureContent() else { return }
         // Answered from the copy held, with a fresh one asked for in the background, as quick navigation is (17 Nov 2026).
@@ -738,7 +739,11 @@ public enum ArrowQuickNav {
         let page = API.focusTreeInterceptor.flatMap { $0.passThrough ? nil : $0 }
         switch pair {
         case ["upArrow", "downArrow"]:
-            if let page, let enter = KeyboardGesture(identifier: "kb:enter") { page.activate(enter) } else { ObjectNavigator.shared.activate() }
+            if let enter = KeyboardGesture(identifier: "kb:enter") {
+                if API.focusTreeInterceptor?.refuseNavigationActivation(enter) == true { return }
+                if let page { page.activate(enter); return }
+            }
+            ObjectNavigator.shared.activate()
         case ["rightArrow", "downArrow"]: ObjectNavigator.shared.interact()
         case ["leftArrow", "downArrow"]: ObjectNavigator.shared.stopInteracting()
         case ["rightArrow", "upArrow"], ["leftArrow", "upArrow"]:

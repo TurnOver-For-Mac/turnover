@@ -31,6 +31,7 @@ extension BrowseModeDocument {
     ]
 
     package func quickNav(_ q: QuickNavType, forward: Bool, afterRefresh: Bool = false) {
+        if deferNavigationReading({ $0.quickNav(q, forward: forward, afterRefresh: afterRefresh) }) { return }
         if readFromCopyIfSilent({ quickNav(q, forward: forward, afterRefresh: afterRefresh) }) { return }
         let navigationTicket = ModeAnnouncement.navigationStarted(self)
         ModeAnnouncement.begin()

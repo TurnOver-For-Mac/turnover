@@ -310,6 +310,7 @@ public final class BrowseModeDocument: ScriptableObject {
     package static var activationRecoveryDeadline: TimeInterval = 0.15
     var navigationRetries: [(action: (BrowseModeDocument) -> Void, rebindsToFocus: Bool)] = []
     var navigationReplaying = false
+    var navigationReplayingReading = false
     var navigationHadCommand = false
     var earlyTitleURL: String?
     let rootRunner = AXWalkRunner<BrowseRootCollection>()
@@ -592,12 +593,12 @@ public final class BrowseModeDocument: ScriptableObject {
             for q in table {
                 let next = script("\(prefix)next\(q.name)", String(localized: "Moves to the next \(q.spoken)", comment: "A command: %@ is a kind of thing to find (heading)"), gestures: ["kb:\(q.key)"], category: "Quick navigation") { [weak self] g in
                     guard let self else { return }
-                    if !singleLetterNavigation { g.send(); return }
+                    guard quickNavAccepts(g) else { return }
                     quickNav(q, forward: true)
                 }
                 let previous = script("\(prefix)previous\(q.name)", String(localized: "Moves to the previous \(q.spoken)", comment: "A command: %@ is a kind of thing to find (heading)"), gestures: ["kb:shift+\(q.key)"], category: "Quick navigation") { [weak self] g in
                     guard let self else { return }
-                    if !singleLetterNavigation { g.send(); return }
+                    guard quickNavAccepts(g) else { return }
                     quickNav(q, forward: false)
                 }
                 next.isAvailable = { config.general.windowsKeys == windows }
@@ -607,14 +608,21 @@ public final class BrowseModeDocument: ScriptableObject {
         // NVDA's; VoiceOver has none, so in the Mac style comma is kept from the page like any key with no command.
         script("pastEndOfContainer", String(localized: "Moves past the end of the list, table or other container (NVDA: comma)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:,"], category: "Quick navigation") { [weak self] g in
             guard let self else { return }
-            if !singleLetterNavigation { g.send(); return }
+            guard quickNavAccepts(g) else { return }
             moveToContainerEdge(end: true)
         }.isAvailable = { config.general.windowsKeys }
         script("startOfContainer", String(localized: "Moves to the start of the list, table or other container (NVDA: Shift comma)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:shift+,"], category: "Quick navigation") { [weak self] g in
             guard let self else { return }
-            if !singleLetterNavigation { g.send(); return }
+            guard quickNavAccepts(g) else { return }
             moveToContainerEdge(end: false)
         }.isAvailable = { config.general.windowsKeys }
+    }
+
+    private func quickNavAccepts(_ gesture: KeyboardGesture) -> Bool {
+        // A held quick letter was already accepted as a review command on the departing document.
+        if singleLetterNavigation || navigationReplayingReading { return true }
+        gesture.send()
+        return false
     }
 
     public struct QuickNavType { public let name: String; public let key: String; public let spoken: String; let searchKey: String; let roles: Set<String>? }
@@ -1127,6 +1135,7 @@ public final class BrowseModeDocument: ScriptableObject {
     }
 
     func move(_ unit: TextUnit, _ direction: Int, afterRefresh: Bool = false, byItem: Bool = false) {
+        if deferNavigationReading({ $0.move(unit, direction, afterRefresh: afterRefresh, byItem: byItem) }) { return }
         if readFromCopyIfSilent({ move(unit, direction, afterRefresh: afterRefresh, byItem: byItem) }) { return }
         if passThrough, config.virtualBuffers.autoPassThroughOnCaretMove, !disableAutoPassThrough,
            let segment = buffer.segment(at: position) {
@@ -1230,6 +1239,8 @@ public final class BrowseModeDocument: ScriptableObject {
         return contentScript(script)
     }
 
+    func registeredBrowseScript(named name: String) -> Script? { super.script(named: name) }
+
     /// Scripts answer only in browse mode (NVDA: passThrough filters the tree interceptor's scripts).
     public override func script(for gesture: KeyboardGesture) -> Script? {
         bufferIntent += 1
@@ -1240,7 +1251,7 @@ public final class BrowseModeDocument: ScriptableObject {
         // test of 23 Oct 2026 showed both typing h into a field the user had just left with Escape, on four pages.
         if let s = super.script(for: gesture) {
             if passThrough && s.name != "disablePassThrough" { return nil }
-            return contentScript(s)
+            return contentScript(s, fromBrowseGesture: true)
         }
         // A key that would type a character and has no command of its own (z, 0, comma, dash, an Option symbol) is
         // kept from the page in browse mode, as NVDA's trap non-command gestures does: otherwise it would reach a field
