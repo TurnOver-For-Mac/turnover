@@ -384,6 +384,9 @@ package final class MailAppModule: AppModule {
         if event.kind == .gainFocus, event.obj.element.role == "AXTable", event.obj.element.string(kAXDescriptionAttribute) == "messages",
            Self.switchedMailboxRecently {
             let table = event.obj.element
+            // This branch delays the announcement and consumes gainFocus. Retire Settings' Tab bindings now
+            // when Command+1 brings the message list forward from Accounts (7 Dec 2026).
+            SettingsPanePlugin.focusMoved(to: event.obj)
             notePlace(table)
             MailUnread.snapshot(table)   // as for any focus on the list, before Mail marks a row read
             Log.io("mail: another mailbox; its list is read once Mail shows it")
