@@ -23,10 +23,10 @@ public final class Script {
     public private(set) weak var owner: ScriptableObject?
     /// A setting that switches this script off (Windows keys): when false the gesture is not taken at all.
     public var isAvailable: (() -> Bool)?
-    /// What keyboard help says: the description up to its first explanation, without the reference key in
-    /// brackets ("Next heading", not "…; elsewhere …(VO-Command-H)"). 13 Oct 2026: "It's all a bit verbose".
-    /// The shortcuts list keeps the whole description.
-    public var brief: String { Self.brief(description) }
+    /// A complete, already concise keyboard-help description when the ordinary first-clause summary loses
+    /// information, for example a command's double or triple press. The shortcuts list keeps the full description.
+    public var inputHelpDescription: String?
+    public var brief: String { inputHelpDescription ?? Self.brief(description) }
     /// The category as the key list says it. The category itself stays English: scripts are grouped and found by it.
     public var categoryName: String { Self.categoryName(category) }
     nonisolated public static func categoryName(_ category: String) -> String {

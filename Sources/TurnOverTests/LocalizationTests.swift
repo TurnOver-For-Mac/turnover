@@ -12,6 +12,18 @@ func localizationTests() {
         expect(Bundle.main.preferredLocalizations.first, "en", "the tests' language")
         expect(String(localized: "3 of 9, a test string never translated"), "3 of 9, a test string never translated", "an untranslated string")
     }
+    test("localization: spoken key names use the layout, not the ANSI binding name") {
+        // The layout lookup supplies the unmodified label. Use known German labels so this test runs on every Mac.
+        expect(KeyNames.spoken(for: 41, characters: "ö"), "ö", "German O umlaut")
+        expect(KeyNames.spoken(for: 39, characters: "ä"), "ä", "German A umlaut")
+        expect(KeyNames.spoken(for: 33, characters: "ü"), "ü", "German U umlaut")
+        expect(KeyNames.spoken(for: 30, characters: "+"), Symbols.name(of: "+", sayCap: false), "German plus")
+        expect(KeyNames.spoken(for: 6, characters: "y"), "y", "German Y position")
+        expect(KeyNames.spoken(for: 16, characters: "z"), "z", "German Z position")
+        expect(KeyNames.spoken(for: 36, characters: "\r"), "enter", "special keys keep their names")
+        expect(KeyNames.spoken(for: 41, characters: ""), Symbols.name(of: ";", sayCap: false), "fallback without layout data")
+        expect(KeyNames.name(for: 41), ";", "the binding identifier remains layout-independent")
+    }
     test("localization: shared formatting phrases preserve on off and mixed states") {
         expect(Phrases.bold(true), "bold on", "Word and native-editor feedback share the bold-on phrase")
         expect(Phrases.bold(false), "bold off", "bold off must remain distinct from mixed")

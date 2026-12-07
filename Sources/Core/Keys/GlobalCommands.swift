@@ -224,10 +224,10 @@ public final class GlobalCommands: ScriptableObject {
         script("reportCurrentCharacter", String(localized: "Reports the current character. Pressed twice, says its name", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+.", "kb:turnover+c"], category: text) { _ in
             GlobalCommands.reportUnit(.character)
         }
-        script("reportCurrentSentence", String(localized: "Reports the current sentence", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+control+s"], category: text) { _ in
+        script("reportCurrentSentence", String(localized: "Reads the current sentence. Pressed twice, spells it.", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+control+s"], category: text) { _ in
             GlobalCommands.reportUnit(.sentence)
         }
-        script("reportCurrentParagraph", String(localized: "Reports the current paragraph", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+shift+p"], category: text) { _ in
+        script("reportCurrentParagraph", String(localized: "Reads the current paragraph. Pressed twice, spells it.", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+shift+p"], category: text) { _ in
             GlobalCommands.reportUnit(.paragraph)
         }
         script("reportCurrentSelection", String(localized: "Reports the selected text", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb(laptop):turnover+shift+s", "kb(desktop):turnover+shift+upArrow", "kb:turnover+shift+s"], category: text) { _ in
@@ -328,7 +328,7 @@ public final class GlobalCommands: ScriptableObject {
         }
         // The Windows style is NVDA's: NVDA+F reports the formatting, and find is NVDA+Control+F (Caps Lock F opened
         // the find prompt in Word, 7 Oct 2026). Declared after "find", so it is tried first.
-        script("nvdaReportFormatting", String(localized: "Reports the formatting at the caret (NVDA+F)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+f"], category: text) { g in
+        script("nvdaReportFormatting", String(localized: "Reports text formatting. Pressed twice, gives more formatting details. (NVDA+F)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+f"], category: text) { g in
             (ScriptHandler.findScript(named: "reportFormatting") ?? GlobalCommands.shared.script(named: "reportFormatting"))?.handler(g)
         }.isAvailable = { config.general.windowsKeys }
         script("reportFormatting", String(localized: "Formatting; reports the formatting at the caret, or of the selection's first character; pressed twice, the detail: colour, background, alignment (on VO-T, in VoiceOverKeys)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: text) { _ in
@@ -397,6 +397,26 @@ public final class GlobalCommands: ScriptableObject {
         ToolbarKeys.declare(on: self)
         // NVDA's commands for the Windows style (NVDAParity.swift), last so they answer first there.
         addNVDAParity()
+        // Explicit short help retains additional actions on repeated presses, unlike the default first-clause summary.
+        script(named: "dateTime")?.inputHelpDescription = String(localized: "Reports the time. Pressed twice, reports the date.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "title")?.inputHelpDescription = String(localized: "Reports the window title. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "nvdaReportFormatting")?.inputHelpDescription = String(localized: "Reports text formatting. Pressed twice, gives more formatting details.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportFormatting")?.inputHelpDescription = String(localized: "Reports text formatting. Pressed twice, gives more formatting details.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportCurrentLine")?.inputHelpDescription = String(localized: "Reads the current line. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "nvda_reviewCurrentLine")?.inputHelpDescription = String(localized: "Reads the current line. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportCurrentWord")?.inputHelpDescription = String(localized: "Reads the current word. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "nvda_reviewCurrentWord")?.inputHelpDescription = String(localized: "Reads the current word. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportCurrentCharacter")?.inputHelpDescription = String(localized: "Reports the current character. Pressed twice, says its name.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "nvda_reviewCurrentCharacter")?.inputHelpDescription = String(localized: "Reports the current character. Pressed twice, says its name.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportCurrentSentence")?.inputHelpDescription = String(localized: "Reads the current sentence. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "reportCurrentParagraph")?.inputHelpDescription = String(localized: "Reads the current paragraph. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "nvda_copyToReview")?.inputHelpDescription = String(localized: "Selects text from the start marker to the review cursor. Pressed twice, copies it to the clipboard.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "recognizeScreen")?.inputHelpDescription = String(localized: "Recognises screen text. Pressed twice, recognises controls.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "jaws_sayCharacter")?.inputHelpDescription = String(localized: "Reports the current character. Pressed twice, says its name; three times, its character code.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "jaws_sayLineToCursor")?.inputHelpDescription = String(localized: "Reads the line up to the cursor. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "jaws_sayCursorToLineEnd")?.inputHelpDescription = String(localized: "Reads from the cursor to the end of the line. Pressed twice, spells the text.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "jaws_saySelection")?.inputHelpDescription = String(localized: "Reads the selected text. Pressed twice, spells it.", comment: "A short keyboard help description, including repeated presses")
+        script(named: "jaws_timeWithSeconds")?.inputHelpDescription = String(localized: "Reports the time with seconds. Pressed twice, reports the week of the year.", comment: "A short keyboard help description, including repeated presses")
     }
 
     /// NVDA's review_current* on the caret: the unit, or spelled on a repeat.

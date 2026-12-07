@@ -8,6 +8,7 @@
 // "windows" accepted as NVDA's spellings when a binding is parsed.
 import Foundation
 import CoreGraphics
+import Carbon
 
 nonisolated public struct Modifiers: OptionSet, Hashable, Sendable {
     public let rawValue: Int
@@ -113,7 +114,7 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
         for (m, name) in [(Modifiers.control, "control"), (.option, "option"), (.command, "command"), (.shift, "shift")] where modifiers.contains(m) {
             parts.append(KeyNames.spokenNames[name] ?? name)
         }
-        parts.append(KeyNames.spoken(for: keyCode, characters: characters))
+        parts.append(KeyNames.spoken(for: keyCode, characters: KeyNames.layoutCharacters(for: keyCode) ?? ""))
         return parts.joined(separator: " ")
     }
 
@@ -288,9 +289,40 @@ nonisolated public enum KeyNames {
         if let code = codes[lower] { return table[code]! }
         return name
     }
+    // The binding identifiers stay ANSI and layout-independent. Only the spoken key name uses the current layout.
+    private static func mayHaveLayoutLabel(_ name: String) -> Bool {
+        name.count == 1 || name == "section" || name.hasPrefix("key")
+    }
+
+    /// The unmodified label on the key, even when Shift, Option or the TurnOver modifier is held.
+    /// Input sources without Unicode layout data fall back to the existing ANSI names.
+    @MainActor static func layoutCharacters(for keyCode: Int64) -> String? {
+        guard mayHaveLayoutLabel(name(for: keyCode)), let code = UInt16(exactly: keyCode),
+              let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let ptr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        return withExtendedLifetime(source) {
+            let data = Unmanaged<CFData>.fromOpaque(ptr).takeUnretainedValue()
+            guard let bytes = CFDataGetBytePtr(data) else { return nil }
+            let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
+            var deadKeyState: UInt32 = 0
+            var length = 0
+            let capacity = 8
+            var chars = [UniChar](repeating: 0, count: capacity)
+            let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDisplay), 0,
+                                        UInt32(LMGetKbdType()), UInt32(kUCKeyTranslateNoDeadKeysMask),
+                                        &deadKeyState, capacity, &length, &chars)
+            guard status == noErr, length > 0 else { return nil }
+            return String(utf16CodeUnits: chars, count: length)
+        }
+    }
+
     /// How a key is spoken in input help and command-key echo.
     public static func spoken(for keyCode: Int64, characters: String) -> String {
         let n = name(for: keyCode)
+        if mayHaveLayoutLabel(n), characters.count == 1, let c = characters.first,
+           !c.isWhitespace, !c.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) {
+            return c.isLetter || c.isNumber ? String(c) : Symbols.name(of: c, sayCap: false)
+        }
         if let s = spokenNames[n] { return s }
         if n.hasPrefix("f"), n.count <= 3, Int(n.dropFirst()) != nil { return n.uppercased() }
         if n.count == 1, let c = n.first, c.isLetter || c.isNumber { return n }
