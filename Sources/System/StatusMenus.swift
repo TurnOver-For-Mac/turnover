@@ -225,12 +225,7 @@ public enum StatusMenus {
         var mine: [Extra] = []
         for outer in bar.elements(kAXChildrenAttribute) {
             AXUIElementSetMessagingTimeout(outer, 0.25)
-            // macOS's own items (MenuBarAgent) are unlabelled holders of a labelled item: Wi-Fi, Battery, Clock.
-            var item = outer
-            if (outer.string(kAXDescriptionAttribute) ?? "").isEmpty, (outer.string(kAXTitleAttribute) ?? "").isEmpty,
-               let inner = outer.elements(kAXChildrenAttribute).first(where: { !($0.string(kAXDescriptionAttribute) ?? $0.string(kAXTitleAttribute) ?? "").isEmpty }) {
-                item = inner
-            }
+            let item = statusItem(in: outer)
             var x = 0.0
             if let v = item.attr(kAXPositionAttribute), CFGetTypeID(v as CFTypeRef) == AXValueGetTypeID() { var p = CGPoint.zero; axValue(v, .cgPoint, &p); x = p.x }
             let identifier = item.string(kAXIdentifierAttribute) ?? outer.string(kAXIdentifierAttribute)
@@ -242,6 +237,15 @@ public enum StatusMenus {
         }
         if app.bundleIdentifier == "com.apple.MenuBarAgent" { mine += agentItems(of: ax, app: app, existing: mine) }
         return mine
+    }
+
+    /// MenuBarAgent can expose an unlabelled holder with a labelled child.
+    package nonisolated static func statusItem(in outer: AXUIElement) -> AXUIElement {
+        func hasLabel(_ item: AXUIElement) -> Bool {
+            !((item.string(kAXDescriptionAttribute) ?? "").isEmpty && (item.string(kAXTitleAttribute) ?? "").isEmpty)
+        }
+        guard !hasLabel(outer) else { return outer }
+        return outer.elements(kAXChildrenAttribute).first(where: hasLabel) ?? outer
     }
 
     /// 1 Dec 2026, measured live on macOS 27.2: MenuBarAgent's extras bar holds only the system's own items and the
@@ -277,9 +281,8 @@ public enum StatusMenus {
             guard let button = group.elements(kAXChildrenAttribute).first, button.string(kAXRoleAttribute) == "AXButton",
                   let f = frame(group) else { continue }
             if toggle?.overflow == .show, let toggleFrame, f.minX < toggleFrame.maxX { continue }
-            var name = name(of: button, app: app)
             let owner = titles[Int(f.minX.rounded())]
-            if name == "System item" { name = owner ?? name }
+            let name = name(of: button, app: app, companionName: owner)
             // TurnOver's own item is already in the list by its own road: here it was listed twice (Oliver, 1 Dec 2026).
             if let me = NSRunningApplication.current.localizedName, owner == me || name == me || name.hasPrefix(me + ",") {
                 Log.io("status menus: TurnOver's own item in the agent's window left out")
@@ -295,7 +298,11 @@ public enum StatusMenus {
     /// battery item said no level because only the label was read. With no value, the battery says what the power
     /// source says (GlobalCommands.batteryText).
     public nonisolated static func name(of item: AXUIElement, app: NSRunningApplication) -> String {
-        let base = labelName(of: item, app: app)
+        name(of: item, app: app, companionName: nil)
+    }
+
+    package nonisolated static func name(of item: AXUIElement, app: NSRunningApplication, companionName: String?) -> String {
+        let base = labelName(of: item, app: app, companionName: companionName)
         // Words only: a bare number (a third-party item's 0 or 1) would be said as a meaningless "Name, 1".
         var value = (item.attr(kAXValueAttribute) as? String) ?? ""
         value = value.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: ", ")
@@ -339,7 +346,7 @@ public enum StatusMenus {
         return (percent, charged && onPower)
     }
 
-    nonisolated static func labelName(of item: AXUIElement, app: NSRunningApplication) -> String {
+    private nonisolated static func labelName(of item: AXUIElement, app: NSRunningApplication, companionName: String?) -> String {
         func clean(_ s: String?) -> String? {
             let t = (s ?? "").trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–")))
             return t.isEmpty || t.lowercased() == "menu" ? nil : t
@@ -358,6 +365,10 @@ public enum StatusMenus {
             let w = words.lowercased()
             if let help { return "\(w), \(help)" }
             return w
+        }
+        if let companionName {
+            if let help, !help.hasPrefix(companionName) { return "\(companionName), \(help)" }
+            return companionName
         }
         let owner: String
         switch app.bundleIdentifier ?? "" {
