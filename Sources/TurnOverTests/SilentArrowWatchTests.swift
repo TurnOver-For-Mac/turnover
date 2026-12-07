@@ -62,4 +62,94 @@ func silentArrowWatchTests() {
         check(SilentArrowWatch.news(from: W(title: "Power", extras: []), to: W(title: "Power Medium", extras: [])) == "Power Medium", "new title")
         check(SilentArrowWatch.news(from: W(title: "Power", extras: ["High"]), to: W(title: "Power", extras: ["High"])) == nil, "same")
     }
+
+    func withCodexMenu(_ body: (CodexAppModule, Locked<[String]>) -> Void) {
+        let bundle = "com.openai.codex"
+        let fixture = AXFixture(app: "Codex", bundle: bundle, recorded: "synthetic", root: 1,
+                                application: 0, focus: 4, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXApplication"), "AXFocusedWindow": .element(1)]),
+            .init(id: 1, attrs: ["AXRole": .string("AXWindow"), "AXTitle": .string("Sample chat")]),
+            .init(id: 2, attrs: ["AXRole": .string("AXWebArea"), "AXWindow": .element(1), "AXParent": .element(1)]),
+            .init(id: 3, attrs: ["AXRole": .string("AXGroup"), "AXTitle": .string("Model Medium"), "AXParent": .element(2)]),
+            .init(id: 4, attrs: ["AXRole": .string("AXMenuItem"), "AXTitle": .string("Power"), "AXParent": .element(3),
+                                "AXDOMClassList": .strings(["SliderKeyboardControl-fixture"])]),
+            .init(id: 5, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXApplicationStatus"),
+                                "AXARIALive": .string("polite"), "AXParent": .element(3), "AXChildren": .elements([6]),
+                                "AXDOMClassList": .strings(["KeyboardAnnouncement-fixture"])]),
+            .init(id: 6, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Model High, 3 of 5.")]),
+            .init(id: 7, attrs: ["AXRole": .string("AXMenuItem"), "AXTitle": .string("Fast"), "AXParent": .element(3)]),
+            .init(id: 8, attrs: ["AXRole": .string("AXPopUpButton"), "AXTitle": .string("Model Medium"), "AXParent": .element(2)])
+        ])
+        let originalFocus = API.focusObject, originalAncestors = API.focusAncestors, originalPage = API.focusTreeInterceptor
+        let originalPid = AXHandler.shared.activePid, originalSink = Speech.sink
+        let originalKey = InputManager.lastKeyIdentifier, originalKeyAt = InputManager.lastKeyDownAt
+        let originalDynamicContent = config.presentation.reportDynamicContentChanges
+        let said = Locked<[String]>([])
+        AXReplay.load(fixture)
+        let module = CodexAppModule(pid: AXReplay.element(0).pid, bundleIdentifier: bundle, appName: "Codex")
+        module.readerRunning = { true }
+        AXHandler.shared.activePid = module.pid
+        API.setFocusObject(ObjectFactory.make(AXReplay.element(4)), ancestors: [], interceptor: nil)
+        config.presentation.reportDynamicContentChanges = true
+        Speech.sink = { said.value.append($0) }
+        defer {
+            module.terminate()
+            Speech.sink = originalSink
+            config.presentation.reportDynamicContentChanges = originalDynamicContent
+            InputManager.lastKeyIdentifier = originalKey
+            InputManager.lastKeyDownAt = originalKeyAt
+            AXHandler.shared.activePid = originalPid
+            API.setFocusObject(originalFocus, ancestors: originalAncestors, interceptor: originalPage)
+            AXReplay.unload()
+        }
+        body(module, said)
+    }
+
+    test("Codex menu: the focused Power status speaks promptly and once") {
+        withCodexMenu { module, said in
+            InputManager.lastKeyIdentifier = "kb:rightArrow"
+            InputManager.lastKeyDownAt = Date()
+            let status = Event(.liveRegionChange, ObjectFactory.make(AXReplay.element(5)))
+            module.handleEvent(status) { check(false, "Power status was forwarded") }
+            settle()
+            let expected = Speech.cleaned(Speech.processed("Model High, 3 of 5."))
+            check(said.value == [expected], "only the Power result should be spoken promptly, got \(said.value)")
+            module.handleEvent(status) { check(false, "repeated Power status was forwarded") }
+            settle()
+            check(said.value.count == 1, "the same key's status should be spoken once")
+        }
+    }
+
+    test("Codex menu: an intervening key and moving off Power invalidate an announcement") {
+        withCodexMenu { module, said in
+            InputManager.lastKeyIdentifier = "kb:rightArrow"
+            InputManager.lastKeyDownAt = Date()
+            let status = Event(.liveRegionChange, ObjectFactory.make(AXReplay.element(5)))
+            module.handleEvent(status) { check(false, "Power status was forwarded") }
+            InputManager.lastKeyIdentifier = "kb:leftArrow"
+            InputManager.lastKeyDownAt = Date()
+            settle()
+            check(said.value.isEmpty, "the previous key's result should be stale")
+
+            InputManager.lastKeyDownAt = Date()
+            module.handleEvent(status) { check(false, "Power status was forwarded") }
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(7)), ancestors: [], interceptor: nil)
+            settle()
+            check(said.value.isEmpty, "another menu row should not receive Power's result")
+        }
+    }
+
+    test("Codex menu: the opening group with the same model name does not repeat the opener") {
+        withCodexMenu { module, _ in
+            InputManager.lastKeyIdentifier = "kb:space"
+            InputManager.lastKeyDownAt = Date()
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(8)), ancestors: [], interceptor: nil)
+            let entering = Event(.focusEntered, ObjectFactory.make(AXReplay.element(3)))
+            module.handleEvent(entering) { check(false, "the duplicate group name would speak") }
+            InputManager.lastKeyIdentifier = "kb:tab"
+            var forwarded = false
+            module.handleEvent(entering) { forwarded = true }
+            check(forwarded, "the same group should remain speakable on ordinary entry")
+        }
+    }
 }
