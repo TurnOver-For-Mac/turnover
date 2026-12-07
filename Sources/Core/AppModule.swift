@@ -44,6 +44,12 @@ open class AppModule: ScriptableObject {
     /// Text in a cell whose app-specific ancestry is not covered by the ordinary table/row walk.
     open func isTableCellText(_ element: AXUIElement) -> Bool { false }
 
+    /// Foreground native news can signal a document change, even when its spoken label repeats.
+    open func receivedForegroundAnnouncement(_ text: String) {}
+
+    /// True when an app module has already spoken this native window-title change.
+    open func alreadyAnnouncedWindowTitle(_ title: String, in window: AXUIElement) -> Bool { false }
+
     /// Suppress native news already reported by the module. The key and elapsed time are captured at arrival.
     open func ignoresAnnouncement(_ text: String, after key: String, elapsed: TimeInterval) -> Bool { false }
 
