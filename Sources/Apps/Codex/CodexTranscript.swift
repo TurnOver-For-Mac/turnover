@@ -32,6 +32,7 @@ nonisolated package enum CodexTranscript {
         var documentTitle = ""
         var composer: ElementKey?
         var focus: ElementKey?
+        var focusedByEvent = false
         var firstTurn: ElementKey?
         var firstTurnContent: Int?
         var lastTurnContent: Int?
@@ -41,6 +42,21 @@ nonisolated package enum CodexTranscript {
         let web: ElementKey
         let name: String
         let fromDocument: Bool
+        let reportedFocus: ElementKey?
+    }
+
+    struct SwitchFocusEvidence: Sendable {
+        let window: ElementKey
+        let previousFocus: ElementKey?
+        let caretWebAreas: Set<ElementKey>
+        let reportedFocus: ElementKey?
+        let reportedWeb: ElementKey?
+    }
+
+    private struct SwitchFocus {
+        let web: AXUIElement
+        let focus: AXUIElement
+        let reported: Bool
     }
 
     static func name(_ element: AXUIElement) -> String {
@@ -231,26 +247,86 @@ nonisolated package enum CodexTranscript {
     }
 
     /// A numbered switch can expose the destination title before its transcript is ready to walk.
-    static func focusedTitle(pid: pid_t, in window: ElementKey, caretWebAreas: Set<ElementKey>,
-                             request: AXWalkRequest) -> FocusedTitle? {
-        let budget = AXWalkBudget(request: request, duration: 250_000_000, maxVisits: 24, maxAXQueries: 80)
+    static func focusedTitle(pid: pid_t, evidence: SwitchFocusEvidence, request: AXWalkRequest) -> FocusedTitle? {
+        let budget = AXWalkBudget(request: request, duration: 300_000_000, maxVisits: 140, maxAXQueries: 360)
         return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
             let app = AXUIElementCreateApplication(pid)
-            guard app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == window,
-                  let focus = app.element(kAXFocusedUIElementAttribute) else { return nil }
-            let focusedWeb = containingWebArea(focus, budget: budget)
-            guard let web = focusedWeb ?? caretWebArea(in: focus, matching: caretWebAreas, budget: budget) else { return nil }
-            if let owner = web.element(kAXWindowAttribute) {
-                guard ElementKey(owner) == window else { return nil }
-            } else if focusedWeb == nil {
-                guard windowAncestor(of: focus, budget: budget) == window else { return nil }
-            }
-            let document = chatTitle(name(web))
-            let title = document.isEmpty ? chatTitle(name(window.element)) : document
-            guard !title.isEmpty, app.element(kAXFocusedUIElementAttribute)?.isSame(focus) == true,
-                  app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == window, budget.check() else { return nil }
-            return FocusedTitle(web: ElementKey(web), name: title, fromDocument: !document.isEmpty)
+            guard app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == evidence.window,
+                  let selected = switchFocus(in: app, evidence: evidence, budget: budget) else { return nil }
+            let document = chatTitle(name(selected.web))
+            let title = document.isEmpty ? chatTitle(name(evidence.window.element)) : document
+            guard !title.isEmpty,
+                  selected.reported || app.element(kAXFocusedUIElementAttribute)?.isSame(selected.focus) == true,
+                  app.element(kAXFocusedWindowAttribute).map(ElementKey.init) == evidence.window, budget.check() else { return nil }
+            return FocusedTitle(web: ElementKey(selected.web), name: title, fromDocument: !document.isEmpty,
+                                reportedFocus: selected.reported ? ElementKey(selected.focus) : nil)
         }
+    }
+
+    private static func switchFocus(in app: AXUIElement, evidence: SwitchFocusEvidence, budget: AXWalkBudget) -> SwitchFocus? {
+        let native = app.element(kAXFocusedUIElementAttribute)
+        if let focus = evidence.reportedFocus,
+           let web = reportedWebArea(for: focus, evidence: evidence, budget: budget) {
+            guard nativeSupportsReportedFocus(native, focus: focus, web: ElementKey(web), evidence: evidence, budget: budget) else { return nil }
+            return SwitchFocus(web: web, focus: focus.element, reported: true)
+        }
+        guard let native else { return nil }
+        let focusedWeb = containingWebArea(native, budget: budget)
+        guard let web = focusedWeb ?? caretWebArea(in: native, matching: evidence.caretWebAreas, budget: budget) else { return nil }
+        if let owner = web.element(kAXWindowAttribute) {
+            guard ElementKey(owner) == evidence.window else { return nil }
+        } else if focusedWeb == nil {
+            guard windowAncestor(of: native, budget: budget) == evidence.window else { return nil }
+        }
+        return SwitchFocus(web: web, focus: native, reported: false)
+    }
+
+    // Codex reports the editor as focused even when that editor's AXParent chain does not reach its WebArea.
+    // The actual caret event names the WebArea; its descendants must contain the exact editor TurnOver received.
+    private static func reportedWebArea(for focus: ElementKey, evidence: SwitchFocusEvidence,
+                                        budget: AXWalkBudget) -> AXUIElement? {
+        var selected: AXUIElement?
+        let candidates = evidence.reportedWeb.map { [$0] } ?? Array(evidence.caretWebAreas)
+        for root in candidates where evidence.caretWebAreas.contains(root) {
+            let web = root.element
+            guard web.role == "AXWebArea" else { continue }
+            if let owner = web.element(kAXWindowAttribute) {
+                guard ElementKey(owner) == evidence.window else { continue }
+            } else {
+                guard contains(root, in: evidence.window.element, transcript: false, budget: budget) else { continue }
+            }
+            guard root == evidence.reportedWeb || contains(focus, in: web, transcript: true, budget: budget) else { continue }
+            guard selected == nil else { return nil }
+            selected = web
+        }
+        return budget.check() ? selected : nil
+    }
+
+    private static func nativeSupportsReportedFocus(_ native: AXUIElement?, focus: ElementKey, web: ElementKey,
+                                                   evidence: SwitchFocusEvidence, budget: AXWalkBudget) -> Bool {
+        guard let native else { return true }
+        let key = ElementKey(native)
+        if key == focus || key == web || key == evidence.previousFocus || key == evidence.window { return true }
+        if native.role == "AXApplication" { return true }
+        if let nativeWeb = containingWebArea(native, budget: budget) { return ElementKey(nativeWeb) == web }
+        return caretWebArea(in: native, matching: [web], budget: budget).map(ElementKey.init) == web
+    }
+
+    private static func contains(_ target: ElementKey, in root: AXUIElement, transcript: Bool, budget: AXWalkBudget) -> Bool {
+        var pending = [root]
+        var seen = Set<ElementKey>()
+        while let element = pending.popLast(), budget.visit() {
+            let key = ElementKey(element)
+            if key == target { return true }
+            guard seen.insert(key).inserted else { continue }
+            let role = element.role
+            if role == "AXWebArea" && !element.isSame(root) { continue }
+            if transcript, outsideReply(element, role: role) { continue }
+            if !["AXStaticText", "AXLink", "AXButton", "AXImage"].contains(role) {
+                pending.append(contentsOf: element.elements(kAXChildrenAttribute))
+            }
+        }
+        return false
     }
 
     private static func caretWebArea(in host: AXUIElement, matching notified: Set<ElementKey>,
@@ -283,19 +359,21 @@ nonisolated package enum CodexTranscript {
         return nil
     }
 
-    static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false, switching: Bool = false) -> Reading? {
+    static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false,
+                        switchEvidence: SwitchFocusEvidence? = nil) -> Reading? {
         let budget = AXWalkBudget(request: request, duration: latest ? 3_000_000_000 : 1_500_000_000, maxVisits: 7500, maxAXQueries: 20000)
         return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
             let app = AXUIElementCreateApplication(pid)
             guard let window = app.element(kAXFocusedWindowAttribute) else { return nil }
-            let focus = switching ? app.element(kAXFocusedUIElementAttribute) : nil
-            let focusedWeb = focus.flatMap { containingWebArea($0, budget: budget) }
             var reading: Reading?
-            if let web = focusedWeb ?? window.firstDescendant(role: "AXWebArea", maxVisited: 110) {
-                reading = read(window: window, web: web, budget: budget, latest: latest, switching: switching)
-                if let focus, focusedWeb?.isSame(web) == true {
-                    reading?.focus = ElementKey(focus)
-                }
+            if let switchEvidence {
+                guard switchEvidence.window == ElementKey(window),
+                      let selected = switchFocus(in: app, evidence: switchEvidence, budget: budget) else { return nil }
+                reading = read(window: window, web: selected.web, budget: budget, latest: latest, switching: true)
+                reading?.focus = ElementKey(selected.focus)
+                reading?.focusedByEvent = selected.reported
+            } else if let web = window.firstDescendant(role: "AXWebArea", maxVisited: 110) {
+                reading = read(window: window, web: web, budget: budget, latest: latest)
             } else {
                 reading = Reading(page: Page(window: ElementKey(window), address: "", title: chatTitle(name(window))),
                                   speaker: nil, reply: "", responding: false)
@@ -308,7 +386,7 @@ nonisolated package enum CodexTranscript {
 
     private static func containingWebArea(_ focus: AXUIElement, budget: AXWalkBudget) -> AXUIElement? {
         var node: AXUIElement? = focus
-        for _ in 0..<24 {
+        for _ in 0..<50 {
             guard let current = node, budget.visit() else { break }
             switch current.role {
             case "AXWebArea": return current
@@ -321,7 +399,7 @@ nonisolated package enum CodexTranscript {
 
     static func inside(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget? = nil) -> Bool {
         var node: AXUIElement? = element
-        for _ in 0..<24 {
+        for _ in 0..<50 {
             guard let current = node, budget?.visit() != false else { return false }
             if current.isSame(web) { return true }
             if ["AXWebArea", "AXWindow", "AXApplication"].contains(current.role) { return false }

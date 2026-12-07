@@ -159,6 +159,47 @@ func codexSpeechTests() {
         }
     }
 
+    test("Codex numbered chats: the notified composer and caret repair a detached focus parent chain") {
+        let first = "The departed conversation describes Atlantic salmon."
+        let second = "The destination conversation describes Pacific albatrosses."
+        withCodexSwitchReplay(body: first) { module, page, trial, posted in
+            trial.queued = []
+            let control = KeyboardGesture(identifier: "kb:control+2")!
+            let keys = VoiceOverKeysPlugin()
+            guard let command = module.script(for: control), let heading = keys.script(named: "vo_previousHeading"),
+                  let right = keys.script(named: "vo_next") else { Harness.fail("switch and reading commands exist"); return }
+            ScriptHandler.executeScript(command, gesture: control)
+            let title = "Second chat"
+            AXReplay.load(codexSwitchFixture(title: title, body: first, composerFocused: true, windowTitle: "First chat",
+                                            detachedComposer: true, nativeSiblingFocused: true))
+            let focus = ObjectFactory.make(AXReplay.element(15))
+            module.handleEvent(Event(.caret, ObjectFactory.make(AXReplay.element(10)))) {}
+            API.setFocusObject(focus, ancestors: [], interceptor: page)
+            module.handleEvent(Event(.gainFocus, focus)) {}
+            ScriptHandler.executeScript(heading, gesture: KeyboardGesture(identifier: "kb:turnover+command+shift+h")!)
+            ScriptHandler.executeScript(right, gesture: KeyboardGesture(identifier: "kb:turnover+rightArrow")!)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+            check(trial.words.isEmpty, "conflicting native focus in another pane keeps both titles and review quiet")
+
+            AXReplay.load(codexSwitchFixture(title: title, body: first, composerFocused: true, windowTitle: "First chat",
+                                            detachedComposer: true))
+            let deadline = Date().addingTimeInterval(1.1)
+            while !trial.words.contains(title), Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+            expect(trial.words, [title], "the matching focus and caret events name the chat before the transcript arrives")
+            check(page.isWaitingForNavigation, "the held reading commands still need the new transcript")
+
+            AXReplay.load(codexSwitchFixture(title: title, body: second, composerFocused: true, windowTitle: "First chat",
+                                            detachedComposer: true))
+            waitForCodexSwitch { !page.isWaitingForNavigation && trial.words.contains { $0.contains(second) } }
+            expect(trial.words.filter { $0 == title }, [title], "rebuilding does not repeat the title")
+            expect(AXReplay.id(of: page.elementAtPosition()), 14, "review replays inside the destination transcript")
+            check(!trial.words.contains { $0.contains(first) }, "the departed transcript stays quiet")
+            expect(posted.withLock { $0 }, ["kb:control+2"], "the native shortcut is sent once")
+        }
+    }
+
     test("Codex numbered chats: the open or unassigned number releases review on the verified unchanged transcript") {
         let body = "The unchanged conversation describes Atlantic salmon."
         withCodexSwitchReplay(body: body) { module, page, trial, posted in
@@ -444,28 +485,35 @@ private func readCodex(window: Int = 1, route: String = "https://codex.example/l
 
 private func codexSwitchFixture(title: String, body: String?, web: Int = 10, composerFocused: Bool = false,
                                 prompt: Bool = false, route: String = "https://codex.example/", windowTitle: String? = nil,
-                                window: Int = 1, nativeHost: Bool = false) -> AXFixture {
-    let focus = nativeHost ? 16 : (composerFocused ? 15 : web)
+                                window: Int = 1, nativeHost: Bool = false, detachedComposer: Bool = false,
+                                nativeSiblingFocused: Bool = false) -> AXFixture {
+    let focus = nativeHost ? 16 : (nativeSiblingFocused ? 41 : (composerFocused ? 15 : web))
     let webParent = nativeHost ? 16 : window
+    let windowChildren = nativeHost ? [16, 41] : (nativeSiblingFocused ? [web, 41] : [web])
     func node(_ id: Int, _ role: String, _ attributes: [String: AXFixture.Value]) -> AXFixture.Node {
         var attrs = attributes
         attrs["AXRole"] = .string(role)
         return .init(id: id, attrs: attrs)
     }
+    var webAttributes: [String: AXFixture.Value] = ["AXTitle": .string(web == 10 ? title : "Codex"), "AXURL": .url(route),
+                                                   "AXChildren": .elements(body == nil ? [15] : [11, 15])]
+    if !detachedComposer {
+        webAttributes["AXParent"] = .element(webParent)
+        webAttributes["AXWindow"] = .element(window)
+    }
     var nodes = [
         node(0, "AXApplication", ["AXFocusedWindow": .element(window), "AXFocusedUIElement": .element(focus)]),
-        node(window, "AXWindow", ["AXTitle": .string(windowTitle ?? title), "AXChildren": .elements(nativeHost ? [16, 41] : [web]),
+        node(window, "AXWindow", ["AXTitle": .string(windowTitle ?? title), "AXChildren": .elements(windowChildren),
                                   "AXParent": .element(0)]),
-        node(web, "AXWebArea", ["AXTitle": .string(web == 10 ? title : "Codex"),
-                               "AXURL": .url(route), "AXParent": .element(webParent), "AXWindow": .element(window),
-                               "AXChildren": .elements(body == nil ? [15] : [11, 15])]),
-        node(15, "AXTextArea", ["AXParent": .element(web), "AXTitle": .string("Work with Codex"), "AXValue": .string("")]),
+        node(web, "AXWebArea", webAttributes),
+        node(15, "AXTextArea", ["AXParent": .element(detachedComposer ? window : web),
+                              "AXTitle": .string("Work with Codex"), "AXValue": .string("")]),
     ]
     if nativeHost {
-        nodes += [
-            node(16, "AXScrollArea", ["AXParent": .element(window), "AXChildren": .elements([web])]),
-            node(41, "AXWebArea", ["AXParent": .element(window), "AXWindow": .element(window), "AXTitle": .string("Other pane")]),
-        ]
+        nodes.append(node(16, "AXScrollArea", ["AXParent": .element(window), "AXChildren": .elements([web])]))
+    }
+    if nativeHost || nativeSiblingFocused {
+        nodes.append(node(41, "AXWebArea", ["AXParent": .element(window), "AXWindow": .element(window), "AXTitle": .string("Other pane")]))
     }
     if web != 10 {
         // The shim uses a unique synthetic PID per element, so retain its application-level lookup.

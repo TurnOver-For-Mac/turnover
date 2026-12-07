@@ -89,7 +89,9 @@ package final class CodexAppModule: AppModule {
         var candidateAt = Date.distantPast
         var titleCandidate: (title: CodexTranscript.FocusedTitle, since: Date)?
         var caretWebAreas: Set<ElementKey> = []
+        var reportedFocus: ElementKey?
         var waitingFor = "a current transcript"
+        var titleWaitingFor = "a focused chat title"
         var destination: BrowseModeDocument?
         var deadline: Task<Void, Never>?
 
@@ -278,26 +280,53 @@ package final class CodexAppModule: AppModule {
         titleTimer = Task { [weak self, weak ticket] in
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             guard let self, let ticket, chatSwitch === ticket, eligible else { return }
-            let process = pid, window = ticket.origin.page.window, caretWebAreas = ticket.caretWebAreas
+            let process = pid, evidence = switchFocusEvidence(for: ticket)
             titleReader.submit(collect: { request in
-                CodexTranscript.focusedTitle(pid: process, in: window, caretWebAreas: caretWebAreas, request: request)
+                CodexTranscript.focusedTitle(pid: process, evidence: evidence, request: request)
             }, publish: { [weak self, weak ticket] title in
                 guard let self, let ticket, chatSwitch === ticket, eligible,
-                      AXUIElementCreateApplication(process).element(kAXFocusedWindowAttribute).map(ElementKey.init) == window else { return }
+                      AXUIElementCreateApplication(process).element(kAXFocusedWindowAttribute).map(ElementKey.init) == evidence.window else { return }
+                if let title, let focus = title.reportedFocus, !stillReported(focus, in: title.web, for: ticket) {
+                    ticket.titleCandidate = nil
+                    ticket.titleWaitingFor = "the notified focus to remain current"
+                    scheduleChatTitle(for: ticket)
+                    return
+                }
                 observeChatTitle(title, for: ticket)
             })
         }
     }
 
+    private func switchFocusEvidence(for ticket: ChatSwitch) -> CodexTranscript.SwitchFocusEvidence {
+        let reported = ticket.reportedFocus.flatMap { API.focusObject?.isSameElement(as: $0.element) == true ? $0 : nil }
+        let web = API.focusTreeInterceptor.map { ElementKey($0.webArea) }
+        let reportedWeb = reported.flatMap { focus in
+            web.flatMap { root in
+                focus == root || API.focusAncestors.contains { $0.isSameElement(as: root.element) } ? root : nil
+            }
+        }
+        return .init(window: ticket.origin.page.window, previousFocus: ticket.origin.focus, caretWebAreas: ticket.caretWebAreas,
+                     reportedFocus: reported, reportedWeb: reportedWeb)
+    }
+
+    private func stillReported(_ focus: ElementKey, in web: ElementKey, for ticket: ChatSwitch) -> Bool {
+        let current = switchFocusEvidence(for: ticket)
+        return current.reportedFocus == focus && current.caretWebAreas.contains(web) &&
+            (current.reportedWeb == nil || current.reportedWeb == web)
+    }
+
     private func observeChatTitle(_ title: CodexTranscript.FocusedTitle?, for ticket: ChatSwitch) {
+        ticket.titleWaitingFor = title == nil ? "a focused chat title" : "a changed chat title"
         let departure = ticket.origin.documentTitle.isEmpty ? ticket.origin.page.title : ticket.origin.documentTitle
         if let title, title.name != departure, title.fromDocument || title.name != ticket.origin.page.title,
            title.name != ticket.supersededTitle {
             let now = Date()
+            ticket.titleWaitingFor = "the chat title to settle"
             if let candidate = ticket.titleCandidate, candidate.title == title {
                 // Let the native composer take focus first and let a rapid second shortcut replace this ticket.
                 if now.timeIntervalSince(candidate.since) >= 0.18, now.timeIntervalSince(ticket.started) >= 0.30 {
                     announceChatTitle(title.name, in: ticket.origin.page.window, numberedSwitch: true)
+                    ticket.titleWaitingFor = "nothing"
                     return
                 }
             } else { ticket.titleCandidate = (title, now) }
@@ -311,7 +340,7 @@ package final class CodexAppModule: AppModule {
             do { try await Task.sleep(for: duration) } catch { return }
             guard let self, let ticket, chatSwitch === ticket else { return }
             let unchanged = ticket.destination == nil ? verifiedUnchangedDocument(for: ticket) : nil
-            Log.io("codex: numbered chat wait ended, same chat verified \(unchanged != nil), waiting for \(ticket.waitingFor)")
+            Log.io("codex: numbered chat wait ended, same chat verified \(unchanged != nil), waiting for \(ticket.waitingFor), title waiting for \(ticket.titleWaitingFor), caret WebAreas \(ticket.caretWebAreas.count), focus event \(ticket.reportedFocus == nil ? "no" : "yes")")
             endChatSwitch(replayOn: unchanged)
             visit += 1
             reader.cancel()
@@ -339,7 +368,7 @@ package final class CodexAppModule: AppModule {
         guard ticket.destination == nil else { return }
         ticket.waitingFor = "focus in the transcript"
         guard reading.page.window == ticket.origin.page.window,
-              let web = reading.web, let focus = verifiedChatFocus(reading, window: window) else {
+              let web = reading.web, let focus = verifiedChatFocus(reading, window: window, ticket: ticket) else {
             ticket.allowsUnchangedReplay = false
             return
         }
@@ -382,9 +411,9 @@ package final class CodexAppModule: AppModule {
         }
         guard now.timeIntervalSince(ticket.candidateAt) >= 0.18,
               now.timeIntervalSince(ticket.started) >= 0.30,
-              let current = API.focusTreeInterceptor, EventHandler.sameDocumentProcess(current.webArea.pid, pid),
-              current === ticket.departing || current.webArea.isSame(web) else { return }
-        let destination = current.webArea.isSame(web) ? current : BrowseModeHandler.shared.document(root: web)
+              API.focusTreeInterceptor.map({ $0 === ticket.departing || $0.webArea.isSame(web) }) ?? reading.focusedByEvent else { return }
+        let current = API.focusTreeInterceptor
+        let destination = current.flatMap { $0.webArea.isSame(web) ? $0 : nil } ?? BrowseModeHandler.shared.document(root: web)
         if destination !== ticket.departing {
             destination.navigationTitleOwned = true
             destination.beginNavigationWait(keepingFocusMode: true, readingOnly: true)
@@ -406,7 +435,7 @@ package final class CodexAppModule: AppModule {
         let anchors = [reading.composer, reading.speaker].compactMap { $0?.element }
         destination.rebuildAfterConfirmedNavigation(preserveFocusMode: composerFocused) { [weak self, weak ticket, weak destination] in
             guard let self, let ticket, let destination, chatSwitch === ticket else { return }
-            guard eligible, API.focusTreeInterceptor === destination, verifiedChatFocus(reading, window: window) != nil,
+            guard eligible, API.focusTreeInterceptor === destination, verifiedChatFocus(reading, window: window, ticket: ticket) != nil,
                   !destination.buffer.lines.isEmpty else {
                 endChatSwitch()
                 return
@@ -454,7 +483,7 @@ package final class CodexAppModule: AppModule {
               let since = ticket.unchangedSince, now.timeIntervalSince(since) >= 0.35,
               let evidence = ticket.lastUnchanged, now.timeIntervalSince(evidence.observed) <= 0.45,
               API.focusTreeInterceptor === ticket.departing, !ticket.departing.buffer.lines.isEmpty,
-              let focus = verifiedChatFocus(evidence.reading, window: ticket.origin.page.window.element),
+              let focus = verifiedChatFocus(evidence.reading, window: ticket.origin.page.window.element, ticket: ticket),
               API.focusObject?.isSameElement(as: focus) == true else { return nil }
         let origin = ticket.origin
         let budget = AXWalkBudget(request: AXWalkRequest(), duration: 60_000_000, maxVisits: 400, maxAXQueries: 240)
@@ -470,14 +499,18 @@ package final class CodexAppModule: AppModule {
         return transcriptMatches ? ticket.departing : nil
     }
 
-    private func verifiedChatFocus(_ reading: CodexTranscript.Reading, window: AXUIElement) -> AXUIElement? {
+    private func verifiedChatFocus(_ reading: CodexTranscript.Reading, window: AXUIElement, ticket: ChatSwitch) -> AXUIElement? {
         let app = AXUIElementCreateApplication(pid)
         guard let trackedFocus = API.focusObject, EventHandler.sameDocumentProcess(trackedFocus.pid, pid),
               let web = reading.web, let currentWindow = app.element(kAXFocusedWindowAttribute), currentWindow.isSame(window),
-              let focus = app.element(kAXFocusedUIElementAttribute), reading.focus == ElementKey(focus),
-              CodexTranscript.inside(focus, web: web), CodexTranscript.present(reading, window: window),
+              let focusKey = reading.focus, CodexTranscript.present(reading, window: window),
               CodexTranscript.chatTitle(CodexTranscript.name(web)) == reading.documentTitle else { return nil }
         if let rootWindow = web.element(kAXWindowAttribute), !rootWindow.isSame(window) { return nil }
+        if reading.focusedByEvent {
+            return stillReported(focusKey, in: ElementKey(web), for: ticket) ? focusKey.element : nil
+        }
+        guard let focus = app.element(kAXFocusedUIElementAttribute), ElementKey(focus) == focusKey,
+              CodexTranscript.inside(focus, web: web) else { return nil }
         return focus
     }
 
@@ -501,10 +534,11 @@ package final class CodexAppModule: AppModule {
             return
         }
         let process = pid, generation = visit, manual = manualRead, switching = chatSwitch != nil
+        let focusEvidence = chatSwitch.map { switchFocusEvidence(for: $0) }
         notices.removeAll { $0.needsRead && Date().timeIntervalSince($0.changedAt) > 30 }
         let pending = switching ? [] : notices.filter { $0.needsRead }
         reader.submit(collect: { request in
-            let reading = CodexTranscript.collect(pid: process, request: request, latest: manual, switching: switching)
+            let reading = CodexTranscript.collect(pid: process, request: request, latest: manual, switchEvidence: focusEvidence)
             var text: [ElementKey: String] = [:]
             if let reading {
                 let budget = AXWalkBudget(request: request, duration: 500_000_000, startedAt: DispatchTime.now().uptimeNanoseconds)
@@ -648,6 +682,9 @@ package final class CodexAppModule: AppModule {
         if event.kind == .caret, let ticket = chatSwitch, eligible, ticket.caretWebAreas.count < 4,
            EventHandler.sameDocumentProcess(event.obj.pid, pid), event.obj.axRole == "AXWebArea" {
             ticket.caretWebAreas.insert(ElementKey(event.obj.element))
+        }
+        if event.kind == .gainFocus, let ticket = chatSwitch, eligible, API.focusObject?.isSameElement(as: event.obj) == true {
+            ticket.reportedFocus = ["AXTextArea", "AXWebArea"].contains(event.obj.axRole) ? ElementKey(event.obj.element) : nil
         }
         if chatSwitch != nil, eligible, event.kind == .gainFocus, event.obj.axRole == "AXWebArea" { return }
         if event.kind == .gainFocus, event.obj.axRole == "AXHeading", eligible,
