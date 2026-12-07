@@ -112,8 +112,6 @@ package final class CodexAppModule: AppModule {
     private var chatSwitch: ChatSwitch?
     package var readerRunning: () -> Bool = { AXHandler.shared.running }
 
-    package var readerRunning: () -> Bool = { AXHandler.shared.running }
-
     private var eligible: Bool {
         readerRunning() && AXHandler.shared.activePid == pid &&
         !InputManager.isAsleep(pid) && InputManager.directPid != pid
