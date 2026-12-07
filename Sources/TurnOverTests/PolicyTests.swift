@@ -329,6 +329,40 @@ func policyTests() {
             expect(MenuBarOwner.focusOwnerAfterMenu(menuPid: menu, frontPid: front, key: key), want, what)
         }
     }
+    test("menu bar: leaving a menu opened from the bar puts the keys back where they were, the Dock too, in all three styles (a review, 8 Nov 2026)") {
+        // (what, the keys were in the Dock as the menu opened, Return or Space chose an item, the Dock has the keys now, done)
+        let table: [(String, Bool, Bool, Bool, MenuBarOwner.AfterMenu)] = [
+            ("from the Dock, Escape or the menu key again: Control-F3, back to the Dock", true, false, false, .backToDock),
+            ("from the Dock, and the Dock kept the keys: it is read, as Control-F3 would take them out", true, false, true, .inDock),
+            ("from the Dock, an item chosen: its effect speaks, the app's focus as before", true, true, false, .app),
+            ("from the bar's own app, Escape: the closing menu gives the keys back, its focus as before", false, false, false, .app),
+            ("from the bar's own app, an item chosen", false, true, false, .app),
+        ]
+        for (what, fromDock, chose, dockHasKeys, want) in table {
+            expect(MenuBarOwner.afterMenu(fromDock: fromDock, choseItem: chose, dockHasKeys: dockHasKeys), want, what)
+        }
+    }
+    test("menu bar: the keys are in the Dock when its list has an item selected") {
+        guard AXReplay.isAvailable else { return }
+        func dock(selected: [Bool]) -> AXFixture {
+            let items = selected.enumerated().map { AXFixture.Node(id: $0.offset + 2, attrs: ["AXRole": .string("AXDockItem"), "AXSelected": .bool($0.element)]) }
+            let list = AXFixture.Node(id: 1, attrs: ["AXRole": .string("AXList"), "AXChildren": .elements(items.map(\.id))])
+            return AXFixture(app: "Dock", bundle: "com.apple.dock", recorded: "synthetic Dock", root: 1, application: nil, focus: 1, nodes: [list] + items)
+        }
+        AXReplay.load(dock(selected: [false, true, false]))
+        check(MenuBarOwner.dockItemWithKeys(AXReplay.element(1)).map { CFEqual($0, AXReplay.element(3)) } == true, "the item selected")
+        check(MenuBarOwner.dockItemWithKeys(AXReplay.element(3)) == nil, "an item is not the list")
+        AXReplay.unload()
+        AXReplay.load(dock(selected: [false, false]))
+        check(MenuBarOwner.dockItemWithKeys(AXReplay.element(1)) == nil, "nothing selected: the Dock has let go of the keys")
+        AXReplay.unload()
+        AXReplay.load(.init(app: "Mail", bundle: "com.apple.mail", recorded: "synthetic list", root: 1, application: nil, focus: 1, nodes: [
+            .init(id: 1, attrs: ["AXRole": .string("AXList"), "AXChildren": .elements([2])]),
+            .init(id: 2, attrs: ["AXRole": .string("AXStaticText"), "AXSelected": .bool(true)]),
+        ]))
+        defer { AXReplay.unload() }
+        check(MenuBarOwner.dockItemWithKeys(AXReplay.element(1)) == nil, "another list with something selected: not the Dock")
+    }
 }
 
 func activityTests() {
