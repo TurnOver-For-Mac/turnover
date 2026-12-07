@@ -47,6 +47,7 @@ public enum Edition {
         // Previews, off until turned on (6 Oct 2026).
         ("com.apple.finder", "Finder (preview, off until you turn it on)"),
         ("com.anthropic.claudefordesktop", "Claude (preview, off until you turn it on)"),
+        ("com.openai.codex", "Codex (preview, off until you turn it on)"),
         ("com.apple.TextEdit", "TextEdit (preview, off until you turn it on)"),
         ("com.apple.AppStore", "App Store (preview, off until you turn it on)"),
         ("com.apple.Music", "Music (preview, off until you turn it on)"),

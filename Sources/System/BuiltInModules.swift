@@ -20,6 +20,7 @@ public enum BuiltInModules {
         // Previews, off until turned on in the TurnOver menu (Applications).
         h.register(FinderAppModule.self, for: FinderAppModule.bundleID)
         h.register(ClaudeAppModule.self, for: ClaudeTranscript.bundleID)
+        h.register(CodexAppModule.self, for: CodexAppModule.bundleID)
         h.register(AppStoreAppModule.self, for: AppStoreAppModule.bundleID)
         h.register(ExcelAppModule.self, for: ExcelAppModule.bundleID)
         h.register(PreviewAppModule.self, for: PreviewAppModule.bundleID)

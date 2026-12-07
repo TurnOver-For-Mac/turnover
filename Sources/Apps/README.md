@@ -81,6 +81,7 @@ Run `python3 Tools/build-app-index.py` after editing app records or documentatio
 - [Calculator](Calculator/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [Claude](Claude/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [Clock](Clock/STATUS.md) — Effort: not assessed; being worked on: Unclaimed.
+- [Codex](Codex/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [Dock](Dock/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [FaceTime](FaceTime/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [Firefox](Firefox/STATUS.md) — Effort: not assessed; being worked on: Unclaimed.
