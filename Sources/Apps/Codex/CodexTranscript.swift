@@ -34,6 +34,7 @@ nonisolated package enum CodexTranscript {
         var focus: ElementKey?
         var firstTurn: ElementKey?
         var firstTurnContent: Int?
+        var lastTurnContent: Int?
     }
 
     static func name(_ element: AXUIElement) -> String {
@@ -187,7 +188,7 @@ nonisolated package enum CodexTranscript {
 
     /// Some versions expose only the app name. The first speaker remains in the same chat
     /// as later turns arrive, and is replaced when that window loads a different transcript.
-    static func firstSpeaker(in web: AXUIElement, budget: AXWalkBudget) -> ElementKey? {
+    static func boundarySpeaker(in web: AXUIElement, budget: AXWalkBudget, fromEnd: Bool = false) -> ElementKey? {
         var stack = [web], seen = Set<ElementKey>()
         while let element = stack.popLast(), budget.visit() {
             let key = ElementKey(element)
@@ -196,14 +197,15 @@ nonisolated package enum CodexTranscript {
             if role == "AXHeading", speaker(element) != nil { return key }
             if outsideReply(element, role: role) || (role == "AXWebArea" && !element.isSame(web)) { continue }
             if !["AXStaticText", "AXLink", "AXButton", "AXImage"].contains(role) {
-                stack.append(contentsOf: element.elements(kAXChildrenAttribute).reversed())
+                let children = element.elements(kAXChildrenAttribute)
+                stack.append(contentsOf: fromEnd ? children : Array(children.reversed()))
             }
         }
         return nil
     }
 
-    // Keep only an in-process hash. The first message stays stable when the current reply streams.
-    static func firstTurnContent(_ heading: ElementKey?, budget: AXWalkBudget) -> Int? {
+    // Keep only an in-process hash of the transcript content.
+    static func turnContent(_ heading: ElementKey?, budget: AXWalkBudget) -> Int? {
         guard let heading else { return nil }
         let text = reply(after: heading.element, budget: budget)
         return text.isEmpty ? nil : text.hashValue
@@ -275,8 +277,8 @@ nonisolated package enum CodexTranscript {
         var page = Page(window: ElementKey(window), address: chatAddress(web), title: native.isEmpty ? document : native)
         var reading = Reading(page: page, speaker: nil, reply: "", responding: false, web: web, documentTitle: document)
         if switching {
-            reading.firstTurn = firstSpeaker(in: web, budget: budget)
-            reading.firstTurnContent = firstTurnContent(reading.firstTurn, budget: budget)
+            reading.firstTurn = boundarySpeaker(in: web, budget: budget)
+            reading.firstTurnContent = turnContent(reading.firstTurn, budget: budget)
         }
         if (page.title.isEmpty || switching), let link = currentSelection(in: web, address: page.address, budget: budget) {
             if page.title.isEmpty { page.title = chatTitle(name(link)) }
@@ -285,7 +287,7 @@ nonisolated package enum CodexTranscript {
             reading.selection = link
         }
         if !reading.page.identified {
-            reading.page.anchor = firstSpeaker(in: web, budget: budget) ?? ElementKey(web)
+            reading.page.anchor = boundarySpeaker(in: web, budget: budget) ?? ElementKey(web)
         }
         // Start at the end: even in an old conversation, the editor and the newest turn are nearby.
         var stack = [web], seen = Set<ElementKey>()
@@ -317,6 +319,10 @@ nonisolated package enum CodexTranscript {
                 if kind == .user && latest { continue }
                 reading.speaker = ElementKey(element)
                 if kind == .assistant { reading.reply = reply(after: element, budget: budget) }
+                if switching {
+                    let text = kind == .assistant ? reading.reply : reply(after: element, budget: budget)
+                    reading.lastTurnContent = text.isEmpty ? nil : text.hashValue
+                }
                 return budget.check() ? reading : nil
             }
             if !["AXStaticText", "AXLink", "AXImage"].contains(role) { stack.append(contentsOf: element.elements(kAXChildrenAttribute)) }

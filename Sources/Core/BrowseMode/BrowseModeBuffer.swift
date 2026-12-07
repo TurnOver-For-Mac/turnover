@@ -121,7 +121,7 @@ extension BrowseModeDocument {
     }
 
     /// An app has confirmed a different document in this root, even if its AXURL is shared.
-    package func rebuildAfterConfirmedNavigation(anchors: [AXUIElement], preserveFocusMode: Bool, ready: @escaping () -> Void) {
+    package func rebuildAfterConfirmedNavigation(preserveFocusMode: Bool, ready: @escaping () -> Void) {
         if case .address(let address) = addressNow { lastURL = address }
         announcedURL = lastURL
         announceWhenReady = false
@@ -137,7 +137,6 @@ extension BrowseModeDocument {
         let epoch = pageGeneration
         buffer.build { [weak self] in
             guard let self, pageGeneration == epoch, API.focusTreeInterceptor === self else { return }
-            position = anchors.lazy.compactMap { self.buffer.offset(of: $0) }.first ?? max(0, buffer.text.length - 1)
             ready()
         }
         watchWhileFilling()

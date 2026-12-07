@@ -91,6 +91,37 @@ func codexSpeechTests() {
         }
     }
 
+    test("Codex numbered chats: the open or unassigned number releases review on the verified unchanged transcript") {
+        let body = "The unchanged conversation describes Atlantic salmon."
+        withCodexSwitchReplay(body: body) { module, page, trial, posted in
+            let keys = VoiceOverKeysPlugin()
+            guard let heading = keys.script(named: "vo_previousHeading"), let right = keys.script(named: "vo_next"),
+                  let start = page.buffer.offset(of: AXReplay.element(15)) ?? page.buffer.offset(of: AXReplay.element(14)) else {
+                Harness.fail("the WebArea has the review commands and a starting position"); return
+            }
+            let headingKey = KeyboardGesture(identifier: "kb:turnover+command+shift+h")!
+            let rightKey = KeyboardGesture(identifier: "kb:turnover+rightArrow")!
+            let buffer = page.buffer
+            for number in [1, 9] {
+                page.position = start
+                trial.queued = []
+                let control = KeyboardGesture(identifier: "kb:control+\(number)")!
+                guard let command = module.script(for: control) else { Harness.fail("Control-number has a Codex command"); return }
+                ScriptHandler.executeScript(command, gesture: control)
+                ScriptHandler.executeScript(heading, gesture: headingKey)
+                ScriptHandler.executeScript(right, gesture: rightKey)
+                check(page.isWaitingForNavigation, "the two review keys wait for the native shortcut outcome")
+                check(trial.words.isEmpty, "no transcript is spoken while the native shortcut is unresolved")
+
+                waitForCodexSwitch { !page.isWaitingForNavigation && trial.words.contains { $0.contains(body) } }
+                check(API.focusTreeInterceptor === page && page.buffer === buffer && buffer.text.contains(body),
+                      "an unchanged chat retains the browse document and transcript")
+                expect(AXReplay.id(of: page.elementAtPosition()), 14, "Right speaks the body just after the previous heading")
+            }
+            expect(posted.withLock { $0 }, ["kb:control+1", "kb:control+9"], "both native shortcuts are sent exactly once")
+        }
+    }
+
     test("Codex numbered chats: late intermediate snapshots cannot release rapid replacement review") {
         let first = "Old conversation about the North Sea."
         let intermediate = "An intermediate conversation about the Irish Sea."
