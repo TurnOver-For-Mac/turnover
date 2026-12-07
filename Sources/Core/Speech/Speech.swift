@@ -390,6 +390,11 @@ public enum Speech {
     }
     public static func speakObject(_ obj: TurnOverObject, reason: OutputReason) {
         var parts = objectPropertiesSpeech(obj, reason: reason)
+        let row = reason == .focus && obj.axRole == "AXRow" ? obj.element : nil
+        let unnamedRow = row != nil && withoutIconGlyphs(obj.name).isEmpty
+        if unnamedRow {
+            parts.insert(String(localized: "unnamed row", comment: "A row reached by the cursor with no accessible name"), at: 0)
+        }
         // A table or list that takes focus on macOS keeps its selection inside it: say the selected row too,
         // as NVDA's focus on a list item does on Windows ("Internet accounts, table, GMail, IMAP, 3 of 3").
         if reason == .focus || reason == .query, [.table, .list, .treeView, .outline, .browser].contains(obj.role) {
@@ -435,8 +440,8 @@ public enum Speech {
         // list, and Up from the lower to the upper within half a second said nothing, so the upper one seemed not to
         // be there (11 Nov 2026).
         if reason == .focus {
-            let row = obj.element.role == "AXRow" ? obj.element : nil
-            let anotherRow = row.map { r in lastFocusRow.map { !r.isSame($0) } ?? false } ?? false
+            let previousRow = unnamedRow ? lastFocusSpokenElement : lastFocusRow
+            let anotherRow = row.map { r in previousRow.map { !r.isSame($0) } ?? false } ?? false
             if focusWordsRepeated(words, for: obj.element, anotherRow: anotherRow) { Log.io("focus: the same words again within 0.5 s; not repeated"); return }
             lastFocusWords = words; lastFocusWordsAt = Date(); lastFocusRow = row; lastFocusSpokenElement = obj.element
         }
