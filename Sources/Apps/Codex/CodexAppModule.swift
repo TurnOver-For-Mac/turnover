@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import AppKit
+import ApplicationServices
+import TurnOverAX
+
+/// A visit starts with the visible reply as its baseline. Only later changes or a turn seen
+/// in progress can produce speech. A copied transcript or a rebuilt AX heading is not a new turn.
+package struct CodexReplyState {
+    private(set) var current: CodexTranscript.Reading?
+    private var delivered = ""
+    private var changedAt = Date.distantPast
+    private var sawStart = false
+
+    package init() {}
+
+    mutating func responseStarted() { sawStart = true }
+
+    package mutating func observe(_ reading: CodexTranscript.Reading, at now: Date, maySpeak: Bool, quiet: Bool, completed: Bool = false) -> String? {
+        let previous = current
+        current = reading
+        guard let previous, reading.page.sameChat(as: previous.page), reading.page.identified else {
+            delivered = reading.responding ? "" : reading.reply
+            changedAt = now
+            sawStart = false
+            return nil
+        }
+        if !maySpeak {
+            delivered = reading.reply
+            sawStart = false
+            return nil
+        }
+        guard reading.speaker != nil else { return nil }
+        if reading.reply.isEmpty {
+            delivered = ""
+            changedAt = now
+            return nil
+        }
+        if previous.speaker == nil && !previous.responding && !sawStart {
+            // History can appear after the window is already visible.
+            delivered = reading.responding ? "" : reading.reply
+        }
+        if completed, sawStart || previous.responding, reading.speaker != previous.speaker, reading.reply == previous.reply {
+            delivered = ""
+        }
+        if reading.reply != previous.reply || (previous.responding && !completed) {
+            changedAt = now
+        }
+        // A native completion announcement can come from a background chat. Its arrival must
+        // never override the Stop button in the chat that is still generating in front.
+        guard !reading.responding, quiet, now.timeIntervalSince(changedAt) >= 1.5, reading.reply != delivered else { return nil }
+        let words = delivered.isEmpty ? reading.reply : ClaudeAppModule.unreadPart(of: reading.reply, alreadyRead: delivered)
+        delivered = reading.reply
+        sawStart = false
+        return words.isEmpty ? nil : words
+    }
+
+    package mutating func markRead(_ words: String) { delivered = words; sawStart = false }
+}
+
+package final class CodexAppModule: AppModule {
+    static let bundleID = "com.openai.codex"
+    private struct Scan: Sendable {
+        var reading: CodexTranscript.Reading?
+        var regionText: [ElementKey: String]
+    }
+    private let reader = AXWalkRunner<Scan>()
+    private var timer: Task<Void, Never>?
+    private var state = CodexReplyState()
+    private var announcedWindow: ElementKey?
+    private var announcedTitle = ""
+    private var manualRead = false
+    private var visit = 0
+    private var completion: (page: CodexTranscript.Page, received: Date)?
+    private var lastLive: (text: String, at: Date)?
+    private var missedSnapshot = false
+
+    private var eligible: Bool {
+        AXHandler.shared.running && AXHandler.shared.activePid == pid &&
+        !InputManager.isAsleep(pid) && InputManager.directPid != pid
+    }
+
+    private var readReplies: Bool { config.appSetting(Self.bundleID, "readReplies", default: "on") == "on" }
+    private var speechSource: String { "codex.chat.\(pid)" }
+
+    private func speakInChat(_ words: () -> Void) {
+        Speech.asSource(speechSource) { Speech.asPrivate(words) }
+    }
+
+    package required init(pid: pid_t, bundleIdentifier: String, appName: String) {
+        super.init(pid: pid, bundleIdentifier: bundleIdentifier, appName: appName)
+        script("codex_readLatest", String(localized: "Reads the latest Codex reply", comment: "A Codex reading command"),
+               gestures: ["kb:turnover+shift+r"], category: "Codex") { [weak self] _ in
+            guard let self, eligible else { return }
+            manualRead = true
+            scan()
+        }
+    }
+
+    package override func menuItems() -> [MenuItem] {
+        [MenuItem("Read replies when they finish", .toggle(get: { [weak self] in self?.readReplies ?? true },
+            set: { config.setAppSetting(Self.bundleID, "readReplies", $0 ? "on" : "off") }))]
+    }
+
+    package override func event_appModuleGainFocus() {
+        reset()
+        schedule(after: .milliseconds(180))
+    }
+
+    package override func event_appModuleLoseFocus() { reset() }
+    package override func terminate() { reset() }
+
+    private func reset() {
+        Speech.cancel(source: speechSource)
+        visit += 1
+        timer?.cancel()
+        timer = nil
+        reader.cancel()
+        manualRead = false
+        state = CodexReplyState()
+        announcedWindow = nil
+        announcedTitle = ""
+        notices.removeAll()
+        completion = nil
+        lastLive = nil
+        missedSnapshot = false
+    }
+
+    package override func receivedForegroundAnnouncement(_ text: String) {
+        guard eligible else { return }
+        // Codex 26.1201.41126 can either focus its final response or issue this native notice.
+        // Use the notice as a wake-up. It is not the answer and never authorizes reading another chat's history.
+        if text == "Response complete" || text == "Response started" {
+            if let known = state.current,
+               let window = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute),
+               CodexTranscript.present(known, window: window) {
+                if text == "Response complete" {
+                    completion = (known.page, Date())
+                } else {
+                    completion = nil
+                    state.responseStarted()
+                }
+            } else { completion = nil }
+            schedule(after: .milliseconds(160))
+        }
+    }
+
+    package override func alreadyAnnouncedWindowTitle(_ title: String, in window: AXUIElement) -> Bool {
+        let key = ElementKey(window), name = CodexTranscript.chatTitle(title)
+        guard !name.isEmpty else { return false }
+        let repeated = announcedWindow == key && announcedTitle == name
+        announcedWindow = key
+        announcedTitle = name
+        schedule(after: .milliseconds(180))
+        return repeated
+    }
+
+    package override func windowAnnouncement(for window: AXUIElement, title: String) -> String? {
+        let name = CodexTranscript.chatTitle(title)
+        let key = ElementKey(window)
+        if announcedWindow != key {
+            Speech.cancel(source: speechSource)
+            reader.cancel()
+            visit += 1
+            state = CodexReplyState()
+            notices.removeAll()
+            completion = nil
+            lastLive = nil
+            manualRead = false
+        }
+        announcedWindow = key
+        announcedTitle = name
+        schedule(after: .milliseconds(180))
+        // The ordinary foreground announcement already contains a named window.
+        return nil
+    }
+
+    private func schedule(after delay: Duration) {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            self?.scan()
+        }
+    }
+
+    private func scan() {
+        timer?.cancel()
+        guard AXHandler.shared.running, AXHandler.shared.activePid == pid else { return }
+        guard eligible else {
+            state = CodexReplyState()
+            notices.removeAll()
+            manualRead = false
+            schedule(after: .seconds(2))
+            return
+        }
+        let process = pid, generation = visit, manual = manualRead
+        notices.removeAll { $0.needsRead && Date().timeIntervalSince($0.changedAt) > 30 }
+        let pending = notices.filter { $0.needsRead }
+        reader.submit(collect: { request in
+            let reading = CodexTranscript.collect(pid: process, request: request, latest: manual)
+            var text: [ElementKey: String] = [:]
+            if let reading {
+                let budget = AXWalkBudget(request: request, duration: 500_000_000, startedAt: DispatchTime.now().uptimeNanoseconds)
+                AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+                    for notice in pending where notice.page.sameChat(as: reading.page) && budget.check() {
+                        if let web = reading.web, !Self.belongsToWeb(notice.source.element, web: web, budget: budget) { continue }
+                        let words = ClaudeTranscript.text(of: notice.source.element, skipHidden: false)
+                        if budget.check() { text[notice.source] = words }
+                    }
+                }
+            }
+            return Scan(reading: reading, regionText: text)
+        }, publish: { [weak self] result in
+            guard let self, generation == visit else { return }
+            let reading = result.reading
+            let currentWindow = AXUIElementCreateApplication(process).element(kAXFocusedWindowAttribute)
+            // A fresh focused-window check protects the short interval between collection and publication.
+            if eligible, let reading, let currentWindow, CodexTranscript.present(reading, window: currentWindow) {
+                missedSnapshot = false
+                for notice in pending {
+                    if let text = result.regionText[notice.source], let index = notices.firstIndex(where: {
+                        $0.source == notice.source && $0.changedAt == notice.changedAt
+                    }) {
+                        notices[index].text = text
+                        notices[index].needsRead = false
+                    }
+                }
+                receive(reading, manual: manual)
+            } else if eligible {
+                if !missedSnapshot { Log.io("codex: could not confirm a current chat snapshot"); missedSnapshot = true }
+                if manual { Speech.speakMessage(String(localized: "no conversation", comment: "Spoken message")) }
+            }
+            manualRead = false
+            schedule(after: .seconds(reading?.responding == true || notices.contains(where: { $0.needsRead }) ? 0.8 : 1.4))
+        })
+    }
+
+    private func receive(_ reading: CodexTranscript.Reading, manual: Bool) {
+        let page = reading.page
+        if state.current == nil || state.current?.speaker != reading.speaker || state.current?.responding != reading.responding {
+            Log.io("codex: front chat snapshot, named \(page.title.isEmpty ? "no" : "yes"), speaker heading \(reading.speaker == nil ? "absent" : "present"), reply \(reading.reply.count) characters, responding \(reading.responding)")
+        }
+        let changed = state.current.map { !page.sameChat(as: $0.page) } ?? false
+        if changed {
+            Speech.cancel(source: speechSource)
+            notices.removeAll { !$0.page.sameChat(as: page) }
+            completion = nil
+            lastLive = nil
+        }
+        if reading.reply.isEmpty {
+            lastLive = nil
+            if reading.speaker != nil { completion = nil }
+        }
+        if !page.title.isEmpty, announcedWindow != page.window || announcedTitle != page.title {
+            // The foreground/title hooks remember what macOS already announced.
+            speakInChat { Speech.speakOnly(page.title) }
+            announcedWindow = page.window
+            announcedTitle = page.title
+        }
+        let now = Date()
+        let quiet = ClaudeProgressReadiness.decision(keyQuietFor: now.timeIntervalSince(InputManager.lastKeyDownAt),
+                                                     speechBusy: Speech.player?.isBusy ?? false) == .release
+        let automatic = readReplies && config.presentation.reportDynamicContentChanges
+        if manual {
+            Speech.cancel(source: speechSource)
+            speakInChat {
+                Speech.speakText(reading.reply.isEmpty ? String(localized: "no reply yet", comment: "Spoken message") : reading.reply)
+            }
+            if state.current?.page.sameChat(as: page) == true { state.markRead(reading.reply) }
+            return
+        }
+        let confirmed = completion.map { $0.page.sameChat(as: page) && now.timeIntervalSince($0.received) < 5 } ?? false
+        if let news = state.observe(reading, at: now, maySpeak: automatic, quiet: quiet, completed: confirmed) {
+            let words = lastLive.flatMap { now.timeIntervalSince($0.at) < 30 ? Self.suffix(of: news, after: $0.text) : nil } ?? news
+            lastLive = nil
+            completion = nil
+            guard !words.isEmpty else { return }
+            Log.io("codex: reading the finished reply, \(words.count) characters")
+            speakInChat { Speech.speakNews(words) }
+        } else if quiet { deliverNotice(for: reading, now: now) }
+    }
+
+    // A polite live region can flatten paragraphs which appear as separate nodes in the transcript.
+    // Match the spoken prefix across whitespace and retain the original punctuation and remaining text.
+    package static func suffix(of reply: String, after live: String) -> String? {
+        guard !live.isEmpty else { return nil }
+        var index = reply.startIndex
+        for char in live where !char.isWhitespace {
+            while index < reply.endIndex && reply[index].isWhitespace { reply.formIndex(after: &index) }
+            guard index < reply.endIndex, reply[index] == char else { return nil }
+            reply.formIndex(after: &index)
+        }
+        if index < reply.endIndex, let last = live.last(where: { !$0.isWhitespace }),
+           last.isLetter || last.isNumber, reply[index].isLetter || reply[index].isNumber { return nil }
+        return String(reply[index...]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private struct Notice: Sendable {
+        var source: ElementKey
+        var page: CodexTranscript.Page
+        var text = ""
+        var changedAt: Date
+        var isStatus: Bool
+        var needsRead = true
+        var progress = LiveRegions.ReplyProgress()
+    }
+    private var notices: [Notice] = []
+
+    nonisolated private static func belongsToWeb(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget) -> Bool {
+        var node: AXUIElement? = element
+        for _ in 0..<32 {
+            guard let current = node, budget.visit() else { return false }
+            if current.isSame(web) { return true }
+            let role = current.role
+            if role == "AXWebArea" || role == "AXWindow" { return false }
+            node = current.element(kAXParentAttribute)
+        }
+        return false
+    }
+
+    // Some desktop versions publish replies through a polite live region. This fallback keeps the
+    // whole text and the window/chat that owned it. Urgent alerts still go through the ordinary reader.
+    package override func handleEvent(_ event: Event, next: () -> Void) {
+        if event.kind == .gainFocus, event.obj.axRole == "AXHeading", eligible,
+           ["ChatGPT said:", "Codex said:", "You said:"].contains(event.obj.name) {
+            schedule(after: .milliseconds(180))
+        }
+        guard event.kind == .liveRegionChange, event.obj.element.string("AXARIALive") != "assertive" else { next(); return }
+        guard eligible, config.presentation.reportDynamicContentChanges else { return }
+        let element = event.obj.element
+        // Web elements sometimes omit AXWindow. Check their actual ancestry before attributing a notice.
+        var node: AXUIElement? = element
+        var window = element.element(kAXWindowAttribute)
+        var web: AXUIElement?
+        for _ in 0..<24 {
+            guard let ancestor = node else { break }
+            let role = ancestor.role
+            if role == "AXWebArea" { web = ancestor; if window != nil { break } }
+            if role == "AXWindow" { window = ancestor; break }
+            node = ancestor.element(kAXParentAttribute)
+        }
+        guard let window, let front = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute),
+              window.isSame(front) else { return }
+        if web == nil { next(); return }
+        let page: CodexTranscript.Page
+        if let known = state.current, CodexTranscript.present(known, window: window) {
+            if let web, let current = known.web, !web.isSame(current) { next(); return }
+            page = known.page
+        } else {
+            let native = CodexTranscript.chatTitle(CodexTranscript.name(window))
+            let document = web.map { CodexTranscript.chatTitle(CodexTranscript.name($0)) } ?? ""
+            page = CodexTranscript.Page(window: ElementKey(window), address: web.map(CodexTranscript.chatAddress) ?? "",
+                                        title: native.isEmpty ? document : native, anchor: web.map(ElementKey.init))
+        }
+        let isStatus = element.string(kAXSubroleAttribute) == "AXApplicationStatus" || element.string("AXARIARole") == "status"
+        guard page.identified else {
+            if readReplies || isStatus { next() }
+            return
+        }
+        let source = ElementKey(element)
+        if let index = notices.firstIndex(where: { $0.source == source && $0.page.sameChat(as: page) }) {
+            notices[index].changedAt = Date()
+            notices[index].needsRead = true
+        } else {
+            if notices.count >= 12 { notices.removeFirst() }
+            notices.append(Notice(source: source, page: page, changedAt: Date(), isStatus: isStatus))
+        }
+    }
+
+    private func deliverNotice(for reading: CodexTranscript.Reading, now: Date) {
+        guard config.presentation.reportDynamicContentChanges else { notices.removeAll(); return }
+        notices.removeAll { now.timeIntervalSince($0.changedAt) > 30 && !$0.needsRead && $0.progress.hasDelivered($0.text) }
+        let body = reading.reply.filter { !$0.isWhitespace }
+        for index in notices.indices where !notices[index].needsRead && notices[index].page.sameChat(as: reading.page) {
+            let notice = notices[index]
+            guard now.timeIntervalSince(notice.changedAt) >= 1.5 else { continue }
+            // A live echo of the assistant is already owned by the transcript, including while it streams.
+            let text = notice.text.filter { !$0.isWhitespace }
+            let news = notices[index].progress.pendingText(notice.text)
+            guard !news.isEmpty, body.isEmpty || (!body.contains(text) && !text.hasPrefix(body)) else { continue }
+            guard readReplies || notice.isStatus else { continue }
+            if let lastLive, now.timeIntervalSince(lastLive.at) < 30, lastLive.text == notice.text { continue }
+            lastLive = (notice.text, now)
+            speakInChat { Speech.speakNews(news) }
+            break
+        }
+    }
+}
