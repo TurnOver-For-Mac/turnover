@@ -103,12 +103,13 @@ extension AXHandler {
                Date().timeIntervalSince(InputManager.lastKeyDownAt) < 2, Self.switchesView(InputManager.lastKeyIdentifier),
                let t = element.string(kAXTitleAttribute), !t.isEmpty, t != lastForegroundTitle {
                 lastForegroundTitle = t
-                if let f = API.focusObject, f.axRole == "AXWebArea", f.pid == pid, Speech.sinceFocusSpoken < 0.6 {
+                let alreadySpoken = AppModuleHandler.shared.appModule(for: pid).alreadyAnnouncedWindowTitle(t, in: w)
+                if !alreadySpoken, let f = API.focusObject, f.axRole == "AXWebArea", f.pid == pid, Speech.sinceFocusSpoken < 0.6 {
                     // The page took focus a moment before its title arrived: the title first, then where you are in it.
                     Speech.cancel()
                     Speech.speakMessage(t)
                     Speech.speakObject(f, reason: .focus)
-                } else {
+                } else if !alreadySpoken {
                     Speech.speakMessage(t)
                 }
             }
@@ -262,6 +263,7 @@ extension AXHandler {
                 // Every announcement, with its app and priority, before any skip (review of #396, 27 Nov 2026): an app
                 // that posts at high priority cuts off reading anywhere, and this line shows which apps do.
                 Log.io("announcement from \(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "pid \(pid)"), priority \(Self.announcementPriorityName(info))")
+                if pid == activePid { AppModuleHandler.shared.appModule(for: pid).receivedForegroundAnnouncement(text) }
                 if text == lastAnnouncement.0, Date().timeIntervalSince(lastAnnouncement.1) < 30 { Log.io("announcement repeated; skipped"); break }
                 // Not into the middle of a page being read ("Page Menu, Reader Available" between its lines).
                 if SayAll.isRunning { Log.io("announcement during say all; skipped: \(Log.words(text))"); break }

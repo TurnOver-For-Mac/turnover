@@ -20,6 +20,20 @@ func finderQuickLookTests() {
             .init(id: 9, attrs: ["AXRole": .string("AXWindow"), "AXSubrole": .string("Quick Look"), "AXTitle": .string("Quick Look"), "AXParent": .element(8)]),
         ])
     }
+    test("Finder keeps native window titles and lets the normal speech path handle repeated announcements") {
+        AXReplay.load(tree())
+        let previousSink = Speech.sink
+        defer { Speech.sink = previousSink; AXReplay.unload() }
+        let type = AppModuleHandler.shared.moduleType(for: "com.apple.finder")!
+        let finder = type.init(pid: 900_010, bundleIdentifier: "com.apple.finder", appName: "Finder")
+        var spoken: [String] = []
+        Speech.sink = { spoken.append($0) }
+        finder.receivedForegroundAnnouncement("Operation complete")
+        finder.receivedForegroundAnnouncement("Operation complete")
+        expect(spoken, [], "observing native news must not speak a second copy")
+        expect(finder.alreadyAnnouncedWindowTitle("Docs", in: AXReplay.element(0)), false, "the native title should be spoken")
+        expect(finder.alreadyAnnouncedWindowTitle("Quick Look", in: AXReplay.element(9)), false, "a different window keeps its own title")
+    }
     test("Finder Quick Look: the selection's move is told, and only with the panel itself holding the focus") {
         let sink = Speech.sink, poster = KeyboardGesture.poster
         defer { Speech.sink = sink; KeyboardGesture.poster = poster; API.setFocusObject(nil, ancestors: []); AXReplay.unload() }
