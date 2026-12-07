@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import ApplicationServices
 import Foundation
+import os
 import TurnOverCore
 import TurnOverAX
 import AXFixtures
@@ -55,6 +57,99 @@ func codexSpeechTests() {
         let reading = readCodex(body: body, markdownReply: true)
 
         expect(reading?.reply, body.joined(separator: "\n"))
+    }
+
+    test("Codex numbered chats: previous heading and Right wait for the new transcript on a reused root") {
+        let first = "The first conversation describes Atlantic salmon."
+        let second = "The second conversation describes Pacific albatrosses."
+        withCodexSwitchReplay(body: first) { module, page, trial, posted in
+            let keys = VoiceOverKeysPlugin()
+            guard let heading = keys.script(named: "vo_previousHeading"),
+                  let right = keys.script(named: "vo_next") else { Harness.fail("VoiceOver navigation commands exist"); return }
+
+            for (number, title, body, departed) in [(2, "Second chat", second, first), (1, "First chat", first, second)] {
+                trial.queued = []
+                let control = KeyboardGesture(identifier: "kb:control+\(number)")!
+                guard let command = module.script(for: control) else { Harness.fail("Control-number has a Codex command"); return }
+                ScriptHandler.executeScript(command, gesture: control)
+                check(page.isWaitingForNavigation, "the native key guards the current browse document before it is sent")
+                // The native title can arrive before the AX transcript, even with the exact same heading handles.
+                AXReplay.load(codexSwitchFixture(title: title, body: departed))
+                ScriptHandler.executeScript(heading, gesture: KeyboardGesture(identifier: "kb:turnover+command+shift+h")!)
+                ScriptHandler.executeScript(right, gesture: KeyboardGesture(identifier: "kb:turnover+rightArrow")!)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.32))
+                check(page.isWaitingForNavigation, "a new title alone does not release held commands")
+                check(!trial.words.contains { $0.contains(departed) }, "the departed transcript stays quiet")
+
+                AXReplay.load(codexSwitchFixture(title: title, body: body))
+                waitForCodexSwitch { !page.isWaitingForNavigation && trial.words.contains { $0.contains(body) } }
+                check(API.focusTreeInterceptor === page, "the same WebArea and shell URL reuse the browse document")
+                check(page.buffer.text.contains(body) && !page.buffer.text.contains(departed), "the buffer contains only the new conversation")
+                expect(AXReplay.id(of: page.elementAtPosition()), 14, "Right lands on the destination body after previous heading")
+            }
+            expect(posted.withLock { $0 }, ["kb:control+2", "kb:control+1"], "each original keystroke goes to Codex once")
+        }
+    }
+
+    test("Codex numbered chats: late intermediate snapshots cannot release rapid replacement review") {
+        let first = "Old conversation about the North Sea."
+        let intermediate = "An intermediate conversation about the Irish Sea."
+        let final = "Newest conversation about the Baltic Sea."
+        withCodexSwitchReplay(body: first) { module, page, trial, posted in
+            let keys = VoiceOverKeysPlugin()
+            guard let heading = keys.script(named: "vo_previousHeading"),
+                  let right = keys.script(named: "vo_next") else { Harness.fail("VoiceOver navigation commands exist"); return }
+            let headingKey = KeyboardGesture(identifier: "kb:turnover+command+shift+h")!
+            let rightKey = KeyboardGesture(identifier: "kb:turnover+rightArrow")!
+            let second = KeyboardGesture(identifier: "kb:control+2")!
+            let third = KeyboardGesture(identifier: "kb:control+3")!
+            guard let switchChat = module.script(for: second), module.script(for: third) === switchChat else {
+                Harness.fail("the two gestures both use the Codex switch command"); return
+            }
+            ScriptHandler.executeScript(switchChat, gesture: second)
+            ScriptHandler.executeScript(heading, gesture: headingKey)
+            AXReplay.load(codexSwitchFixture(title: "Intermediate chat", body: intermediate))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            ScriptHandler.executeScript(switchChat, gesture: third)
+            ScriptHandler.executeScript(heading, gesture: headingKey)
+            ScriptHandler.executeScript(right, gesture: rightKey)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            AXReplay.load(codexSwitchFixture(title: "Newest chat", body: final, web: 40, prompt: true))
+            waitForCodexSwitch {
+                guard let destination = API.focusTreeInterceptor, destination !== page else { return false }
+                return !destination.isWaitingForNavigation && trial.words.contains { $0.contains(final) }
+            }
+            guard let destination = API.focusTreeInterceptor else { Harness.fail("the destination has a browse document"); return }
+            expect(AXReplay.id(of: destination.webArea), 40)
+            expect(AXReplay.id(of: destination.elementAtPosition()), 14, "Right lands on the new prompt-only transcript")
+            check(!page.isWaitingForNavigation && page.buffer.lines.isEmpty, "a replaced root retires its queue and stale buffer")
+            check(!trial.words.contains { $0.contains(first) || $0.contains(intermediate) || $0.contains("Codex said") },
+                  "superseded review and transcript speech stays quiet")
+            expect(posted.withLock { $0 }, ["kb:control+2", "kb:control+3"])
+        }
+    }
+
+    test("Codex numbered chats: an empty destination preserves its native composer and does not replay input") {
+        let first = "Old conversation about the North Sea."
+        withCodexSwitchReplay(body: first) { module, page, trial, posted in
+            page.passThrough = true
+            let key = KeyboardGesture(identifier: "kb:control+2")!
+            guard let switchChat = module.script(for: key) else { Harness.fail("the gesture has a Codex command"); return }
+            ScriptHandler.executeScript(switchChat, gesture: key)
+            let typed = KeyboardGesture(identifier: "kb:q")!
+            check(page.script(for: typed) == nil, "the held browse document leaves ordinary typing to the native editor")
+            typed.send()
+            AXReplay.load(codexSwitchFixture(title: "Empty chat", body: nil, web: 40, composerFocused: true,
+                                            route: "https://codex.example/local/empty"))
+            waitForCodexSwitch {
+                guard let destination = API.focusTreeInterceptor, destination !== page else { return false }
+                return !destination.isWaitingForNavigation && destination.passThrough
+            }
+            expect(AXReplay.id(of: API.focusObject?.element), 15)
+            check(!trial.words.contains { $0.contains(first) }, "the departed transcript stays quiet")
+            check(AXReplay.actions.isEmpty && AXReplay.sets.isEmpty, "the switch does not activate controls or set native focus")
+            expect(posted.withLock { $0 }, ["kb:control+2", "kb:q"])
+        }
     }
 
     test("Codex speech: the reply suffix tolerates line breaks in already spoken text") {
@@ -244,4 +339,75 @@ private func readCodex(window: Int = 1, route: String = "https://codex.example/l
     defer { AXReplay.unload() }
     let budget = AXWalkBudget(request: AXWalkRequest())
     return CodexTranscript.read(window: AXReplay.element(window), web: AXReplay.element(10), budget: budget, latest: latest)
+}
+
+private func codexSwitchFixture(title: String, body: String?, web: Int = 10, composerFocused: Bool = false,
+                                prompt: Bool = false, route: String = "https://codex.example/") -> AXFixture {
+    let focus = composerFocused ? 15 : web
+    func node(_ id: Int, _ role: String, _ attributes: [String: AXFixture.Value]) -> AXFixture.Node {
+        var attrs = attributes
+        attrs["AXRole"] = .string(role)
+        return .init(id: id, attrs: attrs)
+    }
+    var nodes = [
+        node(0, "AXApplication", ["AXFocusedWindow": .element(1), "AXFocusedUIElement": .element(focus)]),
+        node(1, "AXWindow", ["AXTitle": .string(title), "AXChildren": .elements([web]), "AXParent": .element(0)]),
+        node(web, "AXWebArea", ["AXTitle": .string(web == 10 ? title : "Codex"),
+                               "AXURL": .url(route), "AXParent": .element(1), "AXWindow": .element(1),
+                               "AXChildren": .elements(body == nil ? [15] : [11, 15])]),
+        node(15, "AXTextArea", ["AXParent": .element(web), "AXTitle": .string("Work with Codex"), "AXValue": .string("")]),
+    ]
+    if web != 10 {
+        // The shim uses a unique synthetic PID per element, so retain its application-level lookup.
+        nodes.append(node(10, "AXGroup", [:]))
+    }
+    if let body {
+        nodes += [
+            node(11, "AXGroup", ["AXParent": .element(web), "AXChildren": .elements([12, 14])]),
+            node(12, "AXHeading", ["AXParent": .element(11), "AXChildren": .elements([13]), "AXValue": .number(4),
+                                   "AXDOMClassList": .strings(["sr-only"])]),
+            node(13, "AXStaticText", ["AXParent": .element(12), "AXValue": .string(prompt ? "You said:" : "Codex said:")]),
+            node(14, "AXStaticText", ["AXParent": .element(11), "AXValue": .string(body)]),
+        ]
+    }
+    return .init(app: "Codex", bundle: "com.openai.codex", recorded: "synthetic", root: 1, application: 0, focus: focus, nodes: nodes)
+}
+
+private func withCodexSwitchReplay(body: String,
+                                  run: (CodexAppModule, BrowseModeDocument, ModeWordsTrial, OSAllocatedUnfairLock<[String]>) -> Void) {
+    let previousPID = AXHandler.shared.activePid
+    let poster = KeyboardGesture.poster
+    let orderedPoster = KeyboardGesture.orderedPoster
+    let trial = ModeWordsTrial()
+    let posted = OSAllocatedUnfairLock(initialState: [String]())
+    KeyboardGesture.poster = { key in posted.withLock { $0.append(key.identifier) } }
+    KeyboardGesture.orderedPoster = KeyboardGesture.poster
+    AXReplay.load(codexSwitchFixture(title: "First chat", body: body))
+    let page = BrowseModeHandler.shared.document(root: AXReplay.element(10))
+    let module = CodexAppModule(pid: page.webArea.pid, bundleIdentifier: "com.openai.codex", appName: "Codex")
+    module.readerRunning = { true }
+    AXHandler.shared.activePid = module.pid
+    API.setFocusObject(page.rootObject, ancestors: [], interceptor: page)
+    page.buffer.build()
+    waitForBuffer(page.buffer)
+    defer {
+        module.terminate()
+        API.setFocusObject(nil, ancestors: [])
+        BrowseModeHandler.shared.forget(pid: AXReplay.floor + 10)
+        BrowseModeHandler.shared.forget(pid: AXReplay.floor + 40)
+        AXHandler.shared.activePid = previousPID
+        KeyboardGesture.poster = poster
+        KeyboardGesture.orderedPoster = orderedPoster
+        trial.restore()
+        AXReplay.unload()
+    }
+    run(module, page, trial, posted)
+}
+
+private func waitForCodexSwitch(_ complete: () -> Bool) {
+    let deadline = Date().addingTimeInterval(4)
+    while !complete(), Date() < deadline {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    }
+    check(complete(), "the destination and its speech are ready")
 }

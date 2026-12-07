@@ -25,6 +25,7 @@ extension BrowseModeDocument {
         Self.activationKeyAt = voSpaceOrReturn ? Date() : .distantPast
         // VO-Space reaches here without a script lookup; Return and Space were refused there already (16 Nov 2026).
         if refuseIfPageOnItsWay(gesture, command: "activatePosition") { return }
+        if navigationWaiting, navigationHoldsOnlyReading { return }
         if navigationWaiting ||
            earlyTitleURL != nil {
             if deferInitialContent({ [weak self] in self?.activate(gesture, byAccessibility: byAccessibility) }) { return }

@@ -29,6 +29,11 @@ nonisolated package enum CodexTranscript {
         package var responding: Bool
         var web: AXUIElement?
         var selection: AXUIElement?
+        var documentTitle = ""
+        var composer: ElementKey?
+        var focus: ElementKey?
+        var firstTurn: ElementKey?
+        var firstTurnContent: Int?
     }
 
     static func name(_ element: AXUIElement) -> String {
@@ -182,7 +187,7 @@ nonisolated package enum CodexTranscript {
 
     /// Some versions expose only the app name. The first speaker remains in the same chat
     /// as later turns arrive, and is replaced when that window loads a different transcript.
-    private static func firstSpeaker(in web: AXUIElement, budget: AXWalkBudget) -> ElementKey? {
+    static func firstSpeaker(in web: AXUIElement, budget: AXWalkBudget) -> ElementKey? {
         var stack = [web], seen = Set<ElementKey>()
         while let element = stack.popLast(), budget.visit() {
             let key = ElementKey(element)
@@ -195,6 +200,13 @@ nonisolated package enum CodexTranscript {
             }
         }
         return nil
+    }
+
+    // Keep only an in-process hash. The first message stays stable when the current reply streams.
+    static func firstTurnContent(_ heading: ElementKey?, budget: AXWalkBudget) -> Int? {
+        guard let heading else { return nil }
+        let text = reply(after: heading.element, budget: budget)
+        return text.isEmpty ? nil : text.hashValue
     }
 
     static func present(_ reading: Reading, window: AXUIElement) -> Bool {
@@ -210,14 +222,19 @@ nonisolated package enum CodexTranscript {
         return document.isEmpty || reading.page.title == document
     }
 
-    static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false) -> Reading? {
+    static func collect(pid: pid_t, request: AXWalkRequest, latest: Bool = false, switching: Bool = false) -> Reading? {
         let budget = AXWalkBudget(request: request, duration: latest ? 3_000_000_000 : 1_500_000_000, maxVisits: 7500, maxAXQueries: 20000)
         return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
             let app = AXUIElementCreateApplication(pid)
             guard let window = app.element(kAXFocusedWindowAttribute) else { return nil }
-            let reading: Reading?
-            if let web = window.firstDescendant(role: "AXWebArea", maxVisited: 110) {
-                reading = read(window: window, web: web, budget: budget, latest: latest)
+            let focus = switching ? app.element(kAXFocusedUIElementAttribute) : nil
+            let focusedWeb = focus.flatMap { containingWebArea($0, budget: budget) }
+            var reading: Reading?
+            if let web = focusedWeb ?? window.firstDescendant(role: "AXWebArea", maxVisited: 110) {
+                reading = read(window: window, web: web, budget: budget, latest: latest, switching: switching)
+                if let focus, focusedWeb?.isSame(web) == true {
+                    reading?.focus = ElementKey(focus)
+                }
             } else {
                 reading = Reading(page: Page(window: ElementKey(window), address: "", title: chatTitle(name(window))),
                                   speaker: nil, reply: "", responding: false)
@@ -228,12 +245,41 @@ nonisolated package enum CodexTranscript {
         }
     }
 
-    package static func read(window: AXUIElement, web: AXUIElement, budget: AXWalkBudget, latest: Bool = false) -> Reading? {
+    private static func containingWebArea(_ focus: AXUIElement, budget: AXWalkBudget) -> AXUIElement? {
+        var node: AXUIElement? = focus
+        for _ in 0..<24 {
+            guard let current = node, budget.visit() else { break }
+            switch current.role {
+            case "AXWebArea": return current
+            case "AXWindow", "AXApplication": return nil
+            default: node = current.element(kAXParentAttribute)
+            }
+        }
+        return nil
+    }
+
+    static func inside(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget? = nil) -> Bool {
+        var node: AXUIElement? = element
+        for _ in 0..<24 {
+            guard let current = node, budget?.visit() != false else { return false }
+            if current.isSame(web) { return true }
+            if ["AXWebArea", "AXWindow", "AXApplication"].contains(current.role) { return false }
+            node = current.element(kAXParentAttribute)
+        }
+        return false
+    }
+
+    package static func read(window: AXUIElement, web: AXUIElement, budget: AXWalkBudget, latest: Bool = false,
+                             switching: Bool = false) -> Reading? {
         let native = chatTitle(name(window)), document = chatTitle(name(web))
         var page = Page(window: ElementKey(window), address: chatAddress(web), title: native.isEmpty ? document : native)
-        var reading = Reading(page: page, speaker: nil, reply: "", responding: false, web: web)
-        if page.title.isEmpty, let link = currentSelection(in: web, address: page.address, budget: budget) {
-            page.title = chatTitle(name(link))
+        var reading = Reading(page: page, speaker: nil, reply: "", responding: false, web: web, documentTitle: document)
+        if switching {
+            reading.firstTurn = firstSpeaker(in: web, budget: budget)
+            reading.firstTurnContent = firstTurnContent(reading.firstTurn, budget: budget)
+        }
+        if (page.title.isEmpty || switching), let link = currentSelection(in: web, address: page.address, budget: budget) {
+            if page.title.isEmpty { page.title = chatTitle(name(link)) }
             if page.address.isEmpty { page.address = chatAddress(link) }
             reading.page = page
             reading.selection = link
@@ -247,6 +293,9 @@ nonisolated package enum CodexTranscript {
             guard budget.visit() else { return nil }
             guard seen.insert(ElementKey(element)).inserted else { continue }
             let role = element.role
+            if switching, role == "AXTextArea", name(element) == "Work with Codex" {
+                reading.composer = ElementKey(element)
+            }
             if role == "AXButton" {
                 if isStopButton(element) { reading.responding = true }
                 continue

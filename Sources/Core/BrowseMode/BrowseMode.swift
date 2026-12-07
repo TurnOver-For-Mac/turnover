@@ -292,8 +292,9 @@ public final class BrowseModeDocument: ScriptableObject {
     var publicationWasEmpty = false
     var publicationAnchor: BrowseModeHandler.Saved?
     var announceWhenReady = false
-    // Opted into only by Claude's session shortcuts (14 Nov 2026): the old page must not answer the next key.
+    // An app's session shortcut may hold commands while the destination arrives.
     var navigationWaiting = false
+    var navigationHoldsOnlyReading = false
     /// 16 Nov 2026: set when Return in Safari's address field gave the keys back to this page and a new one is most likely
     /// on its way: this document is the page being left. Content keys are refused while it stands (BrowseModeEvents).
     /// Separate from the navigation wait, which holds keys and replays them on the same document.
@@ -307,7 +308,7 @@ public final class BrowseModeDocument: ScriptableObject {
     package var isWaitingForNavigation: Bool { navigationWaiting }
     /// How long live recovery may take after a key; only tests set it (to outlast a slow machine).
     package static var activationRecoveryDeadline: TimeInterval = 0.15
-    var navigationRetries: [() -> Void] = []
+    var navigationRetries: [(action: (BrowseModeDocument) -> Void, rebindsToFocus: Bool)] = []
     var navigationReplaying = false
     var navigationHadCommand = false
     var earlyTitleURL: String?
