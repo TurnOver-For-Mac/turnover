@@ -328,7 +328,7 @@ final class MenuNavigationPlugin: GlobalPlugin {
                     })
                 } else {
                     releaseBar()
-                    StatusMenus.press(title, owner: item.pid, name: item.name)
+                    StatusMenus.press(item)
                 }
                 return
             }
