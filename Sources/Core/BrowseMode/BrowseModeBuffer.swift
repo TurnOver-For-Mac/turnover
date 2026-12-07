@@ -28,7 +28,7 @@ extension BrowseModeDocument {
         if navigationWaiting {
             // 14 Nov 2026 review: neither a newer key nor the switch ceiling may throw a held key away.
             navigationHadCommand = true
-            navigationRetries.append(action)
+            navigationRetries.append(({ _ in action() }, false))
             return true
         }
         guard buffer.lines.isEmpty, buffer.isLoading else { return false }
@@ -49,18 +49,35 @@ extension BrowseModeDocument {
         return true
     }
 
-    func contentScript(_ script: Script) -> Script {
+    func contentScript(_ script: Script, fromBrowseGesture: Bool = false) -> Script {
         // The page being left after Return in the address field: its keys are refused (16 Nov 2026). Escape, which
         // switches the mode back, is not about the page's content.
         if pageIsOnItsWay, script.name != "disablePassThrough" { return refusingScript(for: script) }
-        if !passThrough, pageSilent, !buffer.lines.isEmpty { return copyOnlyScript(script) }
+        let holdingReading = holdsNavigationReading
+        if holdingReading, script.name == "disablePassThrough" { return script }
+        if !holdingReading, !passThrough, pageSilent, !buffer.lines.isEmpty { return copyOnlyScript(script) }
         let firstContentIsLoading = !passThrough &&
             buffer.lines.isEmpty &&
             buffer.isLoading
         guard navigationWaiting ||
               firstContentIsLoading else { return script }
+        let quickLetterGoesToApp = holdingReading && fromBrowseGesture && script.category == "Quick navigation" && !singleLetterNavigation
         let deferred = Script(name: script.name, description: script.description, category: script.category, owner: self) { [weak self] gesture in
             guard let self else { return }
+            if holdingReading || holdsNavigationReading {
+                guard let owner = API.focusTreeInterceptor,
+                      EventHandler.sameDocumentProcess(owner.webArea.pid, webArea.pid),
+                      EventHandler.sameDocumentProcess(AXHandler.shared.activePid, webArea.pid) else { return }
+                if quickLetterGoesToApp { gesture.send(); return }
+                if script.name == "activatePosition" { logNavigationActivationRefusal(gesture) }
+                else if Self.canHoldNavigationScript(script) {
+                    // The wait can finish or move to another document between key lookup and execution.
+                    if !owner.deferNavigationReading(scriptNamed: script.name, gesture: gesture) {
+                        owner.runNavigationReading(named: script.name, gesture: gesture)
+                    }
+                } else { Log.io("browse mode: \(script.name) refused while the destination is uncertain") }
+                return
+            }
             if !deferInitialContent({ script.handler(gesture) }) { script.handler(gesture) }
         }
         deferred.canPropagate = script.canPropagate
@@ -84,28 +101,119 @@ extension BrowseModeDocument {
         return fromCopy
     }
 
-    /// Only Claude opts in. Preserve the copy until its address changes: choosing the current conversation
-    /// must keep its reading position. refreshIfNavigated retires the copy when a new address is observed.
-    package func beginNavigationWait() {
+    /// Keep the copy and reading position until the app confirms that the shortcut navigated.
+    package func beginNavigationWait(keepingFocusMode: Bool = false, readingOnly: Bool = false) {
         bufferIntent += 1
         navigationWaiting = true
+        navigationHoldsOnlyReading = readingOnly
         if navigationRetries.isEmpty { navigationHadCommand = false }
         earlyTitleURL = nil
         lastQuickNavTarget = nil
         lastChain = []
-        setPassThrough(false, announce: true)
+        if !keepingFocusMode { setPassThrough(false, announce: true) }
     }
 
-    package func finishNavigationWait(title: String?, announce: Bool = true) {
+    /// Explicit review commands resolve the current document again after an app replaces its web area.
+    package func deferNavigationReading(_ action: @escaping (BrowseModeDocument) -> Void) -> Bool {
+        guard holdsNavigationReading else { return false }
+        navigationHadCommand = true
+        navigationRetries.append((action, true))
+        return true
+    }
+
+    var holdsNavigationReading: Bool { navigationWaiting && navigationHoldsOnlyReading }
+
+    static func canHoldNavigationScript(_ script: Script) -> Bool {
+        script.category == "Quick navigation" || script.name.hasPrefix("moveBy") ||
+            script.name.hasPrefix("select") ||
+            ["startOfLine", "endOfLine", "topOfDocument", "bottomOfDocument", "elementsList"].contains(script.name)
+    }
+
+    func deferNavigationReading(scriptNamed name: String, gesture: KeyboardGesture) -> Bool {
+        deferNavigationReading { $0.runNavigationReading(named: name, gesture: gesture) }
+    }
+
+    private func runNavigationReading(named name: String, gesture: KeyboardGesture) {
+        guard let script = registeredBrowseScript(named: name) else { return }
+        let wasReading = navigationReplayingReading
+        navigationReplayingReading = true
+        defer { navigationReplayingReading = wasReading }
+        script.handler(gesture)
+    }
+
+    @discardableResult
+    func refuseNavigationActivation(_ gesture: KeyboardGesture) -> Bool {
+        guard holdsNavigationReading else { return false }
+        logNavigationActivationRefusal(gesture)
+        return true
+    }
+
+    private func logNavigationActivationRefusal(_ gesture: KeyboardGesture) {
+        Log.io("browse mode: \(gesture.logDescription(secure: true)) activation refused while the destination is uncertain")
+    }
+
+    package func transferNavigationReading(to destination: BrowseModeDocument) {
+        guard self !== destination, holdsNavigationReading, destination.holdsNavigationReading else { return }
+        let reading = navigationRetries.filter { $0.rebindsToFocus }
+        guard !reading.isEmpty else { return }
+        navigationRetries.removeAll { $0.rebindsToFocus }
+        navigationHadCommand = !navigationRetries.isEmpty
+        // The previous owner held these keys before the destination began taking its own.
+        destination.navigationRetries.insert(contentsOf: reading, at: 0)
+        destination.navigationHadCommand = true
+    }
+
+    /// Retire queued commands when their destination was superseded, or they belong to another root.
+    package func cancelNavigationWait() {
+        navigationWaiting = false
+        navigationHoldsOnlyReading = false
+        navigationRetries.removeAll()
+        navigationHadCommand = false
+        bufferIntent += 1
+    }
+
+    /// An app has confirmed a different document in this root, even if its AXURL is shared.
+    package func rebuildAfterConfirmedNavigation(preserveFocusMode: Bool, ready: @escaping () -> Void) {
+        if case .address(let address) = addressNow { lastURL = address }
+        announcedURL = lastURL
+        announceWhenReady = false
+        cancelBuffer()
+        hiddenRunner.cancel(); hiddenFocus = nil; hiddenKnown = nil; hiddenLearned = nil; hiddenCheckUntil = .distantPast
+        lastFocusElement = nil
+        lastQuickNavTarget = nil
+        lastChain = []
+        lastWebSelection = nil
+        buffer.newPage()
+        position = 0
+        setPassThrough(preserveFocusMode, announce: false)
+        let epoch = pageGeneration
+        buffer.build { [weak self] in
+            guard let self, pageGeneration == epoch, API.focusTreeInterceptor === self else { return }
+            ready()
+        }
+        watchWhileFilling()
+    }
+
+    package func finishNavigationWait(title: String?, announce: Bool = true, beforeReading: (() -> Void)? = nil) {
         guard navigationWaiting else { return }
         navigationWaiting = false
+        let readingOnly = navigationHoldsOnlyReading
+        navigationHoldsOnlyReading = false
         earlyTitleURL = lastURL
         let retries = navigationRetries
         navigationRetries = []
         // Retire the queue on departure, including a blocked provider's independent deadline.
         // A fallback such as Tab posts to the system's focused app, so it must never replay there.
-        guard API.focusTreeInterceptor === self,
-              AXHandler.shared.activePid == webArea.pid else { return }
+        func stillFrontmost() -> Bool {
+            let front = AXHandler.shared.activePid
+            return API.focusTreeInterceptor === self &&
+                (readingOnly ? EventHandler.sameDocumentProcess(front, webArea.pid) : front == webArea.pid)
+        }
+        guard stillFrontmost() else { return }
+        if let beforeReading {
+            beforeReading()
+            guard stillFrontmost(), !navigationWaiting else { return }
+        }
         if let title,
            !title.isEmpty { announceNavigationTitle(title) }
         if announce,
@@ -115,9 +223,8 @@ extension BrowseModeDocument {
         navigationReplaying = true
         defer { navigationReplaying = false }
         for retry in retries {
-            guard API.focusTreeInterceptor === self,
-                  AXHandler.shared.activePid == webArea.pid else { return }
-            retry()
+            guard stillFrontmost(), !readingOnly || !navigationWaiting else { return }
+            retry.action(self)
         }
     }
 
