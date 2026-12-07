@@ -37,6 +37,46 @@ func statusMenuNameTests() {
         let identified = item(["AXIdentifier": .string("example.namedControl")])
         expect(StatusMenus.name(of: identified, app: app, companionName: companion), "named control")
     }
+    test("Status items: dialog roles identify owner placeholders and pressable buttons in either window order") {
+        defer { AXReplay.unload() }
+        let layout: [String: AXFixture.Value] = ["AXPosition": .point(80, 25), "AXSize": .size(35, 24)]
+        AXReplay.load(.init(app: "Menu Bar Agent", bundle: "com.apple.MenuBarAgent", recorded: "synthetic",
+                            root: 0, application: nil, focus: nil, nodes: [
+            .init(id: 0, attrs: ["AXWindows": .elements([1, 2, 3, 9])]),
+            .init(id: 1, attrs: ["AXSubrole": .string("AXDialog"), "AXChildren": .elements([4])]),
+            .init(id: 2, attrs: ["AXSubrole": .string("AXDialog"), "AXChildren": .elements([5])]),
+            .init(id: 3, attrs: ["AXSubrole": .string("AXStandardWindow"), "AXChildren": .elements([5])]),
+            .init(id: 4, attrs: layout.merging(["AXChildren": .elements([6, 7])]) { current, _ in current }),
+            .init(id: 5, attrs: layout.merging(["AXChildren": .elements([8])]) { current, _ in current }),
+            .init(id: 6, attrs: ["AXRole": .string("AXStaticText")]),
+            .init(id: 7, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Example service")]),
+            .init(id: 8, attrs: ["AXRole": .string("AXButton")]),
+            .init(id: 9, attrs: ["AXSubrole": .string("AXDialog"), "AXChildren": .elements([4, 5])]),
+        ]))
+        let slots = StatusMenus.agentSlots(in: AXReplay.element(0))
+        expect(slots.buttons.count, 1)
+        expect(slots.placeholders.count, 1)
+        check(slots.buttons.first.map { CFEqual($0.element, AXReplay.element(8)) } == true, "use the actual button as the press target")
+        check(slots.placeholders.first.map { CFEqual($0.element, AXReplay.element(7)) } == true, "find the owner behind another child")
+        if slots.buttons.count == 1 {
+            expect(StatusMenus.companionIndex(for: 0, buttons: slots.buttons.map(\.frame), placeholders: slots.placeholders.map(\.frame)), 0)
+        }
+    }
+    test("Status items: companion frames must identify one button and one owner") {
+        let main = CGRect(x: 90.49, y: 0, width: 17, height: 24)
+        let rounding = main.offsetBy(dx: 0.1, dy: 0)
+        let otherDisplay = main.offsetBy(dx: 0, dy: 900)
+        let nearby = main.offsetBy(dx: 3, dy: 0)
+        let wider = CGRect(x: main.minX, y: main.minY, width: 25, height: main.height)
+        expect(StatusMenus.companionIndex(for: 0, buttons: [main], placeholders: [otherDisplay, nearby, wider, rounding]), 3,
+               "match the whole frame across rounding, rows and widths")
+        expect(StatusMenus.companionIndex(for: 0, buttons: [main], placeholders: [otherDisplay, nearby, wider]), nil,
+               "a nearby owner or a shared edge is insufficient")
+        expect(StatusMenus.companionIndex(for: 0, buttons: [main], placeholders: [main, rounding]), nil,
+               "two matching owners are ambiguous")
+        expect(StatusMenus.companionIndex(for: 0, buttons: [main, main], placeholders: [main]), nil,
+               "stacked buttons must not share one owner")
+    }
     test("Status items: the battery item says its level and charging state") {
         defer { AXReplay.unload() }
         let e = item(["AXIdentifier": .string("com.apple.menuextra.battery"), "AXDescription": .string("Battery"), "AXValue": .string("100%, charging")])

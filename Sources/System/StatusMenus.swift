@@ -24,6 +24,7 @@ public enum StatusMenus {
         /// The system's own items carry one ("com.apple.menuextra.clock"); most apps' items carry none.
         let identifier: String?
         let overflow: Overflow?
+        var fromAgentWindow = false
     }
 
     nonisolated enum Overflow: Sendable {
@@ -186,7 +187,7 @@ public enum StatusMenus {
 
     /// The processes that host the system's own items (the clock, Control Centre, battery, Wi-Fi): MenuBarAgent on
     /// macOS 27.2 (measured 23 Oct 2026), Control Centre and SystemUIServer on earlier systems.
-    static let systemHosts = ["com.apple.MenuBarAgent", "com.apple.controlcenter", "com.apple.systemuiserver"]
+    nonisolated static let systemHosts = ["com.apple.MenuBarAgent", "com.apple.controlcenter", "com.apple.systemuiserver"]
 
     /// One of the system's items by its identifier ("com.apple.menuextra.clock"). Only the system hosts are asked,
     /// each with the quarter-second timeout, so a slow third-party app cannot hold the key up: until 23 Oct 2026
@@ -212,30 +213,43 @@ public enum StatusMenus {
             // Store this app's result in one lock acquisition so parallel reads cannot lose another app's items.
             found.lock.withLock { found.unsafeValue[i] = items }
         }
-        return found.value.flatMap { $0 }.sorted { $0.x < $1.x }
+        let sorted = found.value.flatMap { $0 }.sorted { $0.x < $1.x }
+        // The same accessibility object may also have been exposed by the app's own extras bar.
+        return sorted.filter { item in
+            !item.fromAgentWindow || !sorted.contains { !$0.fromAgentWindow && CFEqual($0.element, item.element) }
+        }
     }
 
     /// One application's items in its extras bar, each call given a quarter of a second.
     nonisolated static func extras(of app: NSRunningApplication) -> [Extra] {
         let ax = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(ax, 0.25)
-        guard let bar = ax.element("AXExtrasMenuBar") else { return [] }
-        // Each element keeps the timeout it was given: the bar and its items too, or a hung app costs 2 s apiece.
-        AXUIElementSetMessagingTimeout(bar, 0.25)
+        let isAgent = app.bundleIdentifier == "com.apple.MenuBarAgent"
         var mine: [Extra] = []
-        for outer in bar.elements(kAXChildrenAttribute) {
-            AXUIElementSetMessagingTimeout(outer, 0.25)
-            let item = statusItem(in: outer)
-            var x = 0.0
-            if let v = item.attr(kAXPositionAttribute), CFGetTypeID(v as CFTypeRef) == AXValueGetTypeID() { var p = CGPoint.zero; axValue(v, .cgPoint, &p); x = p.x }
-            let identifier = item.string(kAXIdentifierAttribute) ?? outer.string(kAXIdentifierAttribute)
-            let overflow = app.bundleIdentifier == "com.apple.MenuBarAgent"
-                ? [kAXDescriptionAttribute, kAXTitleAttribute].lazy.compactMap { item.string($0) }.compactMap(Overflow.matching).first
-                : nil
-            mine.append(Extra(element: item, pid: app.processIdentifier, name: name(of: item, app: app), x: x,
-                              identifier: identifier, overflow: overflow))
+        if let bar = ax.element("AXExtrasMenuBar") {
+            // Each element keeps the timeout it was given: the bar and its items too, or a hung app costs 2 s apiece.
+            AXUIElementSetMessagingTimeout(bar, 0.25)
+            for outer in bar.elements(kAXChildrenAttribute) where outer.pid != getpid() {
+                AXUIElementSetMessagingTimeout(outer, 0.25)
+                let item = statusItem(in: outer)
+                guard item.pid != getpid() else { continue }
+                var x = 0.0
+                if let v = item.attr(kAXPositionAttribute), CFGetTypeID(v as CFTypeRef) == AXValueGetTypeID() {
+                    var p = CGPoint.zero
+                    axValue(v, .cgPoint, &p)
+                    x = p.x
+                }
+                let identifier = item.string(kAXIdentifierAttribute) ?? outer.string(kAXIdentifierAttribute)
+                let overflow = isAgent
+                    ? [kAXDescriptionAttribute, kAXTitleAttribute].lazy.compactMap { item.string($0) }.compactMap(Overflow.matching).first
+                    : nil
+                let source = isAgent ? AXApplicationOwner(pid: item.pid, agentPID: app.processIdentifier) : nil
+                let name = name(of: item, app: app, companionName: source?.name)
+                mine.append(Extra(element: item, pid: source?.pid ?? app.processIdentifier, name: name, x: x,
+                                  identifier: identifier, overflow: overflow))
+            }
         }
-        if app.bundleIdentifier == "com.apple.MenuBarAgent" { mine += agentItems(of: ax, app: app, existing: mine) }
+        if isAgent { mine += agentItems(of: ax, app: app, existing: mine) }
         return mine
     }
 
@@ -245,52 +259,116 @@ public enum StatusMenus {
             !((item.string(kAXDescriptionAttribute) ?? "").isEmpty && (item.string(kAXTitleAttribute) ?? "").isEmpty)
         }
         guard !hasLabel(outer) else { return outer }
-        return outer.elements(kAXChildrenAttribute).first(where: hasLabel) ?? outer
+        return outer.elements(kAXChildrenAttribute).first { $0.pid != getpid() && hasLabel($0) } ?? outer
     }
 
-    /// 1 Dec 2026, measured live on macOS 27.2: MenuBarAgent's extras bar holds only the system's own items and the
-    /// overflow toggle. Every other app's item, shown or hidden, is a button in one of the agent's two dialog windows
-    /// (the first holds pressable buttons, the second the same items with their names as titles). Hidden items sit
-    /// stacked under the toggle (x 830 to 868 with the toggle at 851) and move to the left of it, into view, when it is
-    /// pressed. Until now the list never held any of these, so pressing "Show Hidden Menu Bar Items" only flipped the
-    /// toggle and the list stayed at seven items. The items are added here, minus those still hidden.
-    nonisolated static func agentItems(of ax: AXUIElement, app: NSRunningApplication, existing: [Extra]) -> [Extra] {
-        func frame(_ e: AXUIElement) -> CGRect? {
-            guard let p = e.attr(kAXPositionAttribute), CFGetTypeID(p as CFTypeRef) == AXValueGetTypeID(),
-                  let s = e.attr(kAXSizeAttribute), CFGetTypeID(s as CFTypeRef) == AXValueGetTypeID() else { return nil }
-            var point = CGPoint.zero, size = CGSize.zero
-            axValue(p, .cgPoint, &point); axValue(s, .cgSize, &size)
-            return CGRect(origin: point, size: size)
-        }
-        let dialogs = ax.elements(kAXWindowsAttribute).filter { $0.string(kAXSubroleAttribute) == "AXDialog" }
-        guard !dialogs.isEmpty else { return [] }
-        // The names by left edge, from the window whose items carry them as titles.
-        var titles: [Int: String] = [:]
-        for dialog in dialogs.dropFirst() {
-            for group in dialog.elements(kAXChildrenAttribute) {
-                guard let inner = group.elements(kAXChildrenAttribute).first, inner.string(kAXRoleAttribute) == "AXApplication",
-                      let title = inner.string(kAXTitleAttribute), !title.isEmpty, let f = frame(group) else { continue }
-                titles[Int(f.minX.rounded())] = title
+    package nonisolated struct AgentSlot {
+        package let element: AXUIElement
+        package let frame: CGRect
+    }
+
+    private nonisolated static func frame(of element: AXUIElement) -> CGRect? {
+        let attrs = element.attrs([kAXPositionAttribute, kAXSizeAttribute])
+        var origin = CGPoint.zero
+        var size = CGSize.zero
+        guard axValue(attrs[kAXPositionAttribute], .cgPoint, &origin),
+              axValue(attrs[kAXSizeAttribute], .cgSize, &size),
+              origin.x.isFinite, origin.y.isFinite, size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0 else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+
+    // The agent exposes pressable app buttons and application placeholders inside slot groups.
+    // Discover both roles in every dialog. Window order is not part of the AX API.
+    package nonisolated static func agentSlots(in ax: AXUIElement)
+        -> (buttons: [AgentSlot], placeholders: [AgentSlot]) {
+        var buttons: [AgentSlot] = []
+        var placeholders: [AgentSlot] = []
+        for window in ax.elements(kAXWindowsAttribute) {
+            AXUIElementSetMessagingTimeout(window, 0.25)
+            guard window.string(kAXSubroleAttribute) == kAXDialogSubrole else { continue }
+            for slot in window.elements(kAXChildrenAttribute) {
+                AXUIElementSetMessagingTimeout(slot, 0.25)
+                let children = slot.elements(kAXChildrenAttribute)
+                guard let bounds = frame(of: slot) else { continue }
+                for child in children {
+                    // The agent can return an element served by another application.
+                    guard child.pid != getpid() else { continue }
+                    AXUIElementSetMessagingTimeout(child, 0.25)
+                    let role = child.role
+                    let candidate = AgentSlot(element: child, frame: bounds)
+                    switch role {
+                    case kAXButtonRole:
+                        if !buttons.contains(where: { $0.frame == bounds && CFEqual($0.element, child) }) { buttons.append(candidate) }
+                    case kAXApplicationRole:
+                        if !placeholders.contains(where: { $0.frame == bounds && CFEqual($0.element, child) }) { placeholders.append(candidate) }
+                    default: break
+                    }
+                }
             }
         }
-        // While the toggle says "show", the items under it are hidden; they are not in the menu bar.
+        return (buttons, placeholders)
+    }
+
+    /// Distinct slots can share a left edge or overlap during overflow. An owner must be the
+    /// only candidate for this button and this button must be the only candidate for that owner.
+    package nonisolated static func companionIndex(for buttonIndex: Int, buttons: [CGRect], placeholders: [CGRect]) -> Int? {
+        func sameSlot(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) <= 1 && abs(a.maxX - b.maxX) <= 1
+                && abs(a.minY - b.minY) <= 1 && abs(a.maxY - b.maxY) <= 1
+        }
+        let matches = placeholders.indices.filter { sameSlot(buttons[buttonIndex], placeholders[$0]) }
+        guard matches.count == 1, let match = matches.first,
+              buttons.filter({ sameSlot($0, placeholders[match]) }).count == 1 else { return nil }
+        return match
+    }
+
+    nonisolated static func agentItems(of ax: AXUIElement, app: NSRunningApplication, existing: [Extra]) -> [Extra] {
+        let slots = agentSlots(in: ax)
+        let buttonFrames = slots.buttons.map(\.frame)
+        let placeholderFrames = slots.placeholders.map(\.frame)
         let toggle = existing.first { $0.overflow != nil }
-        let toggleFrame = toggle.flatMap { frame($0.element) }
+        let toggleFrame = toggle.flatMap { frame(of: $0.element) }
         var found: [Extra] = []
-        for group in dialogs[0].elements(kAXChildrenAttribute) {
-            guard let button = group.elements(kAXChildrenAttribute).first, button.string(kAXRoleAttribute) == "AXButton",
-                  let f = frame(group) else { continue }
-            if toggle?.overflow == .show, let toggleFrame, f.minX < toggleFrame.maxX { continue }
-            let owner = titles[Int(f.minX.rounded())]
-            let name = name(of: button, app: app, companionName: owner)
-            // TurnOver's own item is already in the list by its own road: here it was listed twice (Oliver, 1 Dec 2026).
-            if let me = NSRunningApplication.current.localizedName, owner == me || name == me || name.hasPrefix(me + ",") {
-                Log.io("status menus: TurnOver's own item in the agent's window left out")
+        for (index, slot) in slots.buttons.enumerated() {
+            let button = slot.element
+            if toggle?.overflow == .show, let toggleFrame, slot.frame.minX < toggleFrame.maxX { continue }
+            if found.contains(where: { CFEqual($0.element, button) }) { continue }
+
+            // On macOS 27.2 an AXButton can carry the source application's PID even when
+            // accessed through MenuBarAgent (stablebox/StableBar#372, 28 Oct 2026).
+            let source = AXApplicationOwner(pid: button.pid, agentPID: app.processIdentifier)
+            let companion = companionIndex(for: index, buttons: buttonFrames, placeholders: placeholderFrames)
+                .map { slots.placeholders[$0].element }
+            let companionSource = companion.flatMap { AXApplicationOwner(pid: $0.pid, agentPID: app.processIdentifier) }
+            // A foreign button with an unresolved PID must not be assigned to a different registered app.
+            let usesCompanion = button.pid <= 0 || button.pid == app.processIdentifier
+            let ownerName = source?.name ?? (usesCompanion
+                ? companionSource?.name ?? cleanLabel(companion?.string(kAXTitleAttribute)) : nil)
+            let name = name(of: button, app: app, companionName: ownerName)
+            // TurnOver separately supplies its own menu. An agent-hosted copy can still be
+            // exposed with the agent's PID; skip it when the owner name identifies our item.
+            if source == nil, let me = NSRunningApplication.current.localizedName,
+               ownerName == me || name == me || name.hasPrefix(me + ",") {
                 continue
             }
-            found.append(Extra(element: button, pid: app.processIdentifier, name: name, x: f.minX, identifier: nil, overflow: nil))
+            found.append(Extra(element: button, pid: source?.pid ?? app.processIdentifier, name: name,
+                               x: slot.frame.minX, identifier: nil, overflow: nil, fromAgentWindow: true))
         }
         return found
+    }
+
+    private nonisolated struct AXApplicationOwner {
+        let pid: pid_t
+        let name: String
+
+        init?(pid: pid_t, agentPID: pid_t) {
+            guard pid > 0, pid != agentPID,
+                  let app = NSRunningApplication(processIdentifier: pid), let bundle = app.bundleIdentifier,
+                  !systemHosts.contains(bundle), let name = cleanLabel(app.localizedName) else { return nil }
+            self.pid = pid
+            self.name = name
+        }
     }
 
     /// A spoken name: the item's label, else its owner's name, with the tooltip when it says more ("a Bluetooth device, Disconnected").
@@ -346,13 +424,14 @@ public enum StatusMenus {
         return (percent, charged && onPower)
     }
 
+    private nonisolated static func cleanLabel(_ label: String?) -> String? {
+        let text = (label ?? "").trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–")))
+        return text.isEmpty || text.lowercased() == "menu" ? nil : text
+    }
+
     private nonisolated static func labelName(of item: AXUIElement, app: NSRunningApplication, companionName: String?) -> String {
-        func clean(_ s: String?) -> String? {
-            let t = (s ?? "").trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–")))
-            return t.isEmpty || t.lowercased() == "menu" ? nil : t
-        }
-        let help = clean(item.string(kAXHelpAttribute))?.replacingOccurrences(of: "\n", with: ", ")
-        if let label = clean(item.string(kAXDescriptionAttribute)) ?? clean(item.string(kAXTitleAttribute)) {
+        let help = cleanLabel(item.string(kAXHelpAttribute))?.replacingOccurrences(of: "\n", with: ", ")
+        if let label = cleanLabel(item.string(kAXDescriptionAttribute)) ?? cleanLabel(item.string(kAXTitleAttribute)) {
             if let help, !help.hasPrefix(label) { return "\(label), \(help)" }
             return label
         }
@@ -406,13 +485,10 @@ public enum StatusMenus {
 
     public static func openList() {
         let extras = gather()
-        // 1 Dec 2026: how many of the row came from the agent's windows (apps' own items), so a list without them shows in the log.
-        let fromWindows = extras.filter { $0.identifier == nil && $0.overflow == nil && $0.pid == systemHostPID(extras) }.count
+        let fromWindows = extras.filter(\.fromAgentWindow).count
         Log.io("status menus: \(extras.count) items, \(fromWindows) from the menu bar agent's windows")
         TurnOverMenu.shared.openList("Status menus", items: listItems(extras))
     }
-
-    private static func systemHostPID(_ extras: [Extra]) -> pid_t? { extras.first { $0.overflow != nil }?.pid }
 
     private static func listItems(_ extras: [Extra]) -> [MenuItem] {
         var items = extras.map { e in
