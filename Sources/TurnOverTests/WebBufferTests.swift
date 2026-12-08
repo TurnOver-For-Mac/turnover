@@ -1044,6 +1044,84 @@ func webBufferTests() {
         }
     }
 
+    test("presentation categories: one per role, as NVDA has them (8 Dec 2026)") {
+        expect(PresentationCategory.of(role: "AXHeading", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXLink", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXButton", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXList", subrole: ""), .container)
+        expect(PresentationCategory.of(role: "AXTable", subrole: ""), .container)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: "AXBlockQuote"), .container)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: "AXLandmarkMain"), .container)
+        expect(PresentationCategory.of(role: "AXCell", subrole: ""), .cell)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: ""), .layout)
+    }
+
+    // 8 Dec 2026: a heading wrapped onto three lines said "heading level 2" on the first only; NVDA says it on each line.
+    test("wrapped lines: each line of a heading, a link or a button says what it is; a block quote only where it begins") {
+        var f = AXFixture(app: "Public sample", bundle: "test.wrap", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        let headingWords = "A heading long enough to wrap onto more than one line of the page"
+        let linkWords = "words that go on long enough to wrap onto more than one line here"
+        let buttonWords = "Press here to send all of the words of this long form"
+        let quoteWords = "Words said by someone that go on long enough to wrap onto more lines"
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/wrap"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 11, 14, 12, 13])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Before."), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXHeading"), "AXValue": .number(2), "AXParent": .element(0), "AXChildren": .elements([200])]),
+            .init(id: 200, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(headingWords), "AXParent": .element(20)]),
+            .init(id: 11, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([110])]),
+            .init(id: 110, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("After."), "AXParent": .element(11)]),
+            .init(id: 14, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXBlockQuote"), "AXParent": .element(0), "AXChildren": .elements([140])]),
+            .init(id: 140, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(quoteWords), "AXParent": .element(14)]),
+            .init(id: 12, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([120])]),
+            .init(id: 120, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(12), "AXChildren": .elements([121])]),
+            .init(id: 121, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(linkWords), "AXParent": .element(120)]),
+            .init(id: 13, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([130])]),
+            .init(id: 130, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string(buttonWords), "AXParent": .element(13), "AXChildren": .elements([])]),
+        ]
+        let saved = (config.virtualBuffers.maxLineLength, config.documentFormatting.roleOrder)
+        defer { config.virtualBuffers.maxLineLength = saved.0; config.documentFormatting.roleOrder = saved.1 }
+        config.virtualBuffers.maxLineLength = 30
+        let heading = Phrases.headingLevel(2), link = Role.link.displayString, button = Role.button.displayString
+        for after in [false, true] {
+            config.documentFormatting.roleOrder = after ? "after" : "before"
+            withFixturePage(f) { buffer, page, _ in
+                var said: [String] = []
+                Speech.sink = { said.append($0) }
+                @MainActor func press(_ name: String) { said = []; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:downArrow")!) }
+                // Every line from the top, by line: lines[n] is what line n said.
+                page.position = 0
+                var lines: [String] = [buffer.lines.isEmpty ? "" : "Before."]
+                while lines.count < 30 {
+                    let was = page.position
+                    press("moveByLine_forward")
+                    if page.position == was { break }
+                    lines.append(said.joined(separator: " "))
+                }
+                expect(lines.count, buffer.lines.count, "every line was read once")
+                @MainActor func on(_ role: String) -> [Int] { buffer.lines.indices.filter { buffer.lines[$0].element?.role == role || buffer.lines[$0].inside.contains { $0.role == role } } }
+                let headingLines = on("AXHeading"), buttonLines = buffer.lines.indices.filter { buffer.lines[$0].isControl }
+                let quoteLines = buffer.lines.indices.filter { buffer.lines[$0].inside.contains { $0.string(kAXSubroleAttribute) == "AXBlockQuote" } }
+                let linkLines = buffer.lines.indices.filter { n in buffer.segments.contains { $0.isLink && $0.start < buffer.lines[n].end && $0.end > buffer.lines[n].start } }
+                for (name, rows) in [("heading", headingLines), ("quote", quoteLines), ("link", linkLines), ("button", buttonLines)] {
+                    check(rows.count > 1, "the \(name) wraps (\(rows.count) lines)")
+                }
+                for n in headingLines { check(lines[n].contains(heading), "heading line \(n) says the heading (after: \(after)): \(lines[n])") }
+                for n in linkLines { expect(lines[n].components(separatedBy: link).count - 1, 1, "link line \(n) says link once (after: \(after)): \(lines[n])") }
+                for n in buttonLines { expect(lines[n].components(separatedBy: button).count - 1, 1, "button line \(n) says button once (after: \(after)): \(lines[n])") }
+                // A block quote is a container: said where it begins, not on each line.
+                for n in quoteLines.dropFirst() { check(!lines[n].lowercased().contains("quote"), "quote line \(n) is just its words (after: \(after)): \(lines[n])") }
+                let afterHeading = lines.firstIndex { $0.contains("After.") } ?? 0
+                check(!lines[afterHeading].contains(heading), "the line after the heading does not say it: \(lines[afterHeading])")
+                // By word, inside the heading's second line: the heading is not said again.
+                page.position = buffer.lines[headingLines[1]].start
+                press("moveByWord_forward")
+                check(!said.joined().contains(heading), "a word on the heading's second line does not repeat it: \(said)")
+            }
+        }
+    }
+
     test("VO-Right and VO-Left: each link and each run of text is an item; a long link is read once (25 Nov 2026)") {
         let footer = ["link:Privacy Policy", " · ", "link:Terms of Use", " · ", "link:Unsubscribe"]
         withLinksPage(["Intro line here", "\n"] + footer + ["\n", "Closing line here"]) { rows, page, text in

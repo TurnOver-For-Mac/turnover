@@ -42,10 +42,13 @@ public final class WebBuffer {
         /// line asks nothing up the tree (26 Nov 2026).
         public let table: AXUIElement?
         public let row: AXUIElement?
+        /// Every announced element this line is inside (outermost first), whether entered here or on an earlier line:
+        /// NVDA's control field stack, which decides what each line says (PresentationCategory, 8 Dec 2026).
+        public let inside: [AXUIElement]
         public init(start: Int, end: Int, element: AXUIElement?, entering: [AXUIElement], isControl: Bool, fields: [String], hasBreak: Bool,
-                    table: AXUIElement? = nil, row: AXUIElement? = nil) {
+                    table: AXUIElement? = nil, row: AXUIElement? = nil, inside: [AXUIElement] = []) {
             self.start = start; self.end = end; self.element = element; self.entering = entering; self.isControl = isControl; self.fields = fields; self.hasBreak = hasBreak
-            self.table = table; self.row = row
+            self.table = table; self.row = row; self.inside = inside
         }
         public var endWithBreak: Int { end + (hasBreak ? 1 : 0) }
     }
@@ -825,10 +828,10 @@ public final class WebBuffer {
         case "AXHeading" where el.elements(kAXChildrenAttribute).isEmpty:
             // A heading with no text children (SwiftUI content in Music) is its own title.
             flush()
-            pendingEntering.append(el)
+            pendingEntering.append(el); containerStack.append(el)
             if let t = el.string(kAXDescriptionAttribute) ?? el.string(kAXTitleAttribute) ?? el.string(kAXValueAttribute), !t.isEmpty { currentElement = el; append(t, el) }
             flush()
-            pendingEntering.removeAll { $0.isSame(el) }
+            pendingEntering.removeAll { $0.isSame(el) }; containerStack.removeLast()
         case "AXGroup" where sub == "AXApplicationStatus" && echoesLastControl(el):
             // A status region that repeats the control just before it is not read twice: the Claude app's tool rows were
             // read as "Ran 2 commands, button", then "Ran 2 commands" again from the status beside it (13 Nov 2026).
@@ -960,7 +963,8 @@ public final class WebBuffer {
             row = tableRowStack[(t + 1)...].last(where: { $0.role == "AXRow" })?.element
         }
         for (a, b) in Self.wrapPieces(full as NSString, maxLen: maxLen) {
-            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: first ? fields : [], hasBreak: b == (full as NSString).length, table: table, row: row))
+            // A control's fields go with every piece: a label wrapped over lines says the control on each, as NVDA does.
+            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: fields, hasBreak: b == (full as NSString).length, table: table, row: row, inside: containerStack))
             first = false
         }
         _ = totalEnd

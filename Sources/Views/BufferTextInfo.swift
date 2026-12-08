@@ -161,6 +161,19 @@ public final class BufferTextInfo: TextInfo {
         }
         // A table begun on an earlier line holds everything entered on this one, so its news comes first.
         if line.table != nil, !tableBegins { sayTable() }
+        // A whole line read inside a single-line field entered on an earlier line says the field again, as NVDA does
+        // (start_inControlFieldStack): each line of a wrapped heading says "heading level 2". By word it is not repeated.
+        let wholeLine = start <= line.start && end >= line.end
+        if wholeLine {
+            for el in line.inside where PresentationCategory.of(el) == .singleLine && !entering.contains(where: { $0.isSame(el) }) {
+                let (mode, tone) = WebTextInfo.reporting(for: el)
+                switch mode {
+                case .off: continue
+                case .tone: if let tone { pendingTones.append(tone) }
+                case .speech: if let s = WebTextInfo.describe(el, forEntering: true), prefix.last != s { prefix.append(s) }
+                }
+            }
+        }
         for el in entering {
             if let t = line.table, el.isSame(t) { sayTable(); continue }
             if let prev = previousChain, prev.contains(where: { $0.isSame(el) }) { continue }
@@ -222,8 +235,9 @@ public final class BufferTextInfo: TextInfo {
             }
             lastLink = s.isLink ? s.element : nil
             pieces.append(textRange(a, b))
-            // VoiceOver's order: "About us, link", where the link ends (once, on the piece that ends it).
-            if after, s.isLink, linkMode == .speech, s.end <= end, !(s.start < start && start > line.start && s.end > end) {
+            // VoiceOver's order: "About us, link", where the link ends (once, on the piece that ends it). A link is a
+            // single-line field: a whole line of one that wraps on says it too, as each of its lines does in NVDA.
+            if after, s.isLink, linkMode == .speech, s.end <= end || wholeLine, !(s.start < start && start > line.start && s.end > end) {
                 pieces.append(", " + Speech.ui(Role.link.displayString) + " ")
             }
             cursor = b
