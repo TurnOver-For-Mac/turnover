@@ -67,9 +67,12 @@ final class WordTextInfo: AXTextInfo {
     static func isTableStandIn(_ text: String) -> Bool {
         text.range(of: #"^\s*Table, \d+ Rows, \d+ Columns"#, options: .regularExpression) != nil
     }
+    private var leadingFields = 0
+    override var leadingFieldCount: Int { leadingFields }
     /// Word puts the paragraph style in AXCustom ("Heading 1", "Paragraph"); NVDA says "heading level 1" as a line is read.
     override func controlFieldSpeech() -> (prefix: [String], text: String?) {
         pendingTones.removeAll()
+        leadingFields = 0
         guard end > start, let a = textElement.param(kAXAttributedStringForRangeParameterizedAttribute, axRangeValue(start, min(end - start, 400))) as? NSAttributedString, a.length > 0 else { return ([], nil) }
         var prefix: [String] = []
         // The paragraph style at the start: a heading announces itself (speech, tone or nothing).
@@ -82,6 +85,9 @@ final class WordTextInfo: AXTextInfo {
             case .speech: prefix.append(level > 0 && config.documentFormatting.reportHeadingLevel ? Phrases.headingLevel(level) : Role.heading.displayString)
             }
         }
+        // In VoiceOver's order the heading is still said before its words, as browse mode says it; a comment or a
+        // spelling error stays after them (the owner, 8 Dec 2026).
+        leadingFields = prefix.count
         // Annotations anywhere in the range (measured 2 Oct 2026): a comment is an AXAnnotation with an element and
         // no label; a grammar error carries AXAnnotationLabel "Grammatical error".
         var hasComment = false

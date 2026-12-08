@@ -791,7 +791,11 @@ public enum Speech {
         let letterLocale = trimmed.count == 1 ? characterLocale(info, trimmed) : nil
         // VoiceOver's order: the words, then what they are, innermost first ("AppleVis, heading level 1").
         if config.documentFormatting.rolesAfterText, !prefix.isEmpty {
-            return ([processed(trimmed, locale: letterLocale)] + [ui(prefix.reversed().joined(separator: ", "))]).filter { !$0.isEmpty }.joined(separator: ", ")
+            // What the words are inside still comes first when the text info says so (leadingFieldCount): browse mode's
+            // "heading level 2, Title", "list with 3 items, Apple"; a control's own role stays after its words.
+            let lead = min(info.leadingFieldCount, prefix.count)
+            let before = ui(prefix.prefix(lead).joined(separator: ", ")), after = ui(prefix.dropFirst(lead).reversed().joined(separator: ", "))
+            return [before, processed(trimmed, locale: letterLocale), after].filter { !$0.isEmpty }.joined(separator: ", ")
         }
         return ([ui(prefix.joined(separator: " "))] + [processed(trimmed, locale: letterLocale)]).filter { !$0.isEmpty }.joined(separator: " ")
     }

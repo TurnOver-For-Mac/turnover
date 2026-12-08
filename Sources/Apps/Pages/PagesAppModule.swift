@@ -336,7 +336,9 @@ final class PagesAppModule: AppModule {
         let words = (Self.text(text, h.start, min(300, total - h.start)) ?? "").components(separatedBy: "\n").first ?? ""
         let kind = h.level == 0 ? String(localized: "title", comment: "A Pages paragraph style: the title") : h.level.map { String(localized: "heading \(String($0))", comment: "A Pages heading style: heading 2") } ?? Role.heading.displayString
         Speech.cancel()
-        Speech.speakMessage("\(words.trimmingCharacters(in: .whitespaces)), \(kind)")
+        // What the paragraph is, then its words, in every keyboard style: as Word and browse mode say a heading (the
+        // owner, 8 Dec 2026).
+        Speech.speakMessage("\(kind), \(words.trimmingCharacters(in: .whitespaces))")
     }
 }
 

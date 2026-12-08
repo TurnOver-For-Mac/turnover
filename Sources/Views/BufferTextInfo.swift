@@ -128,8 +128,15 @@ public final class BufferTextInfo: TextInfo {
     static var lastQuoteLevel = 0
 
     public override func controlFieldSpeech() -> (prefix: [String], text: String?) {
-        buffer.withSnapshot { controlFieldSpeechInSnapshot() }
+        let fields = buffer.withSnapshot { controlFieldSpeechInSnapshot() }
+        leadingFields = fields.prefix.count
+        return fields
     }
+    /// In VoiceOver's order, what a line is inside (a heading, a list, a table, a landmark) is still said before its
+    /// words, so where the reading is is known at once; only a control's role and a link follow the words, as in
+    /// VoiceOver (the owner, 8 Dec 2026). Those are not in the prefix in that order: they go with the words.
+    private var leadingFields = 0
+    public override var leadingFieldCount: Int { leadingFields }
     private func controlFieldSpeechInSnapshot() -> (prefix: [String], text: String?) {
         pendingTones.removeAll()
         guard let i = buffer.lineIndex(at: start) else { return ([], nil) }
