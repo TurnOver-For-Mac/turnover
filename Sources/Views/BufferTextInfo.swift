@@ -127,9 +127,13 @@ public final class BufferTextInfo: TextInfo {
     /// The quote level last said, so it is said only when it changes.
     static var lastQuoteLevel = 0
 
+    /// A quick-navigation landing (Phrases.landing): in VoiceOver's order its words come first, then what it is, a
+    /// link's role included; read by line, word or character, what it is comes first, a form control's role excepted.
+    public var isLanding = false
+
     public override func controlFieldSpeech() -> (prefix: [String], text: String?) {
         let fields = buffer.withSnapshot { controlFieldSpeechInSnapshot() }
-        leadingFields = fields.prefix.count
+        leadingFields = isLanding ? 0 : fields.prefix.count
         return fields
     }
     /// In VoiceOver's order, what a line is inside (a heading, a list, a table, a landmark) is still said before its
@@ -204,7 +208,9 @@ public final class BufferTextInfo: TextInfo {
             // said on its first word, not again on each (a tester, 7 Oct 2026). A line that starts part way through a
             // link still says it.
             let insideEarlierLink = s.start < start && start > line.start
-            let after = config.documentFormatting.rolesAfterText
+            // Reading, a link says itself before its words in every order (the owner, 9 Dec 2026); a landing in
+            // VoiceOver's order says it after them.
+            let after = config.documentFormatting.rolesAfterText && isLanding
             if s.isLink, !insideEarlierLink, lastLink.map({ !$0.isSame(s.element) }) ?? true {
                 switch linkMode {
                 case .speech: if !after { pieces.append(" " + Speech.ui(Role.link.displayString) + " ") }

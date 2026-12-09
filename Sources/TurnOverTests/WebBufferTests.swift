@@ -958,8 +958,9 @@ func webBufferTests() {
     }
 
     // 8 Dec 2026, the owner: in VoiceOver's order a heading or a list said after its words leaves the listener waiting to
-    // know where they are. What a line is inside comes first; a control's role and a link still follow the words.
-    test("role order: in VoiceOver's order headings and lists come before the words, buttons and links after") {
+    // know where they are. What a line is inside comes first; a form control's role still follows the words. 9 Dec 2026:
+    // a link comes first too, and a jump (the heading key, the next link) says the words, then what they are, as VoiceOver.
+    test("role order: in VoiceOver's order reading says headings, lists and links first, controls after; a jump says the words first") {
         var f = AXFixture(app: "Public sample", bundle: "test.order", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
         f.nodes = [
             .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
@@ -992,8 +993,20 @@ func webBufferTests() {
             check(heading.hasPrefix(Phrases.headingLevel(2)) && heading.hasSuffix("Title"), "the heading first: \(heading)")
             check(item.hasPrefix("list") && item.hasSuffix("Apple"), "the list first: \(item)")
             check(button.hasPrefix("Go") && button.contains(Role.button.displayString), "the button after its words: \(button)")
-            check(link.hasPrefix("About") && link.contains(Role.link.displayString), "the link after its words: \(link)")
+            check(link.contains("\(Role.link.displayString) About"), "the link before its words: \(link)")
+            // A jump: the words, then what they are.
+            @MainActor func jump(_ name: String) -> String {
+                guard let q = BrowseModeDocument.quickNav.first(where: { $0.name == name }) else { check(false, "the \(name) key"); return "" }
+                said = ""; page.position = -1; page.quickNav(q, forward: true)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            let h = jump("Heading"), l = jump("Link")
+            check(h.hasPrefix("Title") && h.contains(Phrases.headingLevel(2)), "the heading key: the words, then the heading: \(h)")
+            check(l.hasPrefix("About") && l.contains(Role.link.displayString), "the link key: the words, then the link: \(l)")
+            expect(Phrases.landing(kind: "k", words: "w"), "w, k", "VoiceOver's order for any landing")
         }
+        config.documentFormatting.roleOrder = "before"
+        expect(Phrases.landing(kind: "k", words: "w"), "k, w", "NVDA's and JAWS's order for any landing")
     }
 
     test("links: every link on a line is a stop; Find leaves the reading position on the match (25 Nov 2026)") {
