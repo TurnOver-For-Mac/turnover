@@ -181,6 +181,11 @@ full reader of it, and the model for the rest (MediaView, for Music, Podcasts an
 - **A tap at the head of the HID level beats VoiceOver**: TapProbe swallowed Control Option Right and Control
   Option F1 with VoiceOver running, and VoiceOver said nothing (by ear, three presses each). This is the basis
   of running beside VoiceOver without turning it off: TurnOver owns the keys in its apps, VoiceOver keeps the rest.
+- **CoExist's edges (source, 10 Dec 2026; not all heard):** VoiceOver keeps the braille display the whole time
+  (TurnOver's driver is not started). The prompt hand-over to VoiceOver has no assigner, so TurnOver's prompt poll
+  keeps running while it is stepped back and both readers may speak. Where VoiceOver reads, the menu is Command
+  Control Comma then M; the NVDA and JAWS layer sends VoiceOver's own chord for a key with a twin and swallows the
+  rest silently.
 - **VoiceOver can't be muted or driven from outside**: AppleScript `perform command` refuses (error 4); only `output`
   works. Its own keys, posted at the HID level, do work (the toggle shortcut; VO-Shift-S should likewise).
 
