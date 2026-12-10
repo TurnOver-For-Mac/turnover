@@ -47,6 +47,12 @@ Before asking, check what modules can already use:
 - A foreground module can observe native announcements with `receivedForegroundAnnouncement(_:)`, including
   repeated text. It can use `alreadyAnnouncedWindowTitle(_:in:)` to suppress a native title it has already
   spoken for the same window. Other modules keep the standard announcement and window-title behaviour.
+- **Web integrations** (`Sources/Core/BrowseMode/WebIntegrations.swift`, December 2026): a website read in a way of its
+  own in any browser registers a `WebIntegration`. It can own live regions, taking their additions before the
+  general live region reader whether the browser posts the text (Safari's announcements) or not (Chrome's and
+  Firefox's `AXLiveRegionChanged`); additions are read only while the browser is the active app, and
+  `appCameToFront` tells the site when it is again. It can also name elements that typing echo treats as edit
+  controls. Google's editors use it.
 - **Shared implementations** for whole kinds of app, which a module can join instead of starting from nothing:
   - Media, for Music, TV and Podcasts;
   - Chat, for Messages, WhatsApp and Discord;
@@ -66,4 +72,5 @@ Newest first. Each line: the block, the issue that asked for it, the build it fi
 
 | Block | Asked for in | First in build |
 |---|---|---|
+| Web integrations: a site's own live regions and typing targets | [#444](https://github.com/TurnOver-For-Mac/turnover/issues/444) | With pull request #445 |
 | Foreground announcements and duplicate window titles | [#446](https://github.com/TurnOver-For-Mac/turnover/issues/446) | On main ahead of the next release |
