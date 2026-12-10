@@ -87,7 +87,7 @@ enum VoiceOverTap {
     }
     private static var mayMute: (() -> Bool)?
     private static var onMuted: (() -> Void)?
-    private static var onLost: ((CoexistMuteLease.Loss) -> Void)?
+    private static var onLost: ((CoexistMuteLease.Loss, String?) -> Void)?
     private static var stillTimer: Timer?
     private static var process: Process?
     private static var input: FileHandle?
@@ -104,7 +104,7 @@ enum VoiceOverTap {
     /// 10 Dec 2026: the first device start can ask for audio access. Keep VoiceOver's
     /// sound and keys until the same helper has prepared unmuted and acknowledged the mute.
     static func prepare(mayMute: @escaping () -> Bool,
-                        onMuted: @escaping () -> Void, onLost: @escaping (CoexistMuteLease.Loss) -> Void) {
+                        onMuted: @escaping () -> Void, onLost: @escaping (CoexistMuteLease.Loss, String?) -> Void) {
         guard lease == nil else { return }
         // Several preparations can belong to one keyboard request. A reply or timeout from an
         // earlier attempt must never confirm or release its replacement.
@@ -114,11 +114,12 @@ enum VoiceOverTap {
         self.mayMute = mayMute
         self.onMuted = onMuted
         self.onLost = onLost
-        guard on, let input = ensureHelper() else { lost(); return }
+        guard on else { lost(detail: "audio tap or helper is unavailable"); return }
+        guard let input = ensureHelper() else { return }
         send("prepare \(generation)", to: input)
         onMain(after: 10) {
             guard lease?.generation == generation, stillTimer == nil else { return }
-            lost()
+            lost(detail: "the helper timed out")
         }
     }
 
@@ -134,21 +135,21 @@ enum VoiceOverTap {
         if let input { send("off", to: input) }
     }
 
-    private static func lost(_ reason: CoexistMuteLease.Loss = .unavailable) {
+    private static func lost(_ reason: CoexistMuteLease.Loss = .unavailable, detail: String? = nil) {
         let notify = onLost
         release()
-        notify?(reason)
+        if let notify { notify(reason, detail) }
+        else if let detail { Log.warning("VoiceOver quiet: \(detail)") }
     }
 
     private static func send(_ word: String, to handle: FileHandle) {
         do { try handle.write(contentsOf: Data((word + "\n").utf8)) }
         catch {
-            Log.warning("VoiceOver quiet: the helper didn't take \(word) (\(error.localizedDescription))")
-            helperEnded()
+            helperEnded(detail: word == "off" ? nil : "the helper didn't take \(word) (\(error.localizedDescription))")
         }
     }
 
-    private static func helperEnded() {
+    private static func helperEnded(detail: String? = nil) {
         // 10 Dec 2026: an unusable command pipe cannot deliver off. End its owner so
         // the tap also disappears if the helper is waiting in Core Audio.
         if let process, process.isRunning { process.terminate() }
@@ -157,7 +158,7 @@ enum VoiceOverTap {
         process = nil
         helperPid.value = 0
         confirmation.reset()
-        lost()
+        lost(detail: detail)
     }
 
     /// The helper, started on first need; a fresh one if the last ended.
@@ -167,7 +168,7 @@ enum VoiceOverTap {
             return input
         }
         confirmation.reset()
-        guard let url = helperURL else { Log.warning("VoiceOver quiet: the helper is missing"); return nil }
+        guard let url = helperURL else { lost(detail: "the helper is missing"); return nil }
         let p = Process()
         p.executableURL = url
         let toHelper = Pipe(), fromHelper = Pipe()
@@ -197,7 +198,8 @@ enum VoiceOverTap {
             guard process === ended else { return }
             helperEnded()
         } } }
-        do { try p.run() } catch { Log.warning("VoiceOver quiet: couldn't start the helper: \(error.localizedDescription)"); return nil }
+        do { try p.run() }
+        catch { lost(detail: "couldn't start the helper: \(error.localizedDescription)"); return nil }
         confirmation.reset()
         process = p; input = toHelper.fileHandleForWriting; helperPid.value = p.processIdentifier
         return input
@@ -206,8 +208,7 @@ enum VoiceOverTap {
     private static func handleReply(_ text: String) {
         guard let action = lease?.receive(text) else { return }
         if case .release(let reason) = action {
-            Log.info("VoiceOver quiet: releasing after \(text)")
-            lost(reason)
+            lost(reason, detail: text)
             return
         }
         guard mayMute?() == true, let generation = lease?.generation, let input else { lost(); return }

@@ -36,6 +36,11 @@ import TurnOverCore
     static var active = false
 }
 
+@MainActor enum VoiceOverSpeak {
+    static var messages: [String] = []
+    static func say(_ text: String) { messages.append(text) }
+}
+
 @MainActor final class TurnOverApp {
     struct Keyboard {
         var ready = true
@@ -44,6 +49,7 @@ import TurnOverCore
 
     struct Lead {
         var suspended = false
+        var initialTakeOverPending = false
     }
 
     var activation: UInt64? = 1
@@ -52,7 +58,8 @@ import TurnOverCore
     var keyboard = Keyboard()
     var needsMute = true
     var pendingMuteRetry: UUID?
-    var muteRetryCount = 0
+    var muteFailureCount = 0
+    var yieldedAfterMuteFailure = false
     private(set) var denials = 0
     private(set) var deactivations: [Bool] = []
     private(set) var commits: [UInt64] = []
@@ -65,7 +72,6 @@ import TurnOverCore
         Core.active = true
         KeyboardHandler.bypass = false
         pendingMuteRetry = nil
-        muteRetryCount = 0
     }
 
     func inputUnavailable(_ generation: UInt64) {
@@ -82,11 +88,11 @@ import TurnOverCore
         if !forMuteRetry {
             activation = nil
             pendingMuteRetry = nil
-            muteRetryCount = 0
+            muteFailureCount = 0
         }
     }
 
-    func reportAudioPermissionDenial() { denials += 1 }
+    func reportAudioPermissionDenial(detail: String?) { denials += 1 }
 }
 
 @main struct MuteWiringHarness {
@@ -99,6 +105,7 @@ import TurnOverCore
         func freshApp() -> TurnOverApp {
             TestClock.reset()
             VoiceOverTap.reset()
+            VoiceOverSpeak.messages = []
             Core.active = false
             KeyboardHandler.bypass = true
             return TurnOverApp()
@@ -178,6 +185,7 @@ import TurnOverCore
         VoiceOverTap.permissionPromptInFront = false
         check(TestClock.runNext() && VoiceOverTap.prepares.count == 1,
               "dismissing the prompt lets the same request prepare a mute")
+        check(prompt.muteFailureCount == 0, "waiting for a permission prompt does not count as a failed mute")
 
         let denied = freshApp()
         denied.finishActivation(1)
@@ -209,6 +217,43 @@ import TurnOverCore
         completeMute(latestToken)
         check(stale.commits == [2], "a newer request can take over after the stale callback")
 
+        let exhausted = freshApp()
+        var muteLogs: [String] = []
+        Log.observer = { muteLogs.append($0) }
+        exhausted.finishActivation(1)
+        for attempt in 1...5 {
+            VoiceOverTap.reply("failed \(VoiceOverTap.prepares.last ?? 0) tap did not confirm mute")
+            if attempt < 5 {
+                check(exhausted.muteFailureCount == attempt && exhausted.activation == 1 && VoiceOverSpeak.messages.isEmpty,
+                      "failure \(attempt) keeps the same request pending without an announcement")
+                check(TestClock.runNext(), "failure \(attempt) schedules the next attempt")
+            }
+        }
+        Log.observer = nil
+        check(VoiceOverTap.prepares.count == 5 && !TestClock.runNext(), "five failures leave no sixth attempt scheduled")
+        check(exhausted.activation == nil && !exhausted.active && !VoiceOverTap.hasLease && KeyboardHandler.bypass,
+              "giving up clears the activation and leaves VoiceOver with sound and keys")
+        check(exhausted.yieldedAfterMuteFailure && exhausted.lead.initialTakeOverPending && !exhausted.lead.suspended,
+              "a later reader decision can retry after giving up")
+        check(muteLogs.count == 2 && muteLogs.first?.contains("tap did not confirm mute") == true &&
+              muteLogs.last?.contains("after five attempts") == true, "only the first failure and give-up are logged")
+        exhausted.finishActivation(1)
+        check(VoiceOverSpeak.messages == ["TurnOver couldn't quiet VoiceOver, so VoiceOver is reading. Press Command Control Period to try again."],
+              "VoiceOver is asked to announce the fallback once")
+
+        exhausted.activation = 2
+        exhausted.finishActivation(2)
+        let freshToken = VoiceOverTap.prepares.last ?? 0
+        VoiceOverTap.reply("failed \(freshToken) tap did not confirm mute")
+        check(exhausted.muteFailureCount == 1 && exhausted.activation == 2 && TestClock.runNext(),
+              "a new takeover starts a fresh failure count")
+        let recoveredToken = VoiceOverTap.prepares.last ?? 0
+        completeMute(recoveredToken)
+        check(exhausted.active && exhausted.muteFailureCount == 0, "a successful mute clears the failure count")
+        VoiceOverTap.reply("off \(recoveredToken)")
+        check(exhausted.muteFailureCount == 1 && exhausted.activation == 2,
+              "a mute lost after success is the first failure of the new series")
+
         print("mute wiring: \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -222,7 +267,7 @@ import TurnOverCore
     private static var lease: CoexistMuteLease?
     private static var mayMute: (() -> Bool)?
     private static var onMuted: (() -> Void)?
-    private static var onLost: ((CoexistMuteLease.Loss) -> Void)?
+    private static var onLost: ((CoexistMuteLease.Loss, String?) -> Void)?
     private static var generation: UInt64 = 100
 
     static func reset() {
@@ -233,7 +278,7 @@ import TurnOverCore
     }
 
     static func prepare(mayMute: @escaping () -> Bool, onMuted: @escaping () -> Void,
-                        onLost: @escaping (CoexistMuteLease.Loss) -> Void) {
+                        onLost: @escaping (CoexistMuteLease.Loss, String?) -> Void) {
         generation += 1
         prepares.append(generation)
         lease = CoexistMuteLease(generation)
@@ -259,13 +304,13 @@ import TurnOverCore
             guard mayMute?() == true else { lose(.unavailable); return }
             onMuted?()
         case .release(let loss):
-            lose(loss)
+            lose(loss, detail: text)
         }
     }
 
-    private static func lose(_ loss: CoexistMuteLease.Loss) {
+    private static func lose(_ loss: CoexistMuteLease.Loss, detail: String? = nil) {
         let notify = onLost
         release()
-        notify?(loss)
+        notify?(loss, detail)
     }
 }

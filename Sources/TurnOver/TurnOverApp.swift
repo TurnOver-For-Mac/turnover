@@ -23,7 +23,8 @@ final class TurnOverApp {
     var active: Bool { inputActivation.isActive }
     var activation: UInt64? { inputActivation.generation }
     var pendingMuteRetry: UUID?
-    var muteRetryCount = 0
+    var muteFailureCount = 0
+    var yieldedAfterMuteFailure = false
     private var resumingAfterMuteLoss = false
     private var voiceOverGoneTimer: Timer?
     private var testSayObserver: NSObjectProtocol?
@@ -521,7 +522,8 @@ final class TurnOverApp {
         // front. Off where TurnOver reads (its own tap has the keys) and when TurnOver is switched off.
         // Its setting turns it off: the layer takes Caps Lock where VoiceOver reads, so VoiceOver's own Caps Lock keys
         // (VO-F7, VO-F8, VO-M) are the NVDA key's there (21 Oct 2026).
-        if config.general.windowsKeys, config.general.keysWhereVoiceOverReads, activation == nil, !active, (Coexist.on ? canTakeOver() : !lead.suspended), InputAccess.granted, NSWorkspace.shared.isVoiceOverEnabled {
+        if config.general.windowsKeys, config.general.keysWhereVoiceOverReads, activation == nil, !active, !yieldedAfterMuteFailure,
+           (Coexist.on ? canTakeOver() : !lead.suspended), InputAccess.granted, NSWorkspace.shared.isVoiceOverEnabled {
             WindowsKeyLayer.shared.start()
         } else {
             WindowsKeyLayer.shared.stop()
@@ -557,6 +559,7 @@ final class TurnOverApp {
 
     private func activate() {
         guard activation == nil, !active, canTakeOver() else { return }
+        yieldedAfterMuteFailure = false
         WindowsKeyLayer.shared.stop()
         KeyboardHandler.bypass = true
         let inputGranted = InputAccess.granted
@@ -596,8 +599,9 @@ final class TurnOverApp {
         deactivate()
     }
 
-    func reportAudioPermissionDenial() {
-        Log.error("coexist: Core Audio refused permission to mute VoiceOver")
+    func reportAudioPermissionDenial(detail: String?) {
+        let diagnostic = detail.map { " (\($0))" } ?? ""
+        Log.error("coexist: Core Audio refused permission to mute VoiceOver\(diagnostic)")
         VoiceOverSpeak.sayToVoiceOver(String(localized: "VoiceOver has the keyboard. Allow TurnOver audio access in System Settings, Privacy and Security, Screen and System Audio Recording. Press Command Control Period to try TurnOver again.", comment: "VoiceOver reports a refused CoExist audio permission")) { [weak self] in
             self?.lead.suspended == true && self?.lead.locked == false && HandOver.voiceOverReading
         }
@@ -626,7 +630,6 @@ final class TurnOverApp {
         }
         let resumed = resumingAfterMuteLoss
         resumingAfterMuteLoss = false
-        muteRetryCount = 0
         KeyboardHandler.bypass = false
         SecureInputWatch.start()
         // VoiceOver's speech settings may have been changed where it read: TurnOver takes them up (SpeechParity).
@@ -681,15 +684,23 @@ final class TurnOverApp {
     }
     private func toggleCoexist() {
         inputActivation.readerSelected()
-        if lead.suspended {
+        if lead.suspended || yieldedAfterMuteFailure {
             lead.suspended = false
             lead.initialTakeOverPending = true
             lead.yieldedToVoiceOverByHand = false   // turned on by its own key: it takes the app in front again
-            Speech.speakMessage(String(localized: "TurnOver on", comment: "Spoken message"))
+            if !yieldedAfterMuteFailure {
+                Speech.speakMessage(String(localized: "TurnOver on", comment: "Spoken message"))
+            }
             if !Coexist.on, !config.applications.swapWithVoiceOver {
                 activate()   // on by its key, whatever VoiceOver is doing: the swap is off
             } else if let front = NSWorkspace.shared.frontmostApplication {
-                lead.look(at: front)
+                if yieldedAfterMuteFailure, front.activationPolicy == .regular,
+                   let bundle = front.bundleIdentifier ?? Games.leadKey(for: front), lead.shouldLead(bundle) {
+                    // The retry key requests a handover even when app changes do not switch readers.
+                    lead.handOver(voiceOverOn: false)
+                } else {
+                    lead.look(at: front)
+                }
             }
             refreshWindowsLayer()
         } else {
@@ -738,7 +749,7 @@ final class TurnOverApp {
         } else {
             lead.waitingGameHandover = nil
             pendingMuteRetry = nil
-            muteRetryCount = 0
+            muteFailureCount = 0
             resumingAfterMuteLoss = false
             inputActivation.cancel()
             keyboard.stop()
