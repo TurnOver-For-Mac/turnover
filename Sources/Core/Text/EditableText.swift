@@ -281,6 +281,16 @@ open class EditableText: TurnOverObject {
         }
     }
 
+    /// Whether Command-Right with the VoiceOver style took the caret to the end of a line that goes on to the next,
+    /// leaving the caret at the start of the next line (`lineStart`) after a character that is not a line break
+    /// (`before`). An empty line, or one ending at a paragraph mark, is not one: its end is not the next line's start.
+    /// With the NVDA and JAWS styles, End and Command-Right read the next line's first character, as NVDA does in Word
+    /// on Windows (the owner, 4 Dec 2026), and TurnOver already did.
+    public nonisolated static func endsWrappedLine(key: KeyboardGesture, macKeys: Bool, caret: Int, lineStart: Int, before: String) -> Bool {
+        let endKey = macKeys && key.keyName == "rightArrow" && key.modifiers == [.command]
+        return endKey && caret > 0 && lineStart == caret && !before.isEmpty && !before.allSatisfy(\.isNewline)
+    }
+
     /// Whether Left or Right has nowhere to go: the caret and its line both reach the edge, so a caret wrongly reported at 0 is not believed.
     public nonisolated static func sidewaysEdge(key: String, caret: Int, lineStart: Int, lineEnd: Int, length: Int, fieldIsEmpty: Bool) -> Bool {
         switch key {
@@ -427,6 +437,18 @@ open class EditableText: TurnOverObject {
             caretMoved(speak: nil, gesture: gesture, info: n)
             Speech.speakTextInfo(passed, unit: .character, reason: .caret)
             return
+        }
+        // Command-Right with the VoiceOver style at the end of a line that goes on to the next: the app gives the caret
+        // the next line's first offset, so the character there was read, the next line's first letter ("n" at the end
+        // of "... lima mike "; Word and Pages, macOS 27.2, 4 Dec 2026). VoiceOver stops on the line's last character and
+        // reads it, the space here (the owner).
+        if unit == .character, let n = newInfo, n.start > 0 {
+            let line = n.copy(); line.collapse(); line.expand(.line)
+            if Self.endsWrappedLine(key: gesture, macKeys: config.general.macKeys, caret: n.start, lineStart: line.start, before: n.textRange(n.start - 1, n.start)) {
+                caretMoved(speak: nil, gesture: gesture, info: n)
+                Speech.speakTextInfo(type(of: n).init(obj: n.obj, start: n.start - 1, end: n.start), unit: .character, reason: .caret)
+                return
+            }
         }
         // Option+Right on the Mac stops at the end of the word, on the space or comma after it: say the word passed
         // over, as VoiceOver does, not "blank" or "comma" (Mail's compose window, 5 Oct 2026).
