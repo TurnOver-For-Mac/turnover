@@ -260,6 +260,30 @@ func policyTests() {
         }
         check(toggle.upperBound <= listener.lowerBound, "the handler is registered before the listener starts")
     }
+    test("CoExist: a temporary menu takeover expires and only its originating app and activation may run the command") {
+        let request = MenuTakeover(origin: 101, now: 10, existingActivation: nil, inheriting: false)
+        request.bind(7)
+        check(request.allows(front: 101, activation: 7, now: 14.8), "the original app is ready before the final delay")
+        check(!request.allows(front: 102, activation: 7, now: 14.9), "a switch in the last 300 ms cancels the command")
+        check(!request.allows(front: 101, activation: 7, now: 15), "a queued mute acknowledgement at the deadline is too late")
+        check(request.owns(7), "timeout may cancel the keyboard this request started")
+        request.bind(8)
+        check(!request.owns(8) && !request.allows(front: 101, activation: 8, now: 14.9),
+              "the old command cannot use or cancel a replacement activation")
+        let borrowed = MenuTakeover(origin: 101, now: 10, existingActivation: 8, inheriting: false)
+        check(!borrowed.owns(8), "a menu waiting on an independent activation cannot cancel it")
+    }
+    test("CoExist wiring: native Quick Nav protects passed arrows in every keyboard style") {
+        let watch = source("Sources/TurnOver/QuickNavWatch.swift")
+        let keyboard = source("Sources/TurnOver/KeyboardHandler.swift")
+        let target = keyboard.components(separatedBy: "static func arrowTarget(").last?
+            .components(separatedBy: "\n    }").first ?? ""
+        check(watch.contains("guard held.count == 2, !turnOverActive() else") &&
+              watch.contains("ArrowQuickNav.voiceOverToggled()"),
+              "the native chord updates VoiceOver's state whenever VoiceOver reads")
+        check(target.contains("ArrowQuickNav.voiceOverMayBeOn.value") && !target.contains("settings."),
+              "the keyboard protects passed arrows using VoiceOver's state under every style")
+    }
     test("one app: the full reader, CoExist off unless turned on, plugins on unless turned off") {
         check(Edition.editionName == "TurnOver", "named TurnOver")
         check(Edition.includesPlugins == ((UserDefaults.standard.object(forKey: "plugins") as? Bool) ?? true), "plugins on unless the default turns them off")

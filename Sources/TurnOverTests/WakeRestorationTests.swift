@@ -157,6 +157,13 @@ func wakeRestorationTests() {
 }
 
 func lockVoiceOverRequestTests() {
+    test("lock screen: unlock remains pending until secure input clears") {
+        let ready = SessionLockObservation.keyboardReadyAfterUnlock
+        check(!ready(false, true), "an unlocked session can still hide ordinary keys from the tap")
+        check(!ready(nil, false), "an unreadable session cannot authorize a takeover")
+        check(!ready(true, false), "a relock keeps VoiceOver in charge")
+        check(ready(false, false), "the unlocked desktop with secure input off can release the keyboard")
+    }
     test("lock screen: CoExist waits for every sleep and session condition before renewing") {
         var session = SessionLockObservation()
         let reasons: [SessionLockObservation.Absence] = [.sleep, .inactiveSession, .displaySleep]

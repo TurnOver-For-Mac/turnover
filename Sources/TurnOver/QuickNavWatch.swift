@@ -35,7 +35,9 @@ final class QuickNavWatch {
               event.getIntegerValueField(.eventSourceUserData) != KeyboardHandler.marker,
               event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty else { return }
         held.insert(code)
-        guard held.count == 2, !turnOverActive(), config.general.macKeys else { return }
+        // VoiceOver still takes the native chord under every keyboard style where it reads. Its state
+        // protects the arrows TurnOver passes to apps it leads (the CoExist audit, 10 Dec 2026).
+        guard held.count == 2, !turnOverActive() else { return }
         ArrowQuickNav.voiceOverToggled()
     }
 }

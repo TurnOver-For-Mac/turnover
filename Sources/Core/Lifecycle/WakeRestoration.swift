@@ -101,6 +101,10 @@ package struct SessionLockObservation {
         absences.isEmpty && sessionLocked == false && now >= wakeSettlesAt
     }
 
+    package static func keyboardReadyAfterUnlock(sessionLocked: Bool?, secureInput: Bool) -> Bool {
+        sessionLocked == false && !secureInput
+    }
+
     package mutating func noteAbsence(_ absence: Absence, now: TimeInterval) {
         absences.insert(absence)
         if absence == .sleep {

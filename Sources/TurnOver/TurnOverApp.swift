@@ -192,7 +192,17 @@ final class TurnOverApp {
         QuickNavWatch.shared.turnOverActive = { [weak self] in self?.active ?? false }
         QuickNavWatch.shared.start()
         ArrowQuickNav.startInStep()
-        MenuAnywhere.shared.handOver = { [weak self] on in self?.lead.handOver(voiceOverOn: on) }
+        MenuAnywhere.shared.activation = { [weak self] in self?.activation }
+        MenuAnywhere.shared.handOver = { [weak self] on, allowed in self?.lead.handOver(voiceOverOn: on, whileAllowed: allowed) }
+        MenuAnywhere.shared.cancelTakeover = { [weak self] generation, origin in
+            guard let self, self.activation == nil || self.activation == generation else { return }
+            if Coexist.on, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != origin {
+                if self.activation == generation { self.deactivate() }
+                self.lead.look(at: front)
+            } else if self.activation == generation {
+                self.lead.handOver(voiceOverOn: true)
+            }
+        }
         MenuAnywhere.shared.shouldLead = { [weak self] b in self?.lead.shouldLead(b) ?? false }
         MenuAnywhere.shared.switchLead = { [weak self] to in self?.inputActivation.readerSelected(); self?.lead.switchCurrent(toTurnOver: to) }
         MenuAnywhere.shared.toggleDirect = { [weak self] in self?.lead.toggleDirect() }
@@ -556,6 +566,7 @@ final class TurnOverApp {
 
     func canTakeOver() -> Bool {
         !HandOver.shutdown.begun && !lead.suspended && !lead.locked && (!Coexist.on || lead.sessionAvailable)
+            && MenuAnywhere.shared.allowsActivation(activation)
     }
 
     private func activate() {
@@ -571,6 +582,7 @@ final class TurnOverApp {
         }
         let generation = keyboard.start()
         inputActivation.begin(generation)
+        MenuAnywhere.shared.activationBegan(generation)
         // Caps Lock needs the physical HID watch. The event tap alone can work for Control+Option, but must
         // not swallow Caps Lock while its input permission is absent. A granted permission is accepted even
         // with Karabiner's existing exclusive-open result; that result alone does not prove missing reports.

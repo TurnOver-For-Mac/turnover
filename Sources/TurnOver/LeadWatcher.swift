@@ -279,6 +279,13 @@ final class LeadWatcher {
             wakeAwaitingSessionState = true
             return
         }
+        // 10 Dec 2026, the CoExist audit: every takeover already checks locked. Keep it set
+        // while the password screen still owns ordinary keys. The session poll retries back().
+        if locked, !SessionLockObservation.keyboardReadyAfterUnlock(sessionLocked: Self.currentSession?.locked,
+                                                                     secureInput: IsSecureEventInputEnabled()) {
+            wakeAwaitingSessionState = true
+            return
+        }
         Watchdog.shared.noteAwake()
         guard locked else { return }
         locked = false
