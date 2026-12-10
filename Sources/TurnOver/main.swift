@@ -226,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         String(localized: "Going forward, my official advice is to use it that way, rather than as a complete screen reader replacement.", comment: "The build 26 update page"),
                         String(localized: "This build makes the move between the two screen readers more seamless, so VoiceOver can do what it does well, and TurnOver can do what it does well.", comment: "The build 26 update page"),
                     ].joined(separator: " "),
-                    String(localized: "If you choose Use TurnOver Alongside VoiceOver, VoiceOver will stay on, ready to step in. Your saved app lists stay as they are.", comment: "The build 26 update page"),
+                    String(localized: "If you choose Use TurnOver Alongside VoiceOver, VoiceOver will stay on, ready to step in. If TurnOver led everywhere, it will now lead in its recommended apps. If you already chose apps for TurnOver, it keeps that list.", comment: "The build 26 update page"),
                     String(localized: "If you want to keep using TurnOver as a complete replacement, feel free, though mileage will vary, and you may find that some apps work better with VoiceOver than with TurnOver.", comment: "The build 26 update page"),
                     String(localized: "Your choice of keys, including the NVDA and JAWS options, stays system-wide, and the TurnOver menu, Command Control M, works anywhere, if you want to change how your favourite screen reader works.", comment: "The build 26 update page"),
                   ].joined(separator: "\n"),

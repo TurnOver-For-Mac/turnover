@@ -3,42 +3,48 @@ import Foundation
 import CoreGraphics
 import TurnOverCore
 import AXFixtures
+import TurnOverAX
 
 func keyboardRoutingTests() {
-    test("CoExist browse keys: only the noneditable document with keyboard focus qualifies") {
+    test("CoExist browse keys: classify real AX focus, missing attributes and settable values") {
         let nodes: [AXFixture.Node] = [
-            .init(id: 2, attrs: ["AXRole": .string("AXWebArea")]),
-            .init(id: 3, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(2)]),
+            .init(id: 2, attrs: ["AXRole": .string("AXWebArea"), "AXEditableAncestor": .null,
+                                 "AXParent": .null, "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXLink"), "AXEditable": .null,
+                                 "AXParent": .element(2), "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
             .init(id: 4, attrs: ["AXRole": .string("AXTextField"), "AXParent": .element(2)]),
-            .init(id: 5, attrs: ["AXRole": .string("AXGroup"), "AXEditable": .bool(true), "AXParent": .element(2)]),
-            .init(id: 6, attrs: ["AXRole": .string("AXStaticText"), "AXEditableAncestor": .element(5), "AXParent": .element(5)]),
+            .init(id: 5, attrs: ["AXRole": .string("AXGroup"), "AXValue": .string("editable"), "AXParent": .element(2)]),
+            .init(id: 6, attrs: ["AXRole": .string("AXStaticText"), "AXEditableAncestor": .element(5),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
             .init(id: 7, attrs: ["AXRole": .string("AXWindow")]),
-            .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXParent": .element(5)]),
-            .init(id: 9, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(8)]),
+            .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXParent": .element(4),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 9, attrs: ["AXRole": .string("AXButton"), "AXParent": .element(7),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
         ]
-        for (focus, frontmost, expected) in [(2, true, 2 as Int?), (3, true, 2), (4, true, nil), (5, true, nil),
-                                             (6, true, nil), (7, true, nil), (8, true, nil), (9, true, nil), (3, false, nil)] {
-            let app = AXFixture.Node(id: 1, attrs: ["AXFocusedUIElement": .element(focus), "AXFrontmost": .bool(frontmost)])
+        for (focus, expected) in [(2, "document 2"), (3, "document 2"), (4, "editable"), (5, "editable"),
+                                   (6, "editable"), (7, "unknown"), (8, "editable"), (9, "other"), (10, "unknown")] {
+            let app = AXFixture.Node(id: 1, attrs: ["AXFocusedUIElement": .element(focus), "AXFrontmost": .bool(true)])
             AXReplay.load(AXFixture(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1,
                                     focus: focus, nodes: [app] + nodes))
             defer { AXReplay.unload() }
-            let document = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
-            expect(AXReplay.id(of: document), expected, "focus at fixture node \(focus), frontmost \(frontmost)")
+            if focus == 2 {
+                let reply = AXReplay.element(focus).attributesResult(["AXEditableAncestor", "AXEditable"])
+                expect(reply.attributes["AXEditableAncestor"]?.status, .batchNull)
+                expect(reply.attributes["AXEditable"]?.error, .noValue)
+            }
+            let result = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+            let actual: String
+            switch result {
+            case .document(let element): actual = "document \(AXReplay.id(of: element) ?? -1)"
+            case .editable: actual = "editable"
+            case .other: actual = "other"
+            case nil: actual = "unknown"
+            }
+            expect(actual, expected, "fixture focus \(focus)")
             check(BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now()) == nil,
-                  "an expired AX deadline leaves typing alone")
+                  "an expired deadline supplies no replacement focus")
         }
-    }
-    test("CoExist browse keys: leaving a document clears its single-letter navigation") {
-        var scope = VoiceOverKeyPolicy.BrowseScope<String>()
-        check(!scope.toggle(in: nil), "an editor or unknown focus cannot enable browse mode")
-        check(scope.toggle(in: "document on visit one"), "a noneditable document can enable browse mode")
-        check(scope.accepts("document on visit one"), "the original document still takes browse letters")
-        check(!scope.accepts(nil), "focus in an editor clears the choice")
-        check(!scope.accepts("document on visit one"), "returning to the document does not re-enable it")
-        check(scope.toggle(in: "document on visit one"), "the original document can be enabled again")
-        check(!scope.accepts("document on visit two"), "returning to the same document after an app switch clears the old choice")
-        check(scope.toggle(in: "document on visit two"), "the new visit can be enabled")
-        check(!scope.toggle(in: "document on visit two"), "the toggle still turns browse mode off")
     }
     test("CoExist native VoiceOver toggle: release passes even after the modifier lifts") {
         var toggle = VoiceOverKeyPolicy.NativeToggle()
@@ -46,6 +52,9 @@ func keyboardRoutingTests() {
         check(toggle.passes(.keyDown, isToggle: false, isRepeat: true), "a repeat remains native")
         check(toggle.passes(.keyUp, isToggle: false, isRepeat: false), "the matching release remains native")
         check(!toggle.passes(.keyDown, isToggle: false, isRepeat: false), "a different chord with the same key uses normal routing")
+        check(!toggle.passes(.keyDown, isToggle: true, isRepeat: true), "adding the modifier during a press cannot seize its repeat")
+        check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "adding the modifier during a press cannot seize its release")
+        check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "a release without a known press uses normal routing")
     }
     test("CoExist command list: native Return selects once and releases after the list closes") {
         var key = VoiceOverKeyPolicy.ListReturn()

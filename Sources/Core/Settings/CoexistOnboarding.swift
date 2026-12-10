@@ -13,8 +13,7 @@ public enum CoexistOnboarding {
                                         supported: Bool = CoexistAvailability.isSupported) -> Config {
         var settings = Config()
         guard supported else { return settings }
-        settings.applications.leadBundles = apps
-        applyChoice(useAlongside: true, to: &settings, defaults: defaults)
+        enableAlongside(in: &settings, defaults: defaults)
         // The new welcome already explains CoExist (10 Dec 2026, build 26).
         defaults.set(true, forKey: seenKey)
         return settings
@@ -33,23 +32,25 @@ public enum CoexistOnboarding {
                                                  load: () -> Config) -> Config? {
         guard supported else { return nil }
         var settings = load()
-        applyChoice(useAlongside: useAlongside, to: &settings, defaults: defaults)
+        if useAlongside {
+            enableAlongside(in: &settings, defaults: defaults)
+        } else {
+            defaults.set(false, forKey: "coexist")
+        }
         return settings
     }
 
-    /// Seed app assignments only on first run. Both choices retain saved lists, including an intentionally empty
-    /// list (the CoExist audit, 10 Dec 2026).
-    static func applyChoice(useAlongside: Bool, to settings: inout Config, defaults: UserDefaults = .standard) {
-        if useAlongside {
-            if !settings.applications.perAppReaders, defaults.object(forKey: offeredKey) == nil,
-               settings.applications.leadMode == "everywhere", settings.applications.voiceOverBundles.isEmpty {
-                settings.applications.leadMode = "apps"
-            }
-            let offered = Set(defaults.stringArray(forKey: offeredKey) ?? [])
-            defaults.set(Array(offered.union(apps)).sorted(), forKey: offeredKey)
+    private static func enableAlongside(in settings: inout Config, defaults: UserDefaults) {
+        // Everywhere mode used the VoiceOver list. Start its TurnOver list with the current set of apps, and
+        // preserve lists already in use in apps mode, including an empty one (the CoExist audit review, 10 Dec 2026).
+        if settings.applications.leadMode == "everywhere" {
+            settings.applications.leadMode = "apps"
+            settings.applications.leadBundles = apps
         }
-        settings.applications.perAppReaders = useAlongside
-        defaults.set(useAlongside, forKey: "coexist")
+        let offered = Set(defaults.stringArray(forKey: offeredKey) ?? [])
+        defaults.set(Array(offered.union(apps)).sorted(), forKey: offeredKey)
+        settings.applications.perAppReaders = true
+        defaults.set(true, forKey: "coexist")
     }
 
     /// An update that adds apps to Edition.coexistApps gives them to people reading alongside VoiceOver, once each

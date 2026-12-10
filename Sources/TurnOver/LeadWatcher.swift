@@ -357,6 +357,16 @@ final class LeadWatcher {
     /// Without readers per app, TurnOver takes the app in front once: at launch, and again once Input Monitoring is
     /// granted. After that an app change changes nothing; a hand-over to VoiceOver by its command stands.
     var initialTakeOverPending = true
+
+    // 10 Dec 2026, the CoExist audit review: a delayed VoiceOver start must respect the app being driven now.
+    func coexistRestoreForeground(_ app: NSRunningApplication?) -> CoexistSuspension.Foreground {
+        guard let app, !suspended, !locked, sessionAvailable, InputAccess.granted else { return .ordinary }
+        let directKey = InputManager.directKey(bundle: app.bundleIdentifier, name: app.localizedName)
+        if app.activationPolicy == .regular, config.applications.directApps.contains(directKey) { return .direct }
+        if let game = Games.leadKey(for: app), shouldLead(game) { return .game }
+        return .ordinary
+    }
+
     func shouldLead(_ bundle: String) -> Bool {
         if suspended { return false }
         // A direct app: TurnOver's key tap sends its keys, so TurnOver leads (and says nothing there).

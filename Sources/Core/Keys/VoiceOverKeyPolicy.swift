@@ -2,25 +2,7 @@
 import CoreGraphics
 
 nonisolated public enum VoiceOverKeyPolicy {
-    // 10 Dec 2026, the CoExist audit: a browse toggle belongs to one noneditable document in one foreground visit.
-    public struct BrowseScope<Document: Equatable> {
-        private var document: Document?
-
-        public init() {}
-        public var isOn: Bool { document != nil }
-
-        public mutating func toggle(in current: Document?) -> Bool {
-            document = document == current ? nil : current
-            return isOn
-        }
-
-        public mutating func accepts(_ current: Document?) -> Bool {
-            if document != current { document = nil }
-            return isOn
-        }
-    }
-
-    // 10 Dec 2026, the CoExist audit: modifiers can lift before the configured toggle's own key does.
+    // 10 Dec 2026, the CoExist audit review: modifier changes during a press must keep the original routing.
     public struct NativeToggle {
         private var held = false
 
@@ -29,11 +11,11 @@ nonisolated public enum VoiceOverKeyPolicy {
         public mutating func passes(_ type: CGEventType, isToggle: Bool, isRepeat: Bool) -> Bool {
             if type == .keyUp {
                 defer { held = false }
-                return held || isToggle
+                return held
             }
             guard type == .keyDown else { return false }
             if !isRepeat { held = isToggle }
-            return held || isToggle
+            return held
         }
     }
 

@@ -20,18 +20,17 @@ public enum Core {
     /// The apps "is not responding" has been said of, until each answers again, and whether it was said of the page
     /// alone: said once a stall, and "responding again" only after it.
     static var saidNotResponding: [pid_t: Bool] = [:]
-    // 10 Dec 2026, the CoExist audit: the deadline thread needs completion and the step from the same instant.
-    nonisolated private static let startup = Locked((started: false, step: "not started"))
-    nonisolated package static var startupSnapshot: (started: Bool, step: String) { startup.value }
+    nonisolated private static let startup = StartupProgress()
+    nonisolated package static var stalledStartupStep: String? { startup.stalledStep }
     nonisolated public private(set) static var started: Bool {
-        get { startup.value.started }
-        set { startup.lock.withLock { startup.unsafeValue.started = newValue } }
+        get { startup.started }
+        set { startup.started = newValue }
     }
     public private(set) static var active = false
 
     nonisolated public static var startStep: String {
-        get { startup.value.step }
-        set { startup.lock.withLock { startup.unsafeValue.step = newValue } }
+        get { startup.step }
+        set { startup.step = newValue }
     }
 
     /// What the main thread last began, and when, for the watchdog's trip line (17 Nov 2026): twice on 16 Nov the main

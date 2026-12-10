@@ -3,94 +3,124 @@ import Foundation
 import ApplicationServices
 import TurnOverCore
 
-// 10 Dec 2026, the CoExist audit: this session and its AX observer use the Windows key tap's worker and run loop.
-nonisolated final class WindowsBrowseFocus {
-    private var browse = VoiceOverKeyPolicy.BrowseScope<BrowseDocument>()
-    private var browseObserver: (watcher: AXObserver, visit: UInt64)?
+// 10 Dec 2026, the CoExist audit review: main owns the observer and bounded AX reads.
+// The keyboard thread reads the snapshot and can toggle the mode for the last observed kind of focus.
+nonisolated final class WindowsBrowseFocus: Sendable {
+    private struct Snapshot {
+        var visit: UInt64?
+        var focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?
+        var isOn = false
+        var confirmed = false
+    }
+    private let snapshot = Locked(Snapshot())
+    @MainActor private var front: WindowsRemap.FrontApp?
+    @MainActor private var observer: AXObserver?
+    @MainActor private var retry: DispatchWorkItem?
+    @MainActor private var observesBoth = false
 
-    var isOn: Bool { browse.isOn }
+    init() {}
 
-    func foregroundChanged() {
-        if let watching = browseObserver, WindowsRemap.frontApp.visit != watching.visit { end() }
+    var takesLetters: Bool {
+        let current = snapshot.value
+        return current.visit == WindowsRemap.frontApp.visit && current.confirmed && current.isOn
     }
 
-    func acceptsCurrentFocus() -> Bool {
-        keepBrowse(in: focusedBrowseDocument())
+    func toggle() {
+        snapshot.lock.lock()
+        defer { snapshot.lock.unlock() }
+        guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, snapshot.unsafeValue.focus != nil else { return }
+        snapshot.unsafeValue.isOn.toggle()
+        announce(snapshot.unsafeValue.isOn)
     }
 
-    func toggle() -> Bool {
-        let document = focusedBrowseDocument()
-        if browse.isOn { keepBrowse(in: document) }
-        if browse.toggle(in: document), let document,
-           observeBrowseFocus(visit: document.visit), acceptsCurrentFocus() {
-            return true
+    private func announce(_ browse: Bool) {
+        WindowsKeyLayer.say(browse ? String(localized: "browse mode", comment: "NVDA's browse mode")
+                                  : String(localized: "focus mode", comment: "NVDA's focus mode"))
+    }
+
+    @MainActor func watch(_ app: WindowsRemap.FrontApp) {
+        guard front?.visit != app.visit else { return }
+        detach()
+        front = app
+        refresh()
+    }
+
+    @MainActor func end() {
+        detach()
+        front = nil
+        snapshot.value = Snapshot()
+    }
+
+    @MainActor private func detach() {
+        retry?.cancel()
+        retry = nil
+        if let observer {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
-        end()
-        return false
+        observer = nil
+        observesBoth = false
     }
 
-    private struct BrowseDocument: Equatable {
-        let visit: UInt64
-        let element: AXUIElement
-
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.visit == rhs.visit && CFEqual(lhs.element, rhs.element)
-        }
-    }
-
-    // 10 Dec 2026, the CoExist audit: the foreground and actual keyboard focus can both change while VoiceOver reads.
-    // Check the toggle, focus notifications and possible single-letter commands with a short shared AX deadline.
-    private func focusedBrowseDocument() -> BrowseDocument? {
-        let front = WindowsRemap.frontApp
-        guard front.pid > 0 else { return nil }
-        let deadline = DispatchTime.now() + .milliseconds(35)
-        let app = AXUIElementCreateApplication(front.pid)
-        guard let document = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline),
-              WindowsRemap.frontApp.visit == front.visit else { return nil }
-        return BrowseDocument(visit: front.visit, element: document)
-    }
-
-    // 10 Dec 2026, the CoExist audit: observe actual focus during the browse session so a quick round trip through
-    // an editor clears the choice even when no key was pressed in the editor. This source lives on the tap's loop.
-    private func observeBrowseFocus(visit: UInt64) -> Bool {
-        let front = WindowsRemap.frontApp
-        guard front.visit == visit else { return false }
-        let app = AXUIElementCreateApplication(front.pid)
-        var observer: AXObserver?
-        let result = AXObserverCreate(front.pid, { observer, element, notification, context in
+    @MainActor private func observe(_ app: AXUIElement, pid: pid_t) {
+        var candidate: AXObserver?
+        guard AXObserverCreate(pid, { observer, _, _, context in
             guard let context else { return }
-            Unmanaged<WindowsBrowseFocus>.fromOpaque(context).takeUnretainedValue()
-                .browseFocusChanged(observer: observer, element: element, notification: notification as String)
-        }, &observer)
-        guard result == .success, let observer,
-              AXUIElementSetMessagingTimeout(app, 0.025) == .success else { return false }
+            // 10 Dec 2026, the CoExist audit review: this source is scheduled only on the main run loop.
+            MainActor.assumeIsolated {
+                let owner = Unmanaged<WindowsBrowseFocus>.fromOpaque(context).takeUnretainedValue()
+                if owner.observer === observer { owner.refresh() }
+            }
+        }, &candidate) == .success, let candidate,
+              AXUIElementSetMessagingTimeout(app, 0.020) == .success else { return }
+        defer { AXUIElementSetMessagingTimeout(app, 0) }
         let context = Unmanaged.passUnretained(self).toOpaque()
-        guard AXObserverAddNotification(observer, app, kAXFocusedUIElementChangedNotification as CFString, context) == .success else { return false }
-        _ = AXObserverAddNotification(observer, app, kAXFocusedWindowChangedNotification as CFString, context)
-        browseObserver = (observer, visit)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .defaultMode)
-        return true
+        let focus = AXObserverAddNotification(candidate, app, kAXFocusedUIElementChangedNotification as CFString, context)
+        let window = AXObserverAddNotification(candidate, app, kAXFocusedWindowChangedNotification as CFString, context)
+        guard focus == .success || window == .success else { return }
+        observesBoth = focus == .success && window == .success
+        observer = candidate
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(candidate), .commonModes)
     }
 
-    private func browseFocusChanged(observer: AXObserver, element: AXUIElement, notification: String) {
-        guard let watching = browseObserver, CFEqual(watching.watcher, observer) else { return }
-        guard notification == kAXFocusedUIElementChangedNotification,
-              WindowsRemap.frontApp.visit == watching.visit else { end(); return }
-        let document = TurnOverCore.BrowseModeDocument.browseDocument(containing: element, deadline: .now() + .milliseconds(35))
-        keepBrowse(in: document.map { BrowseDocument(visit: watching.visit, element: $0) })
-    }
-
-    @discardableResult
-    private func keepBrowse(in document: BrowseDocument?) -> Bool {
-        guard browse.accepts(document) else { end(); return false }
-        return true
-    }
-
-    func end() {
-        if let watching = browseObserver {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(watching.watcher), .defaultMode)
-            browseObserver = nil
+    @MainActor private func refresh() {
+        guard let front, front.pid > 0, front.visit == WindowsRemap.frontApp.visit else { return }
+        snapshot.lock.withLock { snapshot.unsafeValue.confirmed = false }
+        let app = AXUIElementCreateApplication(front.pid)
+        if observer == nil { observe(app, pid: front.pid) }
+        let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: .now() + .milliseconds(35))
+        guard front.visit == self.front?.visit, front.visit == WindowsRemap.frontApp.visit else { return }
+        publish(focus, visit: front.visit)
+        // 10 Dec 2026, the CoExist audit review: a timeout or unsupported notification may have no follow-up event.
+        if (focus == nil || !observesBoth), retry == nil {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.front?.visit == front.visit else { return }
+                self.retry = nil
+                self.refresh()
+            }
+            retry = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
         }
-        browse = .init()
+    }
+
+    @MainActor private func publish(_ focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?, visit: UInt64) {
+        snapshot.lock.lock()
+        defer { snapshot.lock.unlock() }
+        var state = snapshot.unsafeValue
+        state.confirmed = focus != nil
+        defer { snapshot.unsafeValue = state }
+        guard let focus else { return }
+        state.visit = visit
+        let previous = state.focus
+        state.focus = focus
+        switch (previous, focus) {
+        case (.document?, .document), (.editable?, .editable), (.other?, .other): return
+        default: break
+        }
+        let browse: Bool
+        if case .document = focus { browse = true } else { browse = false }
+        if state.isOn != browse {
+            state.isOn = browse
+            announce(browse)
+        }
     }
 }

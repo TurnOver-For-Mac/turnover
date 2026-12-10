@@ -370,16 +370,10 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     /// Command Tab and the rest stay the system's (keys to the process alone broke Command Tab in a game, 16 Oct 2026).
     nonisolated(unsafe) static var frontPid: pid_t = 0
     nonisolated static func arrowTarget(code: Int64, flags: CGEventFlags) -> pid_t? {
-        guard Coexist.on, (123...126).contains(code), !flags.contains(.maskCommand), frontPid > 0,
-              ArrowQuickNav.voiceOverMayBeOn.value, !TurnOverMenu.anyOpen.value else { return nil }
-        // Only while the focus is in the app in front: in the Dock (Control F3) the arrows went to Claude's prompt
-        // behind it, and the Dock didn't move (19 Oct 2026). Status menus and Spotlight are the same case.
-        let focused = API.focusedPid
-        guard focused == 0 || focused == frontPid else { return nil }
-        // Not into an app's menu: a menu tracks its keys in a loop of its own, and an arrow posted to the process
-        // closed Finder's context menu instead of opening Open With (a tester, 19 Oct 2026).
-        guard !AXHandler.anyMenuOpen.value else { return nil }
-        return frontPid
+        VoiceOverArrowRouting.target(code: code, flags: flags, coexisting: Coexist.on,
+                                     mayBeOn: ArrowQuickNav.voiceOverMayBeOn.value, front: frontPid,
+                                     menuOpen: TurnOverMenu.anyOpen.value, focused: API.focusedPid,
+                                     appMenuOpen: AXHandler.anyMenuOpen.value)
     }
 
     func dispatchEvent(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {

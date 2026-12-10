@@ -34,7 +34,9 @@ nonisolated enum WindowsRemap {
             let pid = app?.processIdentifier ?? 0
             foreground.value = FrontApp(bundle: app?.bundleIdentifier ?? "", pid: pid,
                                         visit: pid == previous.pid ? previous.visit : previous.visit &+ 1)
-            if pid != previous.pid { WindowsKeyLayer.shared.foregroundChanged() }
+            if pid != previous.pid {
+                MainActor.assumeIsolated { WindowsKeyLayer.shared.foregroundChanged() }
+            }
         }
         set(NSWorkspace.shared.frontmostApplication)
         token = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
@@ -163,6 +165,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         let worker = lifecycle.unsafeValue.session.beginWorker()
         lifecycle.lock.unlock()
         if let worker { startWorker(worker) }
+        foregroundChanged()
     }
 
     private func startWorker(_ generation: UInt64) {
@@ -175,8 +178,15 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             layer = mine
             if isRequested(generation) { setUp(mine) }
             let workerHasTap = mine.tap != nil
-            if workerHasTap,
-               isRequested(generation) { CFRunLoopRun() }
+            if workerHasTap {
+                lifecycle.lock.lock()
+                let active = lifecycle.unsafeValue.session.report(generation, ready: true)
+                lifecycle.lock.unlock()
+                if active {
+                    onMain { self.foregroundChanged() }
+                    CFRunLoopRun()
+                }
+            }
             if let tp = mine.tap {
                 CGEvent.tapEnable(tap: tp, enable: false)
                 CFMachPortInvalidate(tp)
@@ -188,7 +198,6 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if mine.connect != 0 { IOServiceClose(mine.connect) }
             layer = nil
             capsDown = false; capsPress = CapsPressState()
-            browseFocus.end()
             nativeToggle = .init()
             listReturn = .init()
             passNext = false
@@ -200,6 +209,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             lifecycle.unsafeValue.session.finished(generation)
             let next = lifecycle.unsafeValue.session.beginWorker()
             lifecycle.lock.unlock()
+            onMain { self.foregroundChanged() }
             if let next { startWorker(next) }
         }
         t.name = "turnover.windowskeys"
@@ -226,7 +236,8 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tp, 0), .defaultMode)
     }
 
-    func stop() {
+    @MainActor func stop() {
+        browseFocus.end()
         lifecycle.lock.lock()
         lifecycle.unsafeValue.session.requestStop()
         let rl = lifecycle.unsafeValue.runLoop
@@ -236,13 +247,14 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         CFRunLoopWakeUp(rl)
     }
 
-    // 10 Dec 2026, the CoExist audit: retire the browse observer when another app takes focus, even without a key.
-    fileprivate func foregroundChanged() {
-        guard let runLoop = lifecycle.value.runLoop else { return }
-        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) { [self] in
-            browseFocus.foregroundChanged()
+    @MainActor fileprivate func foregroundChanged() {
+        let session = lifecycle.value.session
+        let style = KeySettings.current.keyboardStyle
+        if let generation = session.requested, session.isReady(generation), style == .nvda || style == .jaws {
+            browseFocus.watch(WindowsRemap.frontApp)
+        } else {
+            browseFocus.end()
         }
-        CFRunLoopWakeUp(runLoop)
     }
 
     private func openHID(_ mine: Layer) {
@@ -393,7 +405,6 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         if event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker { return Unmanaged.passUnretained(event) }
-        browseFocus.foregroundChanged()
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
         // 10 Dec 2026, the CoExist audit: a configured VoiceOver toggle is still the system's key, even on Option L.
@@ -446,7 +457,6 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
               isRequested(generation) else { return Unmanaged.passUnretained(event) }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             layer?.keypadRouter.reset()
-            browseFocus.end()
             nativeToggle = .init()
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             return Unmanaged.passUnretained(event)
@@ -558,16 +568,11 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 }
                 return nil
             }
-            switch (code, shift, control) {
-            case (49, false, false):   // NVDA+Space: browse mode on and off
-                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-                    if browseFocus.toggle() {
-                        Self.say(String(localized: "browse mode", comment: "NVDA's browse mode"))
-                    } else {
-                        Self.say(String(localized: "focus mode", comment: "NVDA's focus mode"))
-                    }
-                }
+            if !shift && !control && ((settings.keyboardStyle == .nvda && code == 49) || (settings.keyboardStyle == .jaws && code == 6)) {
+                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { browseFocus.toggle() }
                 return nil
+            }
+            switch (code, shift, control) {
             case (111, false, false):  // NVDA+F12: the time
                 let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .short
                 Self.say(f.string(from: Date()))
@@ -588,12 +593,11 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             Log.io("NVDA keys where VoiceOver reads: key \(code) has no VoiceOver twin")
             return nil
         }
-        if browseFocus.isOn,
+        if browseFocus.takesLetters,
            !readerModifierDown,
            plain,
            !control,
-           let target = Self.letters[code],
-           browseFocus.acceptsCurrentFocus() {
+           let target = Self.letters[code] {
             swallowedUps.insert(code)
             Self.post(Target(code: target, flags: Self.vo.union(.maskCommand).union(shift ? .maskShift : [])))
             return nil
@@ -679,8 +683,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     }
 
     /// Words said through VoiceOver, the reader here: its own `output` command, as a bare Apple event.
+    private static let announcements = DispatchQueue(label: "turnover.windowskeys.announcements")
     static func say(_ text: String) {
-        DispatchQueue.global(qos: .userInitiated).async { sendVoiceOverMessage(text) }
+        announcements.async { sendVoiceOverMessage(text) }
     }
 
     private static func sendVoiceOverMessage(_ text: String) {

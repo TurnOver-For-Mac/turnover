@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess, tempfile, os, shutil
 repo = Path(__file__).resolve().parents[2]
 build = Path(os.environ.get('TURNOVER_BUILD', Path.home() / 'Library/Developer/TurnOver/build'))
-product = build / 'out/Products' / ('Debug' if '--tsan' in os.sys.argv else 'Release')
+product = build / 'out/Products' / ('Debug' if '--tsan' in os.sys.argv or '--debug' in os.sys.argv else 'Release')
 probe_build = Path('/private/tmp/agents/codex/turnover-keyboard-adapters')
 probe_build.mkdir(parents=True, exist_ok=True)
 def body(s, marker, replacement):
@@ -44,17 +44,21 @@ with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     }
     func auditPassNext() { passNext = true }
     func auditCapsDown(_ down: Bool) { capsDown = down }
-    func auditBrowseFocusChanged() { _ = browseFocus.acceptsCurrentFocus() }
+    @MainActor func auditWatchFocus() {
+        if let layer { lifecycle.lock.withLock { _ = lifecycle.unsafeValue.session.report(layer.generation, ready: true) } }
+        foregroundChanged()
+    }
+    @MainActor func auditBrowseFocusChanged() { browseFocus.refresh() }
 ''')
     windows=windows.replace('static var frontApp: FrontApp { foreground.value }', 'static var frontApp: FrontApp { get { foreground.value } set { foreground.value = newValue } }')
     windows=body(windows,'static func sendVoiceOverMessage(_ text:', 'Audit.messages.value.append(text)') if 'static func sendVoiceOverMessage(_ text:' in windows else windows
     windows=windows.replace('DispatchQueue.global(qos: .userInitiated).async { [self] in', 'Audit.pendingAvailability.value.append { [self] in')
     p.joinpath('WindowsKeys.swift').write_text(use_fixture_clock(windows))
     browse_focus=(repo/'Sources/TurnOver/WindowsBrowseFocus.swift').read_text()
-    browse_focus=body(browse_focus,'private func focusedBrowseDocument()', '''Audit.browseFocus.value.map {
-        BrowseDocument(visit: WindowsRemap.frontApp.visit, element: AXUIElementCreateApplication($0))
-    }''')
-    browse_focus=body(browse_focus,'private func observeBrowseFocus(', 'true')
+    # 10 Dec 2026, the CoExist audit review: replay pids have no kernel notification source.
+    # Deliver the notification here. The observer's bounded AX query and the tap's snapshot are production code.
+    browse_focus=body(browse_focus,'private func observe(', 'observesBoth = true')
+    browse_focus=browse_focus.replace('private func refresh()', 'func refresh()')
     p.joinpath('WindowsBrowseFocus.swift').write_text(browse_focus)
     handler=(repo/'Sources/TurnOver/KeyboardHandler.swift').read_text()
     handler=body(handler,'    init()', '')
@@ -124,7 +128,6 @@ nonisolated enum Audit {
  static let deliveries = Locked<[Delivery]>([])
  static let posts = Locked<[Int64]>([])
  static let messages = Locked<[String]>([])
- static let browseFocus = Locked<Int32?>(nil)
  static let asleep = Locked(false)
  static let hardwareDown = Locked<Set<Int64>>([82,114])
  static let voiceOverReading = Locked(true)
@@ -158,13 +161,19 @@ nonisolated enum Audit {
 }
 nonisolated enum HandOver {
  static var voiceOverReading: Bool { Audit.voiceOverReading.value }
- struct Shortcut { let keyCode: UInt16 = 37; let flags: CGEventFlags = [.maskAlternate] }
+ struct Shortcut {
+  let keyCode: UInt16
+  let flags: CGEventFlags
+ }
  struct PersonToggle: Sendable {
   func listening(_ enabled: Bool) { Audit.callbacks.value.append(enabled ? "listening" : "stopped") }
   func pressed() { Audit.callbacks.value.append("person toggle") }
  }
  static let personToggle = PersonToggle()
- static func toggleShortcut() -> Shortcut { Shortcut() }
+ static func toggleShortcut() -> Shortcut {
+  if CommandLine.arguments.contains("--option-l-toggle") { return Shortcut(keyCode: 37, flags: .maskAlternate) }
+  return Shortcut(keyCode: 96, flags: .maskCommand)
+ }
 }
 nonisolated enum Coexist { static var on: Bool { false } }
 nonisolated enum AXHandler {
@@ -254,6 +263,7 @@ extension KeyboardHandler {
 }
 ''')
     p.joinpath('main.swift').write_text('''import Foundation
+import AXFixtures
 import CoreGraphics
 import TurnOverCore
 var failed = 0
@@ -280,19 +290,44 @@ nonisolated func event(_ type: CGEventType, _ code: Int64, repeatKey: Bool = fal
  InputManager.direct.value=nil; InputManager.passNextKey=false; KeyboardHandler.bypass=false; KeyboardHandler.redirectPid=nil
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"audit",pid:123)
  MenuAnywhere.listReturnRegistered.value = false
- Audit.browseFocus.value = nil
 }
 settings()
 let coexistKeys=WindowsKeyLayer(); coexistKeys.auditPrepare()
+// 10 Dec 2026, the CoExist audit review: the toggle shortcut is cached per process.
+if CommandLine.arguments.contains("--option-l-toggle") {
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.finder",pid:123)
+ _ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58,flags:.maskAlternate))
+ let down=event(.keyDown,37,flags:.maskAlternate)
+ check(coexistKeys.handle(.keyDown,down)?.takeUnretainedValue() === down && down.flags == .maskAlternate,
+       "CoExist configured Option L passes untouched")
+ _ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58))
+ let up=event(.keyUp,37)
+ check(coexistKeys.handle(.keyUp,up)?.takeUnretainedValue() === up,
+       "CoExist configured Option L release survives lifting Option first")
+ check(Audit.posts.value.isEmpty,"CoExist configured Option L posts neither Lock nor the Dock")
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Safari",pid:123)
+ check(coexistKeys.handle(.keyDown,event(.keyDown,37,flags:.maskControl)) == nil && Audit.posts.value == [37],
+       "CoExist Control L is translated into the browser's address-bar command")
+ check(coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) == nil,
+       "CoExist adding Option before release cannot pass the translated L release")
+ print("Option L adapter assertions: \\(checked); failures: \\(failed)")
+ exit(failed == 0 ? 0 : 1)
+}
 WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.finder",pid:123)
-_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58,flags:[.maskAlternate]))
-let toggleDown = event(.keyDown,37,flags:[.maskAlternate])
-check(coexistKeys.handle(.keyDown,toggleDown)?.takeUnretainedValue().flags == [.maskAlternate],
-      "CoExist configured Option L toggle passes untouched")
-_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58))
-check(coexistKeys.handle(.keyUp,event(.keyUp,37)) != nil,
-      "CoExist toggle release survives lifting Option first")
-check(Audit.posts.value.isEmpty,"CoExist toggle posts neither Lock nor the Dock")
+_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,55,flags:.maskCommand))
+let toggleDown=event(.keyDown,96,flags:.maskCommand)
+check(coexistKeys.handle(.keyDown,toggleDown)?.takeUnretainedValue() === toggleDown && toggleDown.flags == .maskCommand,
+      "CoExist default Command F5 passes untouched")
+_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,55))
+let toggleUp=event(.keyUp,96)
+check(coexistKeys.handle(.keyUp,toggleUp)?.takeUnretainedValue() === toggleUp,
+      "CoExist default Command F5 release survives lifting Command first")
+check(Audit.posts.value.isEmpty,"CoExist default Command F5 does not post the menu-bar shortcut")
+check(coexistKeys.handle(.keyDown,event(.keyDown,37,flags:.maskAlternate)) == nil && Audit.posts.value == [12],
+      "CoExist Option L still locks when VoiceOver uses the default shortcut")
+check(coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) == nil,
+      "CoExist Lock also consumes its matching release")
+Audit.posts.value = []
 MenuAnywhere.listReturnRegistered.value = true
 let listDown = event(.keyDown,36)
 check(coexistKeys.handle(.keyDown,listDown)?.takeUnretainedValue() === listDown,
@@ -307,23 +342,68 @@ check(coexistKeys.handle(.keyUp,event(.keyUp,36)) != nil && Audit.posts.value.is
 check(coexistKeys.handle(.keyDown,event(.keyDown,36)) == nil && Audit.posts.value == [125],
       "CoExist fresh Return outside the list opens Finder's selection")
 settings()
-config.general.turnOverKey = "caps"; KeySettings.refresh()
-let browseKeys=WindowsKeyLayer(); browseKeys.auditPrepare()
-Audit.browseFocus.value = 900001
-browseKeys.auditCapsDown(true)
-_ = browseKeys.handle(.keyDown,event(.keyDown,49))
-_ = browseKeys.handle(.keyUp,event(.keyUp,49))
-browseKeys.auditCapsDown(false)
-browseKeys.auditBrowseFocusChanged()
-check(browseKeys.handle(.keyDown,event(.keyDown,4)) == nil && Audit.posts.value == [4],
-      "CoExist heading navigation stays on as focus moves inside the document")
-_ = browseKeys.handle(.keyUp,event(.keyUp,4))
-Audit.browseFocus.value = nil
-browseKeys.auditBrowseFocusChanged()
-Audit.browseFocus.value = 900001
-browseKeys.auditBrowseFocusChanged()
-check(browseKeys.handle(.keyDown,event(.keyDown,4)) != nil && Audit.posts.value == [4],
-      "CoExist returning from an editor without typing does not re-enable browse letters")
+for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("windows", 49, 114), ("jaws", 6, 0), ("jaws", 6, 114)] {
+ settings()
+ config.general.turnOverKey = modifierCode == 0 ? "caps" : "insert"
+ config.general.keyboardStyle = style
+ KeySettings.refresh()
+ let keys = WindowsKeyLayer()
+ keys.auditPrepare()
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:1)
+ func focus(_ id: Int) {
+  let readOnly: AXFixture.Value = .strings(["AXValue"])
+  let nodes: [AXFixture.Node] = [
+   .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(id)]),
+   .init(id:2,attrs:["AXRole":.string("AXWebArea"),"AXReplayReadOnlyAttributes":readOnly,"AXEditableAncestor":.null]),
+   .init(id:3,attrs:["AXRole":.string("AXTextArea"),"AXParent":.element(2)]),
+   .init(id:4,attrs:["AXRole":.string("AXWebArea"),"AXParent":.element(2),"AXReplayReadOnlyAttributes":readOnly]),
+   .init(id:5,attrs:["AXRole":.string("AXDocument"),"AXParent":.element(6),"AXReplayReadOnlyAttributes":readOnly]),
+   .init(id:6,attrs:["AXRole":.string("AXWindow")])]
+  AXReplay.load(AXFixture(app:"Browser",bundle:"test.browser",recorded:"",root:2,application:1,focus:id,nodes:nodes))
+ }
+ func heading(_ taken: Bool) {
+  AXReplay.reads = []
+  let before = Audit.posts.value.count
+  let down = keys.handle(.keyDown,event(.keyDown,4))
+  let up = keys.handle(.keyUp,event(.keyUp,4))
+  check((down == nil) == taken && (up == nil) == taken && Audit.posts.value.count == before + (taken ? 1 : 0),
+        "CoExist browse snapshot routes the heading press and release")
+  check(AXReplay.reads?.isEmpty == true,"CoExist heading makes no AX reads on the tap")
+ }
+ func toggle() {
+  AXReplay.reads = []
+  if modifierCode == 0 { keys.auditCapsDown(true) }
+  else { _ = keys.handle(.keyDown,event(.keyDown,modifierCode)) }
+  _ = keys.handle(.keyDown,event(.keyDown,toggleCode))
+  _ = keys.handle(.keyDown,event(.keyDown,toggleCode,repeatKey:true))
+  _ = keys.handle(.keyUp,event(.keyUp,toggleCode))
+  if modifierCode == 0 { keys.auditCapsDown(false) }
+  else { _ = keys.handle(.keyUp,event(.keyUp,modifierCode)) }
+  check(AXReplay.reads?.isEmpty == true,"CoExist manual toggle makes no AX reads on the tap")
+ }
+ Audit.messages.value = []
+ focus(2); keys.auditWatchFocus(); heading(true)
+ focus(4); keys.auditBrowseFocusChanged(); heading(true)
+ focus(6); keys.auditBrowseFocusChanged(); heading(false)
+ focus(5); keys.auditBrowseFocusChanged(); heading(true)
+ focus(99); keys.auditBrowseFocusChanged(); heading(false)
+ focus(5); keys.auditBrowseFocusChanged(); heading(true)
+ toggle(); heading(false)
+ focus(4); keys.auditBrowseFocusChanged(); heading(false)
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:2)
+ keys.auditWatchFocus(); heading(false)
+ focus(3); keys.auditBrowseFocusChanged(); heading(false)
+ focus(2); keys.auditBrowseFocusChanged(); heading(true)
+ focus(3); keys.auditBrowseFocusChanged(); heading(false)
+ toggle(); heading(true)
+ keys.auditBrowseFocusChanged(); heading(true)
+ focus(2); keys.auditBrowseFocusChanged(); heading(true)
+ check(Audit.messages.value == ["browse mode","focus mode","browse mode","focus mode","browse mode"],
+       "CoExist automatic and manual mode changes are announced exactly once in order")
+ keys.stop()
+ AXReplay.reads = nil
+ AXReplay.unload()
+}
 for main in [false,true] {
  settings(numbers:true)
  let primary=KeyboardHandler(); primary.auditPrepare()
@@ -517,7 +597,9 @@ exit(failed == 0 ? 0 : 1)
     if '--tsan' in os.sys.argv: args += ['-sanitize=thread']
     binary=p/'adapters'
     try:
-        subprocess.run(args+list(map(str,p.glob('*.swift')))+['-o',str(binary)],check=True)
-        subprocess.run([str(binary)],check=True)
+        subprocess.run(args+[str(product/'AXFixtures.o')]+list(map(str,p.glob('*.swift')))+['-o',str(binary)],check=True)
+        replay_env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(product/'libAXReplayShim.dylib'))
+        subprocess.run([str(binary)],env=replay_env,check=True)
+        subprocess.run([str(binary),'--option-l-toggle'],check=True)
     finally:
         binary.unlink(missing_ok=True)

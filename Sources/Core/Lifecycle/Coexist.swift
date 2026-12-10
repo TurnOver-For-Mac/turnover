@@ -20,3 +20,40 @@ public enum Coexist {
         return (UserDefaults.standard.object(forKey: "coexist") as? Bool) ?? false
     }
 }
+
+// 10 Dec 2026, the CoExist audit review: a delayed handback belongs to one suspension.
+package final class CoexistSuspension {
+    package enum Foreground { case ordinary, direct, game }
+    private var pending: UUID?
+    private var restoring: UUID?
+
+    package init() {}
+
+    package func begin() -> UUID {
+        let id = UUID()
+        pending = id
+        restoring = nil
+        return id
+    }
+
+    package func resume(foreground: Foreground, retireRestore: () -> Void) {
+        pending = nil
+        if restoring == nil || foreground != .ordinary {
+            restoring = nil
+            retireRestore()
+        }
+    }
+
+    package func mayRestore(_ id: UUID, foreground: @autoclosure () -> Foreground, suspended: Bool) -> Bool {
+        restoring == id && (suspended || foreground() == .ordinary)
+    }
+
+    package func finish(_ id: UUID, release: () -> Void, restore: () -> Void) {
+        guard pending == id else { return }
+        release()
+        guard pending == id else { return }
+        pending = nil
+        restoring = id
+        restore()
+    }
+}

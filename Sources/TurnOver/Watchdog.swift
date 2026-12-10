@@ -12,22 +12,17 @@ import AppKit
 import TurnOverCore
 import TurnOverSpeech
 
-// The watchdog thread must check main's heartbeat even when main is stuck. All state it shares
-// with the main-run-loop timer, from setup through recovery, is protected by `lock`.
-final class Watchdog: @unchecked Sendable {
+final class Watchdog: Sendable {
     nonisolated static let shared = Watchdog()
     nonisolated private init() {}
-    private let lock = NSLock()
-    // 10 Dec 2026, the CoExist audit: lock protects every heartbeat read and mutation, including recovery and relaunch.
-    nonisolated(unsafe) private var heartbeat = WatchdogHeartbeat()
-    nonisolated(unsafe) private var _active = false
+    private let heartbeat = WatchdogHeartbeat()
 
     /// When the watchdog last turned VoiceOver on: that change is not the user's (the lead watcher took it as Mail
     /// "pinned to VoiceOver by hand", 3 Oct 2026). VoiceOver then keeps the app until the user next switches apps.
     /// How long since the main thread last beat (any thread).
-    nonisolated var secondsSinceBeat: TimeInterval { lock.lock(); defer { lock.unlock() }; return Date().timeIntervalSince(heartbeat.lastBeat) }
+    nonisolated var secondsSinceBeat: TimeInterval { heartbeat.secondsSinceBeat }
 
-    nonisolated var lastTrip: Date? { lock.lock(); defer { lock.unlock() }; return heartbeat.lastTrip }
+    nonisolated var lastTrip: Date? { heartbeat.lastTrip }
 
     /// TurnOver is reading (VoiceOver off): set by the app, read by the watch.
     /// No fresh player and no relaunch while the Mac is asleep or locked, nor for 30 s after it wakes: the audio
@@ -35,12 +30,9 @@ final class Watchdog: @unchecked Sendable {
     /// of TurnOver (a tester, 20 Oct 2026: "many instances", speech as an echo, VoiceOver unstartable). Since 14 Nov
     /// 2026 a queue that got stuck later than 3 s after the wake, with the lock screen gone, gets its fresh player
     /// within the 30 s (graceCovers); the relaunch still waits out the whole grace.
-    nonisolated(unsafe) private var graceUntil = Date.distantPast
-    /// When the Mac last woke or was unlocked (nil while it is asleep or locked). Under `lock`.
-    nonisolated(unsafe) private var awakeAt: Date?
-    nonisolated func noteAsleepOrLocked() { lock.lock(); graceUntil = .distantFuture; awakeAt = nil; lock.unlock() }
-    nonisolated func noteAwake() { lock.lock(); graceUntil = Date().addingTimeInterval(30); awakeAt = Date(); lock.unlock() }
-    nonisolated var inGrace: Bool { lock.lock(); defer { lock.unlock() }; return Date() < graceUntil }
+    nonisolated func noteAsleepOrLocked() { heartbeat.noteAsleepOrLocked() }
+    nonisolated func noteAwake() { heartbeat.noteAwake() }
+    nonisolated var inGrace: Bool { heartbeat.inGrace }
     /// Whether the grace covers a speech queue stuck since `began`. It is for what the sleep or the wake left stuck. A
     /// queue that got stuck later, with the Mac awake and unlocked, is not the wake's: the sound moved to AirPods Max 17 s
     /// after the unlock, the queue stuck in starting playback, and with the fresh player held back for the grace there
@@ -50,10 +42,7 @@ final class Watchdog: @unchecked Sendable {
         // The lock screen itself, asked of the session, whatever the notices said: "session active" can come while it is
         // still up (Codex's review, 14 Nov 2026), and the lock screen keeps the whole grace.
         if Self.sessionLocked { return true }
-        lock.lock(); defer { lock.unlock() }
-        guard Date() < graceUntil else { return false }
-        guard let awakeAt else { return true }   // asleep or locked
-        return began.timeIntervalSince(awakeAt) < 3
+        return heartbeat.graceCovers(stallBegan: began)
     }
     /// The session says its screen is locked (any thread; the same question as LeadWatcher.screenIsLocked).
     nonisolated static var sessionLocked: Bool {
@@ -62,8 +51,8 @@ final class Watchdog: @unchecked Sendable {
     }
 
     nonisolated var active: Bool {
-        get { lock.lock(); defer { lock.unlock() }; return _active }
-        set { lock.lock(); _active = newValue; lock.unlock() }
+        get { heartbeat.active }
+        set { heartbeat.active = newValue }
     }
 
     // TurnOverApp installs this on main. Only the heartbeat on RunLoop.main invokes it.
@@ -75,13 +64,10 @@ final class Watchdog: @unchecked Sendable {
         // mode, and a default-mode heartbeat stopped while main was perfectly well (E6 audit, 4 Oct 2026).
         let beat = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-            let wasTripped = lock.withLock { heartbeat.beat(at: Date()) }
-            if wasTripped {
+            heartbeat.beat(at: Date(), recoveryBypass: {
                 Log.error("watchdog: the main thread is back")
-                let bypass = MainActor.assumeIsolated { Coexist.on && !self.mayResumeKeys() }
-                // 10 Dec 2026, the CoExist audit: a new trip while checking readiness keeps the keys released.
-                lock.withLock { if !heartbeat.isTripped { KeyboardHandler.bypass = bypass } }
-            }
+                return MainActor.assumeIsolated { Coexist.on && !self.mayResumeKeys() }
+            }, setBypass: { KeyboardHandler.bypass = $0 })
         }
         RunLoop.main.add(beat, forMode: .common)
         let t = Thread { [weak self] in
@@ -98,14 +84,9 @@ final class Watchdog: @unchecked Sendable {
     nonisolated private func check() {
         let coexist = Coexist.on
         var endedHelper = false
-        let action = lock.withLock {
-            let now = Date()
-            let action = heartbeat.claim(at: now, active: _active, coexist: coexist, sleeping: now < graceUntil)
-            if case .trip = action {
-                KeyboardHandler.bypass = true
-                if coexist { endedHelper = VoiceOverTap.emergencyOff() }
-            }
-            return action
+        let action = heartbeat.claim(coexist: coexist) {
+            KeyboardHandler.bypass = true
+            if coexist { endedHelper = VoiceOverTap.emergencyOff() }
         }
         guard let action else { return }
         switch action {

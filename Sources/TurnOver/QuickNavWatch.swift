@@ -11,7 +11,7 @@ final class QuickNavWatch {
     /// Whether TurnOver reads the app in front: its own key tap sees the chord then.
     var turnOverActive: () -> Bool = { false }
     private var tap: CFMachPort?
-    private var held: Set<Int64> = []
+    private var chord = VoiceOverArrowRouting.Chord()
 
     func start() {
         guard Coexist.on, tap == nil else { return }
@@ -27,17 +27,14 @@ final class QuickNavWatch {
     }
 
     private func saw(_ type: CGEventType, _ event: CGEvent) {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { held.removeAll(); if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return }
-        let code = event.getIntegerValueField(.keyboardEventKeycode)
-        guard code == 123 || code == 124 else { return }
-        if type == .keyUp { held.remove(code); return }
-        guard type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
-              event.getIntegerValueField(.eventSourceUserData) != KeyboardHandler.marker,
-              event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty else { return }
-        held.insert(code)
-        // VoiceOver still takes the native chord under every keyboard style where it reads. Its state
-        // protects the arrows TurnOver passes to apps it leads (the CoExist audit, 10 Dec 2026).
-        guard held.count == 2, !turnOverActive() else { return }
-        ArrowQuickNav.voiceOverToggled()
+        if chord.observesToggle(type, code: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags,
+                               isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+                               isPosted: event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker,
+                               turnOverActive: turnOverActive()) {
+            ArrowQuickNav.voiceOverToggled()
+        }
+        if (type == .tapDisabledByTimeout || type == .tapDisabledByUserInput), let tap {
+            CGEvent.tapEnable(tap: tap, enable: true)
+        }
     }
 }
