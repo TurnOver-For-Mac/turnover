@@ -541,6 +541,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             let c = Chord(code: code, shift: shift, control: control)
             if let t = Self.styleChords.value[c] ?? Self.chords[c] { Self.post(t); return nil }   // the style's own aliases first (a review, 28 Oct 2026)
             Log.io("NVDA keys where VoiceOver reads: key \(code) has no VoiceOver twin")
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { onMain { Tones.unmappedReaderChord() } }
             return nil
         }
         if browse,

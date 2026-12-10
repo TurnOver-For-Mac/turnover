@@ -53,10 +53,15 @@ public enum Tones {
     }
     public static func beep(_ frequency: Double, _ ms: Int, volume: Float = 0.25, exempt: Bool = false, why: String = #function) {
         guard own, chosen || exempt else { return }
+        playTone(frequency, ms, volume: volume, why: why)
+    }
+    private static func playTone(_ frequency: Double, _ ms: Int, volume: Float, why: String) {
         if let probe = outputProbe { probe("tone"); return }
         SoundLog.played("tone \(Int(frequency)) Hz \(ms) ms", why: why)
         Speech.player?.playTone(frequency: frequency, durationMs: ms, volume: volume)
     }
+    /// 10 Dec 2026: a swallowed reader chord needs feedback even with VoiceOver's sounds selected.
+    package static func unmappedReaderChord() { playTone(220, 50, volume: 0.2, why: #function) }
     /// Headings: higher for level 1, descending by level.
     public static func heading(level: Int) { guard invented("heading") else { return }; if custom("heading-\(min(6, max(1, level)))") { return }; if fresh("heading\(min(6, max(1, level)))") { return }; beep(level <= 0 ? 700 : max(440, 1000 - Double(level - 1) * 110), 60) }
     /// VoiceOver's own sound where it has one (17 Oct 2026), or the set's with TurnOver's chosen; false off the main

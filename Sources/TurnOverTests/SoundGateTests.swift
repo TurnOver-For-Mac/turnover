@@ -46,6 +46,19 @@ import TurnOverCore
         config.general.sounds = "turnover"
         for (what, play) in named { heard = []; play(); expect(heard.isEmpty, false, "\(what) plays") }
     }
+    test("Windows key layer: an unmapped reader chord requests one tone with either sound set") {
+        let savedSounds = config.general.sounds, savedProbe = Tones.outputProbe, savedSink = Speech.sink
+        defer { config.general.sounds = savedSounds; Tones.outputProbe = savedProbe; Speech.sink = savedSink }
+        var heard: [String] = []
+        Tones.outputProbe = { heard.append($0) }
+        Speech.sink = { _ in check(false, "the chord has no spoken feedback") }
+        for set in ["voiceover", "turnover"] {
+            config.general.sounds = set
+            heard = []
+            Tones.unmappedReaderChord()
+            expect(heard, ["tone"], "one tone with \(set) sounds")
+        }
+    }
     test("sounds: a prepared file plays now; an unprepared one is skipped and plays nothing later; a failed one returns false") {
         let saved = config.general.sounds
         defer { config.general.sounds = saved; VoiceOverSounds.cache.setHold(nil) }
