@@ -139,8 +139,8 @@ public final class AXHandler {
         for bundle in Self.systemUIAgents {
             for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundle) { observe(app.processIdentifier) }
         }
-        if let front = NSWorkspace.shared.frontmostApplication { appActivated(front) }
         SystemPrompts.shared.start()
+        if let front = NSWorkspace.shared.frontmostApplication { appActivated(front) }
         if !watchingSpotlightEscape { watchingSpotlightEscape = true; InputManager.passThroughWatchers.append { [weak self] g in self?.spotlightEscape(g) } }
     }
     /// Processes that take the keyboard without becoming the active application. On macOS 27 Spotlight's panel is
@@ -174,6 +174,7 @@ public final class AXHandler {
     public func stop() {
         guard running else { return }
         running = false
+        SystemPrompts.shared.stop()
         workspaceTokens.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         workspaceTokens.removeAll()
         for (_, obs) in observers { removeSource(obs) }

@@ -26,7 +26,7 @@ public struct VoiceOverMuteConfirmation {
                let pid = Int32(fields[1]),
                fields[2] == "on" || fields[2] == "off" {
                 status = (pid, fields[2] == "on", now)
-            } else if line == "off" || line.hasPrefix("error") { status = nil }
+            } else if fields.first == "off" || fields.first == "failed" || fields.first == "error" { status = nil }
         }
         return lines
     }
@@ -34,5 +34,52 @@ public struct VoiceOverMuteConfirmation {
         guard let status, status.pid == pid, status.silent == wanted,
               now >= status.time, now - status.time <= 0.75 else { return nil }
         return status.silent
+    }
+}
+
+/// 10 Dec 2026: permission can take longer than the app stays in front. Only the
+/// current keyboard generation may commit its prepared tap and then take the keys.
+package struct CoexistMuteLease {
+    package enum Action: Equatable { case mute, takeKeys, release }
+    private enum Phase { case preparing, committing, muted, released }
+    private var phase = Phase.preparing
+    private var lastRequest: ContinuousClock.Instant?
+    package let generation: UInt64
+    package init(_ generation: UInt64) { self.generation = generation }
+    package var wantedSilent: Bool { phase == .committing || phase == .muted }
+    package var canRenew: Bool { isCurrent(at: .now) }
+    package func isCurrent(at now: ContinuousClock.Instant) -> Bool {
+        phase == .muted && withinLease(at: now)
+    }
+
+    private func withinLease(at now: ContinuousClock.Instant) -> Bool {
+        guard let lastRequest else { return false }
+        return now - lastRequest < .seconds(3)
+    }
+
+    package mutating func renew(at now: ContinuousClock.Instant = .now) -> Bool {
+        guard isCurrent(at: now) else { return false }
+        lastRequest = now
+        return true
+    }
+
+    package mutating func receive(_ reply: String, at now: ContinuousClock.Instant = .now) -> Action? {
+        let words = reply.split(separator: " ")
+        guard phase != .released, words.count >= 2, UInt64(words[1]) == generation else { return nil }
+        switch words[0] {
+        case "prepared" where words.count == 2 && phase == .preparing:
+            phase = .committing
+            lastRequest = now
+            return .mute
+        case "on" where words.count == 2 && phase == .committing:
+            // 10 Dec 2026: main can be stuck while the helper expires an earlier reply.
+            guard withinLease(at: now) else { phase = .released; return .release }
+            phase = .muted
+            return .takeKeys
+        case "off", "failed":
+            phase = .released
+            return .release
+        default: return nil
+        }
     }
 }

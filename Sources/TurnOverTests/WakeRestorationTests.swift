@@ -157,6 +157,17 @@ func wakeRestorationTests() {
 }
 
 func lockVoiceOverRequestTests() {
+    test("lock screen: CoExist waits for every sleep and session condition before renewing") {
+        var session = SessionLockObservation()
+        session.absences = [.sleep, .displaySleep, .inactiveSession]
+        for reason in [SessionLockObservation.Absence.sleep, .inactiveSession, .displaySleep] {
+            check(!session.canResume(sessionLocked: false), "an unlocked session can still be away")
+            session.absences.remove(reason)
+        }
+        check(!session.canResume(sessionLocked: nil), "an unknown lock state cannot authorize a mute")
+        check(!session.canResume(sessionLocked: true), "wake does not release a lock")
+        check(session.canResume(sessionLocked: false), "all conditions are clear")
+    }
     test("lock screen: session detects missed notifications once per transition") {
         var session = SessionLockObservation()
         check(session.observe(false, watcherLocked: false) == nil, "ordinary desktop does not trigger a handover")

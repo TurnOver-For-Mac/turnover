@@ -65,12 +65,25 @@ final class LeadWatcher {
     private func watchSleepAndLock() {
         let ws = NSWorkspace.shared.notificationCenter
         let dnc = DistributedNotificationCenter.default()
-        sleepTokens.append(ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.goingAway("sleep") } })
-        sleepTokens.append(ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.goingAway("display sleep") } })
-        sleepTokens.append(ws.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.goingAway("user switch") } })
+        let absences: [(Notification.Name, Notification.Name, SessionLockObservation.Absence, String)] = [
+            (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, .sleep, "sleep"),
+            (NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, .displaySleep, "display sleep"),
+            (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, .inactiveSession, "user switch")
+        ]
+        for (away, returned, absence, reason) in absences {
+            sleepTokens.append(ws.addObserver(forName: away, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated {
+                self?.sessionLock.absences.insert(absence)
+                self?.goingAway(reason)
+            } })
+            sleepTokens.append(ws.addObserver(forName: returned, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated {
+                self?.sessionLock.absences.remove(absence)
+                self?.pollScreenLock(woke: true)
+            } })
+        }
         sleepTokens.append(dnc.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                SystemPrompts.shared.screenDidLock()
                 self.sessionLock.noteLockNotification()
                 self.goingAway("lock")
             }
@@ -83,19 +96,14 @@ final class LeadWatcher {
                 self.back("unlocked")
             }
         })
-        sleepTokens.append(ws.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.back("session active") } })
-        // The display waking without a lock (no unlock will come): back at once, unless the lock screen is up.
-        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
-            sleepTokens.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.pollScreenLock(woke: true) }
-            })
-        }
     }
 
     private static var sessionScreenLock: Bool? {
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return nil }
         return (session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
     }
+
+    var sessionAvailable: Bool { sessionLock.canResume(sessionLocked: Self.sessionScreenLock) }
 
     static var screenIsLocked: Bool { sessionScreenLock ?? false }
 
@@ -106,6 +114,7 @@ final class LeadWatcher {
         guard let screenLock = Self.sessionScreenLock else { return }
         let checkingWake = wakeAwaitingSessionState
         wakeAwaitingSessionState = false
+        if screenLock { SystemPrompts.shared.screenDidLock() }
         switch sessionLock.observe(screenLock, watcherLocked: locked) {
         case .lock: goingAway("lock detected by session")
         case .unlock: back("unlock detected by session")
@@ -228,6 +237,8 @@ final class LeadWatcher {
         wakeRestoration.lock(readerWasActive: turnOverActive(), voiceOverAlreadyOn: voiceOverWasEnabled, suspended: suspended)
         Watchdog.shared.noteAsleepOrLocked()
         if voiceOverWasEnabled, HandOver.voiceOverRunning {
+            // 10 Dec 2026: VoiceOver already running can still be muted behind the lock.
+            if Coexist.on { onCoexistLead?(false) }
             Log.info("lead watcher: \(why); VoiceOver already on")
             return
         }
@@ -241,6 +252,10 @@ final class LeadWatcher {
     var onUnlockedAndFree: (() -> Void)?
 
     private func back(_ why: String) {
+        guard sessionLock.canResume(sessionLocked: Self.sessionScreenLock) else {
+            wakeAwaitingSessionState = true
+            return
+        }
         Watchdog.shared.noteAwake()
         guard locked else { return }
         locked = false
@@ -501,6 +516,7 @@ final class LeadWatcher {
     /// hand-over cancels the waits of an older one.
     /// Coexisting: TurnOver's own active state, and the switch, from the app (no VoiceOver toggle).
     var turnOverActive: () -> Bool = { false }
+    var turnOverReady: () -> Bool = { false }
     var onCoexistLead: ((Bool) -> Void)?
     /// A reader choice for an app was saved: coexisting, the Activity's app list follows it (the app).
     var onChoiceSaved: (() -> Void)?
@@ -522,16 +538,15 @@ final class LeadWatcher {
         }
         guard whileAllowed() else { completion?(false); return }
         if !preservingWakeIntent { cancelWakeRestoration() }
+        let game = Coexist.on && !voiceOverOn ? NSWorkspace.shared.frontmostApplication : nil
+        let gameOff = game.map { Games.leads($0.bundleIdentifier ?? "") } ?? false
         if Coexist.on {
             lastHandOverAt = Date()
             // The Steam exception (16 Oct 2026, late: Finder kept coming forward under VoiceOver in Big
             // Picture, keys or no keys): VoiceOver is turned off as a game TurnOver leads comes to the front, the old
             // way, and on again as the next app does.
-            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-            let gameOff = !voiceOverOn && Games.leads(front)
             let bringBack = voiceOverOn && (!NSWorkspace.shared.isVoiceOverEnabled
                 || (preservingWakeIntent && !HandOver.voiceOverRunning))
-            if gameOff { gameAtToggle = NSWorkspace.shared.frontmostApplication; gameToggleAt = Date() }
             onCoexistLead?(!voiceOverOn)
             guard gameOff || bringBack else { Log.info("coexist: TurnOver \(voiceOverOn ? "steps back" : "takes the keys"); VoiceOver stays on"); return }
             Log.info("coexist: the game exception: VoiceOver \(voiceOverOn ? "back on" : "off for the game")")
@@ -552,8 +567,15 @@ final class LeadWatcher {
         // Under way until its answer, for the settling of app switches (HandOverSettle, 18 Nov 2026).
         inFlightGeneration = generation
         inFlightUntil = Date().addingTimeInterval(20)
+        // 10 Dec 2026: the game's native off-toggle must not outlive a failed takeover.
+        let canToggle = { [weak self] in
+            whileAllowed() && (!gameOff || (self?.turnOverActive() == true && NSWorkspace.shared.frontmostApplication == game))
+        }
         let finish: (Bool) -> Void = { [weak self] answered in
-            if self?.inFlightGeneration == generation { self?.inFlightGeneration = nil }
+            if self?.inFlightGeneration == generation {
+                self?.inFlightGeneration = nil
+                if gameOff, !answered, canToggle() { self?.onCoexistLead?(false) }
+            }
             completion?(answered)
         }
         let t0 = Date()
@@ -568,9 +590,9 @@ final class LeadWatcher {
             return
         }
         // 1. VoiceOver wholly on or wholly off before the toggle (toggling mid-change could leave it off).
-        poll(generation, every: 0.05, upTo: 2, whileAllowed: whileAllowed, until: { isOn() == running() }) { [weak self] settled in
+        poll(generation, every: 0.05, upTo: 2, whileAllowed: canToggle, until: { isOn() == running() && (!gameOff || self.turnOverReady()) }) { [weak self] settled in
             guard let self else { return }
-            guard whileAllowed() else { finish(false); return }
+            guard canToggle() else { finish(false); return }
             if isOn() == voiceOverOn { Log.info("hand-over: VoiceOver already \(voiceOverOn ? "on" : "off")"); finish(true); return }
             // Toggled mid-change, VoiceOver can end up off for good: left for the next activation to try again.
             guard settled else { Log.warning("hand-over: VoiceOver still changing after 2 s; not toggled"); finish(false); return }
@@ -578,17 +600,18 @@ final class LeadWatcher {
             // The shortcut both ways: it flips the flag in about 100 ms. VoiceOver.app is the fallback for on, for when
             // the shortcut doesn't reach macOS (25 Oct 2026); opened first, it took ten seconds to bring VoiceOver
             // (27 Oct 2026, "incredibly slow").
+            if gameOff { self.gameAtToggle = game; self.gameToggleAt = Date() }
             HandOver.postToggle()
             // 2. The flag flips.
-            self.poll(generation, every: 0.05, upTo: voiceOverOn ? 1.2 : 2, whileAllowed: whileAllowed, until: { isOn() == voiceOverOn }) { [weak self] flipped in
+            self.poll(generation, every: 0.05, upTo: voiceOverOn ? 1.2 : 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { [weak self] flipped in
                 guard let self else { return }
-                guard whileAllowed() else { finish(false); return }
+                guard canToggle() else { finish(false); return }
                 let flagMs = Int(Date().timeIntervalSince(t0) * 1000)
                 if !flipped, voiceOverOn, !isOn(), !running() {
                     Log.info("hand-over: the shortcut did not turn VoiceOver on in \(flagMs) ms; opening VoiceOver.app")
                     self.ourChangeUntil = Date().addingTimeInterval(15)   // a slow start is still ours, not a choice by hand
                     HandOver.openVoiceOver("hand-over")
-                    self.poll(generation, every: 0.1, upTo: 12, whileAllowed: whileAllowed, until: { isOn() && running() }) { came in
+                    self.poll(generation, every: 0.1, upTo: 12, whileAllowed: canToggle, until: { isOn() && running() }) { came in
                         finish(came)
                         Log.info("hand-over timing: VoiceOver on by VoiceOver.app: \(came ? "reading after \(Int(Date().timeIntervalSince(t0) * 1000)) ms" : "not reading within 12 s")")
                     }
@@ -598,14 +621,14 @@ final class LeadWatcher {
                     // Ignored: VoiceOver was still shutting down (or starting) from the last switch, and a toggle then
                     // is swallowed; VoiceOver stayed off in Claude for 6 s (4 Oct 2026). Let it finish, then once more.
                     Log.info("hand-over: VoiceOver did not go \(voiceOverOn ? "on" : "off"); waiting for it to settle, then again")
-                    self.poll(generation, every: 0.1, upTo: 6, whileAllowed: whileAllowed, until: { isOn() == running() }) { settled in
-                        guard whileAllowed() else { finish(false); return }
+                    self.poll(generation, every: 0.1, upTo: 6, whileAllowed: canToggle, until: { isOn() == running() }) { settled in
+                        guard canToggle() else { finish(false); return }
                         guard isOn() != voiceOverOn else { finish(true); return }
                         guard settled else { Log.warning("hand-over: VoiceOver still changing after 6 s more; not toggled again"); finish(false); return }
                         self.ourChangeUntil = Date().addingTimeInterval(3)   // (a late second toggle was read as the user's choice and pinned the app, 8 Oct 2026)
                         if !voiceOverOn { self.secondTogglePosted = true }   // VoiceOver.app opened only ever brings it on
                         if voiceOverOn { HandOver.openVoiceOver("hand-over, again") } else { HandOver.postToggle() }
-                        self.poll(generation, every: 0.05, upTo: 2, whileAllowed: whileAllowed, until: { isOn() == voiceOverOn }) { again in
+                        self.poll(generation, every: 0.05, upTo: 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { again in
                             finish(again)
                             Log.info("hand-over: second toggle \(again ? "worked" : "did not work either"): VoiceOver \(isOn() ? "on" : "off")")
                         }

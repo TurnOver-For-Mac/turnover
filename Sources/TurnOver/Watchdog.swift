@@ -69,6 +69,8 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         set { lock.lock(); _active = newValue; lock.unlock() }
     }
 
+    var mayResumeKeys: () -> Bool = { false }
+
     func start() {
         // In the common modes: a menu being tracked (TurnOver's own status menu) runs the main thread in another
         // mode, and a default-mode heartbeat stopped while main was perfectly well (E6 audit, 4 Oct 2026).
@@ -77,10 +79,9 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
             lock.lock(); lastBeat = Date(); let wasTripped = trippedAt != nil; trippedAt = nil; voiceOverHeldBack = false; lock.unlock()
             if wasTripped {
                 Log.error("watchdog: the main thread is back")
-                KeyboardHandler.bypass = false
-                // VoiceOver silenced again where TurnOver reads: it stayed heard after a 4-second stall on Word opening
-                // a long book, speaking over TurnOver until another app came forward (18 Oct 2026).
-                MainActor.assumeIsolated { VoiceOverTap.resume() }
+                // 10 Dec 2026: a trip revokes the helper. A late beat must not retake
+                // the keys from VoiceOver after the original activation has gone away.
+                MainActor.assumeIsolated { KeyboardHandler.bypass = !self.mayResumeKeys() }
             }
         }
         RunLoop.main.add(beat, forMode: .common)

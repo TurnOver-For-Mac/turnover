@@ -4,19 +4,22 @@
 // off?"). The silencing itself is the open helper voiceover-quiet (Helpers/voiceover-quiet, MIT): a Core Audio
 // process tap on VoiceOver, set to mute, that records and sends nothing. It is a separate program so anyone can read
 // all of it (18 Oct 2026: publish "the little bit that kills VoiceOver audio"). TurnOver starts it once and
-// says "on" or "off" down a pipe; TurnOver going, for any reason, closes the pipe, the helper ends, and VoiceOver is
+// prepares, mutes and releases it down a pipe; TurnOver going, for any reason, closes the pipe, the helper ends, and VoiceOver is
 // heard. Tested by ear: switching between TurnOver's apps and VoiceOver's "absolutely seamless".
 import AppKit
 import TurnOverCore
 
 @MainActor
 enum VoiceOverTap {
+    static var enabled: Bool { UserDefaults.standard.object(forKey: "voMuteTap") as? Bool ?? true }
     static var on: Bool {
         guard #available(macOS 14.2, *) else { return false }
-        return (UserDefaults.standard.object(forKey: "voMuteTap") as? Bool ?? true) && helperURL != nil
+        return enabled && helperURL != nil
     }
-    /// What TurnOver last asked for.
-    static var wantedSilent = false
+    private static var lease: CoexistMuteLease?
+    static var hasLease: Bool { lease != nil }
+    static var muteIsCurrent: Bool { lease?.canRenew == true && process?.isRunning == true }
+    static var wantedSilent: Bool { lease?.wantedSilent == true }
     // 14 Nov 2026: a mute request is not confirmation. A short-lived helper status is
     // tied to VoiceOver's actual pid; a restart, pipe loss or changed request invalidates it.
     private static var confirmation = VoiceOverMuteConfirmation()
@@ -50,9 +53,10 @@ enum VoiceOverTap {
     /// Exercises this getter after each operation that can revoke a previously good reply.
     static func testAnnouncementInvalidation() -> Bool {
         let saved = confirmation
-        let savedWanted = wantedSilent
-        defer { confirmation = saved; wantedSilent = savedWanted; announcementTestDriver = nil }
-        wantedSilent = true
+        let savedLease = lease
+        defer { confirmation = saved; lease = savedLease; announcementTestDriver = nil }
+        lease = CoexistMuteLease(1)
+        _ = lease?.receive("prepared 1")
         func seed() {
             confirmation.reset()
             confirmation.expect("a")
@@ -80,52 +84,77 @@ enum VoiceOverTap {
         }
         return true
     }
-    private static var said: Bool?
-    /// The helper's errors in a row ("VoiceOver isn't running", "no sound yet"): asked again a few times, not forever.
-    private static var errorsInARow = 0
-    private static var toldCantSilence = false
-    private static var waitingForVoiceOver = false
-    /// "still" every second while VoiceOver is silent: the helper lets VoiceOver be heard if it stops coming (TurnOver
-    /// frozen, which the watchdog's 4 s and its thread don't always catch: a code review on 18 Oct 2026).
+    private static var mayMute: (() -> Bool)?
+    private static var onMuted: (() -> Void)?
+    private static var onLost: (() -> Void)?
     private static var stillTimer: Timer?
     private static var process: Process?
     private static var input: FileHandle?
     /// The helper's pid, for the watchdog's thread.
-    nonisolated(unsafe) private static var helperPid: pid_t = 0
+    nonisolated private static let helperPid = Locked<pid_t>(0)
 
     private static var helperURL: URL? {
         let u = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/voiceover-quiet")
         return FileManager.default.isExecutableFile(atPath: u.path) ? u : nil
     }
 
-    /// VoiceOver silent (true) or heard (false). Asked twice the same way, the second does nothing.
-    static func set(_ silent: Bool, why: String) {
-        guard on else { return }
-        if wantedSilent != silent { confirmation.reset() }
-        wantedSilent = silent
-        guard said != silent || process?.isRunning != true else { return }
-        guard let input = ensureHelper() else { return }
-        said = silent
-        errorsInARow = 0
-        send(silent ? "on" : "off", to: input)
-        if why == "VoiceOver back", waitingForVoiceOver {} else { Log.io("VoiceOver quiet: \(silent ? "on" : "off") (\(why))") }
-        if silent, stillTimer == nil {
-            stillTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated {
-                guard wantedSilent, let helper = VoiceOverTap.input, process?.isRunning == true else { return }
-                send("still", to: helper)
-            } }
-        } else if !silent { stillTimer?.invalidate(); stillTimer = nil }
+    /// 10 Dec 2026: the first device start can ask for audio access. Keep VoiceOver's
+    /// sound and keys until the same helper has prepared unmuted and acknowledged the mute.
+    static func prepare(_ generation: UInt64, mayMute: @escaping () -> Bool,
+                        onMuted: @escaping () -> Void, onLost: @escaping () -> Void) {
+        guard lease == nil else { return }
+        lease = CoexistMuteLease(generation)
+        self.mayMute = mayMute
+        self.onMuted = onMuted
+        self.onLost = onLost
+        guard on, let input = ensureHelper() else { lost(); return }
+        send("prepare \(generation)", to: input)
     }
 
-    /// A line to the helper: never the raising write, which ends TurnOver if the helper has just gone.
+    static func release() {
+        guard lease != nil else { return }
+        lease = nil
+        mayMute = nil
+        onMuted = nil
+        onLost = nil
+        stillTimer?.invalidate()
+        stillTimer = nil
+        confirmation.reset()
+        if let input { send("off", to: input) }
+    }
+
+    private static func lost() {
+        let notify = onLost
+        release()
+        notify?()
+    }
+
     private static func send(_ word: String, to handle: FileHandle) {
         do { try handle.write(contentsOf: Data((word + "\n").utf8)) }
-        catch { Log.warning("VoiceOver quiet: the helper didn't take \(word) (\(error.localizedDescription))"); process = nil; input = nil; said = nil; confirmation.reset() }
+        catch {
+            Log.warning("VoiceOver quiet: the helper didn't take \(word) (\(error.localizedDescription))")
+            helperEnded()
+        }
+    }
+
+    private static func helperEnded() {
+        // 10 Dec 2026: an unusable command pipe cannot deliver off. End its owner so
+        // the tap also disappears if the helper is waiting in Core Audio.
+        if let process, process.isRunning { process.terminate() }
+        try? input?.close()
+        input = nil
+        process = nil
+        helperPid.value = 0
+        confirmation.reset()
+        lost()
     }
 
     /// The helper, started on first need; a fresh one if the last ended.
     private static func ensureHelper() -> FileHandle? {
-        if let p = process, p.isRunning, let input { return input }
+        if let process {
+            guard process.isRunning, let input else { helperEnded(); return nil }
+            return input
+        }
         confirmation.reset()
         guard let url = helperURL else { Log.warning("VoiceOver quiet: the helper is missing"); return nil }
         let p = Process()
@@ -141,80 +170,55 @@ enum VoiceOverTap {
                 h.readabilityHandler = nil
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard process === p else { return }
-                    confirmation.reset()
+                    helperEnded()
                 } }
                 return
             }
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard process === p else { return }
                 for text in confirmation.consume(data, now: ProcessInfo.processInfo.systemUptime) {
-                    handleReply(text, helper: p)
+                    handleReply(text)
                 }
             } }
         }
         // Only if it's still the current helper: a terminated predecessor cannot confirm its successor.
         p.terminationHandler = { ended in DispatchQueue.main.async { MainActor.assumeIsolated {
-            guard process == nil || process === ended else { return }
-            process = nil; input = nil; said = nil; helperPid = 0; confirmation.reset()
+            guard process === ended else { return }
+            helperEnded()
         } } }
         do { try p.run() } catch { Log.warning("VoiceOver quiet: couldn't start the helper: \(error.localizedDescription)"); return nil }
         confirmation.reset()
-        process = p; input = toHelper.fileHandleForWriting; helperPid = p.processIdentifier; said = nil
+        process = p; input = toHelper.fileHandleForWriting; helperPid.value = p.processIdentifier
         return input
     }
 
-    private static func handleReply(_ text: String, helper: Process) {
-        if text == "on" {
-            if waitingForVoiceOver { waitingForVoiceOver = false; Log.io("VoiceOver quiet: on (VoiceOver back)") }
-        } else if text.contains("isn't running") {
-            // No VoiceOver to quiet (quit, or not started yet): asked again every 2 s while TurnOver wants it
-            // quiet, not counted towards giving up; it was, and the five misses spoke the audio-permission message
-            // for a VoiceOver that simply wasn't there (19 Oct 2026). Logged once.
-            if !waitingForVoiceOver { waitingForVoiceOver = true; Log.info("VoiceOver quiet: VoiceOver isn't running; asking again every 2 s") }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated {
-                guard process === helper, wantedSilent else { return }
-                let tries = errorsInARow
-                said = nil; set(true, why: "VoiceOver back")
-                errorsInARow = tries
-            } }
-        } else if text.contains("error") {
-            Log.warning("VoiceOver quiet: helper said \(text)")
-            // VoiceOver not running or not sounding yet (just started): asked again in a moment, up to five times.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated {
-                guard process === helper, wantedSilent else { return }
-                errorsInARow += 1
-                guard errorsInARow <= 5 else {
-                    if errorsInARow == 6 {
-                        Log.warning("VoiceOver quiet: giving up until TurnOver next takes an app")
-                        // Said, once a run: two voices with no reason given is the worst first impression (a tester
-                        // who said no to macOS's audio question, or a macOS that changed the tap; 19 Oct 2026).
-                        if !toldCantSilence {
-                            toldCantSilence = true
-                            Speech.speakMessage(String(localized: "TurnOver can't keep VoiceOver quiet, so you may hear both. In System Settings, Privacy and Security, Screen and System Audio Recording, turn TurnOver on; or turn CoExist off in TurnOver's Settings, Experimental.", comment: "Spoken message"))
-                        }
-                    }
-                    return
-                }
-                let tries = errorsInARow
-                said = nil; set(true, why: "again after: \(text)")
-                errorsInARow = tries
-            } }
+    private static func handleReply(_ text: String) {
+        guard let action = lease?.receive(text) else { return }
+        guard action != .release, mayMute?() == true, let generation = lease?.generation, let input else {
+            Log.info("VoiceOver quiet: releasing after \(text)")
+            lost()
+            return
         }
-    }
-
-    /// After the watchdog let VoiceOver be heard: silent again if TurnOver had it silent (a fresh helper).
-    static func resume() {
-        guard wantedSilent else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { MainActor.assumeIsolated {
-            guard wantedSilent else { return }
-            said = nil
-            set(true, why: "back after the watchdog")
-        } }
+        switch action {
+        case .mute:
+            send("on \(generation)", to: input)
+        case .takeKeys:
+            let timer = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated {
+                guard lease?.generation == generation else { return }
+                guard mayMute?() == true, lease?.renew() == true else { lost(); return }
+                send("still \(generation)", to: input)
+            } }
+            stillTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+            onMuted?()
+        case .release: break
+        }
     }
 
     /// From the watchdog's thread while TurnOver's main thread is stuck: the helper ended, so VoiceOver is heard.
     nonisolated static func emergencyOff() {
-        let pid = helperPid
+        helperPid.lock.lock(); defer { helperPid.lock.unlock() }
+        let pid = helperPid.unsafeValue
         guard pid != 0 else { return }
         kill(pid, SIGTERM)
         Log.error("VoiceOver quiet: helper ended by the watchdog (TurnOver stuck); VoiceOver heard")

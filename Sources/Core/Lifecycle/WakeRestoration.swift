@@ -89,6 +89,14 @@ package struct WakeRestoration {
 package struct SessionLockObservation {
     package enum Transition: Equatable { case lock, unlock }
     private var wasLocked = false
+    package enum Absence: Hashable { case sleep, displaySleep, inactiveSession }
+    package var absences: Set<Absence> = []
+
+    /// 10 Dec 2026: an unlock is not a display wake, and a display wake is not a
+    /// user switch back. Wait for each outstanding reason before taking the keys.
+    package func canResume(sessionLocked: Bool?) -> Bool {
+        absences.isEmpty && sessionLocked == false
+    }
 
     package init() {}
 

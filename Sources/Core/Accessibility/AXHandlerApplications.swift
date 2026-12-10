@@ -113,7 +113,7 @@ extension AXHandler {
         took("focus")
         if API.focusObject?.pid == pid, API.focusObject?.role == .window { settleFocus(pid: pid, tries: 6) }
         // A system prompt still open behind this app: said after the app, with the way back to it.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { SystemPrompts.shared.remindIfWaiting(activated: pid) }
+        SystemPrompts.shared.remindIfWaiting(activated: pid)
     }
 
     package static func keepsObservedActivationFocus(pid: pid_t, observed: TurnOverObject?,

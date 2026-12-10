@@ -3,6 +3,13 @@ import TurnOverCore
 import Foundation
 
 func keyboardSessionTests() {
+    test("keyboard activation: ready input cannot take the keys if Core activation failed") {
+        let activation = KeyboardActivation()
+        activation.begin(1)
+        check(!activation.confirm(1, inputReady: true, coreActive: false) && !activation.isActive, "the keys stay bypassed")
+        activation.cancel()
+        check(!activation.confirm(1, inputReady: true, coreActive: true), "a cancelled takeover cannot take the keys later")
+    }
     test("keyboard permission recovery: automatic VoiceOver restoration permits permission-grant retry") {
         let activation = KeyboardActivation()
         var worker = KeyboardSessionState()

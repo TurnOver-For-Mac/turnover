@@ -1,9 +1,69 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import CoreGraphics
 import TurnOverCore
 import AXFixtures
 
 func systemPromptReminderTests() {
+    test("system prompts: a permission agent covering the front app keeps VoiceOver audible") {
+        func window(_ pid: pid_t, alpha: Double = 1, layer: Int = 0) -> [String: Any] {
+            [kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha, kCGWindowLayer as String: layer]
+        }
+        func covered(_ windows: [[String: Any]]?) -> Bool {
+            SystemPrompts.promptCoversApp(agent: 2, front: 1, windows: windows)
+        }
+        check(covered([window(1, layer: 10), window(2), window(1)]), "a prompt above the app's main window belongs to VoiceOver")
+        check(!covered([window(1), window(2)]), "a question behind the app does not cover it")
+        check(!covered([window(2, alpha: 0), window(1)]), "a hidden window does not keep the keys")
+        check(covered(nil), "missing window order leaves VoiceOver audible")
+    }
+    test("system prompts: handover retires pending work even after TurnOver resumes") {
+        let prompts = SystemPrompts()
+        defer { prompts.stop() }
+        let beforeStart = prompts.monitoringCheck()
+        check(!beforeStart(), "before TurnOver takes over, no prompt work can run")
+
+        prompts.start()
+        let previous = prompts.monitoringCheck()
+        check(previous(), "an action from the current monitoring run can execute")
+
+        prompts.stop()
+        let whileInactive = prompts.monitoringCheck()
+        check(!previous(), "the old timer and its delayed prompt actions are retired at handover")
+        check(!whileInactive(), "VoiceOver leads and no new prompt action is allowed")
+
+        prompts.start()
+        check(prompts.monitoringCheck()(), "TurnOver can monitor prompts again")
+        check(!beforeStart() && !previous() && !whileInactive(), "resuming leaves older work retired")
+    }
+
+    test("system prompts: a hint queued before handover cannot speak in the next monitoring run") {
+        let prompts = SystemPrompts()
+        let savedHints = config.presentation.speakHints, savedDelay = Hints.delay, savedSink = Speech.sink
+        defer {
+            prompts.stop()
+            config.presentation.speakHints = savedHints
+            Hints.delay = savedDelay
+            Speech.sink = savedSink
+        }
+        let old = "old prompt hint", current = "current prompt hint"
+        var spoken: [String] = []
+        Speech.sink = { if $0 == old || $0 == current { spoken.append($0) } }
+        config.presentation.speakHints = true
+        Hints.delay = 0.01
+
+        prompts.start()
+        Hints.schedule(old)
+        prompts.stop()
+        prompts.start()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+        expect(spoken, [], "a queued hint from the previous run stays silent")
+
+        Hints.schedule(current)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+        expect(spoken, [current], "the resumed reader can deliver a new hint")
+    }
+
     test("system prompts: plain action keys reach the frontmost protected agent in both keyboard styles") {
         let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
         let savedStyle = config.general.keyboardStyle
