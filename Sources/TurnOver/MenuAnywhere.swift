@@ -157,8 +157,7 @@ final class MenuAnywhere {
         if Coexist.on {
             if turnOverActive() { steppedIn = false; listen(); return }
             Log.info("layer key where VoiceOver leads: the letters claimed for 3 s")
-            announceClaimedLayer()
-            claimLetters()
+            startClaimedLayer()
             return
         }
         if Core.active { steppedIn = false; listen(); return }
@@ -166,6 +165,17 @@ final class MenuAnywhere {
         // at once went to the app (Calculator, 12 Oct 2026). So the layer's letters are claimed for three seconds
         // straight away, as hot keys of their own; the chosen one steps in, runs and hands back.
         Log.info("layer key where VoiceOver leads: the letters claimed for 3 s")
+        startClaimedLayer()
+    }
+
+    /// Announces and claims, but only when there is a front app to claim for; otherwise says "cancelled" and nothing
+    /// else (10 Dec 2026: "TurnOver" was announced and then no letter could ever be taken).
+    private func startClaimedLayer() {
+        guard NSWorkspace.shared.frontmostApplication != nil else {
+            Log.io("layer: no front app, nothing to claim")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
         announceClaimedLayer()
         claimLetters()
     }
@@ -182,7 +192,7 @@ final class MenuAnywhere {
         (kVK_ANSI_N, "n"), (kVK_ANSI_S, "s"), (kVK_ANSI_Slash, "/"), (kVK_ANSI_M, "m"), (kVK_ANSI_A, "a"), (kVK_ANSI_R, "r"), (kVK_ANSI_T, "t"), (kVK_ANSI_D, "d"),
         (kVK_ANSI_K, "k"), (kVK_ANSI_J, "j"), (kVK_ANSI_H, "h"), (kVK_ANSI_I, "i"), (kVK_ANSI_C, "c"), (kVK_ANSI_V, "v"),
         (kVK_ANSI_G, "g"), (kVK_DownArrow, "list"), (kVK_UpArrow, "list"), (kVK_Escape, "escape"),
-    ]
+    ] + (Edition.isDevBuild ? [(kVK_ANSI_E, "e")] : [])  // E (screen interface) exists only in a developer build (10 Dec 2026)
     private var letterClaim: MenuLayerClaim?
     private var claimed: [EventHotKeyRef?] = []
     private var claimTimeout: DispatchWorkItem?
@@ -271,7 +281,12 @@ final class MenuAnywhere {
     func claimedLetter(_ i: Int) {
         guard let claim = letterClaim else { return }
         releaseLetters()
-        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier), Self.claimable.indices.contains(i) else { return }
+        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else {
+            Log.io("layer: cancelled (the front app changed)")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
+        guard Self.claimable.indices.contains(i) else { return }
         let key = Self.claimable[i].key
         // Up or Down: the commands as a list VoiceOver reads, item by item (15 Oct 2026: VoiceOver stays on
         // and reads the layer; TurnOver steps in only for what's chosen).
@@ -370,7 +385,12 @@ final class MenuAnywhere {
 
     func voiceOverListKey(_ i: Int) {
         guard let claim = listClaim, !voKeys.isEmpty else { return }
-        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else { releaseVOList(); return }
+        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else {
+            releaseVOList()
+            Log.io("layer: the list cancelled (the front app changed)")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
         switch i {
         case 0: voIndex = max(0, voIndex - 1); Self.say(voItemText()); voTouch()
         case 1: voIndex = min(voList.count - 1, voIndex + 1); Self.say(voItemText()); voTouch()

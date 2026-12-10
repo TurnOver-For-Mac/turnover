@@ -6,10 +6,7 @@ func quickNavChordTests() {
     let t0 = Date(timeIntervalSince1970: 1000)
     test("quick nav: VoiceOver restart replaces the mirrored state with the saved state") {
         let savedOn = ArrowQuickNav.on, savedVoiceOverOn = ArrowQuickNav.voiceOverOn
-        defer {
-            ArrowQuickNav.refreshFromVoiceOver(savedState: savedOn)
-            if savedVoiceOverOn != savedOn { ArrowQuickNav.refreshFromVoiceOver(savedState: savedVoiceOverOn) }
-        }
+        defer { ArrowQuickNav.restoreForTest(on: savedOn, voiceOverOn: savedVoiceOverOn) }
         ArrowQuickNav.refreshFromVoiceOver(savedState: false)
         ArrowQuickNav.voiceOverToggled()
         check(ArrowQuickNav.on, "TurnOver had mirrored an earlier VoiceOver toggle")

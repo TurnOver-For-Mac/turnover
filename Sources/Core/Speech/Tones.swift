@@ -34,7 +34,7 @@ public enum Tones {
     }
     /// THE LOW-LEVEL GATE (19 Nov 2026): Tones.beep, the bell and TurnOverSounds.play all refuse with VoiceOver's sounds
     /// chosen, whoever asks, unless the caller passes `exempt: true`. Exempt, and only these: the lifecycle sounds (startup,
-    /// take-over, hand-back), the progress beep, the plain tones and TurnOver's files that stand in for a VoiceOver file
+    /// take-over, hand-back), the progress beep, the plain tones, `unmappedReaderChord` (the chord TurnOver does not map) and TurnOver's files that stand in for a VoiceOver file
     /// (VoiceOverSounds.ownTone; the fallbacks of link, spelling, boundary, drill, braille and secure-field sounds), and
     /// a plugin script's own tone or sound, which its author asked for. With TurnOver's sounds chosen nothing is refused.
     /// A test sets `outputProbe`: what would be played is recorded and nothing is played.

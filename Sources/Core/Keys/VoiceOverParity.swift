@@ -637,6 +637,12 @@ public enum ArrowQuickNav {
     nonisolated public static let voiceOverMayBeOn = Locked(true)
     package private(set) static var voiceOverOn: Bool? { didSet { voiceOverMayBeOn.value = voiceOverOn ?? true } }
 
+    /// Tests only: puts both beliefs back exactly as they were, with no sound, log or chord.
+    package static func restoreForTest(on savedOn: Bool, voiceOverOn savedVoiceOverOn: Bool?) {
+        on = savedOn
+        voiceOverOn = savedVoiceOverOn
+    }
+
     /// The saved default-profile setting at startup and when VoiceOver restarts (10 Dec 2026).
     package static func refreshFromVoiceOver(savedState: Bool?) {
         voiceOverOn = savedState
