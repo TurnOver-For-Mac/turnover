@@ -29,6 +29,7 @@ final class MenuAnywhere {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             DispatchQueue.main.async {
                 if hk.id == 10 { MenuAnywhere.shared.layer() }
+                else if hk.id == 12 { Log.io("input menu key Command Control M (VoiceOver leads)"); MenuAnywhere.shared.open() }
                 else if hk.id == 11 { MenuAnywhere.shared.switchDirect() }
                 else if hk.id >= 60 { MenuAnywhere.shared.voiceOverListKey(Int(hk.id) - 60) }
                 else if hk.id >= 20 { MenuAnywhere.shared.claimedLetter(Int(hk.id) - 20) }
@@ -49,6 +50,25 @@ final class MenuAnywhere {
         Log.info("switch reader key Command Control Shift T \(r2 == noErr ? "registered" : "not registered (\(r2))")")
     }
     private var switchRef: EventHotKeyRef?
+    private var menuRef: EventHotKeyRef?
+
+    /// Command Control M opens the menu where VoiceOver leads too (10 Dec 2026, the owner: "Command Control M doesn't
+    /// seem to work at all"). The keymap's turnOverMenu answers it only while TurnOver's key tap is up, and the tap is
+    /// down where VoiceOver leads ("keyboard: layer down"). So it is a hot key only while VoiceOver leads, and is let go
+    /// while TurnOver leads: the keymap handles it there, and Apple's apps (Command Control M is taken in several, see
+    /// the 12 Oct 2026 note above) keep it wherever TurnOver does not need it. Called by TurnOverApp as the lead changes.
+    func setMenuKey(voiceOverLeads: Bool) {
+        if voiceOverLeads {
+            guard menuRef == nil else { return }
+            let id = EventHotKeyID(signature: OSType(0x544F4D4E), id: 12)
+            let r = RegisterEventHotKey(UInt32(kVK_ANSI_M), UInt32(cmdKey | controlKey), id, GetApplicationEventTarget(), 0, &menuRef)
+            if r != noErr { menuRef = nil }
+            Log.info("menu key Command Control M (VoiceOver leads) \(r == noErr ? "registered" : "not registered (\(r))")")
+        } else if let ref = menuRef {
+            UnregisterEventHotKey(ref); menuRef = nil
+            Log.info("menu key Command Control M released (TurnOver leads)")
+        }
+    }
 
     /// Command Control Shift T: the app in front to the other reader, remembered, as the layer's T does.
     func switchDirect() {
