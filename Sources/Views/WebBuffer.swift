@@ -120,7 +120,8 @@ public final class WebBuffer {
     public convenience init(webArea: AXUIElement) {
         // An app with plugin profiles is read in full: a profile's rule may ask anything of any element.
         var limits = WebBufferCollection.Limits()
-        limits.plainElementsShort = ProfileStore.shared.profiles(for: ProfileStore.shared.bundle(of: webArea.pid)).isEmpty
+        limits.plainElementsShort = ProfileStore.shared.profiles(for: ProfileStore.shared.bundle(of: webArea.pid)).isEmpty && !WebBufferCollection.readsPagesInFull
+        limits.lightElementsShort = limits.plainElementsShort
         let fixed = limits
         self.init(webArea: webArea) { root, focus, request in WebBufferCollection.collect(root: root, focus: focus, request: request, limits: fixed) }
         collectionLimits = fixed
@@ -231,7 +232,9 @@ public final class WebBuffer {
     package func buildForInspection() {
         let was = collectsAtOnce; collectsAtOnce = true; defer { collectsAtOnce = was }
         collectingDirtyRevision = dirtyRevision
-        publish(WebBufferCollection.collect(root: webArea, focus: API.focusObject?.element, request: AXWalkRequest()))
+        // The reader's own limits (4 Dec 2026), so that the plugin inspector sees a page as the reader does: in full for
+        // an app with plugin profiles, whose rules may ask anything of any element.
+        publish(WebBufferCollection.collect(root: webArea, focus: API.focusObject?.element, request: AXWalkRequest(), limits: collectionLimits))
     }
     private var docText = "" as NSString
     private var docCursor = 0
@@ -394,7 +397,7 @@ public final class WebBuffer {
         Log.info("virtual buffer: \(lines.count) lines, \(text.length) characters from \(elementCount) elements in \(lastBuildMs) ms (\(status)\(lastStop.map { ": " + $0.rawValue } ?? "")\(passes > 1 ? ", \(passes) passes" : ""))")
         let missed = AXSnapshot.takeMissed()
         if !missed.isEmpty {
-            Log.info("virtual buffer: asked of plain text or groups, but not collected of them: " + missed.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+            Log.info("virtual buffer: asked of elements read short (plain text and groups, links, headings, pictures, lists, buttons, landmarks), but not collected of them: " + missed.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
         }
         let ready = pendingCompletions; pendingCompletions = []
         let current = generation
