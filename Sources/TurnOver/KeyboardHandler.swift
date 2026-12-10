@@ -29,7 +29,7 @@ import TurnOverCore
 nonisolated final class KeyboardHandler: @unchecked Sendable {
     static let marker: Int64 = 0xB05A
     /// Caps Lock held as the TurnOver key, for the trackpad's on and off (read off the keyboard thread).
-    static let capsHeld = Locked(false)
+    static let capsHeld = Locked(CapsPressState())
     /// Keys TurnOver presses for an AI trying a plugin (PluginTry): handled as if typed, not let through like
     /// `marker`; the second also means the TurnOver key is held (Caps Lock is read from the hardware, so a posted
     /// key can't hold it; 14 Oct 2026).
@@ -62,16 +62,26 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     private var connect: io_connect_t { layer?.connect ?? 0 }
 
     // Tap-thread state.
-    private var capsDown = false
-    private var chordFired = false
-    private var lastCapsUp: UInt64 = 0
-    private var realCapsOn = false
+    var capsDown = false
+    var capsPress = CapsPressState()
+    nonisolated func cancelLoneModifiers() {
+        controlAlone = false
+        loneShift.cancel()
+        loneOption.cancel()
+        loneCommand.cancel()
+    }
+
+    var insertForEvent = false
+    private var readerModifierDown: Bool {
+        (capsDown && capsAllowed(KeySettings.current)) || insertForEvent
+    }
+    var chordFired = false
+    var lastCapsUp: UInt64 = 0
+    var realCapsOn = false
+    var capsStateTimestamp: UInt64 = 0
     private var quarantined = Set<Int64>()
     /// Keys translated on the way down (the Windows style): their release is translated too.
     private var remapped = Set<Int64>()
-    /// Keys that went to the application as another key (a system prompt's Return as Space, 26 Nov 2026): while one
-    /// is down its repeats go nowhere, and its release goes as that key's (KeysSentAsOthers).
-    private var sentAs = KeysSentAsOthers()
     /// The echo guard, then the stale release (KeyDownGate, 18 Nov 2026).
     private var keyDownGate = KeyDownGate()
     private var controlAlone = false
@@ -121,13 +131,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     private var lastDisableSpoken = Date.distantPast
     private var loneCommand = LoneModifier()
 
-    private static let machToNs: Double = {
-        var info = mach_timebase_info(numer: 0, denom: 0)
-        mach_timebase_info(&info)
-        return Double(info.numer) / Double(info.denom)
-    }()
-
     init() {
+        InsertHardware.start()
         KeyboardGesture.poster = { g in KeyboardHandler.post(g) }
         // Under secure input the tap is not shown the keys TurnOver posts, so the ordered lane would wait its 0.3 s
         // for each one and a key typed meanwhile could go in ahead of it; the key counts as seen at once there
@@ -139,7 +144,9 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         KeyboardGesture.typedPoster = { g in KeyboardHandler.postTyped(g) }
         KeyboardGesture.chordPoster = { codes in KeyboardHandler.postChord(codes) }
         KeyboardGesture.turnOverHeld = {
-            if KeyboardHandler.capsHeld.value { return true }
+            let settings = KeySettings.current
+            if KeyboardHandler.capsHeld.value.modifierHeld(settings: settings) { return true }
+            if InsertModifier.snapshot().isHeld { return true }
             let f = CGEventSource.flagsState(.hidSystemState)
             return KeySettings.current.controlOptionIsTurnOver && f.contains(.maskControl) && f.contains(.maskAlternate)
         }
@@ -159,6 +166,11 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     func isReady(_ generation: UInt64) -> Bool {
         lifecycle.lock.lock(); defer { lifecycle.lock.unlock() }
         return lifecycle.unsafeValue.session.isReady(generation)
+    }
+
+    var acceptsNewPromptKeys: Bool {
+        guard !Self.bypass, let generation = layer?.generation else { return false }
+        return isRequested(generation)
     }
 
     private func isRequested(_ generation: UInt64) -> Bool {
@@ -211,7 +223,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         lifecycle.unsafeValue.session.requestStop()
         let rl = lifecycle.unsafeValue.runLoop
         lifecycle.lock.unlock()
-        Self.capsHeld.value = false
+        Self.capsHeld.value = CapsPressState()
         guard let rl else { return }
         CFRunLoopPerformBlock(rl, CFRunLoopMode.defaultMode.rawValue) { CFRunLoopStop(CFRunLoopGetCurrent()) }
         CFRunLoopWakeUp(rl)
@@ -224,13 +236,11 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         layer = mine
         // Nothing carried over from the tap before (a restart after the watchdog): a code still in `quarantined`
         // would swallow the next real key-up, and the app would see a key held down (a code review, 14 Oct 2026).
-        quarantined.removeAll(); remapped.removeAll(); capsDown = false; chordFired = false; keypadZeroDown = false
-        // A key that went down as another key is not forgotten with the rest: the application saw that key go down and
-        // is owed its release. One let go while there was no tap gets it now; one still held, when it is let go
-        // (a review, 26 Nov 2026).
-        settleKeysSentAsOthers()
+        quarantined.removeAll(); remapped.removeAll(); capsDown = false; capsPress = CapsPressState(); chordFired = false
+        // A remapped prompt key may owe a release even when the tap restarts.
+        KeypadApplicationDelivery.settlePromptKeys()
         arrowDownWhileOff.clear()
-        Self.capsHeld.value = false
+        Self.capsHeld.value = CapsPressState(); keypadRouter.reset()
         controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
         if service != 0 {
@@ -238,7 +248,10 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             IOObjectRelease(service)
             Log.info("keyboard: IOHIDSystem connection \(r == KERN_SUCCESS ? "open" : "failed \(r)")")
         }
-        realCapsOn = lockState()
+        if let on = lockState() {
+            realCapsOn = on
+            capsStateTimestamp = DispatchTime.now().uptimeNanoseconds
+        }
 
         openHIDManager(into: mine)
 
@@ -294,6 +307,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
 
     private func tearDown(_ mine: Layer) {
         HandOver.personToggle.listening(false)   // the person's toggle is no longer heard (VoiceOverChangeOrigin)
+        finishSleepingInsert(); KeypadApplicationDelivery.finish(owner: ObjectIdentifier(self))
+        keypadRouter.reset()
         if let t = mine.tap {
             CGEvent.tapEnable(tap: t, enable: false)
             CFMachPortInvalidate(t)
@@ -306,13 +321,13 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         Log.info("keyboard: layer down")
     }
 
-    private func lockState() -> Bool {
-        guard connect != 0 else { return false }
+    private func lockState() -> Bool? {
+        guard connect != 0 else { return nil }
         var on = false
-        IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on)
+        guard IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on) == KERN_SUCCESS else { return nil }
         return on
     }
-    private func setLock(_ on: Bool) {
+    func setLock(_ on: Bool) {
         guard connect != 0 else { return }
         IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), on)
     }
@@ -322,26 +337,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         let element = IOHIDValueGetElement(value)
         guard IOHIDElementGetUsagePage(element) == UInt32(kHIDPage_KeyboardOrKeypad),
               IOHIDElementGetUsage(element) == UInt32(kHIDUsage_KeyboardCapsLock) else { return }
-        // Caps Lock is an ordinary key when the TurnOver key is Control+Option alone.
-        guard KeySettings.current.capsIsTurnOver else { capsDown = false; return }
-        let pressed = IOHIDValueGetIntegerValue(value) != 0
-        let stamp = IOHIDValueGetTimeStamp(value)
-        if pressed {
-            capsDown = true; chordFired = false; Self.capsHeld.value = true
-            setLock(realCapsOn)
-        } else {
-            capsDown = false; Self.capsHeld.value = false
-            setLock(realCapsOn)
-            let sinceLastUp = Double(stamp &- lastCapsUp) * Self.machToNs / 1_000_000
-            lastCapsUp = stamp
-            if !chordFired && sinceLastUp < 350 {
-                realCapsOn.toggle()
-                setLock(realCapsOn)
-                let on = realCapsOn
-                let toggled = onCapsLockToggled
-                onMain { toggled?(on) }
-            }
-        }
+        capsChanged(pressed: IOHIDValueGetIntegerValue(value) != 0,
+                    timestamp: KeyboardEventTime.nanoseconds(IOHIDValueGetTimeStamp(value)))
     }
 
     /// Set by the watchdog while the main thread is stuck: every key goes through untouched.
@@ -352,22 +349,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         set { bypassLock.lock(); _bypass = newValue; bypassLock.unlock() }
     }
 
-    /// A key down that is VoiceOver's toggle shortcut, pressed by the person: not one TurnOver posted (its own toggle
-    /// and its re-posted keys carry a marker), and not a key repeat.
-    /// The key code alone is read first, against one already read at the tap's start (`toggleKeyCode`); only the toggle's
-    /// own key reads anything more (Codex's third review, 18 Nov 2026: as little as possible on the tap's thread).
-    private static func notePersonToggle(_ event: CGEvent) {
-        guard event.getIntegerValueField(.keyboardEventKeycode) == toggleKeyCode else { return }
-        let source = event.getIntegerValueField(.eventSourceUserData)
-        guard source != marker else { return }
-        guard source != orderedMarker else { return }
-        guard event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return }
-        guard isVoiceOverToggle(code: toggleKeyCode, flags: event.flags) else { return }
-        HandOver.personToggle.pressed()
-    }
-    /// The toggle's key code, read once (with the shortcut from macOS's defaults) before the tap is created, never on
-    /// the first key.
-    nonisolated static let toggleKeyCode = Int64(voiceOverToggle.keyCode)
+
 
     /// VoiceOver's toggle shortcut as macOS has it (Keyboard Shortcuts, Accessibility), read once at launch.
     nonisolated static let voiceOverToggle = HandOver.toggleShortcut()
@@ -400,39 +382,29 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         return frontPid
     }
 
-    private func passOrRedirect(_ event: CGEvent) -> Unmanaged<CGEvent>? {
-        if Self.redirectPid == nil, let pid = Self.arrowTarget(code: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags) {
-            event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
-            event.postToPid(pid)
-            return nil
-        }
-        guard let pid = Self.redirectPid else { return Unmanaged.passUnretained(event) }
-        event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
-        event.postToPid(pid)
-        return nil
-    }
-
-    private func tapEvent(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
-        // The person's own press of VoiceOver's toggle, heard whatever else the tap is doing: the change of VoiceOver
-        // after it is theirs, never TurnOver's (VoiceOverChangeOrigin; Codex's second review, 18 Nov 2026).
-        if type == .keyDown { Self.notePersonToggle(event) }
-        // Keys pass untouched once the tap is retired, and while the main thread is stuck. All but a key that went
-        // down as another key: its release still goes as that key's, or the application would be left with it held
-        // down, and its repeats still go nowhere (a review, 26 Nov 2026).
+    func dispatchEvent(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         guard let generation = layer?.generation, isRequested(generation) else {
-            if let r = keySentAsAnother(type, event, routed: false) { return r }
+            // A stop retires the request before this worker removes its tap. Finish existing sleep
+            // streams in that interval without recognizing any new chord (audit, 8 Nov 2026).
+            retireSleepingInsert()
+            if handleSleepingInsert(type, event, KeySettings.current, allowCapture: false) { return nil }
             return Unmanaged.passUnretained(event)
         }
+
         if Self.bypass, type != .tapDisabledByTimeout, type != .tapDisabledByUserInput {
+            retireSleepingInsert()
+            if handleSleepingInsert(type, event, KeySettings.current, allowCapture: false) { return nil }
+            keypadRouter.reset()
             if !quarantined.isEmpty { quarantined.removeAll() }   // their key-ups pass now; none must be swallowed later
-            if let r = keySentAsAnother(type, event, routed: false) { return r }
             return Unmanaged.passUnretained(event)
         }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            retireSleepingInsert()
+            keypadRouter.reset()
             Log.warning("keyboard: tap disabled (\(type.rawValue)), re-enabling")
             HandOver.personToggle.listening(true)   // keys while it was off were not heard: listening starts afresh
             arrowDownWhileOff.clear()   // a key-up may have been lost while the tap was off (15 Nov 2026)
-            settleKeysSentAsOthers()    // and with it the release of a key that went down as another key
+            KeypadApplicationDelivery.settlePromptKeys()
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             guard let t = tap, CGEvent.tapIsEnabled(tap: t) else {
                 Log.error("keyboard: tap could not be re-enabled; handing input back")
@@ -450,24 +422,12 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             }
             return Unmanaged.passUnretained(event)
         }
-        // A key that went to the application as another key: its repeats and its release, before anything else has them
-        // (the keypad's commands took numpad Enter's release with Shift held, and Space stayed down: a review, 26 Nov 2026).
-        if let r = keySentAsAnother(type, event, routed: true) { return r }
         // Our own re-posted keys (gesture.send) pass untouched.
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return Unmanaged.passUnretained(event) }
-        // A key sent on in order: the keys typed after it may go now. Routed as the key typed would have been (an arrow
-        // to the app in front while coexisting, every key to a game TurnOver leads), since it was posted unrouted so as
-        // to come through here in its place.
-        if event.getIntegerValueField(.eventSourceUserData) == Self.orderedMarker {
-            if type == .keyDown {
-                if event.getIntegerValueField(.keyboardEventKeycode) == 48, event.flags.contains(.maskCommand) {
-                    clearLeftoverModifiers(before: "Command Tab")
-                }
-                ScriptHandler.orderedKeySeen()
-            }
-            return passOrRedirect(event)
-        }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let sourceFlags = event.flags
+        // Observe native state even when direct-app routing bypasses reader commands.
+        if type == .flagsChanged, code == 57 { _ = capsFlags(event, KeySettings.current) }
         // VoiceOver's own on-and-off shortcut goes straight on, never held for TurnOver's decision: held for a main
         // thread that was busy, Option Apostrophe (the maintainer's) reached macOS a second late, or not at all, and
         // VoiceOver seemed not to answer its key (25 Oct 2026). TurnOver has no command on it.
@@ -482,16 +442,21 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         // Not while TurnOver's layer waits for its letter (D, to leave) or its menu is open.
         if let direct = InputManager.directPid, type == .keyDown || type == .keyUp || type == .flagsChanged,
            !event.flags.contains(.maskCommand), code != 54, code != 55, !InputManager.isCapturing, !TurnOverMenu.anyOpen.value {
-            event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
-            event.postToPid(direct)
-            return nil
+            retireSleepingInsert()
+            if handleSleepingInsert(type, event, KeySettings.current, allowCapture: false) { return nil }
+            keypadRouter.reset()
+            return passOrRedirect(event, to: direct, recording: type == .keyDown ? code : nil, flags: sourceFlags)
         }
         let settings = KeySettings.current   // a snapshot: never `config` itself on this thread
+        if handleSleepingInsert(type, event, settings) || handleInsert(type, event, settings) {
+            controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
+            return nil
+        }
         if type == .flagsChanged {
             // Keyboard help names a modifier key pressed on its own, as NVDA's input help does: it heard only keys
             // that type or run something (12 Oct 2026: "it isn't reading command, control, option").
-            if InputManager.isInputHelpActive { announceModifier(code: code, flags: event.flags, capsIsTurnOver: settings.capsIsTurnOver) }
-            if code == 57 { return settings.capsIsTurnOver ? nil : Unmanaged.passUnretained(event) }   // caps lock's own event: nobody sees it while it is the TurnOver key
+            if InputManager.isInputHelpActive { announceModifier(code: code, flags: event.flags, capsIsTurnOver: capsAllowed(settings)) }
+            if code == 57 { return capsFlags(event, settings) ? nil : Unmanaged.passUnretained(event) }   // caps lock's own event: nobody sees it while it is the TurnOver key
             // Control pressed and released alone stops speech (NVDA: the control key cancels).
             let ctrl = event.flags.contains(.maskControl)
             if code == 59 || code == 62 {
@@ -511,7 +476,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             // Shift pressed and released alone, Windows style: NVDA's pause and resume.
             if code == 56 || code == 60 {
                 if event.flags.contains(.maskShift) {
-                    loneShift.down(alone: event.flags.intersection([.maskControl, .maskAlternate, .maskCommand]).isEmpty && !capsDown, secureInput: secure)
+                    loneShift.down(alone: event.flags.intersection([.maskControl, .maskAlternate, .maskCommand]).isEmpty && !readerModifierDown, secureInput: secure)
                 } else {
                     let tapped = loneShift.up(secureInput: secure)
                     if loneShift.setAsideForSecureInput, settings.windowsKeys { Log.io("shift released alone with secure input on: not taken") }
@@ -521,7 +486,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             if code == 55 || code == 54 {
                 let others: CGEventFlags = [.maskControl, .maskAlternate, .maskShift]
                 if event.flags.contains(.maskCommand) {
-                    loneCommand.down(alone: event.flags.intersection(others).isEmpty && !capsDown, secureInput: secure)
+                    loneCommand.down(alone: event.flags.intersection(others).isEmpty && !readerModifierDown, secureInput: secure)
                 } else {
                     onMain { SwitcherCloseWatcher.commandReleased() }
                     let tapped = loneCommand.up(secureInput: secure)
@@ -541,7 +506,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
                 let others: CGEventFlags = [.maskControl, .maskCommand, .maskShift]
                 if event.flags.contains(.maskAlternate) {
                     // Down. (Both Options down at once is not a tap of either.)
-                    loneOption.down(alone: event.flags.intersection(others).isEmpty && !capsDown && optionCode == 0, secureInput: secure)
+                    loneOption.down(alone: event.flags.intersection(others).isEmpty && !readerModifierDown && optionCode == 0, secureInput: secure)
                     optionCode = code
                 } else {
                     let tapped = loneOption.up(secureInput: secure)
@@ -562,15 +527,6 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
         controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
-        // One press of Return presses one button in a system prompt (SystemPrompts.dropsHeldReturn, 26 Nov 2026): held
-        // down, its repeats go nowhere. Decided here, where the release is seen too, and before the keypad's commands
-        // and the main thread: nothing is counted as taken, so the release goes the way the press went.
-        if type == .keyDown, code == 36 || code == 76, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
-            let front = WindowsRemap.front
-            let plain = !capsDown && event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty
-            if SystemPrompts.dropsHeldReturn(keyCode: code, isRepeat: true, plain: plain, frontBundle: front),
-               !InputManager.isAsleep(bundle: front) { return nil }
-        }
         if let r = keypad(type, event, code, settings) { return r }
         if let r = quickNavArrow(type, event, code, settings) { return r }
         if type == .keyUp {
@@ -605,7 +561,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         }
         // Right Option+T: the date and time, as the owner has it under VoiceOver (4 Oct 2026). Right Option only, so
         // left Option+T still types its character.
-        if code == 17, optionCode == 61, settings.optionCommander, event.flags.intersection([.maskControl, .maskCommand, .maskShift]).isEmpty, event.flags.contains(.maskAlternate) {
+        if code == 17, optionCode == 61, settings.optionCommander, !readerModifierDown, event.flags.intersection([.maskControl, .maskCommand, .maskShift]).isEmpty, event.flags.contains(.maskAlternate) {
             let g = KeyboardGesture(keyCode: code, modifiers: .option, characters: "", timestamp: 0, isRepeat: false, flags: event.flags)
             // Through the user's keys, where right Option T is the time and date unless they gave it something else
             // (UserGestures.defaults). It asked for "vo_dateTime", a name no command has had since, so it did nothing
@@ -627,7 +583,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         if event.flags.contains(.maskControl) { mods.insert(.control) }
         if event.flags.contains(.maskAlternate) { mods.insert(.option) }
         if event.flags.contains(.maskCommand) { mods.insert(.command) }
-        if capsDown { mods.insert(.turnover); chordFired = true }
+        if capsDown && capsAllowed(settings) { mods.insert(.turnover); chordFired = true }
+        if insertForEvent { mods.insert(.turnover) }
         if event.getIntegerValueField(.eventSourceUserData) == Self.typedTurnOverMarker { mods.insert(.turnover) }
         // VO-Semicolon locked the TurnOver key: every key is a TurnOver key until it is unlocked (VoiceOver's own).
         if InputManager.turnOverKeyLocked, !mods.contains(.turnover) { mods.insert(.turnover) }
@@ -636,26 +593,13 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             mods.remove(.control); mods.remove(.option); mods.insert(.turnover)
         }
         var gesture = KeyboardGesture(keyCode: code, modifiers: mods, characters: Self.characters(of: event),
-                                      timestamp: UInt64(Double(event.timestamp) / Self.machToNs),
+                                      timestamp: KeyboardEventTime.quartzTicks(event.timestamp),
                                       isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, flags: event.flags)
         // The Windows style: a Windows key TurnOver has no command of its own for becomes the Mac key that does the
         // same (Control C to Command C, Control Left to Option Left). TurnOver's own bindings (browse mode's Home,
         // Control Home) keep their keys. The key's release is translated to match.
         // The lookup happens once, here, and is handed on; a TurnOver chord is not looked up on this thread at all.
-        let prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)?
-        if settings.windowsKeys, !mods.contains(.turnover), !mods.contains(.command),
-           SwitcherCloseWatcher.isWatching.value || ScriptHandler.hasDeferredInput.value {
-            prepareAfterSwitcher = { g in
-                let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-                guard ScriptHandler.findScript(for: g) == nil,
-                      let key = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(g.keyCode), keyDown: true) else { return g }
-                key.flags = g.flags
-                guard WindowsRemap.apply(.keyDown, key, frontApp: front) else { return g }
-                return Self.remappedGesture(g, event: key)
-            }
-        } else {
-            prepareAfterSwitcher = nil
-        }
+        let prepareAfterSwitcher = Self.switcherPreparation(settings: settings, modifiers: mods)
         if prepareAfterSwitcher == nil, settings.windowsKeys, !mods.contains(.turnover),
            ScriptHandler.mainHasScript(for: gesture) == false, WindowsRemap.apply(.keyDown, event) {
             remapped.insert(code)
@@ -667,74 +611,10 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             return nil
         case .passed:
             if code == 48, event.flags.contains(.maskCommand) { clearLeftoverModifiers(before: "Command Tab") }
-            return passOrRedirect(event)
+            return passOrRedirect(event, recording: code, flags: sourceFlags)
         case .passedAs(let other):
-            // A system prompt's Return on a button that is not the default goes on as Space (SystemPrompts.spaceInstead).
-            // The real key is rewritten in place, as the Windows style's keys are, so it is still the person's own
-            // key press: macOS can refuse a key TurnOver posts to these prompts. From here to its release the key is
-            // `sentAs`'s (keySentAsAnother).
-            sentAs.wentDown(code, as: other)
-            Self.rewrite(event, toKey: other)
-            return passOrRedirect(event)
+            return passPromptKey(event, physicalCode: code, as: other)
         }
-    }
-
-    /// A key that went to the application as another key (`sentAs`), asked about every real key event before anything
-    /// else: its repeats go nowhere, its release goes as that key's, and a fresh press whose earlier release was never
-    /// seen first gives the application the release it is owed. nil: not such a key, or that fresh press, which goes
-    /// on the usual way. `routed`: sent where TurnOver's keys go (false while keys pass untouched).
-    private func keySentAsAnother(_ type: CGEventType, _ event: CGEvent, routed: Bool) -> Unmanaged<CGEvent>?? {
-        guard !sentAs.isEmpty, type == .keyDown || type == .keyUp else { return nil }
-        // TurnOver's own keys are not the key in the hand.
-        let from = event.getIntegerValueField(.eventSourceUserData)
-        guard from != Self.marker, from != Self.orderedMarker else { return nil }
-        let code = event.getIntegerValueField(.keyboardEventKeycode)
-        switch sentAs.step(code: code, down: type == .keyDown, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0) {
-        case .asItIs:
-            // Another key pressed: a key that went on as another key and is no longer held had its release hidden
-            // (secure input, say), and the application is still owed that release. It is sent before this key goes on
-            // (a second review, 26 Nov 2026: before, only a press of the same key or a restart of the tap made up for it).
-            if type == .keyDown { settleKeysSentAsOthers() }
-            return nil
-        case .dropped:
-            return .some(nil)
-        case .releasedAs(let other):
-            // Nothing of this press is left to act on the next one.
-            quarantined.remove(code); remapped.remove(code)
-            Self.rewrite(event, toKey: other)
-            return .some(routed ? passOrRedirect(event) : Unmanaged.passUnretained(event))
-        case .pressedAgain(let owed):
-            Log.io("keyboard: a key pressed again that had gone on as another key, its release not seen; that key's release is sent now")
-            Self.postRelease(of: owed)
-            return nil
-        }
-    }
-
-    /// After the tap was off or was replaced: a key that went down as another key and was let go unseen meanwhile is
-    /// given the release the application is owed.
-    private func settleKeysSentAsOthers() {
-        guard !sentAs.isEmpty else { return }
-        let owed = sentAs.forget { !CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) }
-        for code in owed { Self.postRelease(of: code) }
-        if !owed.isEmpty { Log.io("keyboard: \(owed.count) key(s) that went on as another key were let go unseen; their release is sent now") }
-    }
-
-    /// A real key made into another key, in place. The number pad's flag goes: it belongs to the key that was pressed
-    /// (numpad Enter), and the only key a key is rewritten to, Space, is not on the pad.
-    private static func rewrite(_ event: CGEvent, toKey code: Int64) {
-        event.setIntegerValueField(.keyboardEventKeycode, value: code)
-        if event.flags.contains(.maskNumericPad) { event.flags.remove(.maskNumericPad) }
-    }
-
-    private static func remappedGesture(_ gesture: KeyboardGesture, event: CGEvent) -> KeyboardGesture {
-        let code = event.getIntegerValueField(.keyboardEventKeycode)
-        var modifiers = Modifiers()
-        if event.flags.contains(.maskShift) { modifiers.insert(.shift) }
-        if event.flags.contains(.maskControl) { modifiers.insert(.control) }
-        if event.flags.contains(.maskAlternate) { modifiers.insert(.option) }
-        if event.flags.contains(.maskCommand) { modifiers.insert(.command) }
-        return KeyboardGesture(keyCode: code, modifiers: modifiers, characters: characters(of: event),
-                               timestamp: gesture.timestamp, isRepeat: gesture.isRepeat, flags: event.flags)
     }
 
     /// VoiceOver's arrow-key Quick Nav: while it is on and the arrows are its (ArrowQuickNav.applies), a bare arrow
@@ -749,7 +629,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             if !arrowChorded && !arrowRepeated { onMain { ArrowQuickNav.single(name) } }
             return .some(nil)
         }
-        let bare = !capsDown && event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty
+        let bare = !readerModifierDown && event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty
         // Quick Nav off: arrows go to the app as always; Left and Right together turn Quick Nav on (Mac style).
         if !ArrowQuickNav.applies.value {
             guard bare, !settings.windowsKeys, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return nil }
@@ -769,7 +649,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         guard bare else { return nil }
         // Quick Nav's arrows never reach InputManager: an arrow closes Find's prompt here and moves (18 Nov 2026), and
         // stops an opening asked for before it and still queued (19 Nov 2026), by the arrow's time on the gestures' clock.
-        FindPrompt.shared.close(because: "a Quick Nav arrow", arrowAt: UInt64(Double(event.timestamp) / Self.machToNs))
+        FindPrompt.shared.close(because: "a Quick Nav arrow", arrowAt: KeyboardEventTime.quartzTicks(event.timestamp))
         // Nor does it reach InputManager's key time: it ends a pressed link's evidence for Safari's page host (19 Nov 2026).
         onMain { BrowseModeDocument.keyBypassedInputManager() }
         if let first = arrowHeld, first != code, let firstName = Self.arrowNames[first] {
@@ -788,44 +668,21 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         return .some(nil)
     }
 
-    /// The keypad (Keypad.swift): nil when it is not the keypad's to handle; otherwise the answer (nil inside: swallowed).
-    private var keypadZeroDown = false
+    var keypadRouter = KeypadEventRouter()
     private func keypad(_ type: CGEventType, _ event: CGEvent, _ code: Int64, _ s: KeySettings) -> Unmanaged<CGEvent>?? {
-        guard Keypad.codes.contains(code), type == .keyDown || type == .keyUp else { return nil }
-        let f = event.flags
-        let vo = f.contains(.maskControl) && f.contains(.maskAlternate)
-        let windows = s.windowsKeys
-        let repeatKey = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-        // Windows style: Clear, where Num Lock is on a PC, switches the keypad between NVDA's commands and numbers.
-        if windows, code == Keypad.clear, f.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift]).isEmpty, !capsDown {
-            if type == .keyDown, !repeatKey { onMain { Keypad.toggleWindows() } }
+        switch keypadRouter.route(type, code: code, flags: event.flags,
+                                  isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+                                  settings: s, modifierHeld: readerModifierDown,
+                                  passNext: InputManager.passNextKey, asleep: InputManager.isAsleep(bundle: WindowsRemap.front),
+                                  capturing: InputManager.isCapturing || TurnOverMenu.anyOpen.value) {
+        case .unhandled: return nil
+        case .consume: return .some(nil)
+        case .toggleNumbers: onMain { Keypad.toggleWindows() }; return .some(nil)
+        case .command(let g, let action):
+            if readerModifierDown { chordFired = true }
+            onMain { BrowseModeDocument.keyBypassedInputManager(); Keypad.run(g, windows: s.windowsKeys, action: action) }
             return .some(nil)
         }
-        guard windows ? s.keypadCommands : s.numpadCommander else { keypadZeroDown = false; return nil }
-        // Pass next key, sleep mode and TurnOver's own screens take the keypad as any other key (the code review).
-        if InputManager.passNextKey || InputManager.isAsleep(bundle: WindowsRemap.front) { keypadZeroDown = false; return nil }
-        if !windows, vo { return nil }   // VO-Clear and other VO keys: the usual way
-        // Keypad 0 held is the keypad's modifier (VoiceOver's 0 layer; NVDA's numpad Insert).
-        if code == Keypad.zero { keypadZeroDown = type == .keyDown; return .some(nil) }
-        var mods = Modifiers()
-        if f.contains(.maskShift) { mods.insert(.shift) }
-        if f.contains(.maskCommand) { mods.insert(.command) }
-        if vo && windows { mods.insert(.turnover) } else {
-            if f.contains(.maskControl) { mods.insert(.control) }
-            if f.contains(.maskAlternate) { mods.insert(.option) }
-        }
-        if capsDown || keypadZeroDown { mods.insert(.turnover); chordFired = true }
-        let g = KeyboardGesture(keyCode: code, modifiers: mods, characters: "", timestamp: UInt64(Double(event.timestamp) / Self.machToNs), isRepeat: repeatKey, flags: f)
-        // A key with nothing assigned goes to the application (numpad Enter, Equals: typing still works).
-        guard Keypad.action(for: g, windows: windows) != nil else { return nil }
-        if type == .keyDown { onMain { BrowseModeDocument.keyBypassedInputManager(); Keypad.run(g, windows: windows) } }
-        return .some(nil)
-    }
 
-    private static func characters(of event: CGEvent) -> String {
-        var length = 0
-        var chars = [UniChar](repeating: 0, count: 8)
-        event.keyboardGetUnicodeString(maxStringLength: 8, actualStringLength: &length, unicodeString: &chars)
-        return String(utf16CodeUnits: chars, count: length)
     }
 }
