@@ -12,7 +12,9 @@ import AppKit
 import TurnOverCore
 import TurnOverSpeech
 
-final class Watchdog: @unchecked Sendable {   // its state is under `lock`
+// The watchdog thread must check main's heartbeat even when main is stuck. All state it shares
+// with the main-run-loop timer, from setup through recovery, is protected by `lock`.
+final class Watchdog: @unchecked Sendable {
     nonisolated static let shared = Watchdog()
     nonisolated private init() {}
     private let lock = NSLock()
@@ -69,6 +71,10 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         set { lock.lock(); _active = newValue; lock.unlock() }
     }
 
+    // TurnOverApp installs this on main. Only the heartbeat on RunLoop.main invokes it.
+    // The watchdog thread never reads, replaces or clears this callback.
+    @MainActor var mayResumeKeys: @MainActor () -> Bool = { false }
+
     func start() {
         // In the common modes: a menu being tracked (TurnOver's own status menu) runs the main thread in another
         // mode, and a default-mode heartbeat stopped while main was perfectly well (E6 audit, 4 Oct 2026).
@@ -77,10 +83,9 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
             lock.lock(); lastBeat = Date(); let wasTripped = trippedAt != nil; trippedAt = nil; voiceOverHeldBack = false; lock.unlock()
             if wasTripped {
                 Log.error("watchdog: the main thread is back")
-                KeyboardHandler.bypass = false
-                // VoiceOver silenced again where TurnOver reads: it stayed heard after a 4-second stall on Word opening
-                // a long book, speaking over TurnOver until another app came forward (18 Oct 2026).
-                MainActor.assumeIsolated { VoiceOverTap.resume() }
+                // 10 Dec 2026: a trip revokes the helper. A late beat must not retake
+                // the keys from VoiceOver after the original activation has gone away.
+                MainActor.assumeIsolated { KeyboardHandler.bypass = Coexist.on && !self.mayResumeKeys() }
             }
         }
         RunLoop.main.add(beat, forMode: .common)

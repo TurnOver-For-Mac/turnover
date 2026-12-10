@@ -227,7 +227,9 @@ public enum InputManager {
            let f = API.focusObject, f.role == .passwordEdit, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
            front != f.element.pid {
             Log.io("input held back: TurnOver's focus is a password field in pid \(f.element.pid), the keyboard is with pid \(front)")
+            let isCurrent = SystemPrompts.shared.monitoringCheck()
             DispatchQueue.main.async {
+                guard isCurrent() else { return }
                 Tones.edge()
                 Speech.speakMessage(String(localized: "Not typed. The keyboard is not in this password field yet. Trying again; then type.", comment: "Spoken message"))
                 SystemPrompts.shared.giveKeyboard(to: f.element)

@@ -3,19 +3,14 @@
 //
 // How: macOS (14.2 and later) lets a program "tap" another program's audio. A tap can be set to mute that program's
 // sound for as long as the tap runs. This helper taps one program, VoiceOver (com.apple.VoiceOver), sets the tap to
-// mute, and runs it through a private audio device whose only job is to throw the audio away. Nothing is recorded,
-// saved, analysed or sent: the audio callback below is empty.
+// mute, and runs it through a private audio device. The callback signals that the device is running
+// and leaves the audio buffers untouched.
 //
-// TurnOver talks to it on standard input, one word a line:
-//   on     VoiceOver silent (VoiceOver keeps running, so it's ready the moment it's needed)
-//   still  TurnOver is still there and still wants it silent (sent every second; not answered)
-//   off    VoiceOver heard
-//   quit   VoiceOver heard, and the helper ends
-// and it answers on standard output: "on", "off", or "error <what>".
-// When TurnOver goes, for any reason, its end of the pipe closes, the helper ends, the tap ends with it, and
-// VoiceOver is heard. When TurnOver is still there but stuck (frozen, stopped in a debugger) the "still" stops
-// coming: after 3 seconds without it VoiceOver is heard, until the next word. A helper can never leave VoiceOver
-// silent on its own.
+// 10 Dec 2026: start the tap unmuted so VoiceOver can read a recording permission prompt. TurnOver sends
+// "prepare <generation>", waits for "prepared <generation>" after the first audio callback, then sends
+// "on <generation>" to commit the mute. The helper reads back the live tap's mute behavior before acknowledging it.
+// TurnOver sends "still <generation>" every second to renew the three-second lease. Expiry or a change in VoiceOver's
+// process discards the tap. "off", "quit" and pipe closure also discard the tap.
 //
 // voiceover-quiet --self-test checks it can find its way round Core Audio, without silencing anything.
 //
@@ -28,70 +23,136 @@ import AppKit
 let voiceOverID = "com.apple.VoiceOver"
 
 final class Quiet {
-    private var tap = AudioObjectID(kAudioObjectUnknown)
-    private var device = AudioObjectID(kAudioObjectUnknown)
-    private var proc: AudioDeviceIOProcID?
-    private var tappedPid: pid_t = 0
-    private(set) var wanted = false
-    /// Silent was wanted, but TurnOver has said nothing for too long: heard until it speaks again.
-    private(set) var lapsed = false
-    private var lastWord = Date()
-
-    var silencing: Bool { tap != kAudioObjectUnknown }
-
-    func set(_ on: Bool) -> String {
-        wanted = on; lapsed = false; lastWord = Date()
-        if on { return start() } else { stop(); return "off" }
+    private enum Phase {
+        case waiting(DispatchSourceUserDataOr)
+        case prepared
+        case muted
     }
 
-    /// TurnOver's "still": the silence goes on (back on, if it had lapsed).
-    func still() {
-        lastWord = Date()
-        if lapsed, wanted { lapsed = false; _ = start() }
+    private struct Session {
+        let generation: UInt64
+        let pid: pid_t
+        let description: CATapDescription
+        let tap: AudioObjectID
+        let device: AudioObjectID
+        let proc: AudioDeviceIOProcID
+        var phase: Phase
+        var renewedAt = ContinuousClock.now
     }
 
-    /// Every second: no word from TurnOver for 3 seconds while silent, and VoiceOver is heard.
+    private var session: Session?
+    private var latestGeneration: UInt64?
+    private let leaseDuration = Duration.seconds(3)
+
+    func still(_ generation: UInt64) {
+        checkLease()
+        guard session?.generation == generation, case .muted = session?.phase else { return }
+        session?.renewedAt = .now
+    }
+
     func checkLease() {
-        guard wanted, !lapsed, Date().timeIntervalSince(lastWord) > 3 else { return }
-        lapsed = true
-        stop()
-        say("off")
+        guard session != nil else { return }
+        checkLease(voiceOverPid())
     }
 
-    /// VoiceOver restarted (a new process): the old tap is on a program that's gone, so a new one.
-    func follow() {
-        guard wanted, !lapsed else { return }
-        let pid = voiceOverPid()
-        if pid != tappedPid { stop(); _ = start() }
+    private func checkLease(_ pid: pid_t) {
+        guard let session else { return }
+        let expired = ContinuousClock.now - session.renewedAt >= leaseDuration
+        guard pid != session.pid || expired else { return }
+        stop()
+        if pid == session.pid, case .waiting = session.phase {
+            say("failed \(session.generation) no audio callback")
+        } else {
+            say("off \(session.generation)")
+        }
     }
 
     func status(_ token: String) -> String {
-        follow()
-        return "status \(voiceOverPid()) \(silencing ? "on" : "off") \(token)"
+        let pid = voiceOverPid()
+        checkLease(pid)
+        if case .muted = session?.phase { return "status \(pid) on \(token)" }
+        return "status \(pid) off \(token)"
+    }
+
+    func mute(_ generation: UInt64) -> String? {
+        guard let session, session.generation == generation, case .prepared = session.phase else {
+            return "failed \(generation) no matching prepared tap"
+        }
+        checkLease()
+        guard self.session?.generation == generation else { return nil }
+        var address = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyDescription, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        // Keep the original, unmuted creation description untouched, even if the HAL retained it.
+        var description = CATapDescription(stereoMixdownOfProcesses: session.description.processes)
+        description.uuid = session.description.uuid
+        description.name = session.description.name
+        description.isPrivate = session.description.isPrivate
+        description.muteBehavior = .mutedWhenTapped
+        let status = withUnsafePointer(to: &description) {
+            AudioObjectSetPropertyData(session.tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0)
+        }
+        guard status == noErr else {
+            stop()
+            return captureFailure(generation, "mute", status)
+        }
+
+        // A successful write doesn't establish that the running tap took the change.
+        // Core Audio returns a retained description, independent of our request.
+        var liveDescription: Unmanaged<CATapDescription>?
+        let descriptionSize = UInt32(MemoryLayout<Unmanaged<CATapDescription>?>.size)
+        var size = descriptionSize
+        let readStatus = withUnsafeMutablePointer(to: &liveDescription) {
+            AudioObjectGetPropertyData(session.tap, &address, 0, nil, &size, $0)
+        }
+        guard readStatus == noErr else {
+            stop()
+            return captureFailure(generation, "read mute", readStatus)
+        }
+        let appliedDescription = liveDescription?.takeRetainedValue()
+        guard size == descriptionSize, appliedDescription?.muteBehavior == .mutedWhenTapped else {
+            stop()
+            return "failed \(generation) tap did not confirm mute"
+        }
+        checkLease()
+        guard self.session?.generation == generation else { return nil }
+        self.session?.phase = .muted
+        self.session?.renewedAt = .now
+        return "on \(generation)"
+    }
+
+    private func captureFailure(_ generation: UInt64, _ stage: String, _ status: OSStatus) -> String {
+        // The HAL documents !hog as lack of permission. Generic errors and
+        // timeouts cannot distinguish a refusal from a problem with the device.
+        let outcome = status == kAudioDevicePermissionsError ? "denied" : "failed"
+        return "\(outcome) \(generation) \(stage) \(status)"
     }
 
     private func voiceOverPid() -> pid_t {
         NSRunningApplication.runningApplications(withBundleIdentifier: voiceOverID).first?.processIdentifier ?? 0
     }
 
-    private func start() -> String {
-        let pid = voiceOverPid()
-        if silencing, pid == tappedPid { return "on" }
+    func prepare(_ generation: UInt64) -> String? {
+        if let latestGeneration, generation <= latestGeneration {
+            return "failed \(generation) stale preparation"
+        }
+        latestGeneration = generation
         stop()
-        guard pid != 0 else { return "error VoiceOver isn't running" }
-        guard let process = audioProcess(pid) else { return "error VoiceOver has no sound yet" }
+        let pid = voiceOverPid()
+        guard pid != 0 else { return "failed \(generation) VoiceOver isn't running" }
+        guard let process = audioProcess(pid) else { return "failed \(generation) VoiceOver has no sound yet" }
         let description = CATapDescription(stereoMixdownOfProcesses: [process])
-        description.muteBehavior = .muted
+        description.muteBehavior = .unmuted
         description.isPrivate = true
         description.name = "TurnOver: VoiceOver quiet"
-        var t = AudioObjectID(kAudioObjectUnknown)
-        var r = AudioHardwareCreateProcessTap(description, &t)
-        guard r == noErr else { return "error tap \(r)" }
-        // The tap mutes only while it runs: a private device holding it, with a callback that does nothing.
+        var tap = AudioObjectID(kAudioObjectUnknown)
+        var status = AudioHardwareCreateProcessTap(description, &tap)
+        defer { if session == nil, tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) } }
+        guard status == noErr else { return captureFailure(generation, "tap", status) }
+        guard tap != kAudioObjectUnknown else { return "failed \(generation) tap ID missing" }
         var uidAddress = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyUID, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var uid: CFString = "" as CFString
         var size = UInt32(MemoryLayout<CFString>.size)
-        _ = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(t, &uidAddress, 0, nil, &size, $0) }
+        status = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(tap, &uidAddress, 0, nil, &size, $0) }
+        guard status == noErr else { return captureFailure(generation, "tap UID", status) }
         let settings: [String: Any] = [
             kAudioAggregateDeviceNameKey: "TurnOver: VoiceOver quiet",
             kAudioAggregateDeviceUIDKey: "com.turnover.voiceover-quiet." + UUID().uuidString,
@@ -99,27 +160,52 @@ final class Quiet {
             kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: uid as String, kAudioSubTapDriftCompensationKey: true]],
         ]
-        var d = AudioObjectID(kAudioObjectUnknown)
-        r = AudioHardwareCreateAggregateDevice(settings as CFDictionary, &d)
-        guard r == noErr else { AudioHardwareDestroyProcessTap(t); return "error device \(r)" }
-        var p: AudioDeviceIOProcID?
-        r = AudioDeviceCreateIOProcIDWithBlock(&p, d, nil) { _, _, _, _, _ in }   // the audio is thrown away
-        if r == noErr { r = AudioDeviceStart(d, p) }
-        guard r == noErr else {
-            if let p { AudioDeviceDestroyIOProcID(d, p) }
-            AudioHardwareDestroyAggregateDevice(d); AudioHardwareDestroyProcessTap(t)
-            return "error start \(r)"
+        var device = AudioObjectID(kAudioObjectUnknown)
+        status = AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device)
+        defer { if session == nil, device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device) } }
+        guard status == noErr else { return captureFailure(generation, "device", status) }
+        guard device != kAudioObjectUnknown else { return "failed \(generation) device ID missing" }
+
+        // 10 Dec 2026: AudioDeviceStart can return before the device delivers audio. Use the callback
+        // as the readiness signal and let the main queue continue to handle cancellation and expiry.
+        let readiness = DispatchSource.makeUserDataOrSource(queue: .main)
+        readiness.setEventHandler { [weak self] in self?.becameReady(generation) }
+        readiness.activate()
+        defer { if session == nil { readiness.cancel() } }
+        var procID: AudioDeviceIOProcID?
+        status = AudioDeviceCreateIOProcIDWithBlock(&procID, device, nil) { _, _, _, _, _ in
+            if !readiness.isCancelled { readiness.or(data: 1) }
         }
-        tap = t; device = d; proc = p; tappedPid = pid
-        return "on"
+        defer { if session == nil, let procID { AudioDeviceDestroyIOProcID(device, procID) } }
+        guard status == noErr else { return captureFailure(generation, "IO proc", status) }
+        guard let procID else { return "failed \(generation) IO proc missing" }
+        status = AudioDeviceStart(device, procID)
+        defer { if session == nil { AudioDeviceStop(device, procID) } }
+        guard status == noErr else { return captureFailure(generation, "start", status) }
+        guard voiceOverPid() == pid else { return "failed \(generation) VoiceOver changed" }
+        session = Session(generation: generation, pid: pid, description: description, tap: tap,
+                          device: device, proc: procID, phase: .waiting(readiness))
+        return nil
+    }
+
+    private func becameReady(_ generation: UInt64) {
+        guard session?.generation == generation else { return }
+        checkLease()
+        guard case .waiting(let readiness) = session?.phase else { return }
+        readiness.cancel()
+        self.session?.phase = .prepared
+        self.session?.renewedAt = .now
+        say("prepared \(generation)")
     }
 
     func stop() {
-        guard silencing else { return }
-        if let proc { AudioDeviceStop(device, proc); AudioDeviceDestroyIOProcID(device, proc) }
-        if device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device) }
-        AudioHardwareDestroyProcessTap(tap)
-        tap = kAudioObjectUnknown; device = kAudioObjectUnknown; proc = nil; tappedPid = 0
+        guard let session else { return }
+        self.session = nil
+        if case .waiting(let readiness) = session.phase { readiness.cancel() }
+        AudioDeviceStop(session.device, session.proc)
+        AudioDeviceDestroyIOProcID(session.device, session.proc)
+        AudioHardwareDestroyAggregateDevice(session.device)
+        AudioHardwareDestroyProcessTap(session.tap)
     }
 
     /// VoiceOver's Core Audio process, by its process id.
@@ -148,23 +234,27 @@ let quiet = Quiet()
 // Commands from TurnOver, read off the main thread and acted on on it.
 Thread.detachNewThread {
     while let line = readLine() {
-        let word = line.trimmingCharacters(in: .whitespaces).lowercased()
+        let fields = line.split(whereSeparator: \.isWhitespace)
         DispatchQueue.main.async {
-            switch word {
-            case "on": say(quiet.set(true))
-            case "still": quiet.still()
-            case "off": say(quiet.set(false))
-            case "quit": quiet.stop(); say("off"); exit(0)
-            default:
-                let fields = word.split(separator: " ")
-                if fields.count == 2, fields[0] == "status" { say(quiet.status(String(fields[1]))) }
-                else { say("error unknown \(word)") }
+            let command = fields.first?.lowercased()
+            switch (command, fields.count) {
+            case ("still", 2): if let generation = UInt64(fields[1]) { quiet.still(generation) }
+            case ("off", 1): quiet.stop(); say("off")
+            case ("quit", 1): quiet.stop(); say("off"); exit(0)
+            case ("status", 2): say(quiet.status(String(fields[1])))
+            case ("prepare", 2), ("on", 2):
+                guard let generation = UInt64(fields[1]) else { say("error invalid generation"); return }
+                if command == "prepare" {
+                    if let reply = quiet.prepare(generation) { say(reply) }
+                } else if let reply = quiet.mute(generation) {
+                    say(reply)
+                }
+            default: say("error unknown \(line)")
             }
         }
     }
     // TurnOver has gone (its end of the pipe closed): VoiceOver heard, and the helper ends.
     DispatchQueue.main.async { quiet.stop(); exit(0) }
 }
-// VoiceOver restarting followed, and TurnOver's word checked, once a second.
-Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in quiet.follow(); quiet.checkLease() }
+Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in quiet.checkLease() }
 RunLoop.main.run()

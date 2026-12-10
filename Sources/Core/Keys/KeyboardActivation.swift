@@ -18,8 +18,8 @@ public final class KeyboardActivation {
     }
 
     @discardableResult
-    public func confirm(_ generation: UInt64, inputReady: Bool) -> Bool {
-        guard self.generation == generation, !isActive, inputReady else { return false }
+    public func confirm(_ generation: UInt64, inputReady: Bool, coreActive: Bool = true) -> Bool {
+        guard self.generation == generation, !isActive, inputReady, coreActive else { return false }
         isActive = true
         return true
     }

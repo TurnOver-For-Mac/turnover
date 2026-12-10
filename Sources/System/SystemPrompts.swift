@@ -24,6 +24,80 @@ public final class SystemPrompts {
         return agents.contains(b)
     }
 
+    private static let audioPromptBundle = "com.apple.UserNotificationCenter"
+    private static let audioPromptAgentPath = "/System/Library/CoreServices/UserNotificationCenter.app"
+
+    /// macOS 27.2.1, 10 Dec 2026: the system audio prompt can cover an app without becoming the active application.
+    /// Match the on-screen window's owner and bounds before reading its AX text. The owner also draws other prompts.
+    package static var permissionPromptInFront: Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              let agent = NSRunningApplication.runningApplications(withBundleIdentifier: audioPromptBundle).first(where: {
+                  $0.bundleURL?.path == audioPromptAgentPath
+              }) else { return false }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        let pid = agent.processIdentifier
+        let frames = promptFramesInFront(agent: pid, front: front.processIdentifier, windows: windows)
+        guard !frames.isEmpty else { return false }
+
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        let usage = Bundle.main.object(forInfoDictionaryKey: "NSAudioCaptureUsageDescription") as? String
+        // This runs before a handover, on the main actor. Bound the whole read and each individual AX request.
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.08
+        return AXReadScope.with(while: { ProcessInfo.processInfo.systemUptime < deadline }) {
+            let ax = AXUIElementCreateApplication(pid)
+            guard AXUIElementSetMessagingTimeout(ax, 0.02) == .success else { return false }
+            let axWindows = ax.elements(kAXWindowsAttribute)
+            return axWindows.prefix(32).contains { window in
+                guard window.pid == pid, AXUIElementSetMessagingTimeout(window, 0.02) == .success else { return false }
+                let attributes = window.attrs([kAXPositionAttribute, kAXSizeAttribute])
+                guard let frame = ObjectNavigator.frame(position: attributes[kAXPositionAttribute], size: attributes[kAXSizeAttribute]),
+                      frames.contains(frame.integral) else { return false }
+                return hasAudioPermissionText(in: window, pid: pid, appName: appName, usage: usage)
+            }
+        }
+    }
+
+    nonisolated package static func promptFramesInFront(agent: pid_t, front: pid_t, windows: [[String: Any]]?) -> [CGRect] {
+        guard let windows else { return [] }
+        var frames: [CGRect] = []
+        for window in windows {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+                  let alpha = window[kCGWindowAlpha as String] as? Double, alpha > 0 else { continue }
+            if pid == front, pid != agent, (window[kCGWindowLayer as String] as? Int) == 0 { break }
+            if pid == agent, let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+               let frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty {
+                frames.append(frame.integral)
+            }
+        }
+        return frames
+    }
+
+    private static func hasAudioPermissionText(in window: AXUIElement, pid: pid_t, appName: String?, usage: String?) -> Bool {
+        var remaining = 32
+        var stack = [window]
+        while remaining > 0, let element = stack.popLast() {
+            remaining -= 1
+            guard element.pid == pid, AXUIElementSetMessagingTimeout(element, 0.02) == .success else { continue }
+            let attributes = element.attrs([kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+            if attributes[kAXRoleAttribute] as? String == kAXStaticTextRole,
+               let text = attributes[kAXValueAttribute] as? String,
+               matchesAudioPermissionText(text, appName: appName, usage: usage) { return true }
+            if let children = attributes[kAXChildrenAttribute] as? [AXUIElement] {
+                stack.append(contentsOf: children.prefix(remaining).reversed())
+            }
+        }
+        return false
+    }
+
+    nonisolated package static func matchesAudioPermissionText(_ text: String, appName: String?, usage: String?) -> Bool {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return false }
+        // The app's audio usage description identifies the question even when macOS translates its title.
+        if words == usage { return true }
+        guard let appName, !appName.isEmpty else { return false }
+        return words == "“\(appName)” would like access to record your system audio."
+    }
+
     static func keepsActionKey(_ gesture: KeyboardGesture, frontmostBundle: () -> String?) -> Bool {
         guard gesture.modifiers.isEmpty, ["space", "enter", "numpadEnter", "escape"].contains(gesture.keyName),
               let bundle = frontmostBundle() else { return false }
@@ -42,19 +116,19 @@ public final class SystemPrompts {
     /// (a review, 26 Nov 2026).
     static func returnGoesOn(_ gesture: KeyboardGesture) -> KeyOnward {
         guard !gesture.isRepeat, gesture.modifiers.isEmpty, ["enter", "numpadEnter"].contains(gesture.keyName),
-              !shared.handsToVoiceOver,
+              shared.timer != nil, !shared.handsToVoiceOver,
               let front = NSWorkspace.shared.frontmostApplication, let bundle = front.bundleIdentifier,
               agents.contains(bundle) else { return .asItIs }
         // The agent's own focus, not TurnOver's: TurnOver can still report its focus in the application behind.
         let look = lookAtFocus(pid: front.processIdentifier)
         let now = ProcessInfo.processInfo.systemUptime
-        let justBefore = now - unansweredAt < 3
-        if look.focus != .unanswered { unansweredAt = -.infinity }
+        let justBefore = now - shared.unansweredAt < 3
+        if look.focus != .unanswered { shared.unansweredAt = -.infinity }
         switch returnGoes(from: look.focus, unansweredJustBefore: justBefore) {
         case .asItIs:
             switch look.focus {
             case .unanswered:
-                unansweredAt = -.infinity
+                shared.unansweredAt = -.infinity
                 Log.io("system prompt: the prompt did not say where its focus is, twice running; Return goes on as it is")
             case .nothing:
                 Log.io("system prompt: Return goes on as it is (nothing has the focus)")
@@ -63,7 +137,7 @@ public final class SystemPrompts {
             }
             return .asItIs
         case .nowhere:
-            unansweredAt = now
+            shared.unansweredAt = now
             Log.io("system prompt: the prompt did not say where its focus is; Return is not sent, since it would press the default button whatever is in hand. Pressed again, the prompt is asked again")
             Tones.edge()
             return .nowhere
@@ -71,12 +145,15 @@ public final class SystemPrompts {
             // The button's title is asked for the log once the key has gone on: asked now, it could keep the key waiting
             // (a second review, 26 Nov 2026).
             let button = look.element
+            let isCurrent = shared.monitoringCheck()
             DispatchQueue.main.async {
+                guard isCurrent() else { return }
                 Log.io("system prompt: Return on \(Log.words(button?.string(kAXTitleAttribute) ?? "")), a button that is not the default, went on as Space, which presses it")
             }
             if let window = look.window {
                 // For the log only: whether the prompt took it.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    guard isCurrent() else { return }
                     let r = window.role
                     Log.io("system prompt: a second after Return went on as Space the prompt \(r.isEmpty || r == "?" ? "has gone" : "is still open")")
                 }
@@ -87,7 +164,7 @@ public final class SystemPrompts {
         }
     }
     /// When a prompt last did not say where its focus is (the system's uptime).
-    private static var unansweredAt: TimeInterval = -.infinity
+    private var unansweredAt: TimeInterval = -.infinity
 
     /// What one look at a prompt found where its keyboard focus is.
     nonisolated package enum PromptFocus: Equatable {
@@ -167,8 +244,10 @@ public final class SystemPrompts {
     /// After TurnOver pressed a button in a protected prompt: if the prompt is still there a moment later, macOS
     /// refused the press. The focus goes back onto the button and the user is asked for a real Space, which macOS takes.
     public static func checkPress(of button: AXUIElement, name: String) {
-        guard isProtected(button.pid), let window = button.element(kAXWindowAttribute) else { return }
+        let isCurrent = shared.monitoringCheck()
+        guard isCurrent(), isProtected(button.pid), let window = button.element(kAXWindowAttribute) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard isCurrent() else { return }
             let r = window.role
             guard !r.isEmpty, r != "?" else { Log.io("protected prompt: the press of \(Log.words(name)) was taken"); return }
             _ = button.set(kAXFocusedAttribute, kCFBooleanTrue)
@@ -231,7 +310,8 @@ public final class SystemPrompts {
     /// nothing pointing to it (Command Tab and the application chooser left it out; the keychain's password prompt
     /// at build 18's publish, 14 Oct 2026, was found only by turning VoiceOver on).
     public var waiting: [(window: AXUIElement, pid: pid_t, text: String)] {
-        waitingPrompts.compactMap { p in p.text.map { (p.window, p.pid, $0.summary) } }
+        guard timer != nil else { return [] }
+        return waitingPrompts.compactMap { p in p.text.map { (p.window, p.pid, $0.summary) } }
     }
 
     private var waitingPrompts: [OpenPrompt] {
@@ -251,6 +331,16 @@ public final class SystemPrompts {
 
     /// Another application came to the front while a prompt waits: say so, after the application, with the way to it.
     public func remindIfWaiting(activated pid: pid_t) {
+        let isCurrent = monitoringCheck()
+        guard isCurrent() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard isCurrent() else { return }
+            self?.remind(activated: pid)
+        }
+    }
+
+    private func remind(activated pid: pid_t) {
+        guard !continuity.locked, !handsToVoiceOver else { return }
         let now = ProcessInfo.processInfo.systemUptime
         updateScreenLock(now: now)
         guard !continuity.locked else { return }
@@ -263,11 +353,35 @@ public final class SystemPrompts {
         Speech.speakMessage(String(localized: "system dialog waiting: \(text.summary). \(key) to go to it", comment: "A system dialog waiting: its words, then the keys to reach it"))
     }
 
-    func start() {
+    package init() {}
+
+    package func start() {
         // The agents start when first needed and may go again: look twice a second (a list of running
         // applications and, for an agent that is running, its windows: cheap).
-        timer?.invalidate()   // (one timer, however many hand-overs: they piled up, 8 Oct 2026)
+        if timer != nil { stop() }   // One timer, however many hand-overs; they piled up, 8 Oct 2026.
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+    }
+
+    package func stop() {
+        // 10 Dec 2026: a prompt may already have queued its hint for the next pause.
+        Hints.cancel()
+        timer?.invalidate()
+        timer = nil
+        unansweredLooks.removeAll()
+        unansweredAt = -.infinity
+    }
+
+    // 10 Dec 2026, issue 475: a delayed prompt action belongs to the monitoring run that queued it.
+    // Its timer is invalidated when VoiceOver takes over, even if TurnOver has since started a new run.
+    package func monitoringCheck() -> @MainActor () -> Bool {
+        let timer = self.timer
+        return { timer?.isValid == true }
+    }
+
+    /// Remember the lock without asking any agent for its windows while VoiceOver leads (10 Dec 2026, issue 475).
+    public func screenDidLock() {
+        continuity.observeLock(true, now: ProcessInfo.processInfo.systemUptime)
+        spokenLast = nil
     }
 
     private func check() {
@@ -291,12 +405,16 @@ public final class SystemPrompts {
         for pid in unanswered { unansweredLooks[pid, default: 0] += 1 }
         unanswered = unanswered.filter { (unansweredLooks[$0] ?? 0) < Self.unansweredLooksLimit }
         let now = ProcessInfo.processInfo.systemUptime
-        updateScreenLock(now: now)
+        // After a handover for lock, any windows we first find missing on return may have gone during lock.
+        // Park them before observing unlock so the same prompts can regain their reminder history (10 Dec 2026).
+        let wasLocked = continuity.locked
+        if !wasLocked { updateScreenLock(now: now) }
         let disappeared = shown.filter { p in !unanswered.contains(p.pid) && !windows.contains { $0.0.isSame(p.window) } }
         for p in disappeared {
             continuity.park(id: p.id, pid: p.pid, lines: p.text?.matchingLines, now: now)
         }
         shown.removeAll { p in disappeared.contains { $0.id == p.id } }
+        if wasLocked { updateScreenLock(now: now) }
         // Housekeeping only: which parked prompts have run out of time, and the reminder history that goes with them.
         _ = continuity.discardExpired(open: shown.map(\.id), now: now)
         // The last prompt has gone: the focus goes back at once, as it always did. Holding this until a parked prompt
@@ -391,9 +509,10 @@ public final class SystemPrompts {
     /// The agent came to the front: read its window now (the regular look comes every half second, after the focus
     /// had already been read).
     func announceFront(pid: pid_t) {
+        guard timer != nil, !continuity.locked, !handsToVoiceOver else { return }
         let now = ProcessInfo.processInfo.systemUptime
         updateScreenLock(now: now)
-        guard !continuity.locked, !handsToVoiceOver else { return }
+        guard !continuity.locked else { return }
         let agentApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(agentApp, 0.5)
         guard let w = keyWindow(of: pid, among: agentApp.elements(kAXWindowsAttribute)) else { return }
@@ -507,7 +626,9 @@ public final class SystemPrompts {
         }
         // After the button's own hint: what to do with the prompt as a whole.
         let all = texts.joined(separator: " ").lowercased()
+        let isCurrent = monitoringCheck()
         DispatchQueue.main.async {
+            guard isCurrent() else { return }
             Hints.schedule(all.contains("touch id") ? String(localized: "Touch the Touch ID sensor, or Tab to Enter Password or Cancel.", comment: "A hint in a system dialog")
                            : Self.isProtected(pid) ? String(localized: "Tab moves between the choices; Space presses the one you are on.", comment: "A hint in a system dialog") : String(localized: "Tab moves between the choices; Return presses.", comment: "A hint in a system dialog"))
         }
@@ -545,8 +666,9 @@ public final class SystemPrompts {
     /// the prompt has gone, when the person has gone to another application, or when the agent's own focus event has
     /// already brought TurnOver's focus into this prompt.
     private func landInPrompt(_ window: AXUIElement, pid: pid_t, triesLeft: Int, frontBefore: pid_t?) {
+        let isCurrent = monitoringCheck()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self else { return }
+            guard let self, isCurrent(), !self.handsToVoiceOver else { return }
             let r = window.role
             guard !r.isEmpty, r != "?" else { Log.io("system prompt from pid \(pid): gone before it had a focus"); return }
             if let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, front != pid, front != frontBefore {
@@ -593,6 +715,7 @@ public final class SystemPrompts {
     /// without becoming the key window, and typing then goes to the application behind it (5 Oct 2026). Bring the
     /// agent forward, raise its window and focus the control.
     public func giveKeyboard(to control: AXUIElement) {
+        guard timer != nil else { return }
         let pid = control.pid
         NSRunningApplication(processIdentifier: pid)?.activate()
         let app = AXUIElementCreateApplication(pid)

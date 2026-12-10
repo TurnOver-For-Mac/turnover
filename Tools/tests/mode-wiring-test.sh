@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# Compile the exact executable-owned output extension against the freshly built
+# Compile the exact executable-owned extensions against the freshly built
 # production core. Never launch the TurnOver app or touch reader/settings state.
 BUILD="${1:?pass the build scratch directory}"
 BIN="$BUILD/release"
@@ -19,17 +19,22 @@ fi
 TESTDIR=$(mktemp -d "${TMPDIR:-/tmp}/turnover-mode-wiring.XXXXXX")
 trap 'rm -rf "$TESTDIR"' EXIT
 compile() {
+    local executable="$1"
+    shift
     xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library -package-name "$PACKAGE_ID" \
         -I "$BIN/Modules" -I "$BIN" \
         -Xcc "-fmodule-map-file=$BRAILLE_MAP" -Xcc "-fmodule-map-file=$OBJC_MAP" \
         -I Sources/TurnOverBraille/include -I Sources/TurnOverObjC/include \
         -L "$BIN" -lTurnOverCore -Xlinker -rpath -Xlinker "$BIN" \
-        "$1" "$2" Tools/tests/mode-wiring/Harness.swift -o "$TESTDIR/mode-wiring"
+        "$@" -o "$TESTDIR/$executable"
 }
 EXTENSION=Sources/TurnOver/LeadWatcherModeSpeech.swift
 TAP=Sources/TurnOver/VoiceOverTap.swift
-compile "$EXTENSION" "$TAP"
+HARNESS=Tools/tests/mode-wiring/Harness.swift
+compile mode-wiring "$EXTENSION" "$TAP" "$HARNESS"
 "$TESTDIR/mode-wiring"
+compile mute-wiring Sources/TurnOver/TurnOverAppMute.swift Tools/tests/mode-wiring/MuteHarness.swift
+"$TESTDIR/mute-wiring"
 # Prove these regression tests fail if either production reader output is
 # disconnected, or the getter returns the pre-probe confirmation again.
 python3 - "$TESTDIR" <<'PYTHON'
@@ -57,9 +62,9 @@ tap = tap.replace(old, '        return staleValue')
 PYTHON
 for mutant in no-turnover no-voiceover stale-confirmation; do
     if [ "$mutant" = stale-confirmation ]; then
-        compile "$EXTENSION" "$TESTDIR/$mutant.swift"
+        compile mode-wiring "$EXTENSION" "$TESTDIR/$mutant.swift" "$HARNESS"
     else
-        compile "$TESTDIR/$mutant.swift" "$TAP"
+        compile mode-wiring "$TESTDIR/$mutant.swift" "$TAP" "$HARNESS"
     fi
     if "$TESTDIR/mode-wiring" > "$TESTDIR/$mutant.log" 2>&1; then
         echo "mode wiring: mutation survived: $mutant"

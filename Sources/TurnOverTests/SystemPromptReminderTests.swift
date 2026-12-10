@@ -1,9 +1,88 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import CoreGraphics
 import TurnOverCore
 import AXFixtures
 
 func systemPromptReminderTests() {
+    test("system prompts: only visible windows of the permission agent in front can be checked for the audio prompt") {
+        let frame = CGRect(x: 200, y: 100, width: 400, height: 180)
+        func window(_ pid: pid_t, alpha: Double = 1, layer: Int = 0, bounds: CGRect? = nil) -> [String: Any] {
+            var properties: [String: Any] = [kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha,
+                                             kCGWindowLayer as String: layer]
+            properties[kCGWindowBounds as String] = bounds?.dictionaryRepresentation
+            return properties
+        }
+        func candidates(_ windows: [[String: Any]]?, front: pid_t = 1) -> [CGRect] {
+            SystemPrompts.promptFramesInFront(agent: 2, front: front, windows: windows)
+        }
+        let agent = window(2, bounds: frame)
+        check(candidates([window(1, layer: 10), agent, window(1)]) == [frame], "a window above the app's main window is a candidate")
+        check(candidates([window(1), agent]).isEmpty, "a window behind the app is excluded")
+        check(candidates([window(2, alpha: 0, bounds: frame), window(1)]).isEmpty, "a transparent window is excluded")
+        check(candidates([window(3, bounds: frame), window(2)]).isEmpty, "other owners and windows without bounds are excluded")
+        check(candidates([agent], front: 2) == [frame], "a window can also qualify when the agent is the active application")
+        check(candidates(nil).isEmpty, "unknown window order does not identify a prompt")
+    }
+    test("system prompts: audio permission requires TurnOver's specific question or audio usage text") {
+        let usage = "The localized audio usage description from the running build."
+        func matches(_ text: String) -> Bool {
+            SystemPrompts.matchesAudioPermissionText(text, appName: "TurnOver", usage: usage)
+        }
+        check(matches("“TurnOver” would like access to record your system audio."), "recorded macOS audio permission title")
+        check(matches("\n\(usage)\n"), "the audio usage description also identifies a localized prompt")
+        check(!matches("“TurnOver” would like to record this computer’s screen and audio."), "a screen recording prompt")
+        check(!matches("“Other App” would like access to record your system audio."), "another app's system audio request")
+        check(!matches("For information, \(usage)"), "a window merely quoting the usage description")
+        check(!matches(""), "a window without text")
+    }
+    test("system prompts: handover retires pending work even after TurnOver resumes") {
+        let prompts = SystemPrompts()
+        defer { prompts.stop() }
+        let beforeStart = prompts.monitoringCheck()
+        check(!beforeStart(), "before TurnOver takes over, no prompt work can run")
+
+        prompts.start()
+        let previous = prompts.monitoringCheck()
+        check(previous(), "an action from the current monitoring run can execute")
+
+        prompts.stop()
+        let whileInactive = prompts.monitoringCheck()
+        check(!previous(), "the old timer and its delayed prompt actions are retired at handover")
+        check(!whileInactive(), "VoiceOver leads and no new prompt action is allowed")
+
+        prompts.start()
+        check(prompts.monitoringCheck()(), "TurnOver can monitor prompts again")
+        check(!beforeStart() && !previous() && !whileInactive(), "resuming leaves older work retired")
+    }
+
+    test("system prompts: a hint queued before handover cannot speak in the next monitoring run") {
+        let prompts = SystemPrompts()
+        let savedHints = config.presentation.speakHints, savedDelay = Hints.delay, savedSink = Speech.sink
+        defer {
+            prompts.stop()
+            config.presentation.speakHints = savedHints
+            Hints.delay = savedDelay
+            Speech.sink = savedSink
+        }
+        let old = "old prompt hint", current = "current prompt hint"
+        var spoken: [String] = []
+        Speech.sink = { if $0 == old || $0 == current { spoken.append($0) } }
+        config.presentation.speakHints = true
+        Hints.delay = 0.01
+
+        prompts.start()
+        Hints.schedule(old)
+        prompts.stop()
+        prompts.start()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+        expect(spoken, [], "a queued hint from the previous run stays silent")
+
+        Hints.schedule(current)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+        expect(spoken, [current], "the resumed reader can deliver a new hint")
+    }
+
     test("system prompts: plain action keys reach the frontmost protected agent in both keyboard styles") {
         let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
         let savedStyle = config.general.keyboardStyle
