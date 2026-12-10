@@ -70,7 +70,7 @@ public enum SecureEcho {
     public static func otherProcessField(of appPid: pid_t) -> AXUIElement? {
         guard appPid > 0 else { return nil }
         // Asked four times a second while secure input is on, and the field's length every 50 ms: the application and the
-        // field each get a short timeout of their own, as systemFocusIsPasswordField does, so an application that hangs
+        // field each get a short timeout of their own, so an application that hangs
         // while secure input is stuck on can't stall TurnOver for the system's six seconds at a time (a code review,
         // 1 Nov 2026).
         let app = AXUIElementCreateApplication(appPid)
