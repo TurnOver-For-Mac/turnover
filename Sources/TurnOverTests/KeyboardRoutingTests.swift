@@ -56,6 +56,56 @@ func keyboardRoutingTests() {
         check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "adding the modifier during a press cannot seize its release")
         check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "a release without a known press uses normal routing")
     }
+    test("CoExist Windows keys: use the specific VoiceOver Quick Nav commands in each direction") {
+        let items = [("1", "heading level 1"), ("2", "heading level 2"), ("3", "heading level 3"),
+                     ("4", "heading level 4"), ("5", "heading level 5"), ("6", "heading level 6"),
+                     ("e", "text field"), ("b", "button"), ("x", "checkbox"), ("r", "radio group")]
+        for (key, item) in items {
+            let code = KeyNames.code(for: key)!
+            expect(VoiceOverKeyPolicy.browseCommand(code: code, backwards: false), .named("find next \(item)"))
+            expect(VoiceOverKeyPolicy.browseCommand(code: code, backwards: true), .named("find previous \(item)"))
+        }
+        for backwards in [false, true] {
+            expect(VoiceOverKeyPolicy.browseCommand(code: 2, backwards: backwards), .landmark)
+            expect(VoiceOverKeyPolicy.browseCommand(code: 8, backwards: backwards), .unavailable)
+            expect(VoiceOverKeyPolicy.browseCommand(code: 9, backwards: backwards), nil, "V uses the existing visited-link mapping")
+        }
+    }
+    test("CoExist Windows keys: route JAWS chords before NVDA defaults and keep ordinary Option keys") {
+        let jaws: [(String, Modifiers, VoiceOverKeyPolicy.Command)] = [
+            (",", .turnover, .voiceOver("vo+c")), ("a", [.turnover, .shift], .voiceOver("vo+f6")),
+            ("n", .turnover, .voiceOver("vo+command+pageDown")), ("n", [.turnover, .shift], .unavailable),
+            ("f5", .turnover, .voiceOver("vo+u")), ("f6", .turnover, .voiceOver("vo+u")), ("f7", .turnover, .voiceOver("vo+u")),
+            ("f10", .turnover, .voiceOver("vo+f1", times: 2)), ("f11", .turnover, .voiceOver("vo+m", times: 2)),
+            ("c", [.turnover, .option, .shift], .voiceOver("vo+c")), ("r", [.turnover, .option, .shift], .voiceOver("vo+r")),
+            ("v", [.turnover, .option], .unavailable), ("x", [.turnover, .option], .unavailable),
+        ]
+        for (key, modifiers, command) in jaws {
+            let code = KeyNames.code(for: key)!
+            expect(VoiceOverKeyPolicy.command(style: .jaws, code: code, modifiers: modifiers), command, key)
+            expect(VoiceOverKeyPolicy.command(style: .jaws, code: code, modifiers: modifiers.subtracting(.turnover)), nil, key)
+        }
+        for style in [KeyboardStyle.nvda, .jaws] {
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: [.turnover, .shift]), .unavailable)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .shift), nil)
+        }
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 45, modifiers: .turnover), .menu)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 98, modifiers: .turnover), .voiceOver("vo+u"))
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 8, modifiers: [.turnover, .option, .shift]), nil)
+        expect(JAWSKeypad.voiceOverKey(for: "run:jaws_saySelection"), "vo+f6")
+    }
+    test("CoExist Shift pause: accept a lone tap and reject a chord or a secure-input tap") {
+        var shift = LoneModifier()
+        let start = Date()
+        let release = start.addingTimeInterval(0.1)
+        shift.down(alone: true, secureInput: false, at: start)
+        check(shift.up(secureInput: false, at: release), "a short Shift tap can pause speech")
+        shift.down(alone: true, secureInput: false, at: start)
+        shift.cancel()
+        check(!shift.up(secureInput: false, at: release), "a Shift chord cannot pause speech")
+        shift.down(alone: true, secureInput: true, at: start)
+        check(!shift.up(secureInput: false, at: release), "secure input cannot pause speech")
+    }
     test("CoExist command list: native Return selects once and releases after the list closes") {
         var key = VoiceOverKeyPolicy.ListReturn()
         expect(key.route(.keyDown, isRepeat: false, canSelect: false), .normal, "Finder keeps normal Windows Return outside the list")
