@@ -37,6 +37,22 @@ public struct VoiceOverMuteConfirmation {
     }
 }
 
+/// 10 Dec 2026, the CoExist audit: "off" is a request, not a release. The helper answers each one with a bare
+/// "off" once its main thread has removed the tap, in the order the requests were sent; a helper held inside a
+/// Core Audio call never answers, so each release gets its own deadline and the helper is ended past it.
+package struct CoexistReleaseAcks {
+    private var sent: UInt64 = 0
+    private var acknowledged: UInt64 = 0
+    package init() {}
+    /// Records one "off" sent; the acknowledgement count its release waits for.
+    package mutating func send() -> UInt64 { sent &+= 1; return sent }
+    package mutating func receive(_ reply: String) {
+        // "off <generation>" is a lease expiry, not an answer to a request.
+        if reply == "off", acknowledged < sent { acknowledged += 1 }
+    }
+    package func isAcknowledged(_ ticket: UInt64) -> Bool { acknowledged >= ticket }
+}
+
 /// 10 Dec 2026: permission can take longer than the app stays in front. Only the
 /// current attempt may commit its prepared tap and then take the keys.
 package struct CoexistMuteLease {

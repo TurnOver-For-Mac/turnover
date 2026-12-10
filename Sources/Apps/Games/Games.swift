@@ -184,6 +184,13 @@ public enum Games {
 
     public static func leads(_ key: String) -> Bool { active && (key == steamBundle || key == steamHelperBundle || key.hasPrefix("game:") || key.hasPrefix("com.notproton.launcher.")) }
 
+    /// Whether the lead watcher's reader decision looks at an app at all. 10 Dec 2026, the CoExist audit: Steam Helper
+    /// (Big Picture) can be a non-regular app; let through the CoExist check by name, it was then turned away by the
+    /// regular-app test, and TurnOver never took it, so game speech was lost on entry from a VoiceOver app.
+    public static func readerDecisionAdmits(regular: Bool, own: Bool, gameKey: String?) -> Bool {
+        regular || own || gameKey.map(leads) == true
+    }
+
     public static func isGame(_ app: NSRunningApplication) -> Bool {
         guard active else { return false }
         if app.bundleIdentifier == steamBundle || app.bundleIdentifier == steamHelperBundle { return true }

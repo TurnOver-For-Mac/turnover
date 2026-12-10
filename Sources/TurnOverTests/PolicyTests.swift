@@ -183,6 +183,21 @@ func policyTests() {
         check(!running.isCurrent(at: start + .seconds(4)), "a stalled core cannot take keys on its return")
         check(!running.renew(at: start + .seconds(4)), "a late heartbeat cannot renew")
     }
+    test("CoExist: a release counts only the helper's own answer to off, in order") {
+        var acks = CoexistReleaseAcks()
+        let first = acks.send(), second = acks.send()
+        check(!acks.isAcknowledged(first), "a sent off is not a release")
+        acks.receive("off 7")
+        acks.receive("status 123 off a")
+        check(!acks.isAcknowledged(first), "a lease expiry or status reply is not an answer to off")
+        acks.receive("off")
+        check(acks.isAcknowledged(first) && !acks.isAcknowledged(second), "one answer releases only the earlier request")
+        acks.receive("off")
+        acks.receive("off")
+        check(acks.isAcknowledged(second), "the second answer releases the second request")
+        let third = acks.send()
+        check(!acks.isAcknowledged(third), "a spare answer before a request cannot release it")
+    }
     test("CoExist: a failed preparation or mute leaves VoiceOver the keys") {
         for prepared in [false, true] {
             var lease = CoexistMuteLease(3)
