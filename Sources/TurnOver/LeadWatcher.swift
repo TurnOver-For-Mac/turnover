@@ -390,11 +390,14 @@ final class LeadWatcher {
     private var loggedLetThrough = false
 
     private func bringGameForward(_ game: NSRunningApplication) {
-        // Opening the running Steam app is what was measured to hold; activate() is for any other game.
+        // Opening Steam is what was measured to hold (`open -a Steam`, 10 Dec 2026); activate() is for any other game.
+        // Steam as LaunchServices knows it (/Applications/Steam.app), never the running process's bundle: that is the
+        // copy Steam updates inside ~/Library/Application Support/Steam, and macOS refused it as "corrupt", with a
+        // "may be damaged" alert in place of the game (trial 5, 10 Dec 2026).
         let key = game.bundleIdentifier
         if key == Games.steamBundle || key == Games.steamHelperBundle,
-           let steam = NSRunningApplication.runningApplications(withBundleIdentifier: Games.steamBundle).first,
-           let url = steam.bundleURL {
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Games.steamBundle),
+           !url.path.contains("/Library/Application Support/") {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
@@ -929,6 +932,16 @@ final class LeadWatcher {
         } else if toTurnOver {
             handOver(voiceOverOn: false)
             sayWhenTurnOverIsUp(String(localized: "TurnOver leads in \(name)", comment: "TurnOver reads the app in front: %@ is the app"), generation: choiceGeneration)
+        } else if TurnOverMenu.shared.isOpen {
+            // Chosen in the TurnOver menu: VoiceOver takes over once the menu closes, so the menu stays open on the item
+            // (10 Dec 2026, the owner: "it's a bit clumsy how you press Enter and it switches but the menu closes").
+            // A hook already set (the menu opened where VoiceOver leads hands back on close) runs first.
+            Speech.speakMessage(String(localized: "VoiceOver leads in \(name) when the menu closes", comment: "VoiceOver will read the app in front once the TurnOver menu closes: %@ is the app"))
+            let generation = choiceGeneration, earlier = TurnOverMenu.shared.onClose
+            TurnOverMenu.shared.onClose = { [weak self] in
+                earlier?()
+                self?.settleReader(after: 0.8, generation: generation)
+            }
         } else {
             Speech.speakMessage(String(localized: "VoiceOver leads in \(name)", comment: "VoiceOver reads the app in front: %@ is the app"))
             settleReader(after: 0.8, generation: choiceGeneration)
