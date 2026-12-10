@@ -81,14 +81,76 @@ final class PagesAppModule: AppModule {
     /// Typing or the caret moving ends the reading of a table.
     private func endTableOnEdit(_ event: Event) { if table != nil, [.caret, .valueChange, .typedCharacter].contains(event.kind) { table = nil } }
     /// Not read: the hop ignoresFocus picked out (the focus object still follows it).
-    /// The page the caret was on: "page 3" is said as it crosses onto another, after the line.
+    /// The page read: "page 3" is said as the reading crosses onto another. A caret key says it before what it reads
+    /// (PagesBody.caretMoved), as in Word; any other move, after (the caret notice, 50 ms on). A plain or Option Right
+    /// on the Mac reads what it passed over, so the page is that text's: Right over the paragraph mark ending page 1 said
+    /// "new line, page 2", and the next Right, onto page 2's first letter, nothing (4 Dec 2026).
+    /// A selection is read at its end that moved: Shift Right over page 1's end said nothing, the page being taken from
+    /// the selection's start, which stays where the selecting began (the owner, 4 Dec 2026). Only for a Shift key:
+    /// Select All from page 3 said "page 2" and nothing else, its moving end being nowhere near (4 Dec 2026).
+    /// Both are kept for the window they were read in: back in another document, the first arrow said that document's
+    /// page as a change ("page 67", then "page 2", 4 Dec 2026). Word does the same (WordAppModule.notePage).
     private var lastPage: Int?
-    private func notePage() {
-        guard let text = body(), let page = text.element(kAXParentAttribute), page.role == "AXPage",
+    private var lastSelected: (start: Int, end: Int)?
+    private var lastWindow: AXUIElement?
+    /// Where the last caret key left the caret: the caret notice after it reads back as the key did, a click does not.
+    private var lastKeyCaret: Int?
+    func notePage(caret given: Int? = nil) {
+        guard let text = body() else { return }
+        let window = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute)
+        if let window, !(lastWindow.map { CFEqual($0, window) } ?? false) {
+            lastPage = nil; lastSelected = nil; lastKeyCaret = nil; lastWindow = window
+        }
+        let selected = Self.selection(text).map { (start: $0.location, end: $0.location + $0.length) }
+        let before = lastSelected
+        if let selected { lastSelected = selected }
+        let read: Int?
+        if given == nil, let selected, selected.end > selected.start || (before.map { $0.end > $0.start } ?? false) {
+            // Asked again for the same selection (the selection's reading, then the caret notice): which end moved is
+            // known only the first time. A selection let go entirely ("P unselected") is read by the end that moved too.
+            if let before, before == selected { return }
+            guard Self.lastKeySelects() else { return }
+            read = PagesPageReading.selectionOffset(before: before.map { ($0.start, $0.end) }, start: selected.start, end: selected.end)
+        } else {
+            let caret = given ?? selected?.start
+            let keyHere = given != nil || caret == lastKeyCaret
+            let readsBack = Self.lastKeyReadsBack() && keyHere
+            if let given { lastKeyCaret = given }
+            // The end of a line at the foot of a page whose paragraph goes on: the caret has the next page's first offset
+            // but stands at the line's end, where VoiceOver stays on the page (Word, the owner, 4 Dec 2026).
+            let lineEnd = keyHere && Self.lastKeyEndsLine() ? caret.flatMap { c in
+                c > 0 ? Self.string(Self.body(holding: c - 1, near: text) ?? text, c - 1, c) : nil } ?? "" : ""
+            read = caret.map { PagesPageReading.offset(caret: $0, readsBack: readsBack, lineEndAfter: lineEnd) }
+        }
+        let copies = Self.layout(of: pid).map { Self.bodies(in: $0) } ?? [text]
+        // An offset no copy holds is on a page Pages does not show: after End scrolled to the document's end, Pages
+        // coming back to the front said "page 3" for a caret on page 1, the focused copy's page, and the next key "page 1"
+        // (4 Dec 2026). Its page is unknown, so nothing is said and the page last read stands.
+        let holding = read.flatMap { Self.copy(holding: $0, in: copies) }
+        if read != nil, holding == nil, copies.contains(where: { $0.attr("AXSharedCharacterRange") != nil }) { return }
+        guard let copy = holding ?? Optional(text),
+              let page = copy.element(kAXParentAttribute), page.role == "AXPage",
               let n = Int((page.string(kAXDescriptionAttribute) ?? "").components(separatedBy: CharacterSet.decimalDigits.inverted).first { !$0.isEmpty } ?? "") else { return }
         defer { lastPage = n }
         guard let last = lastPage, last != n else { return }
         Speech.speakMessage(Phrases.page(n))
+    }
+    /// Whether the last key took the caret to the end of its line.
+    private static func lastKeyEndsLine() -> Bool {
+        guard let k = keyReading, k.at >= InputManager.lastKeyDownAt, Date().timeIntervalSince(k.at) < 1 else { return false }
+        return PagesPageReading.endsLine(key: k.key, macKeys: config.general.macKeys)
+    }
+    private static func string(_ e: AXUIElement, _ s: Int, _ end: Int) -> String? {
+        e.param(kAXStringForRangeParameterizedAttribute, axRangeValue(s, end - s)) as? String
+    }
+    /// Whether the selection just changed for a Shift key, the one that grows or shrinks it a step at a time.
+    private static func lastKeySelects() -> Bool {
+        InputManager.lastKeyIdentifier.contains("shift+") && Date().timeIntervalSince(InputManager.lastKeyDownAt) < 1
+    }
+    /// Whether the last key, the one the caret moved for, reads what it passed over (EditableText.readMove).
+    private static func lastKeyReadsBack() -> Bool {
+        guard let k = keyReading, k.at >= InputManager.lastKeyDownAt, Date().timeIntervalSince(k.at) < 1 else { return false }
+        return PagesPageReading.readsBack(key: k.key, macKeys: config.general.macKeys)
     }
 
     override func handleEvent(_ event: Event, next: () -> Void) {
@@ -187,6 +249,12 @@ final class PagesAppModule: AppModule {
             var r = CFRange(); axValue(v, .cfRange, &r)
             return offset >= r.location && offset < r.location + r.length
         }
+    }
+
+    static func selection(_ e: AXUIElement?) -> CFRange? {
+        guard let e, let v = e.attr(kAXSelectedTextRangeAttribute), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var r = CFRange(); axValue(v, .cfRange, &r)
+        return r
     }
 
     static func caret(_ e: AXUIElement?) -> Int? {
@@ -392,7 +460,15 @@ final class PagesBody: EditableText {
         } else if unit != nil, !ScriptHandler.isScriptWaiting, !SayAll.willResume(gesture), info != nil || (try? makeTextInfo(.caret)) != nil {
             PagesAppModule.keyReading?.leftToHop = false
         }
+        // The page before the key's reading, when this reads it (a hop reads it otherwise, and says the page then).
+        if !EventHandler.isPending(.gainFocus), !ScriptHandler.isScriptWaiting { (appModule as? PagesAppModule)?.notePage(caret: info?.start) }
         super.caretMoved(speak: unit, gesture: gesture, info: info)
+    }
+
+    /// A selection reaching another page: the page before what was selected or unselected, the last of it too.
+    override func detectPossibleSelectionChange() {
+        (appModule as? PagesAppModule)?.notePage()
+        super.detectPossibleSelectionChange()
     }
 
     /// The copy Pages has its focus on, when it is another copy of the text giving the caret: TurnOver's focus too, its
@@ -410,6 +486,20 @@ final class PagesBody: EditableText {
 
 /// Pages' text with its embedded objects named: "table, 13 rows, 13 columns", "image, Sunset", "footnote 1".
 final class PagesTextInfo: AXTextInfo {
+    /// A line on another page: each page's copy finds lines only in its own part of the story, so Up from page 2's
+    /// first line, or Down from page 1's last, read the whole paragraph it landed in, the copy the key went to answering
+    /// for a page not its own (Pages, macOS 27.2, 4 Dec 2026: 229 characters for a three-line paragraph). The copy whose
+    /// part holds the offset answers instead, in the same story offsets; with none laid out, the paragraph stands in.
+    override func lineOffsets(_ offset: Int) -> (Int, Int)? {
+        if let here = super.lineOffsets(offset) { return here }
+        let n = storyLength()
+        guard offset < n, let holder = PagesAppModule.body(holding: offset, near: textElement), !CFEqual(holder, textElement),
+              let line = (holder.param(kAXLineForIndexParameterizedAttribute, offset as CFNumber) as? NSNumber)?.intValue,
+              let r = cfRange(holder.param(kAXRangeForLineParameterizedAttribute, line as CFNumber)),
+              r.location >= 0, r.length > 0, r.location <= offset, offset < r.location + r.length, r.location + r.length <= n else { return nil }
+        return (r.location, r.location + r.length)
+    }
+
     override func textRange(_ s: Int, _ e: Int) -> String {
         let e = min(e, storyLength())
         guard e > s, let t = textElement.param(kAXStringForRangeParameterizedAttribute, axRangeValue(s, e - s)) as? String else { return super.textRange(s, e) }
@@ -530,5 +620,32 @@ package enum PagesTableWords {
         case (false, true): return String(localized: "\(name), \(String(rows)) rows, 1 column", comment: "A Pages table: its name and size, one column")
         case (false, false): return String(localized: "\(name), \(String(rows)) rows, \(String(columns)) columns", comment: "A Pages table: its name and size")
         }
+    }
+}
+
+/// Which character's page a caret move is read on, apart from the module so the tests can reach it.
+package enum PagesPageReading {
+    /// A plain or Option Right with the Mac keys reads the character or word it passed over (EditableText.readMove).
+    package nonisolated static func readsBack(key: KeyboardGesture, macKeys: Bool) -> Bool {
+        macKeys && key.keyName == "rightArrow" && key.modifiers.subtracting(.option).isEmpty
+    }
+    /// Whether a key takes the caret to the end of its line and the line's last character is read: Command-Right with the
+    /// VoiceOver style. With the NVDA and JAWS styles, End and Command-Right read the next line's first character, as NVDA
+    /// does in Word on Windows (the owner, 4 Dec 2026), so that character's page is said.
+    package nonisolated static func endsLine(key: KeyboardGesture, macKeys: Bool) -> Bool {
+        macKeys && key.keyName == "rightArrow" && key.modifiers == [.command]
+    }
+    /// The offset whose page is said: the character before the caret when the key read back, or when the caret went to
+    /// the end of a line (`lineEndAfter`, the character the line ended with) that is not empty; else the caret's.
+    package nonisolated static func offset(caret: Int, readsBack: Bool, lineEndAfter: String = "") -> Int {
+        let endOfLine = !lineEndAfter.isEmpty && !lineEndAfter.allSatisfy(\.isNewline)
+        return readsBack || endOfLine ? max(0, caret - 1) : caret
+    }
+    /// The offset whose page a selection is read on: the character just selected or unselected, at the end that moved.
+    /// With no selection before, its last character.
+    package nonisolated static func selectionOffset(before: (Int, Int)?, start: Int, end: Int) -> Int {
+        guard let before else { return max(start, end - 1) }
+        if before.0 != start { return start < before.0 ? start : start - 1 }   // grown left: the first selected; shrunk: the one let go
+        return end > before.1 ? max(start, end - 1) : end                      // grown right: the last selected; shrunk: the one let go
     }
 }

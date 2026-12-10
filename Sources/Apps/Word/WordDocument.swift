@@ -40,20 +40,61 @@ final class WordDocument: EditableText {
                 return
             }
         }
-        announcePageIfChanged(info)
+        // A plain or Option Right on the Mac reads what it passed over (EditableText.readMove, speak nil): the page is
+        // the one that text is on. From the full stop ending page 4, Right says "new line" and the caret is at the start
+        // of page 5; "page 5" belongs with the next Right, on its first letter, as VoiceOver says it (2 Dec 2026).
+        // Command-Right with the VoiceOver style at the end of a line at the foot of a page whose paragraph goes on
+        // to the next: Word gives the caret the next page's first offset, but it stands at the end of the line, and
+        // VoiceOver stays on the page ("page 2, n" was said; the owner, 4 Dec 2026). The line's last character says the page.
+        let passedOver = unit == nil && config.general.macKeys && gesture.keyName == "rightArrow"
+        announcePageIfChanged(info, readingBack: passedOver, lineEnd: WordPages.endsLine(key: gesture, macKeys: config.general.macKeys))
         super.caretMoved(speak: unit, gesture: gesture, info: info)
     }
 
     /// The page, said as the caret arrives on a new one (NVDA and JAWS do; someone on AppleVis, 5 Oct 2026: there
-    /// was no way to tell which page you were on). Each page is its own area in Word ("Page 3 content").
-    private var lastPage: Int?
-    private func announcePageIfChanged(_ info: TextInfo?) {
-        guard let caret = info ?? (try? makeTextInfo(.caret)), let module else { return }
-        guard let area = module.pageArea(containing: caret.start, near: element),
-              let page = Int((area.string(kAXDescriptionAttribute) ?? "").filter(\.isNumber)) else { return }
-        defer { lastPage = page }
-        guard let last = lastPage, last != page else { return }
-        Speech.speakMessage(Phrases.page(page))
+    /// was no way to tell which page you were on). Each page is its own area in Word ("Page 3 content"), so the
+    /// page last read is kept by the module, not by this page's object. The page's object kept it until 2 Dec
+    /// 2026, and the first move after crossing a page had nothing to compare with. Back to the previous page and
+    /// moves by character or word stayed silent, since the next page's area had the caret before the move.
+    private func announcePageIfChanged(_ info: TextInfo?, readingBack: Bool = false, lineEnd: Bool = false) {
+        guard let caret = info ?? (try? makeTextInfo(.caret)) else { return }
+        module?.lastSelected = (caret.start, caret.end)
+        // An empty line's end is its start: the character before it is the line before's mark, maybe on the page before.
+        let before = lineEnd && caret.start > 0 ? caret.textRange(caret.start - 1, caret.start) : ""
+        announcePage(at: WordPages.offset(caret: caret.start, readsBack: readingBack, lineEndAfter: before))
+    }
+    private func announcePage(at offset: Int) {
+        guard let module, let page = module.pageNumber(containing: offset, near: element) else { return }
+        guard let changed = module.notePage(page, window: element.element(kAXWindowAttribute) ?? SettingsPanePlugin.windowOf(element)) else { return }
+        Speech.speakMessage(Phrases.page(changed))
+    }
+
+    /// Selecting across a page (4 Dec 2026): the page of the character just selected or let go, at the end that moved,
+    /// before the selection's reading. Shift Right over the first letter of page 5 said nothing at all: Word moved
+    /// the focus to page 5's area 150 ms on, after the selection key had stopped waiting, and that area began following
+    /// the selection from the one already changed. The module keeps the selection last read, for all the pages.
+    override func detectPossibleSelectionChange() {
+        announceSelectionPage()
+        super.detectPossibleSelectionChange()
+    }
+    /// The selection last read, and whether it changed since; the page for it said if it is another.
+    @discardableResult private func announceSelectionPage() -> (before: (Int, Int), now: TextInfo)? {
+        guard let module, let now = try? makeTextInfo(.selection) else { return nil }
+        let before = module.lastSelected
+        module.lastSelected = (now.start, now.end)
+        guard let before, before != (now.start, now.end), now.end > now.start || before.1 > before.0 else { return nil }
+        announcePage(at: WordPages.selectionOffset(before: before, start: now.start, end: now.end))
+        return (before, now)
+    }
+    /// The page's area taking the focus from another just after a selection key: the change is read here, from the
+    /// selection last read, as the key's own wait has ended and this area's following starts from the selection now.
+    func readSelectionAfterCrossing() {
+        let key = InputManager.lastKeyIdentifier
+        guard key.contains("shift+"), Date().timeIntervalSince(InputManager.lastKeyDownAt) < 1,
+              let (before, now) = announceSelectionPage() else { return }
+        Log.io("Word: the selection crossed onto another page's area; read from the selection before")
+        let old = type(of: now).init(obj: self, start: before.0, end: before.1)
+        Speech.speakSelectionChange(old: old, new: now)
     }
 
     /// Word's AXSelectedTextChanged arrives before AXSelectedTextRange is updated (measured 30 Sep 2026:
@@ -95,6 +136,9 @@ final class WordDocument: EditableText {
         script("previousTable", String(localized: "Moves to the previous table, the caret in its first cell", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: cat) { [weak self] _ in self?.goToTable(forward: false) }
         script("nextPage", String(localized: "Moves to the next page", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+pageDown"], category: cat) { [weak self] _ in guard let self else { return }; goToPage(forward: true) }
         script("previousPage", String(localized: "Moves to the previous page", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+pageUp"], category: cat) { [weak self] _ in guard let self else { return }; goToPage(forward: false) }
+        // Word's own Command-Page Up and Down move the caret to the previous or next page; they went to Word unread
+        // (the owner, 4 Dec 2026). Read as a line move, so the page is said before the line, as for the arrows.
+        script("caret_moveByPage", String(localized: "Moves the caret to the previous or next page and reads the line", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+pageUp", "kb:command+pageDown"], category: cat, resumesSayAll: true) { [weak self] g in self?.caretMovement(g, .line) }
         // NVDA's Word scripts: the key goes to Word, then the result is reported.
         script("toggleBold", String(localized: "Toggles bold and reports it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+b"], category: cat) { [weak self] g in self?.afterKey(g) { $0.fontState { Phrases.bold($0.bold) } } }
         script("toggleItalic", String(localized: "Toggles italic and reports it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+i"], category: cat) { [weak self] g in self?.afterKey(g) { $0.fontState { Phrases.italic($0.italic) } } }
@@ -341,12 +385,55 @@ final class WordDocument: EditableText {
     }
 
     private func goToPage(forward: Bool) {
-        guard let s = module?.script else { return }
+        guard let module else { return }
+        let s = module.script
+        // Held here, not through this page's object: by the landing it can be gone, and the next arrow said the page
+        // again (2 Dec 2026).
+        let here = element
+        let window = element.element(kAXWindowAttribute) ?? SettingsPanePlugin.windowOf(element)
         scripted(Phrases.noNext(Role.page.displayString, forward: forward)) { done in
             s.goTo(item: "goto a page item", forward: forward) { landing in
                 guard landing.moved else { done(nil); return }
-                s.selectionInformation { page, _ in done((page.map { Phrases.page($0) + ", " } ?? "") + Speech.processed(String(landing.text.prefix(200)))) }
+                // The page from the page area the landing is in, as the arrows say it. Word's own "adjusted page number",
+                // asked straight after the move, was one page behind at times: "page 4" where the arrows and Word's
+                // range information both said 5 (2 Dec 2026).
+                if let start = landing.start, let page = module.pageNumber(containing: start, near: here) {
+                    _ = module.notePage(page, window: window)   // said here: the next arrow must not say it again
+                    done(Phrases.page(page) + ", " + Speech.processed(String(landing.text.prefix(200))))
+                    return
+                }
+                s.selectionInformation { page, _ in
+                    if let page { _ = module.notePage(page, window: window) }
+                    done((page.map { Phrases.page($0) + ", " } ?? "") + Speech.processed(String(landing.text.prefix(200))))
+                }
             }
         }
+    }
+}
+
+/// When the page the caret reached should be said (pure, for the tests).
+public enum WordPages {
+    /// The page to say, or nil: only a change from the page last read in the same window. The first page read, or
+    /// the first in another window, is not news (the window's own focus news has just been said).
+    public static func pageToSay(last: Int?, now: Int, sameWindow: Bool) -> Int? {
+        guard sameWindow, let last, last != now else { return nil }
+        return now
+    }
+    /// Whether a key takes the caret to the end of its line and the line's last character is read: Command-Right with the
+    /// VoiceOver style. With the NVDA and JAWS styles, End and Command-Right read the next line's first character, as NVDA
+    /// does in Word on Windows (the owner, 4 Dec 2026), so that character's page is said.
+    public static func endsLine(key: KeyboardGesture, macKeys: Bool) -> Bool {
+        macKeys && key.keyName == "rightArrow" && key.modifiers == [.command]
+    }
+    /// The offset whose page is said for a caret move: the character before the caret when the key read it, or when the
+    /// caret went to the end of a line (`lineEndAfter`, the character the line ended with) that is not empty.
+    public static func offset(caret: Int, readsBack: Bool, lineEndAfter: String = "") -> Int {
+        let endOfLine = !lineEndAfter.isEmpty && !lineEndAfter.allSatisfy(\.isNewline)
+        return readsBack || endOfLine ? max(0, caret - 1) : caret
+    }
+    /// The offset whose page a selection is read on: the character just selected or let go, at the end that moved.
+    public static func selectionOffset(before: (Int, Int), start: Int, end: Int) -> Int {
+        if before.0 != start { return start < before.0 ? start : start - 1 }   // grown left: the first selected; shrunk: the one let go
+        return end > before.1 ? max(start, end - 1) : end                      // grown right: the last selected; shrunk: the one let go
     }
 }
