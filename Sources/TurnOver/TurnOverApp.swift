@@ -685,7 +685,8 @@ final class TurnOverApp {
     }
     private func toggleCoexist() {
         inputActivation.readerSelected()
-        if lead.suspended || yieldedAfterMuteFailure {
+        let manualUnlockTakeover = lead.allowManualTakeoverAfterUnlockTimeout()
+        if lead.suspended || yieldedAfterMuteFailure || manualUnlockTakeover {
             lead.suspended = false
             // 10 Dec 2026, the CoExist audit review: resume retires a queued handback, and keeps VoiceOver off for direct apps and games.
             coexistSuspension.resume(foreground: lead.coexistRestoreForeground(NSWorkspace.shared.frontmostApplication),
@@ -695,7 +696,9 @@ final class TurnOverApp {
             if !yieldedAfterMuteFailure {
                 Speech.speakMessage(String(localized: "TurnOver on", comment: "Spoken message"))
             }
-            if !Coexist.on, !config.applications.swapWithVoiceOver {
+            if manualUnlockTakeover {
+                lead.handOver(voiceOverOn: false)
+            } else if !Coexist.on, !config.applications.swapWithVoiceOver {
                 activate()   // on by its key, whatever VoiceOver is doing: the swap is off
             } else if let front = NSWorkspace.shared.frontmostApplication {
                 if yieldedAfterMuteFailure, front.activationPolicy == .regular,

@@ -99,14 +99,15 @@ public enum Speech {
     /// Put before a capital letter said on its own, so that it is said at a raised pitch (NVDA's capital pitch change).
     public static let capitalMark = "\u{F8F2}"
 
-    static func enqueue(_ text: String, language: String? = nil, onStart: (@Sendable () -> Void)? = nil, completion: (@Sendable (Bool) -> Void)? = nil) {
+    static func enqueue(_ text: String, language: String? = nil, inTurnOverVoice: Bool = false,
+                        onStart: (@Sendable () -> Void)? = nil, completion: (@Sendable (Bool) -> Void)? = nil) {
         if text.contains(capitalMark) {
             // Raised only when the capital is the whole utterance; inside longer speech ("word A") the mark just goes.
             let plain = text.replacingOccurrences(of: capitalMark, with: "")
             if text.hasPrefix(capitalMark), !plain.contains(capitalMark), cleaned(plain).count <= 6 {
                 pitchNext = capitalPitch(pending: pitchNext, percent: config.speech.capitalPitch)
             }
-            return enqueue(plain, language: language, onStart: onStart, completion: completion)
+            return enqueue(plain, language: language, inTurnOverVoice: inTurnOverVoice, onStart: onStart, completion: completion)
         }
         if text.contains("\u{F8F0}") {
             // In another language's voice: TurnOver's words in the reader's voice, the text in the language's.
@@ -122,12 +123,14 @@ public enum Speech {
                 }
                 if !cur.trimmingCharacters(in: .whitespaces).isEmpty { parts.append((cur, inUI)) }
                 for (i, (t, isUI)) in parts.enumerated() {
-                    enqueue(t, language: isUI ? nil : language, onStart: i == 0 ? onStart : nil, completion: i == parts.count - 1 ? completion : nil)
+                    enqueue(t, language: isUI ? nil : language, inTurnOverVoice: inTurnOverVoice,
+                            onStart: i == 0 ? onStart : nil, completion: i == parts.count - 1 ? completion : nil)
                 }
                 if parts.isEmpty { completion?(true) }
                 return
             }
-            return enqueue(text.replacingOccurrences(of: "\u{F8F0}", with: "").replacingOccurrences(of: "\u{F8F1}", with: ""), language: language, onStart: onStart, completion: completion)
+            return enqueue(text.replacingOccurrences(of: "\u{F8F0}", with: "").replacingOccurrences(of: "\u{F8F1}", with: ""),
+                           language: language, inTurnOverVoice: inTurnOverVoice, onStart: onStart, completion: completion)
         }
         // Unmarked text with no language given (a Word table cell, an object's name, a chat row): a piece in another
         // script goes to that language's voice, the rest stays in the reader's. Arabic cells in Word were silent
@@ -139,7 +142,8 @@ public enum Speech {
                 splittingLanguages = true
                 defer { splittingLanguages = false }
                 for (i, piece) in pieces.enumerated() {
-                    enqueue(piece.text, language: piece.language ?? language, onStart: i == 0 ? onStart : nil, completion: i == pieces.count - 1 ? completion : nil)
+                    enqueue(piece.text, language: piece.language ?? language, inTurnOverVoice: inTurnOverVoice,
+                            onStart: i == 0 ? onStart : nil, completion: i == pieces.count - 1 ? completion : nil)
                 }
                 return
             }
@@ -161,7 +165,7 @@ public enum Speech {
         }
         // While VoiceOver is on it does the talking: TurnOver speaking too (its own menu-bar menu, read item by
         // item over VoiceOver, 3 Oct 2026) is two voices at once.
-        if voiceOverEnabledForOutput(), !voiceOverGoneForOutput, !coexistingForOutput() { completion?(false); return }   // (coexisting, VoiceOver is on and silent in TurnOver's apps)
+        if !inTurnOverVoice, voiceOverEnabledForOutput(), !voiceOverGoneForOutput, !coexistingForOutput() { completion?(false); return }   // (coexisting, VoiceOver is on and silent in TurnOver's apps)
         let s = cleaned(text)
         // Nothing left to say (zero-width marks, a bidi mark): it still "starts", or say all's count of queued
         // chunks never came down and three such lines stopped it for good (a code review, 14 Oct 2026).
@@ -273,9 +277,17 @@ public enum Speech {
     }
 
     package static func speakMessage(_ text: String, completion: (@Sendable (Bool) -> Void)?) {
+        speakMessage(text, inTurnOverVoice: false, completion: completion)
+    }
+
+    package static func speakMessageInTurnOverVoice(_ text: String) {
+        speakMessage(text, inTurnOverVoice: true, completion: nil)
+    }
+
+    private static func speakMessage(_ text: String, inTurnOverVoice: Bool, completion: (@Sendable (Bool) -> Void)?) {
         let text = unmarked(text)
         lastRaw = text; rawPending = true
-        enqueue(text, completion: completion)
+        enqueue(text, inTurnOverVoice: inTurnOverVoice, completion: completion)
         if Thread.isMainThread { Braille.message(text) } else { DispatchQueue.main.async { Braille.message(text) } }
     }
 

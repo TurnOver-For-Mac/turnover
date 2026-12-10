@@ -157,12 +157,16 @@ func wakeRestorationTests() {
 }
 
 func lockVoiceOverRequestTests() {
-    test("lock screen: unlock remains pending until secure input clears") {
-        let ready = SessionLockObservation.keyboardReadyAfterUnlock
-        check(!ready(false, true), "an unlocked session can still hide ordinary keys from the tap")
-        check(!ready(nil, false), "an unreadable session cannot authorize a takeover")
-        check(!ready(true, false), "a relock keeps VoiceOver in charge")
-        check(ready(false, false), "the unlocked desktop with secure input off can release the keyboard")
+    test("lock screen: secure input waits at most 15 seconds after a verified unlock") {
+        let readiness = SessionLockObservation.unlockReadiness
+        expect(readiness(false, false, 0), .settling, "the first unlocked sample cannot end the settling delay")
+        expect(readiness(false, true, 1), .awaitingKeyboard, "secure input returning during the delay keeps the lock gate")
+        expect(readiness(false, true, 14.99), .awaitingKeyboard, "VoiceOver keeps the keys while waiting")
+        expect(readiness(false, true, 15), .timedOut, "persistent secure input reports a timeout without declaring the keyboard ready")
+        expect(readiness(nil, false, 15), .awaitingSession, "an unreadable session cannot authorize a takeover")
+        expect(readiness(true, false, 15), .awaitingSession, "a relock keeps VoiceOver in charge")
+        expect(readiness(false, false, 14), .ready, "the unlocked desktop with secure input off can release the keyboard")
+        expect(readiness(false, false, 16), .ready, "clearing secure input after the warning allows automatic recovery")
     }
     test("lock screen: CoExist waits for every sleep and session condition before renewing") {
         var session = SessionLockObservation()

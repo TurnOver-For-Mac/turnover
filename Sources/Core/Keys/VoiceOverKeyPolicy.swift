@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreGraphics
+import Carbon.HIToolbox
 
 nonisolated public enum VoiceOverKeyPolicy {
     // 10 Dec 2026, the CoExist audit review: modifier changes during a press must keep the original routing.
@@ -63,6 +64,7 @@ nonisolated public enum VoiceOverKeyPolicy {
                 let action = code == 43 ? "run:reportCurrentCharacter" : "run:jaws_saySelection"
                 return JAWSKeypad.voiceOverKey(for: action).map { .voiceOver($0) }
             case (45, .turnover): return .voiceOver("vo+command+pageDown")
+            case (16, .turnover): return .voiceOver("vo+command+pageUp")
             case (109, .turnover): return .voiceOver("vo+f1", times: 2) // Application Chooser
             case (103, .turnover): return .voiceOver("vo+m", times: 2) // Status menus
             case (8, [.turnover, .option, .shift]): return .voiceOver("vo+c")
@@ -79,23 +81,26 @@ nonisolated public enum VoiceOverKeyPolicy {
     }
 
     public enum BrowseCommand: Equatable, Sendable {
-        case landmark, named(String), unavailable
+        case landmark, search(commandName: String?, fallbackKey: Int64)
     }
 
-    // 10 Dec 2026: the system's Quick Nav table provides these named commands. Sending their bare
-    // keys would depend on VoiceOver's single-key Quick Nav state and could type into the app.
+    // 10 Dec 2026, the CoExist audit review: the named Quick Nav commands are more specific than
+    // the VoiceOver heading and form-control chords available with AppleScript disabled.
     public static func browseCommand(code: Int64, backwards: Bool) -> BrowseCommand? {
-        let item: String
-        switch KeyNames.name(for: code) {
-        case "1", "2", "3", "4", "5", "6": item = "heading level \(KeyNames.name(for: code))"
+        let key = KeyNames.name(for: code)
+        let target: (item: String, fallbackKey: Int64)
+        let formControl = Int64(kVK_ANSI_J)
+        switch key {
+        case "1", "2", "3", "4", "5", "6":
+            target = ("heading level \(key)", Int64(kVK_ANSI_H))
         case "d": return .landmark
-        case "e": item = "text field"
-        case "b": item = "button"
-        case "x": item = "checkbox"
-        case "r": item = "radio group"
-        case "c": return .unavailable // VoiceOver has no distinct combo-box command.
+        case "e": target = ("text field", formControl)
+        case "b": target = ("button", formControl)
+        case "x": target = ("checkbox", formControl)
+        case "r": target = ("radio group", formControl)
+        case "c": return .search(commandName: nil, fallbackKey: formControl) // VoiceOver has no distinct combo-box command.
         default: return nil
         }
-        return .named("find \(backwards ? "previous" : "next") \(item)")
+        return .search(commandName: "find \(backwards ? "previous" : "next") \(target.item)", fallbackKey: target.fallbackKey)
     }
 }

@@ -9,7 +9,7 @@ import Foundation
 import AVFoundation
 
 public enum VoiceOverSettings {
-    static let container = FileManager.default.homeDirectoryForCurrentUser
+    nonisolated static let container = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Group Containers/group.com.apple.VoiceOver/Library/Preferences")
 
     /// Whether VoiceOver is muted for `bundle`, read from its own settings: the mute is kept per Activity
@@ -32,10 +32,19 @@ public enum VoiceOverSettings {
 
     /// VoiceOver's arrow-key Quick Nav in its default profile; nil where it can't be read.
     public static func arrowQuickNav() -> Bool? {
+        (defaultProfile()?["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
+    }
+
+    // 10 Dec 2026, the CoExist audit review: VoiceOver gates commander Apple events on this General setting.
+    nonisolated public static func appleScriptEnabled() -> Bool? {
+        guard let profile = defaultProfile() else { return nil }
+        return (profile["SCREnableAppleScript"] as? NSNumber)?.boolValue ?? false
+    }
+
+    nonisolated private static func defaultProfile() -> [String: Any]? {
         let url = container.appendingPathComponent("com.apple.VoiceOver4/default.plist")
-        guard let data = try? Data(contentsOf: url),
-              let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
-        return (plist["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
     }
 
     public static func probeIfAsked() {

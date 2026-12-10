@@ -10,25 +10,26 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         var visit: UInt64?
         var focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?
         var isOn = false
-        var confirmed = false
+        var awaitingFocusRead = false
     }
     private let snapshot = Locked(Snapshot())
     @MainActor private var front: WindowsRemap.FrontApp?
     @MainActor private var observer: AXObserver?
-    @MainActor private var retry: DispatchWorkItem?
+    @MainActor private var pendingRead: DispatchWorkItem?
+    @MainActor private var focusChange: UInt64 = 0
     @MainActor private var observesBoth = false
 
     init() {}
 
     var takesLetters: Bool {
         let current = snapshot.value
-        return current.visit == WindowsRemap.frontApp.visit && current.confirmed && current.isOn
+        return current.visit == WindowsRemap.frontApp.visit && !current.awaitingFocusRead && current.isOn
     }
 
     func toggle() {
         snapshot.lock.lock()
         defer { snapshot.lock.unlock() }
-        guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, snapshot.unsafeValue.focus != nil else { return }
+        guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, !snapshot.unsafeValue.awaitingFocusRead else { return }
         snapshot.unsafeValue.isOn.toggle()
         announce(snapshot.unsafeValue.isOn)
     }
@@ -42,7 +43,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         guard front?.visit != app.visit else { return }
         detach()
         front = app
-        refresh()
+        refresh(attempt: 0)
     }
 
     @MainActor func end() {
@@ -52,8 +53,9 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     }
 
     @MainActor private func detach() {
-        retry?.cancel()
-        retry = nil
+        focusChange &+= 1
+        pendingRead?.cancel()
+        pendingRead = nil
         if let observer {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
@@ -68,7 +70,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
             // 10 Dec 2026, the CoExist audit review: this source is scheduled only on the main run loop.
             MainActor.assumeIsolated {
                 let owner = Unmanaged<WindowsBrowseFocus>.fromOpaque(context).takeUnretainedValue()
-                if owner.observer === observer { owner.refresh() }
+                if owner.observer === observer { owner.focusChanged() }
             }
         }, &candidate) == .success, let candidate,
               AXUIElementSetMessagingTimeout(app, 0.020) == .success else { return }
@@ -82,23 +84,34 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(candidate), .commonModes)
     }
 
-    @MainActor private func refresh() {
+    @MainActor private func focusChanged() {
+        focusChange &+= 1
+        snapshot.lock.withLock { snapshot.unsafeValue.awaitingFocusRead = true }
+        pendingRead?.cancel()
+        scheduleRead(after: 0, attempt: 0)
+    }
+
+    @MainActor private func scheduleRead(after delay: TimeInterval, attempt: Int) {
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingRead = nil
+            self?.refresh(attempt: attempt)
+        }
+        pendingRead = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    @MainActor private func refresh(attempt: Int) {
         guard let front, front.pid > 0, front.visit == WindowsRemap.frontApp.visit else { return }
-        snapshot.lock.withLock { snapshot.unsafeValue.confirmed = false }
+        let change = focusChange
         let app = AXUIElementCreateApplication(front.pid)
         if observer == nil { observe(app, pid: front.pid) }
         let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: .now() + .milliseconds(35))
-        guard front.visit == self.front?.visit, front.visit == WindowsRemap.frontApp.visit else { return }
+        guard change == focusChange, front.visit == self.front?.visit, front.visit == WindowsRemap.frontApp.visit else { return }
         publish(focus, visit: front.visit)
-        // 10 Dec 2026, the CoExist audit review: a timeout or unsupported notification may have no follow-up event.
-        if (focus == nil || !observesBoth), retry == nil {
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.front?.visit == front.visit else { return }
-                self.retry = nil
-                self.refresh()
-            }
-            retry = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+        // 10 Dec 2026, the CoExist audit review: a provider can time out or lack notifications for the whole visit.
+        let retryDelays = [0.25, 0.5, 1.0]
+        if (focus == nil || !observesBoth), attempt < retryDelays.count {
+            scheduleRead(after: retryDelays[attempt], attempt: attempt + 1)
         }
     }
 
@@ -106,10 +119,11 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         snapshot.lock.lock()
         defer { snapshot.lock.unlock() }
         var state = snapshot.unsafeValue
-        state.confirmed = focus != nil
+        state.awaitingFocusRead = false
         defer { snapshot.unsafeValue = state }
-        guard let focus else { return }
+        guard focus != nil || state.focus != nil else { return }
         state.visit = visit
+        guard let focus else { return }
         let previous = state.focus
         state.focus = focus
         switch (previous, focus) {
