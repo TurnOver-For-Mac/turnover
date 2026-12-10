@@ -112,7 +112,22 @@ public enum SettingsProfiles {
         guard bundle != Bundle.main.bundleIdentifier else { return }   // TurnOver's own menu doesn't change profiles
         if activeName != nil, !activeByApp { return }   // chosen by hand: stays
         if let p = all().first(where: { $0.apps.contains(bundle) }) {
-            if activeName != p.name { if activeName != nil { deactivate() }; activate(p.name, byApp: true); Speech.speakMessage(String(localized: "\(p.name) profile", comment: "A settings profile switched on for an app: its name")) }
+            guard activeName != p.name else { return }
+            if activeName != nil { deactivate() }
+            activate(p.name, byApp: true)
+            let name = p.name
+            let words = String(localized: "\(name) profile", comment: "A settings profile switched on for an app: its name")
+            if Coexist.on {
+                // Apply the profile immediately. Let the app switch's reader decision run before announcing it
+                // (10 Dec 2026: the profile observer can run before TurnOver steps back).
+                DispatchQueue.main.async {
+                    guard Core.active, activeName == name, activeByApp,
+                          NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle else { return }
+                    Speech.speakMessage(words)
+                }
+            } else {
+                Speech.speakMessage(words)
+            }
         } else if activeName != nil {
             deactivate()
         }

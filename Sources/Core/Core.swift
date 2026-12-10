@@ -85,7 +85,8 @@ public enum Core {
                         }
                     }
                 }
-                guard Date().timeIntervalSince(Core.lastWaitSpoken) > 10 else { return }
+                // VoiceOver handles its own apps in CoExist, including a wait for accessibility (10 Dec 2026).
+                guard !Coexist.on || Core.active, Date().timeIntervalSince(Core.lastWaitSpoken) > 10 else { return }
                 // A direct app speaks for itself: TurnOver says nothing there, "please wait" included.
                 guard InputManager.directPid != pid else { return }
                 Core.lastWaitSpoken = Date()
@@ -231,6 +232,8 @@ public enum Core {
 
     /// The reader is quiet (VoiceOver has the keyboard).
     public static func deactivate() {
+        // Retire waiting hints even if TurnOver takes another app before their delay ends (10 Dec 2026).
+        Hints.cancel()
         // VoiceOver has the keyboard: Find's prompt closes, and keys already queued for it do nothing (Codex's review).
         FindPrompt.shared.close(because: "the reader stopped")
         FormattingFeedback.shared.cancel()
@@ -245,6 +248,14 @@ public enum Core {
         BrailleDisplays.shared.stop()   // VoiceOver drives the display again
         Speech.cancel()
         Ducking.stop()   // VoiceOver reads now: other apps' sound goes back to them, unmuted
+    }
+
+    /// Exercise reader ownership in tests without starting the Mac's accessibility and audio services (10 Dec 2026).
+    package static func withActiveForTesting(_ value: Bool, _ body: () -> Void) {
+        let previous = active
+        active = value
+        defer { active = previous }
+        body()
     }
 
     public static func stop() {

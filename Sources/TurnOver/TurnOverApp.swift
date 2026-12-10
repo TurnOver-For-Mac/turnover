@@ -392,7 +392,8 @@ final class TurnOverApp {
                 // Coexisting, VoiceOver is the reader everywhere else: started again (a code review on 17 Oct 2026).
                 if Coexist.on {
                     Log.warning("VoiceOver: macOS says it's on but it isn't running; starting it again")
-                    Speech.speakMessage(String(localized: "VoiceOver stopped; starting it again.", comment: "Spoken message"))
+                    // VoiceOver cannot announce its own restart while its process is gone (10 Dec 2026).
+                    Speech.speakMessageInTurnOverVoice(String(localized: "VoiceOver stopped; starting it again.", comment: "Spoken message"))
                     NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Library/CoreServices/VoiceOver.app"), configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
                     return
                 }

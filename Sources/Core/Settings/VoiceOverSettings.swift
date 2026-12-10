@@ -576,9 +576,11 @@ extension VoiceOverSettings {
 /// VoiceOver may or may not read (it didn't, for the layer, 15 Oct 2026). A tone first, so there's always something.
 public enum VoiceOverSpeak {
     public static func say(_ text: String, tone: Bool = false) {
-        guard NSWorkspace.shared.isVoiceOverEnabled else { Speech.speakMessage(text); return }
+        // When VoiceOver is off, select TurnOver explicitly so the CoExist gate does not send the fallback back here
+        // (10 Dec 2026).
+        guard Speech.voiceOverEnabledForOutput() else { Speech.speakMessageInTurnOverVoice(text); return }
         // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
-        if Core.active, Coexist.on { Speech.speakMessage(text); return }
+        if Speech.coexistingForOutput(), Core.active { Speech.speakMessage(text); return }
         if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
         sayToVoiceOver(text, current: { true })
     }
