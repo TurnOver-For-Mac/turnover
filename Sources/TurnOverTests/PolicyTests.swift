@@ -255,6 +255,63 @@ func policyTests() {
             expect(voiceOver(), [])
         }
     }
+    test("CoExist speech: while TurnOver is taking over, messages are said in its voice") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Core.withActiveForTesting(false) {
+                Core.withTakingOverForTesting(true) {
+                    Speech.speakMessage("TurnOver leads in Mail")
+                    VoiceOverSpeak.say("Command Control Period")
+                }
+            }
+            expect(turnOver(), ["TurnOver leads in Mail", "Command Control Period"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: a gone VoiceOver gets nothing; TurnOver says the message") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Speech.voiceOverGoneForOutput = true
+            Core.withActiveForTesting(false) {
+                Speech.speakMessage("An update")
+                VoiceOverSpeak.say("Another")
+            }
+            expect(turnOver(), ["An update", "Another"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: with VoiceOver's AppleScript off the message is said in TurnOver's voice") {
+        withSpeechRoutes { turnOver, voiceOver in
+            let old = VoiceOverSpeak.appleScriptAllowedForOutput
+            defer { VoiceOverSpeak.appleScriptAllowedForOutput = old }
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.appleScriptAllowedForOutput = { false }
+                Speech.speakMessage("Off")
+                VoiceOverSpeak.appleScriptAllowedForOutput = { nil }
+                Speech.speakMessage("Unknown")
+            }
+            expect(turnOver(), ["Off"])
+            expect(voiceOver(), ["Unknown"])
+        }
+    }
+    test("CoExist profiles: a held name is said when TurnOver takes over, and dropped when another app comes first") {
+        withSpeechRoutes { turnOver, _ in
+            let oldFront = SettingsProfiles.frontBundle
+            defer { SettingsProfiles.frontBundle = oldFront; SettingsProfiles.pending = nil }
+            SettingsProfiles.frontBundle = { "test.app" }
+            SettingsProfiles.pending = ("test.app", "Writing profile")
+            Core.withActiveForTesting(true) {
+                SettingsProfiles.speakPending()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+            expect(turnOver(), ["Writing profile"])
+            SettingsProfiles.pending = ("test.app", "Stale profile")
+            SettingsProfiles.appCameToFront("other.app")
+            Core.withActiveForTesting(true) {
+                SettingsProfiles.speakPending()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+            expect(turnOver(), ["Writing profile"], "dropped by the app switch")
+        }
+    }
     test("mode speech: requested silence and a stale VoiceOver flag are not readiness") {
         check(!ModeSpeechPolicy.canAnnounce(reader: .voiceOver, generation: 1, currentGeneration: 1,
                                            coexisting: true, turnOverActive: false, voiceOverEnabled: true,

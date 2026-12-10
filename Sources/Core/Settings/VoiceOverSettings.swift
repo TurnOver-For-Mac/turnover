@@ -38,6 +38,14 @@ public enum VoiceOverSettings {
         return (plist["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
     }
 
+    /// Whether "Allow VoiceOver to be controlled with AppleScript" is on; nil where it can't be read.
+    public static func appleScriptAllowed() -> Bool? {
+        let url = container.appendingPathComponent("com.apple.VoiceOver4/default.plist")
+        guard let data = try? Data(contentsOf: url),
+              let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
+        return (plist["SCREnableAppleScript"] as? NSNumber)?.boolValue
+    }
+
     public static func probeIfAsked() {
         let d = UserDefaults.standard
         guard d.bool(forKey: "probeVoiceOverSettings") else { return }
@@ -580,7 +588,10 @@ public enum VoiceOverSpeak {
         // (10 Dec 2026).
         guard Speech.voiceOverEnabledForOutput() else { Speech.speakMessageInTurnOverVoice(text); return }
         // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
-        if Speech.coexistingForOutput(), Core.active { Speech.speakMessage(text); return }
+        if Speech.coexistingForOutput(), Core.turnOverReads || Speech.voiceOverGoneForOutput { Speech.speakMessage(text); return }
+        // Without "Allow VoiceOver to be controlled with AppleScript" only the announcement is left, which VoiceOver
+        // ignored once (15 Oct 2026): say it in TurnOver's voice so it is never lost (10 Dec 2026).
+        if appleScriptAllowedForOutput() == false { Speech.speakMessageInTurnOverVoice(text); return }
         if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
         sayToVoiceOver(text, current: { true })
     }
@@ -613,6 +624,11 @@ public enum VoiceOverSpeak {
             }
         }
     }
+
+    /// VoiceOver's own setting, `SCREnableAppleScript` in its default profile; nil where it can't be read (no Full
+    /// Disk Access, or the key is absent), when the words are still sent. Seen true on 10 Dec 2026; the false value
+    /// is assumed, not yet seen.
+    package static var appleScriptAllowedForOutput: () -> Bool? = { VoiceOverSettings.appleScriptAllowed() }
 
     public enum Submission { case announcement, appleScript }
     /// Observes the actual submission boundaries without posting AX or launching AppleScript.

@@ -23,6 +23,12 @@ public enum Core {
     /// Written once, on the main thread, as the start ends; read by the start watchdog's own thread (a single flag).
     nonisolated(unsafe) public private(set) static var started = false
     public private(set) static var active = false
+    /// TurnOver is becoming the reader: an activation has begun and is not yet confirmed (10 Dec 2026). `active` is
+    /// false in that gap, but messages must still be said in TurnOver's voice, not sent to a VoiceOver about to be muted.
+    /// Set by `KeyboardActivation`, the one owner of the activation's life.
+    public internal(set) static var takingOver = false
+    /// TurnOver is, or is becoming, the reader.
+    public static var turnOverReads: Bool { active || takingOver }
 
     /// The step the start is at, for the startup watchdog (the app): a start that hung in the audio engine or the
     /// voices left TurnOver silent for five hours on 17 Oct 2026 (the log stopped at "recipes loaded").
@@ -227,6 +233,7 @@ public enum Core {
         InputSourceAnnouncer.start()   // the keyboard input source said as it changes ()
         MouseTracking.refresh()   // the pointer read as it moves, where the Mouse tracking setting is on
         SettingsProfiles.start()   // VO-X Activities / NVDA's configuration profiles, by app
+        SettingsProfiles.speakPending()   // a profile's name held back while VoiceOver still led (10 Dec 2026)
         PluginLibrary.startDailyChecks()   // the withdrawn line acted on (once per run, however often TurnOver activates)
     }
 
@@ -248,6 +255,13 @@ public enum Core {
         BrailleDisplays.shared.stop()   // VoiceOver drives the display again
         Speech.cancel()
         Ducking.stop()   // VoiceOver reads now: other apps' sound goes back to them, unmuted
+    }
+
+    package static func withTakingOverForTesting(_ value: Bool, _ body: () -> Void) {
+        let previous = takingOver
+        takingOver = value
+        defer { takingOver = previous }
+        body()
     }
 
     /// Exercise reader ownership in tests without starting the Mac's accessibility and audio services (10 Dec 2026).

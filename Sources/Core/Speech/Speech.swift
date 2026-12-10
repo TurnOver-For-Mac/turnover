@@ -104,7 +104,8 @@ public enum Speech {
     static func enqueue(_ text: String, language: String? = nil, route: OutputRoute = .reading,
                         onStart: (@Sendable () -> Void)? = nil, completion: (@Sendable (Bool) -> Void)? = nil) {
         let coexisting = coexistingForOutput()
-        let voiceOverLeads = coexisting && !Core.active && route != .turnOverMessage
+        // Gone VoiceOver has no voice to take the message, and a TurnOver that is taking over is about to mute it (10 Dec 2026).
+        let voiceOverLeads = coexisting && !Core.turnOverReads && !voiceOverGoneForOutput && route != .turnOverMessage
         if text.contains(capitalMark) {
             // Raised only when the capital is the whole utterance; inside longer speech ("word A") the mark just goes.
             let plain = text.replacingOccurrences(of: capitalMark, with: "")
