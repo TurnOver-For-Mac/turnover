@@ -477,7 +477,7 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  for _ in 0..<4 { keys.auditReadFocus(); heading(true) }
  check(Audit.focusDelays.value == [0, 0.25, 0.5, 1.0], "CoExist retries unknown focus three times with backoff and stops")
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:2)
- heading(false); keys.auditWatchFocus(); heading(true)
+ heading(false); keys.auditWatchFocus(); heading(false)
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
  toggle(); heading(false)
  focus(4); keys.auditBrowseFocusChanged(); heading(false)

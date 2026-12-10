@@ -319,7 +319,8 @@ final class LeadWatcher {
             warnedSecureInputAfterUnlock = true
             // 10 Dec 2026, the CoExist audit review: the usual session poll can recover once secure input clears.
             Log.warning("lead watcher: \(why); secure input still on after 15 s")
-            Speech.speakMessageInTurnOverVoice(String(localized: "TurnOver waits: secure input is on", comment: "Spoken when secure input stays on for 15 seconds after unlocking"))
+            // Not when TurnOver is off by its own key (the third audit review, 10 Dec 2026).
+            if !suspended { Speech.speakMessageInTurnOverVoice(String(localized: "TurnOver waits: secure input is on", comment: "Spoken when secure input stays on for 15 seconds after unlocking")) }
             return
         case .ready:
             finishUnlock()

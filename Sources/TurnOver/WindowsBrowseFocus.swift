@@ -121,7 +121,9 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         var state = snapshot.unsafeValue
         state.awaitingFocusRead = false
         defer { snapshot.unsafeValue = state }
-        guard focus != nil || state.focus != nil else { return }
+        // 10 Dec 2026, the third audit review: an unreadable focus keeps the last state only within the same visit;
+        // carried into another app's visit it turned typing there into VoiceOver commands.
+        guard focus != nil || state.visit == visit else { return }
         state.visit = visit
         guard let focus else { return }
         let previous = state.focus
