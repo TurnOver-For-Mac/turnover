@@ -119,6 +119,9 @@ func terminalUnicodeTests() {
                 InputManager.lastKeyIdentifier = savedKey; InputManager.lastKeyDownAt = savedKeyAt
                 API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
             }
+            // A hint an earlier test left waiting ("Space presses it.") must not be said while the run loop turns
+            // below (10 Dec 2026: it failed the full run every time, and passed on its own).
+            Hints.cancel()
             API.setFocusObject(object, ancestors: [])
             InputManager.lastKeyIdentifier = "kb:upArrow"; InputManager.lastKeyDownAt = Date()
             object.event_valueChange()   // the shell has redrawn the line; it is read a moment later
