@@ -105,10 +105,25 @@ set -e
 # comes below, once the signing identity and the final program are known.
 [ -x "$BUILD/$CONF/turnover-trust-keeper" ] || { echo "STOP: turnover-trust-keeper failed to build"; exit 1; }
 # The unit tests (Sources/TurnOverTests): a failing test stops the install (8 Oct 2026). TURNOVER_SKIP_TESTS=1 to skip.
+# In copies side by side, one per processor (2 Dec 2026: 33 s instead of 199 s; the tests mostly wait on a clock), and
+# beside the rest of the build: the helpers, the bundle and its signing need none of them. Their lines are printed
+# together, and the install waits for them, below. A build that stops before then stops them too.
+TESTPID=""
+wait_for_tests() {
+  [ -n "$TESTPID" ] || return 0
+  if wait "$TESTPID"; then TESTSTATUS=0; else TESTSTATUS=$?; fi
+  TESTPID=""
+  cat "$TESTLOG"
+  [ "$TESTSTATUS" -eq 0 ] || { echo "build.sh: tests failed; not installing"; exit 1; }
+}
 if [ "$TURNOVER_SKIP_TESTS" != 1 ]; then
-  "$BUILD/$CONF/turnover-tests" || { echo "build.sh: tests failed; not installing"; exit 1; }
-  bash Tools/tests/mode-wiring-test.sh "$BUILD" "$CONF"
-  bash Tools/tests/braille-thread-test.sh
+  TESTLOG="$BUILD/tests.log"
+  ( "$BUILD/$CONF/turnover-tests" --parallel && bash Tools/tests/mode-wiring-test.sh "$BUILD" "$CONF" && bash Tools/tests/braille-thread-test.sh ) > "$TESTLOG" 2>&1 &
+  TESTPID=$!
+  trap '[ -n "$TESTPID" ] && pkill -P "$TESTPID" 2>/dev/null; [ -n "$TESTPID" ] && kill "$TESTPID" 2>/dev/null; true' EXIT
+  # A published build (TURNOVER_STRIP or TURNOVER_UNIVERSAL) waits for them here, before the Intel build and the signing
+  # load the Mac: a test timed against the clock must not fail by chance and stop a release (review, 3 Dec 2026).
+  if [ "$TURNOVER_STRIP" = 1 ] || [ "$TURNOVER_UNIVERSAL" = 1 ]; then wait_for_tests; fi
 fi
 
 # TURNOVER_UNIVERSAL=1 (for release builds): an Intel build as well, merged with the Apple Silicon one, so the app runs on both.
@@ -332,6 +347,9 @@ if [ "$TURNOVER_STRIP" = 1 ]; then
     echo "build.sh: WARNING: --check-trust-keeper failed on this build: plugin scripts cannot be approved in it" >&2
   fi
 fi
+
+# The tests started beside the build: their result decides the install.
+wait_for_tests
 
 if [ "$NOINSTALL" != 1 ]; then
   # A restart, not a quit: TurnOver leaves VoiceOver as it is (it turns VoiceOver on when it really goes).

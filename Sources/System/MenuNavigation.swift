@@ -328,7 +328,7 @@ final class MenuNavigationPlugin: GlobalPlugin {
                     })
                 } else {
                     releaseBar()
-                    StatusMenus.press(title, owner: item.pid, name: item.name)
+                    StatusMenus.press(item)
                 }
                 return
             }
@@ -508,6 +508,19 @@ final class MenuNavigationPlugin: GlobalPlugin {
                 }
             }
         }
+        // Up or Down in the middle of a menu and no new highlight yet: the menu has not reported it (a long menu such as
+        // Safari's History scrolls at the screen's edge, and its dated groups open as submenus). That is not the end, so
+        // wait for it as long as it takes, rather than say "end" and lose the move (30 Nov 2026: edge sounds and a
+        // stalled arrow in Safari's History menu). The sound is for the real end only.
+        if item == nil, isUpDown, !atEnd, let b = before {
+            let waited = Poll.pumping(every: 0.02, limit: 0.6) {
+                if !AXHandler.shared.isMenuOpen { closed = true; return true }
+                if let i = AXHandler.shared.highlightedMenuItem(), !Self.sameItem(i, b) { item = i; return true }
+                return false
+            }
+            Log.io("menu: \(gesture.keyName) mid-menu: the new highlight \(item != nil ? "came late" : (closed ? "never came, the menu closed" : "never came; no edge sound, not the end")) (waited \(waited ? "less than" : "all of") 0.6 s)")
+            if closed { return }
+        }
         guard let item else {
             // A letter that leaves the same item highlighted: that item again when it starts with what has been typed
             // (r, then u, for Russell), the edge sound when it doesn't (a letter nothing starts with). It said nothing
@@ -531,6 +544,9 @@ final class MenuNavigationPlugin: GlobalPlugin {
                     speak(landed, obj)
                     return
                 }
+                // The sound is for the real end of the menu only: a missed highlight in the middle of one is not an end,
+                // and a held key must not be dropped behind it.
+                guard MenuWrap.mayPlayEdge(startedAtEnd: atEnd, highlightFound: false) else { return }
                 Tones.edge()   // the end of the menu, not silence
                 if gesture.isRepeat { heldAtEnd = true }
             }

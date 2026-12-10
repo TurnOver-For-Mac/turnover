@@ -54,8 +54,11 @@ public struct AXSnapshot: Sendable {
         /// Collected with the short list only (`AXSnapshot.plainNames`): a page's plain text or plain group. Anything
         /// else asked of it reads as absent, and is counted (`takeMissed`), so a rule that comes to need more shows.
         public let isPlain: Bool
-        public init(attributes: [String: AXSnapshotValue], actions: [String] = [], settable: [String: Bool] = [:], isPlain: Bool = false) {
-            self.attributes = attributes; self.actions = actions; self.settable = settable; self.isPlain = isPlain
+        /// Collected with the short list and `AXSnapshot.lightNames`, and no action names (4 Dec 2026): a page's link,
+        /// heading, picture, list, button or landmark group. Anything else asked of it reads as absent and is counted.
+        public let isLight: Bool
+        public init(attributes: [String: AXSnapshotValue], actions: [String] = [], settable: [String: Bool] = [:], isPlain: Bool = false, isLight: Bool = false) {
+            self.attributes = attributes; self.actions = actions; self.settable = settable; self.isPlain = isPlain; self.isLight = isLight
         }
     }
     public let nodes: [ElementKey: Node]
@@ -110,20 +113,64 @@ public struct AXSnapshot: Sendable {
         }
     }
 
+    /// The second list (4 Dec 2026): what reading a page asks of a link, heading, picture, list, button or landmark group
+    /// beyond `plainNames`: the value (a heading's level, a button's state, kept out of the first question so that no
+    /// password value is asked for before the role is known), and what the page's controls are presented by:
+    /// `TurnOverObject` reads required, modal, invalid, a menu mark, a shortcut, a value description, a range, a
+    /// placeholder and the disclosure level of the button it is made for (ObjectFactory.make, objectPropertiesSpeech,
+    /// read in the source, 4 Dec 2026); WebBuffer.visit asks a link, heading, picture or landmark nothing beyond
+    /// `plainNames` and the value (the same source reading). A test builds a page of all six kinds and finds nothing
+    /// asked that was not collected. NOT measured on a live page: Safari had no page to read when this was written,
+    /// so `turnover-coretest --page-needs` is still to be run on one; any name missing from here shows in the log
+    /// as "name of role". No action names: nothing that runs while a page is built asks them of these roles (the
+    /// callers are plugin profiles, which keep the full path, object navigation and the Item Chooser, which read
+    /// live, and the click on text, which reads its chain live); a rule that comes to ask shows as "actions of role".
+    /// AXARIARole: the Claude app's module asks it of a page's landmark (ClaudeAppModule, review of 4 Dec 2026).
+    public static let lightNames: [String] = [kAXValueAttribute, "AXARIARole", "AXRequired", kAXModalAttribute, "AXInvalid", "AXMenuItemMarkChar", "AXMenuItemCmdChar", "AXMenuItemCmdModifiers", "AXValueDescription", kAXMinValueAttribute, kAXMaxValueAttribute, "AXPlaceholderValue", "AXDisclosing", "AXDisclosureLevel"]
+    private static let lightSet = Set(plainNames + lightNames)
+    /// A page's links, headings, pictures, lists, buttons and landmark groups (a group with a subrole other than a list
+    /// item): read with `plainNames` and `lightNames`, and no action names. Never a text entry, never a secure field, never
+    /// the web area, and no table or table header (the table code asks for rows and columns, which were not shown to be
+    /// satisfied). Everything else is read in full.
+    public static func isLight(role: String, subrole: String?) -> Bool {
+        if subrole == "AXSecureTextField" { return false }
+        switch role {
+        case "AXLink", "AXHeading", "AXImage", "AXList", "AXButton": return true
+        case "AXGroup": return !(subrole ?? "").isEmpty && subrole != "AXListItem"
+        default: return false
+        }
+    }
+
     private static let missedLock = NSLock()
     // Swift cannot express static NSLock ownership. Every read and write of `missed` holds `missedLock`.
     nonisolated(unsafe) private static var missed: [String: Int] = [:]
-    /// Attributes asked of plain elements that were not collected, by name, since the last call: for the log.
+    /// Attributes asked of plain elements that were not collected, by name, since the last call: for the log. A light
+    /// element's are "name of role" (roles and names only, never text), and so are its action names ("actions") and settability ("settable name").
     public static func takeMissed() -> [String: Int] {
         missedLock.lock(); defer { missedLock.unlock() }
         let out = missed; missed = [:]
         return out
     }
 
+    private static func role(of node: Node) -> String {
+        if case .string(let r)? = node.attributes[kAXRoleAttribute] { return r }
+        return "?"
+    }
+    private static func noteMissed(_ key: String) {
+        missedLock.lock(); missed[key, default: 0] += 1; missedLock.unlock()
+    }
+    /// Action names or settability asked of a light element, which has neither collected: counted like a name.
+    static func noteMissedLight(_ what: String, of element: AXUIElement) {
+        guard let node = current?.nodes[ElementKey(element)], node.isLight else { return }
+        noteMissed("\(what) of \(role(of: node))")
+    }
+
     func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
         let node = nodes[ElementKey(element)]
         if let node, node.isPlain, !Self.plainSet.contains(name) {
             Self.missedLock.lock(); Self.missed[name, default: 0] += 1; Self.missedLock.unlock()
+        } else if let node, node.isLight, !Self.lightSet.contains(name) {
+            Self.noteMissed("\(name) of \(Self.role(of: node))")
         }
         if let tally = Thread.current.threadDictionary[Self.tallyKey] as? Tally, let node {
             var role = "?"

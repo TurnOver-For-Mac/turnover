@@ -123,6 +123,7 @@ public extension AXUIElement {
     func attributeSettableResult(_ name: String, policy: AXQueryPolicy = .respectBackoff) -> AXQueryResult<Bool> {
         if let snapshot = AXSnapshot.current {
             let value = snapshot.nodes[ElementKey(self)]?.settable[name]
+            if value == nil { AXSnapshot.noteMissedLight("settable \(name)", of: self) }
             return AXQueryResult(value: value, status: .returned(value == nil ? .attributeUnsupported : .success), elapsedNanoseconds: 0, wasAttempted: false)
         }
         var settable: DarwinBoolean = false
@@ -180,7 +181,9 @@ public extension AXUIElement {
     }
 
     func actionNamesResult(policy: AXQueryPolicy = .respectBackoff) -> AXQueryResult<CFArray> {
-        if let snapshot = AXSnapshot.current { return AXQueryResult(value: (snapshot.nodes[ElementKey(self)]?.actions ?? []) as CFArray, status: .returned(.success), elapsedNanoseconds: 0, wasAttempted: false) }
+        if let snapshot = AXSnapshot.current {
+            AXSnapshot.noteMissedLight("actions", of: self)
+            return AXQueryResult(value: (snapshot.nodes[ElementKey(self)]?.actions ?? []) as CFArray, status: .returned(.success), elapsedNanoseconds: 0, wasAttempted: false) }
         var names: CFArray?
         let execution = AXHealth.query(self, policy: policy) { AXUIElementCopyActionNames(self, &names) }
         return execution.result(names)

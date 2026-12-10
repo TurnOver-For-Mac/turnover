@@ -15,6 +15,11 @@ nonisolated package struct WebBufferCollection: Sendable {
     package var skippedElements: Int { omittedElements.count }
     /// Elements read with the short list alone.
     package var plainElements = 0
+    /// Links, headings, pictures, lists, buttons and landmark groups read with the short lists (AXSnapshot.lightNames).
+    package var lightElements = 0
+    /// Developer only (4 Dec 2026): `defaults write com.turnover.reader readPagesInFull -bool true` reads every page's
+    /// elements in full again, both short ways off, for comparing by ear and as the way back if one misleads.
+    nonisolated package static var readsPagesInFull: Bool { UserDefaults.standard.bool(forKey: "readPagesInFull") }
     private static let plainMetadataNames = AXSnapshot.plainNames.filter { $0 != kAXValueAttribute }
 
     package struct Limits: Sendable {
@@ -29,6 +34,11 @@ nonisolated package struct WebBufferCollection: Sendable {
         /// for an app with plugin profiles (their rules may ask anything of any element), and in the tests that
         /// compare the two.
         package var plainElementsShort = true
+        /// A web page's links, headings, pictures, lists, buttons and landmark groups are read with one more batched
+        /// question after the short first one (AXSnapshot.lightNames), and no action names (4 Dec 2026). Off with
+        /// `plainElementsShort` (they are the same way of reading, one tier further), for an app with plugin profiles, and
+        /// in the tests that compare the two.
+        package var lightElementsShort = true
         package init() {}
     }
 
@@ -55,7 +65,7 @@ nonisolated package struct WebBufferCollection: Sendable {
         var hadOmissions = false
         // Only on a web page: an iOS app's screen or a window (looked through for its page) is read in full.
         var short = false
-        var plain = 0
+        var plain = 0, light = 0
 
         func capture(_ element: AXUIElement) -> Bool {
             let key = ElementKey(element)
@@ -84,6 +94,31 @@ nonisolated package struct WebBufferCollection: Sendable {
                         }
                         nodes[key] = AXSnapshot.Node(attributes: attributes, isPlain: true)
                         plain += 1
+                        for name in [kAXTitleUIElementAttribute, kAXWindowAttribute] {
+                            if case .element(let element) = attributes[name], referenceKeys.insert(ElementKey(element)).inserted { references.append(element) }
+                        }
+                        return true
+                    }
+                }
+                // The second tier: one more batched question, no action names (see AXSnapshot.lightNames).
+                if limits.lightElementsShort, let role = batch.attributes[kAXRoleAttribute]?.value as? String, knownSubrole != nil,
+                   case let subrole = batch.attributes[kAXSubroleAttribute]?.value as? String,
+                   subrole != "AXSecureTextField", AXSnapshot.isLight(role: role, subrole: subrole) {
+                    let more = element.attributesResult(AXSnapshot.lightNames)
+                    guard budget.check() else { return false }
+                    if more.isAligned {
+                        var attributes: [String: AXSnapshotValue] = [:]
+                        for name in plainMetadataNames + AXSnapshot.lightNames {   // the value once, from the second question
+                            guard let value = batch.attributes[name]?.value ?? more.attributes[name]?.value else { continue }
+                            if let string = value as? String {
+                                if string.utf16.count > limits.stringLength { hadOmissions = true; continue }
+                                characters += string.utf16.count
+                                guard characters <= limits.characters else { budget.halt(.queries); return false }
+                            }
+                            if let value = AXSnapshotValue(value) { attributes[name] = value }
+                        }
+                        nodes[key] = AXSnapshot.Node(attributes: attributes, isLight: true)
+                        light += 1
                         for name in [kAXTitleUIElementAttribute, kAXWindowAttribute] {
                             if case .element(let element) = attributes[name], referenceKeys.insert(ElementKey(element)).inserted { references.append(element) }
                         }
@@ -223,6 +258,7 @@ nonisolated package struct WebBufferCollection: Sendable {
                           elapsedMs: Int((now() &- began) / 1_000_000), navigationChanged: changed)
         result.omittedElements = omissions
         result.plainElements = plain
+        result.lightElements = light
         return result
     }
 }

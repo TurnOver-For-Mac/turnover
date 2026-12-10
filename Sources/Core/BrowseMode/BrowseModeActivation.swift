@@ -21,6 +21,7 @@ extension BrowseModeDocument {
     /// `byAccessibility`: VO-Space. The control with the keyboard is pressed through accessibility, as VoiceOver's
     /// VO-Space presses it, where Enter and Space send the real key (below): a page that ignores one answers the other.
     package func activate(_ gesture: KeyboardGesture, byAccessibility: Bool = false) {
+        if refuseNavigationActivation(gesture) { return }
         let voSpaceOrReturn = byAccessibility || ["enter", "numpadEnter"].contains(gesture.keyName)
         Self.activationKeyAt = voSpaceOrReturn ? Date() : .distantPast
         // VO-Space reaches here without a script lookup; Return and Space were refused there already (16 Nov 2026).
@@ -235,15 +236,26 @@ extension BrowseModeDocument {
 
     /// What a press can change about a control, as the control says it: its value (a check box's 0 or 1, a switch's),
     /// whether it is expanded (a menu button, a disclosure), whether it is selected (a tab, a list item).
-    struct ControlState: Equatable {
-        var value: Int?, expanded: Bool?, selected: Bool?
-        init(_ e: AXUIElement) {
+    public struct ControlState: Equatable {
+        public var value: Int?, expanded: Bool?, selected: Bool?
+        /// The name as spoken: a button that renamed itself (play to pause) changed, though no state did.
+        public var name: String?
+        public init(_ e: AXUIElement) {
+            name = ObjectFactory.make(e).name
             value = e.int(kAXValueAttribute)
             expanded = (e.attr("AXExpanded") as? NSNumber)?.boolValue
             selected = (e.attr(kAXSelectedAttribute) as? NSNumber)?.boolValue
         }
         /// The control still there: its role can be read. (A control with none of the three states is still there.)
         static func alive(_ e: AXUIElement) -> Bool { (e.attr(kAXRoleAttribute) as? String).map { !$0.isEmpty } ?? false }
+        /// What a press that only changed the control's name says: the new name (30 Nov 2026 log: a play button
+        /// that became pause waited a second and said "pressed"). Nothing when the name is the same or unreadable,
+        /// or when a state changed too (that is said instead).
+        public static func renamedSpeech(before: ControlState, now: ControlState) -> String? {
+            guard before.value == now.value, before.expanded == now.expanded, before.selected == now.selected,
+                  let new = now.name, !new.isEmpty, new != before.name else { return nil }
+            return new
+        }
     }
 
     /// A control pressed: its new state said, and the buffer read again, once the page has changed it. A press used
@@ -282,6 +294,16 @@ extension BrowseModeDocument {
                 let movedOn = positionMoved || focusMoved
                 guard ControlState.alive(element) else { self.finishWatch(watch, element, changed: true, movedOn: movedOn); return }   // gone: nothing said
                 let now = ControlState(element)
+                if let renamed = ControlState.renamedSpeech(before: before, now: now) {
+                    // The change is known: say it now, not the 1 s "pressed" acknowledgement.
+                    acknowledged = true
+                    if !Speech.stateSaid(renamed, of: element, since: pressedAt) {
+                        Speech.noteStateSaid(renamed, of: element)
+                        Speech.speakMessage(renamed)
+                    }
+                    self.finishWatch(watch, element, changed: true, movedOn: movedOn)
+                    return
+                }
                 guard now != before else {
                     if next == 1.0, !acknowledged, element.role == "AXButton" {
                         // 15 Nov 2026 log review: Submit received a native key but no changed state or speech.

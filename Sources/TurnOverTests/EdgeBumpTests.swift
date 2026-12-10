@@ -64,11 +64,35 @@ func edgeBumpTests() {
         check(!EditableText.isOneCharacterBox(length: 1, isTextField: false, inWebContent: true, key: "downArrow"), "a text area")
         check(!EditableText.isOneCharacterBox(length: 1, isTextField: true, inWebContent: false, key: "downArrow"), "not on the web")
     }
+    test("edge bump: an empty field is empty whether it has an empty value or none at all (Messages, 25 Nov 2026)") {
+        check(EditableText.isEmptyField(value: "", characterCount: 0), "an empty value")
+        check(EditableText.isEmptyField(value: "", characterCount: nil), "an empty value needs no count (only read when the value is missing)")
+        check(!EditableText.isEmptyField(value: "hi", characterCount: nil), "text needs no count either")
+        check(EditableText.isEmptyField(value: "\n", characterCount: 1), "a line break alone (Claude's empty prompt)")
+        check(EditableText.isEmptyField(value: nil, characterCount: 0), "no value, no characters: Messages' empty message box")
+        check(!EditableText.isEmptyField(value: nil, characterCount: 4), "no value, but characters")
+        check(!EditableText.isEmptyField(value: nil, characterCount: nil), "nothing readable is not taken for empty")
+        check(!EditableText.isEmptyField(value: "hi", characterCount: 2), "text")
+    }
     test("speech: a text field whose whole value is one space is blank; a space inside text is still named (18 Nov 2026)") {
         check(Speech.wholeValueIsWhitespace(lineText: " ", storyLength: 1, isField: true), "a field holding one space")
         check(!Speech.wholeValueIsWhitespace(lineText: " ", storyLength: 5, isField: true), "a space that is a line of longer text")
         check(!Speech.wholeValueIsWhitespace(lineText: " ", storyLength: 1, isField: false), "not a field")
         check(!Speech.wholeValueIsWhitespace(lineText: "", storyLength: 0, isField: true), "empty is the old rule's")
         check(!Speech.wholeValueIsWhitespace(lineText: "a", storyLength: 1, isField: true), "a letter")
+    }
+    test("line end: Command-Right with the VoiceOver style at a line that goes on reads the line's last character (4 Dec 2026)") {
+        let commandRight = KeyboardGesture(identifier: "kb:command+rightArrow")!
+        // "... lima mike " then "november ...": the end of the first line is offset 40, the second line's start.
+        check(EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 40, before: " "), "Command-Right: the space before the next line")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 20, before: "e"), "a line ending at its paragraph mark: the caret is on the mark")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 40, lineStart: 40, before: "\n"), "an empty line")
+        check(!EditableText.endsWrappedLine(key: commandRight, macKeys: true, caret: 0, lineStart: 0, before: ""), "the start of the text")
+        for other in ["kb:end", "kb:rightArrow", "kb:command+shift+rightArrow", "kb:command+end", "kb:home"] {
+            check(!EditableText.endsWrappedLine(key: KeyboardGesture(identifier: other)!, macKeys: true, caret: 40, lineStart: 40, before: " "), other)
+        }
+        for k in ["kb:command+rightArrow", "kb:end"] {
+            check(!EditableText.endsWrappedLine(key: KeyboardGesture(identifier: k)!, macKeys: false, caret: 40, lineStart: 40, before: " "), "\(k) with the NVDA and JAWS styles: the next line's first character")
+        }
     }
 }

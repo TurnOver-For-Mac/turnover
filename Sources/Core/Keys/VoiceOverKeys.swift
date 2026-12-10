@@ -40,6 +40,11 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
         ]
         func find(_ name: String, _ spoken: String, forward: Bool, _ g: KeyboardGesture) {
             let scriptName = (forward ? "next" : "previous") + name
+            if let kind = BrowseModeDocument.quickNav.first(where: { $0.name == name }),
+               let d = API.focusTreeInterceptor, d.deferNavigationReading({ destination in
+                   if destination.passThrough { destination.setPassThrough(false, announce: true) }
+                   destination.quickNav(kind, forward: forward)
+               }) { return }
             if let s = ScriptHandler.findScript(named: scriptName) { s.handler(g); return }
             // The keys were going to the page (focus mode, Claude's prompt): move to the heading, and read on from it.
             if let d = API.focusTreeInterceptor, let s = d.script(named: scriptName) {
@@ -110,6 +115,7 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
             else { ArrowQuickNav.toggle("VO-Q outside a document") }   // outside a document VoiceOver's Quick Nav toggles all the same (the code review, 17 Oct 2026)
         }
         add("defaultAction", String(localized: "Activates the item under the VoiceOver cursor (VO-Space)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+space"]) { g in
+            if API.focusTreeInterceptor?.refuseNavigationActivation(g) == true { return }
             // 14 Nov 2026: this global binding wins before app scripts. Let an app's available
             // implementation of this command handle its own activation exception (Claude's menu).
             if let pid = API.focusPid,
@@ -136,6 +142,7 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
             return nil
         }
         add("next", String(localized: "Next item (VO-Right)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+rightArrow"]) { g in
+            if let d = API.focusTreeInterceptor, d.deferNavigationReading(scriptNamed: "moveByItem_forward", gesture: g) { return }
             if let s = tableScript("table_nextColumn") { s.handler(g); return }   // Word: the next cell in the row
             if let d = API.focusTreeInterceptor, (!d.passThrough || (config.virtualBuffers.autoPassThroughOnCaretMove && !d.disableAutoPassThrough)), ObjectNavigator.shared.isWithin(d.webArea), let s = d.script(named: "moveByItem_forward") { s.handler(g); return }
             // At the end of the text, VO-Right leaves the field for the next item, as VoiceOver's cursor does (it bumped
@@ -147,6 +154,7 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
             if config.general.navigateByGroups { ObjectNavigator.shared.groupStep(forward: true) } else { ObjectNavigator.shared.next() }
         }
         add("previous", String(localized: "Previous item (VO-Left)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+leftArrow"]) { g in
+            if let d = API.focusTreeInterceptor, d.deferNavigationReading(scriptNamed: "moveByItem_back", gesture: g) { return }
             if let s = tableScript("table_previousColumn") { s.handler(g); return }
             if let d = API.focusTreeInterceptor, (!d.passThrough || (config.virtualBuffers.autoPassThroughOnCaretMove && !d.disableAutoPassThrough)), ObjectNavigator.shared.isWithin(d.webArea), let s = d.script(named: "moveByItem_back") { s.handler(g); return }
             if Self.inTextArea(), let f = API.focusObject, let s = f.script(named: "caret_moveByCharacter") {
@@ -172,12 +180,14 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
         for (name, down) in [("up", false), ("down", true)] {
             add(name, down ? String(localized: "Next line in text; elsewhere the item below (VO-Down)", comment: "A command, as the key list and keyboard help say it")
                            : String(localized: "Previous line in text; elsewhere the item above (VO-Up)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+\(name)Arrow"]) { g in
+                let scriptName = down ? "moveByLine_forward" : "moveByLine_back"
+                if let d = API.focusTreeInterceptor, d.deferNavigationReading(scriptNamed: scriptName, gesture: g) { return }
                 // Word: the cell below or above, as VO-Right goes to the next cell (VO-Down left the table, 7 Oct 2026).
                 if let s = tableScript(down ? "table_nextRow" : "table_previousRow") { s.handler(g); return }
                 // Terminal: the lines of output, as VoiceOver reads the screen (VO-Up landed on the window, 8 Oct 2026).
                 if let s = API.focusObject?.script(named: down ? "terminal_reviewNext" : "terminal_reviewPrevious") { s.handler(g); return }
                 let key = KeyboardGesture(identifier: down ? "kb:downArrow" : "kb:upArrow")!
-                if let d = API.focusTreeInterceptor, !d.passThrough, ObjectNavigator.shared.isWithin(d.webArea), let s = d.script(named: down ? "moveByLine_forward" : "moveByLine_back") { s.handler(key); return }
+                if let d = API.focusTreeInterceptor, !d.passThrough, ObjectNavigator.shared.isWithin(d.webArea), let s = d.script(named: scriptName) { s.handler(key); return }
                 if let f = API.focusObject, f.hasNavigableText, ObjectNavigator.shared.isWithin(f.element), let s = f.script(named: "caret_moveByLine") { s.handler(key); return }
                 ObjectNavigator.shared.verticalStep(down: down)
             }
@@ -192,8 +202,10 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
                         : (last ? String(localized: "In text, the end of the text; elsewhere the last item in the group (VO-End)", comment: "A command, as the key list and keyboard help say it")
                                 : String(localized: "In text, the start of the text; elsewhere the first item in the group (VO-Home)", comment: "A command, as the key list and keyboard help say it")),
                 ["kb:turnover+\(key)"]) { g in
+                let scriptName = last ? "bottomOfDocument" : "topOfDocument"
+                if let d = API.focusTreeInterceptor, d.deferNavigationReading(scriptNamed: scriptName, gesture: g) { return }
                 if let d = API.focusTreeInterceptor, !d.passThrough, ObjectNavigator.shared.isWithin(d.webArea),
-                   let s = d.script(named: last ? "bottomOfDocument" : "topOfDocument") { s.handler(g); return }
+                   let s = d.script(named: scriptName) { s.handler(g); return }
                 if Self.inTextArea() || (API.focusObject?.hasNavigableText ?? false), let f = API.focusObject, ObjectNavigator.shared.isWithin(f.element) {
                     Self.textEdge(f, last: last, visible: visible); return
                 }

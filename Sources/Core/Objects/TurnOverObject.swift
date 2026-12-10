@@ -140,6 +140,40 @@ open class TurnOverObject: ScriptableObject {
         return (left ?? above).map { $0.0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")) }
     }
 
+    /// A progress indicator's value as speech ("55 percent"); nil for no value. Values up to 1 are fractions.
+    public static func progressSpeech(_ value: AnyObject?) -> String? {
+        guard let n = (value as? NSNumber)?.doubleValue, n >= 0, n.isFinite else { return nil }
+        let pct = Int((n <= 1 ? n * 100 : n).rounded())
+        return pct <= 100 ? String(localized: "\(pct) percent", comment: "Spoken progress of a progress bar") : nil
+    }
+
+    /// Texts and progress values held inside a cell that already has a description, in order, leaving out text the
+    /// description contains (its name again). Looks a few levels down and at no more than 30 elements.
+    static func describedCellExtras(description: String, children: [AXUIElement]) -> [String] {
+        var out: [String] = [], queue = children, visited = 0
+        while !queue.isEmpty, visited < 30 {
+            let e = queue.removeFirst(); visited += 1
+            let a = e.attrs([kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+            switch (a[kAXRoleAttribute] as? String) ?? "" {
+            case "AXStaticText":
+                if let t = (a[kAXValueAttribute] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) { out.append(String(t.prefix(300))) }
+            case "AXProgressIndicator":
+                if let p = progressSpeech(a[kAXValueAttribute]) { out.append(p) }
+            case "AXButton", "AXCheckBox", "AXImage": break
+            default: queue.append(contentsOf: (a[kAXChildrenAttribute] as? [AXUIElement]) ?? [])
+            }
+        }
+        return filterExtras(description: description, texts: out)
+    }
+
+    public static func filterExtras(description: String, texts: [String]) -> [String] {
+        var seen: [String] = []
+        return texts.filter { t in
+            guard !t.isEmpty, !description.contains(t), !seen.contains(t) else { return false }
+            seen.append(t); return true
+        }
+    }
+
     /// The static text, values and descriptions inside this element, in order, bounded.
     public func contentText(limit: Int) -> String {
         var parts: [String] = []
@@ -175,6 +209,12 @@ open class TurnOverObject: ScriptableObject {
             } else if (r == "AXCell" || r == "AXGroup"), let d = desc {
                 // A cell that describes itself (Safari's Reading List: "Boson, en.wikipedia.org") says it once.
                 parts.append(String(d.prefix(300)))
+                // ...then what else it holds that its description does not already say: a progress bar's value and a
+                // status line (Safari's Downloads: "55 percent, 3.79 GB of 6.9 GB, 30 minutes remaining", 30 Nov 2026).
+                // Cells only: a web page's labelled group says its label and is read inside by browse mode.
+                if r == "AXCell" { parts.append(contentsOf: Self.describedCellExtras(description: d, children: kids())) }
+            } else if r == "AXProgressIndicator", let p = Self.progressSpeech(value) {
+                parts.append(p)
             } else if r == "AXHeading", let d = desc ?? title ?? trimmed(value) {
                 // System Settings' Automation list: each app's name is a heading in its row (only "collapsed, 1 of
                 // 13" was heard, 7 Oct 2026).
@@ -362,7 +402,12 @@ open class TurnOverObject: ScriptableObject {
         if let parent = element.element(kAXParentAttribute) {
             let attr = parent.role == "AXTable" || parent.role == "AXOutline" ? "AXRows" : kAXChildrenAttribute
             if let count = parent.attributeValueCountResult(attr).value, count > 0 {
-                if count <= 200, let siblings = parent.attr(attr) as? [AXUIElement] {
+                // A long menu (TurnOver's own Voice menu, 307 voices): AppKit answers AXIndex 0 for every menu item,
+                // so the fallback below said "1 of 307" on every one (25 Nov 2026). Its titled items are counted in
+                // one read, kept while it stays open (LongMenuPosition, with what each case costs).
+                if count > 200, axRole == "AXMenuItem" {
+                    if let found = LongMenuPosition.position(of: element, in: parent, childCount: count) { p.index = found.index; p.count = found.count }
+                } else if count <= 200, let siblings = parent.attr(attr) as? [AXUIElement] {
                     // Only siblings of the same role count, and a menu's separators (untitled, disabled items) don't.
                     let same = siblings.filter { s in
                         guard s.role == axRole else { return false }
@@ -375,7 +420,7 @@ open class TurnOverObject: ScriptableObject {
                     else if let f = Self.frame(element), let i = same.firstIndex(where: { s in
                         Self.frame(s).map { abs($0.minX - f.minX) < 1 && abs($0.minY - f.minY) < 1 } == true && s.string(kAXTitleAttribute) == element.string(kAXTitleAttribute)
                     }) { p.index = i + 1; p.count = same.count }
-                } else if let i = element.int(kAXIndexAttribute), i < Int(count) { p.index = i + 1; p.count = Int(count) }
+                } else if axRole != "AXMenuItem", let i = element.int(kAXIndexAttribute), i < Int(count) { p.index = i + 1; p.count = Int(count) }
             }
         }
         return p.index == nil && p.level == nil ? nil : p
@@ -462,6 +507,7 @@ open class TurnOverObject: ScriptableObject {
             return
         }
         reportFocus()
+        SilentArrowWatch.focusEntered(element)
     }
     open func event_loseFocus() { Speech.clearTypedWordBuffer() }
     open func event_focusEntered() { if !ToolbarKeys.sayEntering(self) { Speech.speakObject(self, reason: .focusEntered) } }
@@ -469,6 +515,7 @@ open class TurnOverObject: ScriptableObject {
     open func event_foreground() { Speech.cancel() }
     open func event_valueChange() {
         guard API.focusObject?.isSameElement(as: self) == true else { return }
+        SilentArrowWatch.noteEvent()
         // A progress bar that beeps (ProgressWatch) isn't also read out at every percent, as NVDA's focus isn't.
         if role == .progressBar, ["beep", "both"].contains(config.presentation.progressBars) { return }
         // A check box keeps its state in its value (a number): the news is "checked" / "not checked" (NVDA's state
@@ -716,6 +763,8 @@ public enum LiveRegions {
 
         package init() {}
 
+        package func hasDelivered(_ text: String) -> Bool { delivered.hasPrefix(text) }
+
         package mutating func pendingText(_ text: String) -> String {
             if delivered.hasPrefix(text) { return "" }
             let news = text.hasPrefix(delivered) ? String(text.dropFirst(delivered.count)) : text
@@ -724,18 +773,7 @@ public enum LiveRegions {
         }
     }
 
-    private static var reply: (element: AXUIElement, text: String, progress: ReplyProgress)?
-    private static var replyTimer: DispatchWorkItem?
-
     public static func speak(_ text: String, from element: AXUIElement, assertive: Bool) {
-        let isCodex = !assertive && NSRunningApplication(processIdentifier: element.pid)?.bundleIdentifier == "com.openai.codex"
-        let continuesReply = reply.map {
-            $0.element.isSame(element) && ($0.text.count > 500 || text.hasPrefix($0.text))
-        } ?? false
-        if isCodex && (text.count > 500 || continuesReply) {
-            readCodexReply(text, element: element)
-            return
-        }
         let t = String(text.prefix(500))
         // A streaming page re-posts the same text many times; it is news once (again only after a long quiet).
         if t == last.0, Date().timeIntervalSince(last.1) < 30 { last.1 = Date(); return }
@@ -743,38 +781,8 @@ public enum LiveRegions {
         // (The Playroom's Uno, a tester, 9 Oct 2026). Within a second and a half, a part of what was just said is not news.
         if Date().timeIntervalSince(last.1) < 1.5, !last.0.isEmpty, last.0.contains(t) { Log.io("live region: repeat of a part, not said"); return }
         last = (t, Date())
-        if isCodex {
-            var progress = ReplyProgress()
-            _ = progress.pendingText(t)
-            reply = (element, t, progress)
-        }
         if assertive { Speech.cancel() }
         Log.io("live region: \(Log.words(String(t.prefix(80))))")
         Speech.speakNews(t)
-    }
-
-    private static func readCodexReply(_ text: String, element: AXUIElement) {
-        if let old = reply, old.element.isSame(element) || text.hasPrefix(old.text) || old.text.hasPrefix(text) {
-            guard text != old.text, !old.text.hasPrefix(text) else { return }
-            reply = (element, text, old.progress)
-        } else {
-            reply = (element, text, ReplyProgress())
-        }
-
-        replyTimer?.cancel()
-        let work = DispatchWorkItem {
-            guard var current = reply, current.element.isSame(element), current.text == text else { return }
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == element.pid else {
-                reply = nil
-                return
-            }
-            let news = current.progress.pendingText(text)
-            reply = current
-            guard !news.isEmpty else { return }
-            Log.io("live region: Codex reply continuation, \(news.count) characters")
-            Speech.speakNews(news)
-        }
-        replyTimer = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: work)
     }
 }

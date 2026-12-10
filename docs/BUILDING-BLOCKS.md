@@ -44,6 +44,9 @@ Before asking, check what modules can already use:
 - **The `AppModule` hooks** (`Sources/Core/AppModule.swift`): keys, events, object classes, focus redirection,
   browse-mode roots, say all past the end, hints, grids, announcements, the app's own TurnOver menu section.
   [MODULE-GUIDE.md](../MODULE-GUIDE.md) describes them.
+- A foreground module can observe native announcements with `receivedForegroundAnnouncement(_:)`, including
+  repeated text. It can use `alreadyAnnouncedWindowTitle(_:in:)` to suppress a native title it has already
+  spoken for the same window. Other modules keep the standard announcement and window-title behaviour.
 - **Shared implementations** for whole kinds of app, which a module can join instead of starting from nothing:
   - Media, for Music, TV and Podcasts;
   - Chat, for Messages, WhatsApp and Discord;
@@ -63,4 +66,4 @@ Newest first. Each line: the block, the issue that asked for it, the build it fi
 
 | Block | Asked for in | First in build |
 |---|---|---|
-| (none yet through this process) | | |
+| Foreground announcements and duplicate window titles | [#446](https://github.com/TurnOver-For-Mac/turnover/issues/446) | On main ahead of the next release |

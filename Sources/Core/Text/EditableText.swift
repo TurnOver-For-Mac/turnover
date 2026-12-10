@@ -281,6 +281,16 @@ open class EditableText: TurnOverObject {
         }
     }
 
+    /// Whether Command-Right with the VoiceOver style took the caret to the end of a line that goes on to the next,
+    /// leaving the caret at the start of the next line (`lineStart`) after a character that is not a line break
+    /// (`before`). An empty line, or one ending at a paragraph mark, is not one: its end is not the next line's start.
+    /// With the NVDA and JAWS styles, End and Command-Right read the next line's first character, as NVDA does in Word
+    /// on Windows (the owner, 4 Dec 2026), and TurnOver already did.
+    public nonisolated static func endsWrappedLine(key: KeyboardGesture, macKeys: Bool, caret: Int, lineStart: Int, before: String) -> Bool {
+        let endKey = macKeys && key.keyName == "rightArrow" && key.modifiers == [.command]
+        return endKey && caret > 0 && lineStart == caret && !before.isEmpty && !before.allSatisfy(\.isNewline)
+    }
+
     /// Whether Left or Right has nowhere to go: the caret and its line both reach the edge, so a caret wrongly reported at 0 is not believed.
     public nonisolated static func sidewaysEdge(key: String, caret: Int, lineStart: Int, lineEnd: Int, length: Int, fieldIsEmpty: Bool) -> Bool {
         switch key {
@@ -428,6 +438,18 @@ open class EditableText: TurnOverObject {
             Speech.speakTextInfo(passed, unit: .character, reason: .caret)
             return
         }
+        // Command-Right with the VoiceOver style at the end of a line that goes on to the next: the app gives the caret
+        // the next line's first offset, so the character there was read, the next line's first letter ("n" at the end
+        // of "... lima mike "; Word and Pages, macOS 27.2, 4 Dec 2026). VoiceOver stops on the line's last character and
+        // reads it, the space here (the owner).
+        if unit == .character, let n = newInfo, n.start > 0 {
+            let line = n.copy(); line.collapse(); line.expand(.line)
+            if Self.endsWrappedLine(key: gesture, macKeys: config.general.macKeys, caret: n.start, lineStart: line.start, before: n.textRange(n.start - 1, n.start)) {
+                caretMoved(speak: nil, gesture: gesture, info: n)
+                Speech.speakTextInfo(type(of: n).init(obj: n.obj, start: n.start - 1, end: n.start), unit: .character, reason: .caret)
+                return
+            }
+        }
         // Option+Right on the Mac stops at the end of the word, on the space or comma after it: say the word passed
         // over, as VoiceOver does, not "blank" or "comma" (Mail's compose window, 5 Oct 2026).
         if unit == .word, gesture.keyName == "rightArrow", let n = newInfo, n.start > 0 {
@@ -483,6 +505,20 @@ open class EditableText: TurnOverObject {
         Speech.speakTextInfo(line, unit: .line, reason: .caret)
     }
 
+    /// Whether the field has nothing in it, white space aside. Messages' message box, empty, has no value at all, only
+    /// a character count of 0 (macOS 26.6, 25 Nov 2026): read as not empty, a Backspace there gave no edge sound and
+    /// waited 100 ms for a caret that could not move (a tester by ear, 25 Nov 2026).
+    /// The character count is asked for only when there is no value, so a field with text costs one call per key.
+    var isEmptyField: Bool {
+        let value = element.attr(kAXValueAttribute)
+        return Self.isEmptyField(value: value, characterCount: value == nil ? element.attr(kAXNumberOfCharactersAttribute) as? Int : nil)
+    }
+
+    public nonisolated static func isEmptyField(value: Any?, characterCount: Int?) -> Bool {
+        if let text = value as? String { return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return value == nil && characterCount == 0
+    }
+
     func backspaceScript(_ gesture: KeyboardGesture, _ unit: TextUnit) {
         if GoogleDocs.isEditor(element) { gesture.send(); return }   // Google says what was deleted
         if role == .passwordEdit { gesture.send(); return }   // SecureEcho hears the field get shorter
@@ -521,8 +557,9 @@ open class EditableText: TurnOverObject {
         // an empty prompt (Claude's: 127 times on 13 Nov 2026), and the next key waited behind it. A bump, as at any edge.
         // (An empty field only, by its own value, white space aside: Claude's empty prompt holds a line break. Where
         // the caret's place can't be read, it says 0 with text before it.)
-        let blank = (element.attr(kAXValueAttribute) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
-        if movedBack == 0, blank {
+        // The caret first: the field's value is read only when nothing is before the caret, not on every Backspace
+        // in a long document (review of #383, 27 Nov 2026).
+        if movedBack == 0, isEmptyField {
             Log.io("edge: an empty field, nothing to delete; sent unwaited")
             Tones.edge(keySent: true, sound: appModule.playsNativeCaretBoundarySound)
             return
@@ -550,6 +587,15 @@ open class EditableText: TurnOverObject {
         if role == .passwordEdit { gesture.send(); return }   // SecureEcho hears the field get shorter
         guard let info = try? makeTextInfo(.caret) else { gesture.send(); return }
         let bookmark = info.bookmark
+        // An empty field: nothing after the caret to delete either (white space with the caret before it still goes). The edge sound, as Backspace has, not 100 ms of
+        // waiting for a caret that cannot move.
+        // The caret first, as for Backspace: the value is read only when nothing follows the caret.
+        if info.copy().move(.character, 1) == 0, isEmptyField {
+            gesture.send()
+            Log.io("edge: an empty field, nothing to delete; sent unwaited")
+            Tones.edge(keySent: true, sound: appModule.playsNativeCaretBoundarySound)
+            return
+        }
         let w = info.copy(); w.expand(.word)
         gesture.send()
         let (_, newInfo) = hasCaretMoved(from: bookmark, originalWord: w.text)

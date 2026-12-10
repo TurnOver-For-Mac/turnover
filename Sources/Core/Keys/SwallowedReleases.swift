@@ -72,8 +72,12 @@ nonisolated public struct KeysSentAsOthers {
     /// Forgets the keys `isGone` names (those no longer held, after the tap was off) and returns the keys they went
     /// down as: each is owed its release.
     public mutating func forget(where isGone: (Int64) -> Bool) -> [Int64] {
+        forgetEntries(where: isGone).map(\.delivered).sorted()
+    }
+
+    public mutating func forgetEntries(where isGone: (Int64) -> Bool) -> [(physical: Int64, delivered: Int64)] {
         let gone = down.filter { isGone($0.key) }
         for code in gone.keys { down[code] = nil }
-        return gone.values.sorted()
+        return gone.sorted { $0.key < $1.key }.map { (physical: $0.key, delivered: $0.value) }
     }
 }

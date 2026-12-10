@@ -44,6 +44,13 @@ open class AppModule: ScriptableObject {
     /// Text in a cell whose app-specific ancestry is not covered by the ordinary table/row walk.
     open func isTableCellText(_ element: AXUIElement) -> Bool { false }
 
+    /// 7 Dec 2026, Codex (#446): a repeated foreground announcement can signal a new reply.
+    open func receivedForegroundAnnouncement(_ text: String) {}
+
+    /// Codex can learn the same chat title from the document before this window announces it.
+    /// Return true only when the module has already spoken this title for this window.
+    open func alreadyAnnouncedWindowTitle(_ title: String, in window: AXUIElement) -> Bool { false }
+
     /// Suppress native news already reported by the module. The key and elapsed time are captured at arrival.
     open func ignoresAnnouncement(_ text: String, after key: String, elapsed: TimeInterval) -> Bool { false }
 
