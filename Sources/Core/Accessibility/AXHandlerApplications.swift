@@ -56,6 +56,9 @@ extension AXHandler {
         if ApplicationChooser.driveAlertVisit?.pid == old { ApplicationChooser.driveAlertVisit = nil }
         activePid = pid
         Log.io("app activated: \(app.localizedName ?? "?") pid \(pid)")
+        // Sites read their live regions again: changes went unread while this app was not active (another app in
+        // front, or VoiceOver leading; review of #445, 10 Dec 2026).
+        WebIntegrations.appCameToFront(pid: pid)
         // An application's menus close when it leaves the front; one still counted open would take the letters
         // typed in the application now in front as menu type-ahead (Safari's page menu ate "in safari" in Claude).
         if old != 0, openMenus.contains(where: { $0.pid == old }) {

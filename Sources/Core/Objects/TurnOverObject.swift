@@ -639,7 +639,7 @@ open class TurnOverObject: ScriptableObject {
         if Self.waitingForField { Self.heldTyped.append((self, ch)); return }
         if role == .passwordEdit || Speech.typingIntoSecretField { Speech.speakSecureCharacter(); return }
         let inWord = ch.isLetter || ch.isNumber || ch == "'" || ch == "’"
-        let editable = hasNavigableText && !states.contains(.readOnly)
+        let editable = (hasNavigableText && !states.contains(.readOnly)) || WebIntegrations.isTypingTarget(element)
         if inWord, hasNavigableText, Speech.typedWordSoFar.isEmpty, !Speech.typedWordWasEdited {
             // (A key held back starts its word where the field put it, not at the caret, which is past it by now.)
             Self.wordStart = Self.replayWordStart ?? (try? makeTextInfo(.caret))?.start

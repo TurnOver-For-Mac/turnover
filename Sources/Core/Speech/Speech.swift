@@ -54,9 +54,12 @@ public enum Speech {
 
     /// Stop now (NVDA: cancelSpeech). Every gesture does this before its script runs.
     public static func cancel(explicit: Bool = false) {
+        cancelTestHook?()
         ModeAnnouncement.cancelled(explicit: explicit)
         player?.cancel()
     }
+    /// Told of each cancel, for tests that check what interrupts speech; production leaves this nil.
+    package static var cancelTestHook: (() -> Void)?
 
     /// Control alone: pause speech, or carry on if it is paused (VoiceOver's way). Say All waits with it.
     public static func togglePause() {

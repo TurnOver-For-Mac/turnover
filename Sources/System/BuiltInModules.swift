@@ -44,6 +44,7 @@ public enum BuiltInModules {
         h.register(ShortcutsAppModule.self, for: ShortcutsAppModule.bundleID)
         h.register(PhotosAppModule.self, for: PhotosAppModule.bundleID)
         registerRecipeApps()
+        WebIntegrations.register(GoogleDocs.self)
     }
 
     /// The apps described by recipes (chat, media): again whenever the recipes load.
