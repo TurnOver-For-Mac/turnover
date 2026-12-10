@@ -167,8 +167,9 @@ public enum SettingsBridge {
             sendState()
         }
         if let a = patch["_speechPortAllowed"] as? [String: Any], let id = a["id"] as? String, let on = a["allowed"] as? Bool { SpeechPort.shared.setAllowed(id, on) }
-        if let on = patch["_coexist"] as? Bool, on != Coexist.wouldBeOn {
-            UserDefaults.standard.set(on, forKey: "coexist")
+        if CoexistAvailability.isSupported, let on = patch["_coexist"] as? Bool, on != Coexist.wouldBeOn {
+            CoexistOnboarding.applyChoice(useAlongside: on, to: &config)
+            config.save()
             Speech.speakMessage(on ? String(localized: "CoExist on. TurnOver restarts.", comment: "Spoken message") : String(localized: "CoExist off. TurnOver restarts.", comment: "Spoken message"))
             Log.info("settings app: CoExist \(on ? "on" : "off"); restarting")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { (restart ?? TurnOverMenu.shared.relaunch)?() }

@@ -44,11 +44,18 @@ with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     }
     func auditPassNext() { passNext = true }
     func auditCapsDown(_ down: Bool) { capsDown = down }
+    func auditBrowseFocusChanged() { _ = browseFocus.acceptsCurrentFocus() }
 ''')
     windows=windows.replace('static var frontApp: FrontApp { foreground.value }', 'static var frontApp: FrontApp { get { foreground.value } set { foreground.value = newValue } }')
     windows=body(windows,'static func sendVoiceOverMessage(_ text:', 'Audit.messages.value.append(text)') if 'static func sendVoiceOverMessage(_ text:' in windows else windows
     windows=windows.replace('DispatchQueue.global(qos: .userInitiated).async { [self] in', 'Audit.pendingAvailability.value.append { [self] in')
     p.joinpath('WindowsKeys.swift').write_text(use_fixture_clock(windows))
+    browse_focus=(repo/'Sources/TurnOver/WindowsBrowseFocus.swift').read_text()
+    browse_focus=body(browse_focus,'private func focusedBrowseDocument()', '''Audit.browseFocus.value.map {
+        BrowseDocument(visit: WindowsRemap.frontApp.visit, element: AXUIElementCreateApplication($0))
+    }''')
+    browse_focus=body(browse_focus,'private func observeBrowseFocus(', 'true')
+    p.joinpath('WindowsBrowseFocus.swift').write_text(browse_focus)
     handler=(repo/'Sources/TurnOver/KeyboardHandler.swift').read_text()
     handler=body(handler,'    init()', '')
     handler=body(handler,'    func setLock(', 'Audit.lockStates.value.append(on)')
@@ -89,6 +96,8 @@ with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     replay_source = replay_source.replace('extension KeypadApplicationDelivery {', 'extension KeypadApplicationDelivery {\n nonisolated static func auditDrainBatch() { drainOutputBatch() }')
     p.joinpath('KeypadReplayDelivery.swift').write_text(replay_source)
     prompt=(repo/'Sources/TurnOver/KeyboardPromptKeys.swift').read_text().replace('event.post(tap: .cghidEventTap)', 'Audit.record(event, 0)')
+    # 10 Dec 2026, the CoExist audit: synthesize the compensating release without opening a live HID event source.
+    prompt=prompt.replace('keyboardEventSource: CGEventSource(stateID: .hidSystemState)', 'keyboardEventSource: nil')
     p.joinpath('KeyboardPromptKeys.swift').write_text(prompt)
     recovery=repo/'Sources/TurnOver/KeyboardRecovery.swift'
     if recovery.exists():
@@ -115,6 +124,7 @@ nonisolated enum Audit {
  static let deliveries = Locked<[Delivery]>([])
  static let posts = Locked<[Int64]>([])
  static let messages = Locked<[String]>([])
+ static let browseFocus = Locked<Int32?>(nil)
  static let asleep = Locked(false)
  static let hardwareDown = Locked<Set<Int64>>([82,114])
  static let voiceOverReading = Locked(true)
@@ -148,7 +158,7 @@ nonisolated enum Audit {
 }
 nonisolated enum HandOver {
  static var voiceOverReading: Bool { Audit.voiceOverReading.value }
- struct Shortcut { let keyCode: UInt16 = 96; let flags: CGEventFlags = [.maskCommand] }
+ struct Shortcut { let keyCode: UInt16 = 37; let flags: CGEventFlags = [.maskAlternate] }
  struct PersonToggle: Sendable {
   func listening(_ enabled: Bool) { Audit.callbacks.value.append(enabled ? "listening" : "stopped") }
   func pressed() { Audit.callbacks.value.append("person toggle") }
@@ -229,6 +239,8 @@ nonisolated enum Keypad {
 }
 @MainActor final class MenuAnywhere {
  static let shared = MenuAnywhere()
+ nonisolated static let listReturnRegistered = Locked(false)
+ nonisolated static var hasListReturn: Bool { listReturnRegistered.value }
  func open() {}
  func recognize() {}
  func recognizeInterface() {}
@@ -267,7 +279,51 @@ nonisolated func event(_ type: CGEventType, _ code: Int64, repeatKey: Bool = fal
  Audit.asleep.value=false; Audit.help.value=false; Audit.deliveries.value=[]; Audit.posts.value=[]
  InputManager.direct.value=nil; InputManager.passNextKey=false; KeyboardHandler.bypass=false; KeyboardHandler.redirectPid=nil
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"audit",pid:123)
+ MenuAnywhere.listReturnRegistered.value = false
+ Audit.browseFocus.value = nil
 }
+settings()
+let coexistKeys=WindowsKeyLayer(); coexistKeys.auditPrepare()
+WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.finder",pid:123)
+_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58,flags:[.maskAlternate]))
+let toggleDown = event(.keyDown,37,flags:[.maskAlternate])
+check(coexistKeys.handle(.keyDown,toggleDown)?.takeUnretainedValue().flags == [.maskAlternate],
+      "CoExist configured Option L toggle passes untouched")
+_ = coexistKeys.handle(.flagsChanged,event(.flagsChanged,58))
+check(coexistKeys.handle(.keyUp,event(.keyUp,37)) != nil,
+      "CoExist toggle release survives lifting Option first")
+check(Audit.posts.value.isEmpty,"CoExist toggle posts neither Lock nor the Dock")
+MenuAnywhere.listReturnRegistered.value = true
+let listDown = event(.keyDown,36)
+check(coexistKeys.handle(.keyDown,listDown)?.takeUnretainedValue() === listDown,
+      "CoExist Return goes to the list's registered hotkey before Finder translation")
+check(coexistKeys.handle(.keyDown,event(.keyDown,126)) != nil &&
+      coexistKeys.handle(.keyUp,event(.keyUp,126)) != nil,"CoExist list Up Arrow still goes to its native hotkey")
+MenuAnywhere.listReturnRegistered.value = false
+check(coexistKeys.handle(.keyDown,event(.keyDown,36,repeatKey:true)) == nil,
+      "CoExist held Return cannot repeat into Finder after the list closes")
+check(coexistKeys.handle(.keyUp,event(.keyUp,36)) != nil && Audit.posts.value.isEmpty,
+      "CoExist native Return release posts no Escape or Finder command")
+check(coexistKeys.handle(.keyDown,event(.keyDown,36)) == nil && Audit.posts.value == [125],
+      "CoExist fresh Return outside the list opens Finder's selection")
+settings()
+config.general.turnOverKey = "caps"; KeySettings.refresh()
+let browseKeys=WindowsKeyLayer(); browseKeys.auditPrepare()
+Audit.browseFocus.value = 900001
+browseKeys.auditCapsDown(true)
+_ = browseKeys.handle(.keyDown,event(.keyDown,49))
+_ = browseKeys.handle(.keyUp,event(.keyUp,49))
+browseKeys.auditCapsDown(false)
+browseKeys.auditBrowseFocusChanged()
+check(browseKeys.handle(.keyDown,event(.keyDown,4)) == nil && Audit.posts.value == [4],
+      "CoExist heading navigation stays on as focus moves inside the document")
+_ = browseKeys.handle(.keyUp,event(.keyUp,4))
+Audit.browseFocus.value = nil
+browseKeys.auditBrowseFocusChanged()
+Audit.browseFocus.value = 900001
+browseKeys.auditBrowseFocusChanged()
+check(browseKeys.handle(.keyDown,event(.keyDown,4)) != nil && Audit.posts.value == [4],
+      "CoExist returning from an editor without typing does not re-enable browse letters")
 for main in [false,true] {
  settings(numbers:true)
  let primary=KeyboardHandler(); primary.auditPrepare()

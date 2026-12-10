@@ -2,8 +2,59 @@
 import Foundation
 import CoreGraphics
 import TurnOverCore
+import AXFixtures
 
 func keyboardRoutingTests() {
+    test("CoExist browse keys: only the noneditable document with keyboard focus qualifies") {
+        let nodes: [AXFixture.Node] = [
+            .init(id: 2, attrs: ["AXRole": .string("AXWebArea")]),
+            .init(id: 3, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(2)]),
+            .init(id: 4, attrs: ["AXRole": .string("AXTextField"), "AXParent": .element(2)]),
+            .init(id: 5, attrs: ["AXRole": .string("AXGroup"), "AXEditable": .bool(true), "AXParent": .element(2)]),
+            .init(id: 6, attrs: ["AXRole": .string("AXStaticText"), "AXEditableAncestor": .element(5), "AXParent": .element(5)]),
+            .init(id: 7, attrs: ["AXRole": .string("AXWindow")]),
+            .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXParent": .element(5)]),
+            .init(id: 9, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(8)]),
+        ]
+        for (focus, frontmost, expected) in [(2, true, 2 as Int?), (3, true, 2), (4, true, nil), (5, true, nil),
+                                             (6, true, nil), (7, true, nil), (8, true, nil), (9, true, nil), (3, false, nil)] {
+            let app = AXFixture.Node(id: 1, attrs: ["AXFocusedUIElement": .element(focus), "AXFrontmost": .bool(frontmost)])
+            AXReplay.load(AXFixture(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1,
+                                    focus: focus, nodes: [app] + nodes))
+            defer { AXReplay.unload() }
+            let document = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+            expect(AXReplay.id(of: document), expected, "focus at fixture node \(focus), frontmost \(frontmost)")
+            check(BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now()) == nil,
+                  "an expired AX deadline leaves typing alone")
+        }
+    }
+    test("CoExist browse keys: leaving a document clears its single-letter navigation") {
+        var scope = VoiceOverKeyPolicy.BrowseScope<String>()
+        check(!scope.toggle(in: nil), "an editor or unknown focus cannot enable browse mode")
+        check(scope.toggle(in: "document on visit one"), "a noneditable document can enable browse mode")
+        check(scope.accepts("document on visit one"), "the original document still takes browse letters")
+        check(!scope.accepts(nil), "focus in an editor clears the choice")
+        check(!scope.accepts("document on visit one"), "returning to the document does not re-enable it")
+        check(scope.toggle(in: "document on visit one"), "the original document can be enabled again")
+        check(!scope.accepts("document on visit two"), "returning to the same document after an app switch clears the old choice")
+        check(scope.toggle(in: "document on visit two"), "the new visit can be enabled")
+        check(!scope.toggle(in: "document on visit two"), "the toggle still turns browse mode off")
+    }
+    test("CoExist native VoiceOver toggle: release passes even after the modifier lifts") {
+        var toggle = VoiceOverKeyPolicy.NativeToggle()
+        check(toggle.passes(.keyDown, isToggle: true, isRepeat: false), "the configured chord goes straight to macOS")
+        check(toggle.passes(.keyDown, isToggle: false, isRepeat: true), "a repeat remains native")
+        check(toggle.passes(.keyUp, isToggle: false, isRepeat: false), "the matching release remains native")
+        check(!toggle.passes(.keyDown, isToggle: false, isRepeat: false), "a different chord with the same key uses normal routing")
+    }
+    test("CoExist command list: native Return selects once and releases after the list closes") {
+        var key = VoiceOverKeyPolicy.ListReturn()
+        expect(key.route(.keyDown, isRepeat: false, canSelect: false), .normal, "Finder keeps normal Windows Return outside the list")
+        expect(key.route(.keyDown, isRepeat: false, canSelect: true), .unchanged, "the open list gets unmodified Return")
+        expect(key.route(.keyDown, isRepeat: true, canSelect: false), .consume, "holding Return cannot open a Finder item after selection")
+        expect(key.route(.keyUp, isRepeat: false, canSelect: false), .unchanged, "the matching release bypasses translations")
+        expect(key.route(.keyDown, isRepeat: false, canSelect: false), .normal, "Finder sees the next fresh Return")
+    }
     test("keyboard routing: VoiceOver layer leaves Clear alone without keypad opt-in") {
         var s = routingSettings(); s.windowsKeys = true; s.keyboardStyle = .nvda
         s.insertIsTurnOver = false; s.desktopLayout = false

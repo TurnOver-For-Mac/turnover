@@ -41,8 +41,9 @@ final class TurnOverApp {
         // A start that never finishes (17 Oct 2026: five silent hours) ends itself; the Key helper starts TurnOver again.
         let startDeadline = Thread {
             Thread.sleep(forTimeInterval: 20)
-            if !Core.started {
-                Log.error("start: stalled for 20 s at \(Core.startStep); ending so the Key helper can start TurnOver again")
+            let startup = Core.startupSnapshot
+            if !startup.started {
+                Log.error("start: stalled for 20 s at \(startup.step); ending so the Key helper can start TurnOver again")
                 // Three stalled starts in five minutes is a fault that will not clear by itself: say so with the
                 // system's voice and stop restarting (a code review on 17 Oct 2026: a silent restart loop).
                 let url = AppPaths.file("start-stalls.txt")
@@ -50,7 +51,7 @@ final class TurnOverApp {
                 stalls.append(Date().timeIntervalSince1970)
                 try? stalls.map { String($0) }.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
                 if stalls.count >= 3 {
-                    Watchdog.sayOutside(String(localized: "TurnOver cannot start: it stops at \(String(describing: Core.startStep)) every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver.", comment: "TurnOver failed to start: %@ is where it stopped (in English)"))
+                    Watchdog.sayOutside(String(localized: "TurnOver cannot start: it stops at \(String(describing: startup.step)) every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver.", comment: "TurnOver failed to start: %@ is where it stopped (in English)"))
                     Thread.sleep(forTimeInterval: 12)
                     exit(4)
                 }
@@ -659,10 +660,14 @@ final class TurnOverApp {
             reply(["op": "ack"])
             self?.toggleCoexist()
         }
+        // 10 Dec 2026, the CoExist audit: the Key helper needs a reply even before TurnOver first takes the keys.
+        SettingsBridge.start()
     }
     private func toggleCoexist() {
         inputActivation.readerSelected()
         if lead.suspended || yieldedAfterMuteFailure {
+            // 10 Dec 2026, the CoExist audit: resuming retires any delayed VoiceOver fallback from suspension.
+            HandOver.newChoice()
             lead.suspended = false
             lead.initialTakeOverPending = true
             lead.yieldedToVoiceOverByHand = false   // turned on by its own key: it takes the app in front again
@@ -690,6 +695,8 @@ final class TurnOverApp {
                 // unmuted under TurnOver, the hand-back landing after the take: 18 Oct 2026).
                 guard let self, self.lead.suspended else { Log.info("coexist: on again before the hand-back; it's dropped"); return }
                 self.deactivate()
+                // 10 Dec 2026, the CoExist audit: VoiceOver can have been turned off before TurnOver steps back.
+                HandOver.bringVoiceOverBack("TurnOver was suspended")
                 self.refreshWindowsLayer()
             }
         }

@@ -4,6 +4,7 @@
 // helper) wherever TurnOver reads, is heard everywhere else, and in password fields and macOS's own prompts, which are
 // VoiceOver's. On unless turned off: the `coexist` default (TurnOver's Settings, CoExist).
 import Foundation
+import TurnOverControl
 
 public enum Coexist {
     /// Read once at start (the keyboard thread asks on every key); a change restarts TurnOver. The Key helper applies
@@ -15,7 +16,7 @@ public enum Coexist {
     /// macOS 14.2 at least: VoiceOver is kept quiet by an audio process tap, which earlier macOS hasn't; there, two
     /// voices would speak at once, so TurnOver works the old way (VoiceOver off where TurnOver reads).
     nonisolated public static var wouldBeOn: Bool {
-        guard ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 14, minorVersion: 2, patchVersion: 0)) else { return false }
+        guard CoexistAvailability.isSupported else { return false }
         return (UserDefaults.standard.object(forKey: "coexist") as? Bool) ?? false
     }
 }

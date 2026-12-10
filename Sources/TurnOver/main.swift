@@ -174,13 +174,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var firstRunPages: [WelcomeWindow.Page] {
-        [
+        let supported = CoexistAvailability.isSupported
+        let introduction = supported ? [
+            String(localized: "TurnOver is a screen reader designed to sit alongside VoiceOver.", comment: "The first welcome page"),
+            String(localized: "VoiceOver stays on and reads most of your Mac, and TurnOver takes over in the apps where it works well, such as Word, Messages, WhatsApp, Steam and Terminal.", comment: "The first welcome page"),
+            String(localized: "You don't need to switch between them yourself; it happens as you move from app to app.", comment: "The first welcome page"),
+        ].joined(separator: " ") : String(localized: "TurnOver is a screen reader for the Mac.", comment: "The first welcome page on macOS before 14.2")
+        var pages: [WelcomeWindow.Page] = [
             .init(title: String(localized: "Welcome to TurnOver", comment: "The first welcome page's title"),
-                  body: [
-                    String(localized: "TurnOver is a screen reader designed to sit alongside VoiceOver.", comment: "The first welcome page"),
-                    String(localized: "VoiceOver stays on and reads most of your Mac, and TurnOver takes over in the apps where it works well, such as Word, Messages, WhatsApp, Steam and Terminal.", comment: "The first welcome page"),
-                    String(localized: "You don't need to switch between them yourself; it happens as you move from app to app.", comment: "The first welcome page"),
-                  ].joined(separator: " ") + "\n" +
+                  body: introduction + "\n" +
                     String(localized: "Read each page with the arrow keys, and press Return to go on.", comment: "How to read the welcome")),
             copySettingsPage(),
             .init(title: String(localized: "Permissions", comment: "The welcome page about permissions"),
@@ -188,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     String(localized: "TurnOver needs two permissions: \(accessName), so it can read your apps, and Input Monitoring, so it can hear your keys.", comment: "The welcome page about permissions; %@ is macOS's name for Accessibility"),
                     String(localized: "macOS will ask for \(accessName).", comment: "The welcome page about permissions; %@ is macOS's name for Accessibility"),
                     String(localized: "If it doesn't ask for Input Monitoring, TurnOver will take you to the right place in System Settings.", comment: "The welcome page about permissions"),
-                  ].joined(separator: " ") + "\n" + audioPermissionParagraph),
+                  ].joined(separator: " ") + (supported ? "\n" + audioPermissionParagraph : "")),
             .init(title: String(localized: "Keys", comment: "The welcome page about keys"),
                   body: [
                     String(localized: "If you know VoiceOver's keys, most of TurnOver's are the same.", comment: "The welcome page about keys"),
@@ -196,20 +198,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     String(localized: "Your choice works system-wide.", comment: "The welcome page about keys"),
                   ].joined(separator: " ") + "\n" +
                     String(localized: "The TurnOver menu is Command Control M, and it works anywhere.", comment: "The welcome page about keys")),
-            .init(title: String(localized: "Which apps TurnOver reads", comment: "The welcome page about apps"),
+        ]
+        if supported {
+            pages.append(.init(title: String(localized: "Which apps TurnOver reads", comment: "The welcome page about apps"),
                   body: [
                     String(localized: "To start with, TurnOver reads Mail, Safari, Word, Messages, WhatsApp, Music, Podcasts, TV, the App Store, Steam and Terminal, and VoiceOver reads everything else.", comment: "The welcome page about apps: the same apps as Edition.coexistApps"),
                     String(localized: "If you'd rather VoiceOver read one of these, press Command Control Shift T while you're in it.", comment: "The welcome page about apps"),
                   ].joined(separator: " ") + "\n" +
-                    String(localized: "Your braille display stays with VoiceOver.", comment: "The welcome page about apps")),
-            .init(title: String(localized: "If something goes wrong", comment: "The last welcome page's title"),
+                    String(localized: "Your braille display stays with VoiceOver.", comment: "The welcome page about apps")))
+        }
+        pages.append(.init(title: String(localized: "If something goes wrong", comment: "The last welcome page's title"),
                   body: [
                     String(localized: "If TurnOver stops responding, VoiceOver takes over within a few seconds, so you won't be left without speech.", comment: "The last welcome page"),
                     String(localized: "Command Control Period turns TurnOver off and on from anywhere.", comment: "The last welcome page"),
                   ].joined(separator: " ") + "\n" +
                     String(localized: "The guides are under Command Control Comma, then H.", comment: "The last welcome page"),
-                  primary: .init(title: String(localized: "Get Started", comment: "Closes the welcome"), action: .advance)),
-        ]
+                  primary: .init(title: String(localized: "Get Started", comment: "Closes the welcome"), action: .advance)))
+        return pages
     }
 
     private var coexistUpdatePages: [WelcomeWindow.Page] {
@@ -221,13 +226,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         String(localized: "Going forward, my official advice is to use it that way, rather than as a complete screen reader replacement.", comment: "The build 26 update page"),
                         String(localized: "This build makes the move between the two screen readers more seamless, so VoiceOver can do what it does well, and TurnOver can do what it does well.", comment: "The build 26 update page"),
                     ].joined(separator: " "),
-                    String(localized: "If you choose Use TurnOver Alongside VoiceOver, VoiceOver will stay on, ready to step in, and the list of apps where TurnOver works well, including Word, Messages, WhatsApp, Steam and Terminal, is filled in for you.", comment: "The build 26 update page"),
+                    String(localized: "If you choose Use TurnOver Alongside VoiceOver, VoiceOver will stay on, ready to step in. Your saved app lists stay as they are.", comment: "The build 26 update page"),
                     String(localized: "If you want to keep using TurnOver as a complete replacement, feel free, though mileage will vary, and you may find that some apps work better with VoiceOver than with TurnOver.", comment: "The build 26 update page"),
                     String(localized: "Your choice of keys, including the NVDA and JAWS options, stays system-wide, and the TurnOver menu, Command Control M, works anywhere, if you want to change how your favourite screen reader works.", comment: "The build 26 update page"),
                   ].joined(separator: "\n"),
                   primary: .init(title: String(localized: "Use TurnOver Alongside VoiceOver", comment: "The build 26 update choice that enables CoExist"),
                                  action: .advance, onPress: { self.applyCoexistUpdateChoice(useAlongside: true) }),
-                  secondary: .init(title: String(localized: "Use TurnOver on Its Own", comment: "The build 26 update choice that keeps the current settings"),
+                  secondary: .init(title: String(localized: "Use TurnOver on Its Own", comment: "The build 26 update choice that turns CoExist off"),
                                    action: .close, onPress: { self.applyCoexistUpdateChoice(useAlongside: false) })),
             copySettingsPage(allowsBack: false),
             .init(title: String(localized: "Permissions", comment: "The welcome page about permissions"),

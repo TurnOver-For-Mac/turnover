@@ -402,16 +402,18 @@ settings()
 do {
  let h = KeyboardHandler(); h.auditPrepare()
  KeyboardHandler.bypass = true
- let toggle = event(.keyDown, 96, flags: .maskCommand)
+ let shortcut = HandOver.toggleShortcut()
+ let toggleCode = Int64(shortcut.keyCode)
+ let toggle = event(.keyDown, toggleCode, flags: shortcut.flags)
  _ = h.tapEvent(.keyDown, toggle)
  check(Audit.callbacks.value == ["person toggle"], "U2 physical toggle observed before bypass")
  for source in [KeyboardHandler.marker, KeyboardHandler.orderedMarker] {
   toggle.setIntegerValueField(.eventSourceUserData, value: source)
   _ = h.tapEvent(.keyDown, toggle)
  }
- _ = h.tapEvent(.keyDown, event(.keyDown, 96, repeatKey: true, flags: .maskCommand))
- _ = h.tapEvent(.keyUp, event(.keyUp, 96, flags: .maskCommand))
- _ = h.tapEvent(.keyDown, event(.keyDown, 96))
+ _ = h.tapEvent(.keyDown, event(.keyDown, toggleCode, repeatKey: true, flags: shortcut.flags))
+ _ = h.tapEvent(.keyUp, event(.keyUp, toggleCode, flags: shortcut.flags))
+ _ = h.tapEvent(.keyDown, event(.keyDown, toggleCode))
  check(Audit.callbacks.value == ["person toggle"], "U2 synthetic, repeat, up and wrong shortcut do not count as person toggles")
  KeyboardHandler.bypass = false
  _ = h.tapEvent(.tapDisabledByTimeout, event(.tapDisabledByTimeout, 0))

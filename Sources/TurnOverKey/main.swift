@@ -138,6 +138,11 @@ final class Key {
     // VoiceOver's key itself.)
     private var watch = ReaderWatch()
     private var readerPIDs: Set<pid_t> { Set(NSRunningApplication.runningApplications(withBundleIdentifier: readerID).map(\.processIdentifier)) }
+    private var readerUsesCoexist: Bool {
+        // 10 Dec 2026, the CoExist audit: both the toggle and crash recovery must use the reader's OS requirement.
+        guard CoexistAvailability.isSupported else { return false }
+        return (CFPreferencesCopyAppValue("coexist" as CFString, readerID as CFString) as? Bool) ?? false
+    }
 
     /// A line in the helper's own log, ~/Library/Logs/TurnOver Key.log. (Not TurnOver's folder: writing into another
     /// app's data asks macOS's privacy permission, and stalled the helper, 4 Oct 2026.)
@@ -155,13 +160,10 @@ final class Key {
             // An Activity left by a build before 18 Oct: VoiceOver is silent in TurnOver's apps until it's out, so a
             // TurnOver that stopped comes back whatever VoiceOver says.
             let activityIn = oldActivityInstalled()
-            // Coexisting (experimental, off unless turned on): VoiceOver is on all the time and silenced in TurnOver's
-            // apps, so a TurnOver that stopped comes back whatever VoiceOver says.
-            let coexist = (CFPreferencesCopyAppValue("coexist" as CFString, readerID as CFString) as? Bool) ?? false
             // VoiceOver talking is its flag and its process: the flag alone stays on after VoiceOver was quit by script
             // or crashed (a code review, 25 Oct 2026).
             let voiceOverTalking = NSWorkspace.shared.isVoiceOverEnabled && !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").isEmpty
-            guard !back, !voiceOverTalking || coexist || activityIn else {   // restarted, or VoiceOver is talking
+            guard !back, !voiceOverTalking || readerUsesCoexist || activityIn else {   // restarted, or VoiceOver is talking
                 note("TurnOver ended; \(back ? "it is back (a restart)" : "VoiceOver is on"): nothing to do"); return
             }
             // The Mac asleep or locked (the lid closed): no sound device and nobody listening, and a start now stalled on
@@ -231,8 +233,7 @@ final class Key {
             // Coexisting (experimental, 16 Oct 2026): TurnOver stays running and turns itself off and on. Asked through
             // its control channel (TurnOverControl), off the main thread; it answers at once. One that doesn't (stuck,
             // or older) is quit.
-            let coexist = (CFPreferencesCopyAppValue("coexist" as CFString, readerID as CFString) as? Bool) ?? false
-            if coexist {
+            if readerUsesCoexist {
                 DispatchQueue.global(qos: .userInitiated).async {
                     let answered = ControlClient.send(["op": "toggle"], folder: "TurnOver", waitFor: 1.0).answer?["op"] as? String == "ack"
                     DispatchQueue.main.async { MainActor.assumeIsolated {

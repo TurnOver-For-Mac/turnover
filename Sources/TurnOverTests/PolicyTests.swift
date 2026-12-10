@@ -24,6 +24,14 @@ private func withCoexistOnboardingDefaults(_ body: (UserDefaults) -> Void) {
     body(defaults)
 }
 
+private func source(_ file: String) -> String {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let text = (try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)) ?? ""
+    return text.components(separatedBy: "\n").map { line in
+        String(line.components(separatedBy: "//").first ?? "")
+    }.joined(separator: "\n")
+}
+
 func policyTests() {
 
     test("spoken lists: refreshing status items preserves the open list and cannot replace a newer list") {
@@ -213,13 +221,6 @@ func policyTests() {
         check(confirmation.value(pid: 123, wanted: false, now: 2) == nil, "helper exit invalidates confirmation")
     }
     test("mode speech: executable wiring retains delayed delivery activation and layer cue") {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ file: String) -> String {
-            let text = (try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)) ?? ""
-            return text.components(separatedBy: "\n").map { line in
-                String(line.components(separatedBy: "//").first ?? "")
-            }.joined(separator: "\n")
-        }
         let lead = source("Sources/TurnOver/LeadWatcher.swift")
         let output = source("Sources/TurnOver/LeadWatcherModeSpeech.swift")
         let app = source("Sources/TurnOver/TurnOverApp.swift")
@@ -235,79 +236,164 @@ func policyTests() {
                "both normal and Coexist layer paths call the cue owner")
         check(menu.contains("NSSound.beep()"), "the claimed layer retains its audible cue")
     }
+    test("CoExist wiring: a pending suspension releases the reader before restoring VoiceOver") {
+        let app = source("Sources/TurnOver/TurnOverApp.swift")
+        let method = app.components(separatedBy: "private func toggleCoexist()").last?
+            .components(separatedBy: "\n    }").first ?? ""
+        let suspension = method.components(separatedBy: "self.lead.suspended else").last ?? ""
+        guard let release = suspension.range(of: "self.deactivate()"),
+              let restore = suspension.range(of: "HandOver.bringVoiceOverBack(") else {
+            Harness.fail("the suspended reader must release its input and restore VoiceOver")
+            return
+        }
+        check(method.contains("self.lead.suspended else") && release.upperBound <= restore.lowerBound,
+              "only a still-pending suspension hands back after deactivation")
+    }
+    test("CoExist wiring: registering the TurnOver Key handler starts the listener before first activation") {
+        let app = source("Sources/TurnOver/TurnOverApp.swift")
+        let method = app.components(separatedBy: "private func startCoexist()").last?
+            .components(separatedBy: "\n    }").first ?? ""
+        guard let toggle = method.range(of: #"handlers["toggle"]"#),
+              let listener = method.range(of: "SettingsBridge.start()") else {
+            Harness.fail("CoExist startup needs both the toggle handler and its listener")
+            return
+        }
+        check(toggle.upperBound <= listener.lowerBound, "the handler is registered before the listener starts")
+    }
     test("one app: the full reader, CoExist off unless turned on, plugins on unless turned off") {
         check(Edition.editionName == "TurnOver", "named TurnOver")
         check(Edition.includesPlugins == ((UserDefaults.standard.object(forKey: "plugins") as? Bool) ?? true), "plugins on unless the default turns them off")
-        check(Coexist.wouldBeOn == ((UserDefaults.standard.object(forKey: "coexist") as? Bool) ?? false), "CoExist off unless turned on (experimental, 28 Oct 2026)")
+        let requested = (UserDefaults.standard.object(forKey: "coexist") as? Bool) ?? false
+        expect(Coexist.wouldBeOn, CoexistAvailability.isSupported && requested)
         for app in Edition.supportedApps { check(app.bundle.contains("."), "\(app.name) has a bundle id") }
     }
     test("CoExist onboarding: a new install enables CoExist for the approved apps") {
         withCoexistOnboardingDefaults { defaults in
-            let settings = CoexistOnboarding.firstRunSettings(defaults: defaults)
+            let settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
             check(defaults.bool(forKey: "coexist"), "CoExist is enabled")
             expect(settings.applications.leadBundles, approvedCoexistApps)
             check(settings.applications.switchesAsAppsChange, "automatically switch readers")
             check(approvedCoexistApps.allSatisfy { settings.applications.listedForTurnOver($0) }, "TurnOver leads in the approved apps")
             check(!settings.applications.listedForTurnOver("com.apple.Notes"), "VoiceOver leads outside the list")
-            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults),
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults, supported: true),
                   "a relaunch after the new welcome does not show the update page")
         }
     }
     test("CoExist onboarding: an update gives newly listed apps once, never one given back to VoiceOver") {
         withCoexistOnboardingDefaults { defaults in
-            var settings = CoexistOnboarding.firstRunSettings(defaults: defaults)
-            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "nothing new straight after the welcome")
+            var settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "nothing new straight after the welcome")
             // An app given back to VoiceOver, and an older list that lacked Music.
             settings.applications.leadBundles.removeAll { $0 == "com.apple.Music" || $0 == "com.apple.mail" }
             var offered = Set(defaults.stringArray(forKey: "coexistAppsOffered") ?? [])
             offered.remove("com.apple.Music")
             defaults.set(Array(offered), forKey: "coexistAppsOffered")
-            check(CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "the update adds the new app")
+            check(CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "the update adds the new app")
             check(settings.applications.leadBundles.contains("com.apple.Music"), "Music added")
             check(!settings.applications.leadBundles.contains("com.apple.mail"), "Mail stays with VoiceOver")
-            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "once only")
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "once only")
+
+            settings.applications.leadBundles = []
+            defaults.set(Array(offered), forKey: "coexistAppsOffered")
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "a deliberately empty list stays empty")
+            expect(settings.applications.leadBundles, [])
         }
     }
     test("CoExist onboarding: the update page is shown once to existing users from build 26") {
         withCoexistOnboardingDefaults { defaults in
-            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: false, build: "26", defaults: defaults), "no settings file")
-            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "25.3", defaults: defaults), "before build 26")
-            check(CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26.1", defaults: defaults), "existing user who first updates at a point build")
-            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26.1", defaults: defaults), "already shown during this build")
-            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "27", defaults: defaults), "a later update never repeats it")
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: false, build: "26", defaults: defaults, supported: true), "no settings file")
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "25.3", defaults: defaults, supported: true), "before build 26")
+            check(CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26.1", defaults: defaults, supported: true), "existing user who first updates at a point build")
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26.1", defaults: defaults, supported: true), "already shown during this build")
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "27", defaults: defaults, supported: true), "a later update never repeats it")
         }
     }
-    test("CoExist onboarding: Alongside adds the approved apps and retains existing preferences") {
+    test("CoExist onboarding: Alongside enables the saved app lists, even an empty list") {
+        withCoexistOnboardingDefaults { defaults in
+            for bundles in [[], ["com.example.reader", "com.apple.Terminal"]] {
+                var before = Config()
+                before.applications.leadBundles = bundles
+                before.applications.voiceOverBundles = ["com.apple.Safari"]
+                before.applications.directApps = ["com.example.game"]
+                before.applications.leadMode = "apps"
+                before.general.keyboardStyle = KeyboardStyle.jaws.rawValue
+                guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, supported: true, load: { before }) else {
+                    Harness.fail("Alongside did not produce settings")
+                    return
+                }
+                check(defaults.bool(forKey: "coexist"), "CoExist is enabled")
+                expect(settings.applications.leadBundles, bundles)
+                expect(settings.applications.voiceOverBundles, before.applications.voiceOverBundles)
+                expect(settings.applications.directApps, before.applications.directApps)
+                expect(settings.applications.effectiveLeadMode, "apps")
+                check(settings.applications.switchesAsAppsChange, "automatically switch readers")
+                expect(settings.general.style, .jaws)
+            }
+        }
+    }
+    test("CoExist onboarding: Alongside keeps an existing per-app mode and manual switching") {
         withCoexistOnboardingDefaults { defaults in
             var before = Config()
-            let otherApp = "com.example.reader"
-            before.applications.leadBundles = [otherApp, "com.apple.Terminal"]
-            before.applications.voiceOverBundles = ["com.apple.Safari"]
+            before.applications.perAppReaders = true
             before.applications.automaticHandOver = false
-            before.general.keyboardStyle = KeyboardStyle.jaws.rawValue
-            guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, load: { before }) else {
+            before.applications.leadMode = "everywhere"
+            before.applications.voiceOverBundles = ["com.apple.Safari"]
+            guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, supported: true, load: { before }) else {
                 Harness.fail("Alongside did not produce settings")
                 return
             }
-            check(defaults.bool(forKey: "coexist"), "CoExist is enabled")
-            expect(settings.applications.leadBundles, before.applications.leadBundles + Array(approvedCoexistApps.dropLast()))
-            expect(settings.applications.voiceOverBundles, before.applications.voiceOverBundles)
-            expect(settings.applications.effectiveLeadMode, "apps")
-            check(settings.applications.switchesAsAppsChange, "automatically switch readers")
-            expect(settings.general.style, .jaws)
+            expect(settings.applications.effectiveLeadMode, "everywhere")
+            check(!settings.applications.listedForTurnOver("com.apple.Safari"), "Safari stays with VoiceOver")
+            check(!settings.applications.switchesAsAppsChange, "the existing manual switching choice stays in effect")
+            var saved = settings
+            saved.applications.voiceOverBundles = []
+            let own = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: false, defaults: defaults, supported: true) { saved }
+            let again = own.flatMap { own in
+                CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, supported: true) { own }
+            }
+            expect(again?.applications.effectiveLeadMode, "everywhere")
+            expect(again?.applications.automaticHandOver, false)
         }
     }
-    test("CoExist onboarding: On Its Own leaves CoExist and the settings file alone") {
+    test("CoExist onboarding: On Its Own switches to the whole Mac and keeps saved assignments") {
         withCoexistOnboardingDefaults { defaults in
             for enabled in [false, true] {
+                var before = Config()
+                before.applications.perAppReaders = true
+                before.applications.leadMode = "apps"
+                before.applications.leadBundles = []
+                before.applications.voiceOverBundles = ["com.apple.Safari"]
+                before.applications.directApps = ["com.example.game"]
                 defaults.set(enabled, forKey: "coexist")
-                let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: false, defaults: defaults) {
-                    Harness.fail("On Its Own loaded the settings file")
-                    return Config()
+                guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: false, defaults: defaults, supported: true, load: { before }) else {
+                    Harness.fail("On Its Own did not produce settings")
+                    return
                 }
-                check(settings == nil, "no settings to write")
-                expect(defaults.bool(forKey: "coexist"), enabled)
+                check(!defaults.bool(forKey: "coexist"), "CoExist is off")
+                check(!settings.applications.perAppReaders, "TurnOver reads everywhere while it is on")
+                expect(settings.applications.effectiveLeadMode, "everywhere")
+                expect(settings.applications.leadMode, before.applications.leadMode)
+                expect(settings.applications.leadBundles, before.applications.leadBundles)
+                expect(settings.applications.voiceOverBundles, before.applications.voiceOverBundles)
+                expect(settings.applications.directApps, before.applications.directApps)
             }
+        }
+    }
+    test("CoExist onboarding: older macOS uses normal first-run settings and skips the migration") {
+        withCoexistOnboardingDefaults { defaults in
+            let settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: false)
+            check(defaults.object(forKey: "coexist") == nil, "first run does not write CoExist")
+            expect(settings.applications.leadBundles, Config().applications.leadBundles)
+            check(!settings.applications.perAppReaders, "first run uses the normal reader policy")
+            check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults, supported: false),
+                  "the CoExist update page is unavailable")
+            check(CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults, supported: true),
+                  "skipping on older macOS does not mark the page as seen")
+            let migration = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, supported: false) {
+                Harness.fail("older macOS cannot apply an Alongside migration")
+                return Config()
+            }
+            check(migration == nil, "no settings to write")
         }
     }
     test("lead policy: the three modes, the hand switch and games, as a table") {

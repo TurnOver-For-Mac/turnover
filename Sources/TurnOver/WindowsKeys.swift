@@ -20,6 +20,7 @@ nonisolated enum WindowsRemap {
     struct FrontApp: Sendable {
         var bundle: String = ""
         var pid: Int32 = 0
+        var visit: UInt64 = 0
     }
     private static let foreground = Locked(FrontApp())
     static var frontApp: FrontApp { foreground.value }
@@ -29,7 +30,11 @@ nonisolated enum WindowsRemap {
     @MainActor static func watchFrontApp() {
         guard token == nil else { return }
         @Sendable func set(_ app: NSRunningApplication?) {
-            foreground.value = FrontApp(bundle: app?.bundleIdentifier ?? "", pid: app?.processIdentifier ?? 0)
+            let previous = foreground.value
+            let pid = app?.processIdentifier ?? 0
+            foreground.value = FrontApp(bundle: app?.bundleIdentifier ?? "", pid: pid,
+                                        visit: pid == previous.pid ? previous.visit : previous.visit &+ 1)
+            if pid != previous.pid { WindowsKeyLayer.shared.foregroundChanged() }
         }
         set(NSWorkspace.shared.frontmostApplication)
         token = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
@@ -129,7 +134,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     private var realCapsOn = false
     private var capsStateTimestamp: UInt64 = 0
     private var swallowedUps = Set<Int64>()
-    private var browse = false
+    private let browseFocus = WindowsBrowseFocus()
+    private var nativeToggle = VoiceOverKeyPolicy.NativeToggle()
+    private var listReturn = VoiceOverKeyPolicy.ListReturn()
     private var passNext = false
     private var loneCommand = LoneModifier()
     private var loneOption = LoneModifier(), optionCode: Int64 = 0
@@ -147,6 +154,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     }
 
     @MainActor func start() {
+        _ = KeyboardHandler.toggleKeyCode
         InsertHardware.start()
         Self.buildStyleChords()
         WindowsRemap.watchFrontApp()
@@ -180,7 +188,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if mine.connect != 0 { IOServiceClose(mine.connect) }
             layer = nil
             capsDown = false; capsPress = CapsPressState()
-            browse = false
+            browseFocus.end()
+            nativeToggle = .init()
+            listReturn = .init()
             passNext = false
             swallowedUps.removeAll()
             loneCommand.cancel()
@@ -224,6 +234,15 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         guard let rl else { return }
         CFRunLoopPerformBlock(rl, CFRunLoopMode.defaultMode.rawValue) { CFRunLoopStop(rl) }
         CFRunLoopWakeUp(rl)
+    }
+
+    // 10 Dec 2026, the CoExist audit: retire the browse observer when another app takes focus, even without a key.
+    fileprivate func foregroundChanged() {
+        guard let runLoop = lifecycle.value.runLoop else { return }
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) { [self] in
+            browseFocus.foregroundChanged()
+        }
+        CFRunLoopWakeUp(runLoop)
     }
 
     private func openHID(_ mine: Layer) {
@@ -374,6 +393,27 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         if event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker { return Unmanaged.passUnretained(event) }
+        browseFocus.foregroundChanged()
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let flags = event.flags
+        // 10 Dec 2026, the CoExist audit: a configured VoiceOver toggle is still the system's key, even on Option L.
+        if code == KeyboardHandler.toggleKeyCode,
+           nativeToggle.passes(type, isToggle: KeyboardHandler.isVoiceOverToggle(code: code, flags: flags),
+                               isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0) {
+            loneCommand.cancel()
+            loneOption.cancel()
+            return Unmanaged.passUnretained(event)
+        }
+        if code == Int64(kVK_Return) {
+            let modifiers: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+            let decision = listReturn.route(type, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+                                            canSelect: MenuAnywhere.hasListReturn && flags.intersection(modifiers).isEmpty)
+            if decision != .normal {
+                loneCommand.cancel()
+                loneOption.cancel()
+                return decision == .consume ? nil : Unmanaged.passUnretained(event)
+            }
+        }
         if let continuation = KeypadApplicationDelivery.continuePromptKey(type, event) {
             loneCommand.cancel()
             loneOption.cancel()
@@ -389,8 +429,6 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             loneOption.cancel()
             return continuation
         }
-        let code = event.getIntegerValueField(.keyboardEventKeycode)
-        let flags = event.flags
         let result = dispatchEvent(type, event)
         if type == .keyDown,
            let delivered = result?.takeUnretainedValue() {
@@ -408,6 +446,8 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
               isRequested(generation) else { return Unmanaged.passUnretained(event) }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             layer?.keypadRouter.reset()
+            browseFocus.end()
+            nativeToggle = .init()
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             return Unmanaged.passUnretained(event)
         }
@@ -520,8 +560,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             switch (code, shift, control) {
             case (49, false, false):   // NVDA+Space: browse mode on and off
-                browse.toggle()
-                Self.say(browse ? String(localized: "browse mode", comment: "NVDA's browse mode") : String(localized: "focus mode", comment: "NVDA's focus mode"))
+                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                    if browseFocus.toggle() {
+                        Self.say(String(localized: "browse mode", comment: "NVDA's browse mode"))
+                    } else {
+                        Self.say(String(localized: "focus mode", comment: "NVDA's focus mode"))
+                    }
+                }
                 return nil
             case (111, false, false):  // NVDA+F12: the time
                 let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .short
@@ -543,11 +588,12 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             Log.io("NVDA keys where VoiceOver reads: key \(code) has no VoiceOver twin")
             return nil
         }
-        if browse,
+        if browseFocus.isOn,
            !readerModifierDown,
            plain,
            !control,
-           let target = Self.letters[code] {
+           let target = Self.letters[code],
+           browseFocus.acceptsCurrentFocus() {
             swallowedUps.insert(code)
             Self.post(Target(code: target, flags: Self.vo.union(.maskCommand).union(shift ? .maskShift : [])))
             return nil

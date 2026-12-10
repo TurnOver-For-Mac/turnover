@@ -308,6 +308,9 @@ final class MenuAnywhere {
     private var voIndex = 0
     private var voKeys: [EventHotKeyRef?] = []
     private var voTimeout: DispatchWorkItem?
+    // 10 Dec 2026, the CoExist audit: Finder's Windows Return translation runs before Carbon hot keys.
+    nonisolated private static let listReturnRegistered = Locked(false)
+    nonisolated static var hasListReturn: Bool { listReturnRegistered.value }
 
     /// The commands as a list read by VoiceOver: Up and Down move, Return runs, Escape cancels; the keys are claimed
     /// as hot keys for the list's life (20 s from the last key).
@@ -318,7 +321,10 @@ final class MenuAnywhere {
         for (i, code) in [kVK_UpArrow, kVK_DownArrow, kVK_Return, kVK_Escape].enumerated() {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x544F4D4E), id: UInt32(60 + i))
-            if RegisterEventHotKey(UInt32(code), 0, id, GetApplicationEventTarget(), 0, &ref) == noErr { voKeys.append(ref) }
+            if RegisterEventHotKey(UInt32(code), 0, id, GetApplicationEventTarget(), 0, &ref) == noErr {
+                voKeys.append(ref)
+                if code == kVK_Return { Self.listReturnRegistered.value = true }
+            }
         }
         Log.io("layer: the commands as a list VoiceOver reads")
         Self.say(String(localized: "TurnOver commands, \(String(voList.count)).", comment: "The TurnOver layer as a list: how many") + " " + voItemText())
@@ -345,6 +351,7 @@ final class MenuAnywhere {
         voTimeout?.cancel()
         for r in voKeys { if let r { UnregisterEventHotKey(r) } }
         voKeys.removeAll()
+        Self.listReturnRegistered.value = false
     }
 
     func voiceOverListKey(_ i: Int) {
