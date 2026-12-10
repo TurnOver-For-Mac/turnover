@@ -55,7 +55,8 @@ if mode == "try":
 if mode == "notes":
     build, dest = sys.argv[3], sys.argv[4]
     for title, body in sections(src):
-        if re.search(rf"\bbuild {re.escape(build)}\b", title):
+        # "build 27" must not find "build 27.0.1" (or 25 find 25.3): newest sections come first (10 Dec 2026).
+        if re.search(rf"\bbuild {re.escape(build)}(?!\.?\d)", title):
             open(dest, "w", encoding="utf-8").write(f"# TurnOver {title}\n\n" + "\n".join(body).strip() + "\n")
             add_ask(build, dest)
     sys.exit(0)
@@ -65,11 +66,14 @@ if mode == "ask":   # for a hand-written release-notes.md that bypasses "notes"
 
 # Only what has been published (6 Nov 2026; staged by hand for 22.5 on 1 Nov, when the changelog already held build
 # 23): given the build being published, a section for a newer build, or one marked "in progress", is left out.
-published = float(sys.argv[4]) if len(sys.argv) > 4 else None
+# Build numbers compare part by part: from build 27 they follow macOS, 27.0.1 for small updates and 27.1 for bigger
+# ones (the maintainer, 10 Dec 2026), which a float can't hold (and 26.10 would sort before 26.9).
+def build_key(number): return tuple(int(part) for part in number.split("."))
+published = build_key(sys.argv[4]) if len(sys.argv) > 4 else None
 def released(title):
     if "in progress" in title.lower(): return False
-    m = re.search(r"\bbuild (\d+(?:\.\d+)?)\b", title)
-    return published is None or not m or float(m.group(1)) <= published
+    m = re.search(r"\bbuild (\d+(?:\.\d+)*)\b", title)
+    return published is None or not m or build_key(m.group(1)) <= published
 intro = src.split("## ", 1)[0].splitlines()
 intro = " ".join(l for l in intro if l and not l.startswith("#"))
 parts = [f"<h1>What's new in TurnOver</h1>", f"<p>{html.escape(intro)}</p>"]
