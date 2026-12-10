@@ -408,9 +408,35 @@ final class LeadWatcher {
         }
     }
 
+    /// Big Picture to the front through accessibility (the app's frontmost attribute, then its window raised), which a
+    /// background app can ask for where activate() may be refused; activate() if that fails. A short messaging limit,
+    /// on main: Steam can be slow to answer.
+    private func raiseBigPicture(_ helper: NSRunningApplication) {
+        let app = AXUIElementCreateApplication(helper.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        let made = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        var window: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &window) == .success, let window,
+           CFGetTypeID(window) == AXUIElementGetTypeID() {
+            AXUIElementPerformAction(window as! AXUIElement, kAXRaiseAction as CFString)
+        }
+        if made != .success { helper.activate() }
+    }
+
     func look(at app: NSRunningApplication) { appActivated(app) }
     private func appActivated(_ app: NSRunningApplication) {
         let now = Date()
+        // Steam's own client can answer the put-back (opening Steam) with its empty main window, and Big Picture, which is
+        // Steam Helper's, stays behind: trial 8, 10 Dec 2026, "window" was said and the arrows said nothing, where in
+        // trial 7 the helper had come forward by itself. Big Picture is brought to the front here instead.
+        if app.bundleIdentifier == Games.steamBundle, let game = lastGame, !game.isTerminated,
+           game.bundleIdentifier == Games.steamHelperBundle,
+           let putBack = putBackTimes.last, now.timeIntervalSince(putBack) < 2 {
+            Log.info("coexist: Steam answered the put-back with its own window; Big Picture brought to the front")
+            AXHandler.shared.holdForGame(pid: game.processIdentifier, for: 1.0)
+            raiseBigPicture(game)
+            return
+        }
         if Games.leads(app.bundleIdentifier ?? "") {
             lastGame = app; lastGameAt = now
         } else if let game = lastGame, !game.isTerminated {
