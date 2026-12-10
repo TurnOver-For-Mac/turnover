@@ -151,14 +151,14 @@ func policyTests() {
         check(lease.receive("on 1") == nil && lease.receive("on 2 extra") == nil, "only a matching acknowledgement counts")
         check(lease.receive("on 2") == .takeKeys && lease.canRenew, "a confirmed mute can renew")
         check(lease.receive("off 1") == nil && lease.canRenew, "an older loss cannot release the current reader")
-        check(lease.receive("off 2") == .release && !lease.canRenew, "expiry releases the keys and stops renewal")
+        check(lease.receive("off 2") == .release(.unavailable) && !lease.canRenew, "expiry releases the keys and stops renewal")
         check(lease.receive("on 2") == nil, "late acknowledgement cannot revive an expired lease")
     }
     test("CoExist: delayed mute acknowledgements and renewals cannot reclaim an expired lease") {
         let start = ContinuousClock.now
         var late = CoexistMuteLease(1)
         _ = late.receive("prepared 1", at: start)
-        check(late.receive("on 1", at: start + .seconds(3)) == .release, "a queued old acknowledgement releases the keys")
+        check(late.receive("on 1", at: start + .seconds(3)) == .release(.unavailable), "a queued old acknowledgement releases the keys")
 
         var running = CoexistMuteLease(2)
         _ = running.receive("prepared 2", at: start)
@@ -171,7 +171,7 @@ func policyTests() {
         for prepared in [false, true] {
             var lease = CoexistMuteLease(3)
             if prepared { _ = lease.receive("prepared 3") }
-            check(lease.receive("failed 3 permission denied") == .release, "failure releases either stage")
+            check(lease.receive("failed 3 permission denied") == .release(.unavailable), "failure releases either stage")
             check(!lease.canRenew && !lease.wantedSilent, "nothing remains to mute or renew")
             check(lease.receive("prepared 3") == nil && lease.receive("on 3") == nil, "late replies cannot complete the failed takeover")
         }

@@ -20,10 +20,11 @@ one file: `Sources/voiceover-quiet/main.swift`.
 TurnOver sends one command per line on standard input. The helper writes replies on standard output.
 
 - `prepare <generation>` starts an unmuted tap and replies `prepared <generation>` after its first audio callback.
-  A failure to start or receive a callback replies `failed <generation> <reason>`. Each preparation uses a
-  larger generation number than the previous one.
-- `on <generation>` mutes the prepared tap for that generation and VoiceOver process, then replies
-  `on <generation>` or `failed <generation> <reason>`.
+  Each preparation uses a larger generation number than the previous one.
+- `on <generation>` mutes the prepared tap for that generation and VoiceOver process. The helper reads the
+  mute behavior back from Core Audio before replying `on <generation>`. If verification fails, it drops the tap.
+- `denied <generation> <stage> <status>` reports Core Audio's explicit permissions error during either command.
+  Other errors, including a missing audio callback, reply `failed <generation> <reason>`.
 - `still <generation>` renews the matching muted tap's three-second lease. TurnOver sends it every second while using the tap.
   If the lease expires or VoiceOver's process changes, the helper drops the tap and sends `off <generation>`.
 - `status <token>` replies with `status <pid> on <token>` while muted, or `status <pid> off <token>` otherwise.

@@ -90,12 +90,43 @@ package struct SessionLockObservation {
     package enum Transition: Equatable { case lock, unlock }
     private var wasLocked = false
     package enum Absence: Hashable { case sleep, displaySleep, inactiveSession }
-    package var absences: Set<Absence> = []
+    package private(set) var absences: Set<Absence> = []
+    package static let wakeDelay: TimeInterval = 1
+    private var wakeSettlesAt: TimeInterval = 0
+    private var sleepCanBeRecheckedAt: TimeInterval = .infinity
 
     /// 10 Dec 2026: an unlock is not a display wake, and a display wake is not a
     /// user switch back. Wait for each outstanding reason before taking the keys.
-    package func canResume(sessionLocked: Bool?) -> Bool {
-        absences.isEmpty && sessionLocked == false
+    package func canResume(sessionLocked: Bool?, now: TimeInterval) -> Bool {
+        absences.isEmpty && sessionLocked == false && now >= wakeSettlesAt
+    }
+
+    package mutating func noteAbsence(_ absence: Absence, now: TimeInterval) {
+        absences.insert(absence)
+        if absence == .sleep {
+            // The notice precedes actual sleep. Allow the transition to finish before treating a still
+            // awake display and a live console as evidence that the system wake notice was lost.
+            sleepCanBeRecheckedAt = now + 5
+        }
+    }
+
+    package mutating func noteReturn(_ absence: Absence, now: TimeInterval) {
+        absences.remove(absence)
+        if absence == .sleep || absence == .displaySleep { wakeSettlesAt = now + Self.wakeDelay }
+    }
+
+    /// Refresh only outstanding reasons. Without an explicit return notice, an unknown or still-away state leaves
+    /// that reason in place. A display inferred to have woken gets the same settling time as a notified wake.
+    package mutating func reconcileAbsences(onConsole: Bool?, displayAwake: Bool?, now: TimeInterval) -> Bool {
+        let previous = absences
+        if onConsole == true { absences.remove(.inactiveSession) }
+        if displayAwake == true {
+            if absences.contains(.displaySleep) { noteReturn(.displaySleep, now: now) }
+            if absences.contains(.sleep), onConsole == true, now >= sleepCanBeRecheckedAt {
+                noteReturn(.sleep, now: now)
+            }
+        }
+        return absences != previous
     }
 
     package init() {}

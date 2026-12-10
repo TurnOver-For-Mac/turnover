@@ -17,6 +17,7 @@ enum VoiceOverTap {
         return enabled && helperURL != nil
     }
     private static var lease: CoexistMuteLease?
+    private static var nextLease: UInt64 = 0
     static var hasLease: Bool { lease != nil }
     static var muteIsCurrent: Bool { lease?.canRenew == true && process?.isRunning == true }
     static var wantedSilent: Bool { lease?.wantedSilent == true }
@@ -86,7 +87,7 @@ enum VoiceOverTap {
     }
     private static var mayMute: (() -> Bool)?
     private static var onMuted: (() -> Void)?
-    private static var onLost: (() -> Void)?
+    private static var onLost: ((CoexistMuteLease.Loss) -> Void)?
     private static var stillTimer: Timer?
     private static var process: Process?
     private static var input: FileHandle?
@@ -98,17 +99,27 @@ enum VoiceOverTap {
         return FileManager.default.isExecutableFile(atPath: u.path) ? u : nil
     }
 
+    static var permissionPromptInFront: Bool { SystemPrompts.permissionPromptInFront }
+
     /// 10 Dec 2026: the first device start can ask for audio access. Keep VoiceOver's
     /// sound and keys until the same helper has prepared unmuted and acknowledged the mute.
-    static func prepare(_ generation: UInt64, mayMute: @escaping () -> Bool,
-                        onMuted: @escaping () -> Void, onLost: @escaping () -> Void) {
+    static func prepare(mayMute: @escaping () -> Bool,
+                        onMuted: @escaping () -> Void, onLost: @escaping (CoexistMuteLease.Loss) -> Void) {
         guard lease == nil else { return }
+        // Several preparations can belong to one keyboard request. A reply or timeout from an
+        // earlier attempt must never confirm or release its replacement.
+        nextLease &+= 1
+        let generation = nextLease
         lease = CoexistMuteLease(generation)
         self.mayMute = mayMute
         self.onMuted = onMuted
         self.onLost = onLost
         guard on, let input = ensureHelper() else { lost(); return }
         send("prepare \(generation)", to: input)
+        onMain(after: 10) {
+            guard lease?.generation == generation, stillTimer == nil else { return }
+            lost()
+        }
     }
 
     static func release() {
@@ -123,10 +134,10 @@ enum VoiceOverTap {
         if let input { send("off", to: input) }
     }
 
-    private static func lost() {
+    private static func lost(_ reason: CoexistMuteLease.Loss = .unavailable) {
         let notify = onLost
         release()
-        notify?()
+        notify?(reason)
     }
 
     private static func send(_ word: String, to handle: FileHandle) {
@@ -194,13 +205,16 @@ enum VoiceOverTap {
 
     private static func handleReply(_ text: String) {
         guard let action = lease?.receive(text) else { return }
-        guard action != .release, mayMute?() == true, let generation = lease?.generation, let input else {
+        if case .release(let reason) = action {
             Log.info("VoiceOver quiet: releasing after \(text)")
-            lost()
+            lost(reason)
             return
         }
+        guard mayMute?() == true, let generation = lease?.generation, let input else { lost(); return }
         switch action {
         case .mute:
+            // The permission sheet may have appeared during the unmuted preparation.
+            guard !permissionPromptInFront else { lost(); return }
             send("on \(generation)", to: input)
         case .takeKeys:
             let timer = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated {

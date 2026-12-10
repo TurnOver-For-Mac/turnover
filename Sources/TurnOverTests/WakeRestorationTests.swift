@@ -159,14 +159,36 @@ func wakeRestorationTests() {
 func lockVoiceOverRequestTests() {
     test("lock screen: CoExist waits for every sleep and session condition before renewing") {
         var session = SessionLockObservation()
-        session.absences = [.sleep, .displaySleep, .inactiveSession]
-        for reason in [SessionLockObservation.Absence.sleep, .inactiveSession, .displaySleep] {
-            check(!session.canResume(sessionLocked: false), "an unlocked session can still be away")
-            session.absences.remove(reason)
+        let reasons: [SessionLockObservation.Absence] = [.sleep, .inactiveSession, .displaySleep]
+        for reason in reasons { session.noteAbsence(reason, now: 10) }
+        for reason in reasons {
+            check(!session.canResume(sessionLocked: false, now: 20), "an unlocked session can still be away")
+            session.noteReturn(reason, now: 20)
         }
-        check(!session.canResume(sessionLocked: nil), "an unknown lock state cannot authorize a mute")
-        check(!session.canResume(sessionLocked: true), "wake does not release a lock")
-        check(session.canResume(sessionLocked: false), "all conditions are clear")
+        check(!session.canResume(sessionLocked: false, now: 20.9), "wake lets the lock screen come up")
+        check(!session.canResume(sessionLocked: nil, now: 21), "an unknown lock state cannot authorize a mute")
+        check(!session.canResume(sessionLocked: true, now: 21), "wake does not release a lock")
+        check(session.canResume(sessionLocked: false, now: 21), "all conditions are clear")
+    }
+    test("lock screen: CoExist clears lost return notices from current display and console state") {
+        var session = SessionLockObservation()
+        session.noteAbsence(.displaySleep, now: 10)
+        session.noteAbsence(.inactiveSession, now: 10)
+        check(!session.reconcileAbsences(onConsole: nil, displayAwake: nil, now: 11), "an unavailable state leaves both absences pending")
+        check(session.reconcileAbsences(onConsole: false, displayAwake: true, now: 12), "the display has woken")
+        check(session.absences == [.inactiveSession], "the user still needs to switch back")
+        check(session.reconcileAbsences(onConsole: true, displayAwake: nil, now: 12.5), "the user switched back")
+        check(!session.canResume(sessionLocked: false, now: 12.5), "an inferred wake also waits for one second")
+        check(session.canResume(sessionLocked: false, now: 13), "both returns were observed")
+    }
+    test("lock screen: CoExist recovers a lost system wake only after the sleep transition") {
+        var session = SessionLockObservation()
+        session.noteAbsence(.sleep, now: 10)
+        check(!session.reconcileAbsences(onConsole: true, displayAwake: true, now: 14.9), "the first awake sample may precede sleep")
+        check(!session.reconcileAbsences(onConsole: true, displayAwake: false, now: 15), "the deadline alone cannot clear sleep")
+        check(session.reconcileAbsences(onConsole: true, displayAwake: true, now: 16), "the display and console are back")
+        check(!session.canResume(sessionLocked: false, now: 16), "allow the inferred wake to settle")
+        check(session.canResume(sessionLocked: false, now: 17), "the lost notice no longer holds the keys")
     }
     test("lock screen: session detects missed notifications once per transition") {
         var session = SessionLockObservation()

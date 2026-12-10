@@ -24,25 +24,78 @@ public final class SystemPrompts {
         return agents.contains(b)
     }
 
-    /// 10 Dec 2026: the system audio question can cover an app without becoming the
-    /// workspace's active application. Window order is available without reading the prompt.
+    private static let audioPromptBundle = "com.apple.UserNotificationCenter"
+    private static let audioPromptAgentPath = "/System/Library/CoreServices/UserNotificationCenter.app"
+
+    /// macOS 27.2.1, 10 Dec 2026: the system audio prompt can cover an app without becoming the active application.
+    /// Match the on-screen window's owner and bounds before reading its AX text. The owner also draws other prompts.
     package static var permissionPromptInFront: Bool {
-        guard let front = NSWorkspace.shared.frontmostApplication else { return true }
-        if agents.contains(front.bundleIdentifier ?? "") { return true }
-        guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.UserNotificationCenter").first else { return false }
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              let agent = NSRunningApplication.runningApplications(withBundleIdentifier: audioPromptBundle).first(where: {
+                  $0.bundleURL?.path == audioPromptAgentPath
+              }) else { return false }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        return promptCoversApp(agent: agent.processIdentifier, front: front.processIdentifier, windows: windows)
+        let pid = agent.processIdentifier
+        let frames = promptFramesInFront(agent: pid, front: front.processIdentifier, windows: windows)
+        guard !frames.isEmpty else { return false }
+
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        let usage = Bundle.main.object(forInfoDictionaryKey: "NSAudioCaptureUsageDescription") as? String
+        // This runs before a handover, on the main actor. Bound the whole read and each individual AX request.
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.08
+        return AXReadScope.with(while: { ProcessInfo.processInfo.systemUptime < deadline }) {
+            let ax = AXUIElementCreateApplication(pid)
+            guard AXUIElementSetMessagingTimeout(ax, 0.02) == .success else { return false }
+            let axWindows = ax.elements(kAXWindowsAttribute)
+            return axWindows.prefix(32).contains { window in
+                guard window.pid == pid, AXUIElementSetMessagingTimeout(window, 0.02) == .success else { return false }
+                let attributes = window.attrs([kAXPositionAttribute, kAXSizeAttribute])
+                guard let frame = ObjectNavigator.frame(position: attributes[kAXPositionAttribute], size: attributes[kAXSizeAttribute]),
+                      frames.contains(frame.integral) else { return false }
+                return hasAudioPermissionText(in: window, pid: pid, appName: appName, usage: usage)
+            }
+        }
     }
 
-    nonisolated package static func promptCoversApp(agent: pid_t, front: pid_t, windows: [[String: Any]]?) -> Bool {
-        guard let windows else { return true }
+    nonisolated package static func promptFramesInFront(agent: pid_t, front: pid_t, windows: [[String: Any]]?) -> [CGRect] {
+        guard let windows else { return [] }
+        var frames: [CGRect] = []
         for window in windows {
             guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
-                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
-            if pid == agent { return true }
-            if pid == front, (window[kCGWindowLayer as String] as? Int) == 0 { return false }
+                  let alpha = window[kCGWindowAlpha as String] as? Double, alpha > 0 else { continue }
+            if pid == front, pid != agent, (window[kCGWindowLayer as String] as? Int) == 0 { break }
+            if pid == agent, let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+               let frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty {
+                frames.append(frame.integral)
+            }
+        }
+        return frames
+    }
+
+    private static func hasAudioPermissionText(in window: AXUIElement, pid: pid_t, appName: String?, usage: String?) -> Bool {
+        var remaining = 32
+        var stack = [window]
+        while remaining > 0, let element = stack.popLast() {
+            remaining -= 1
+            guard element.pid == pid, AXUIElementSetMessagingTimeout(element, 0.02) == .success else { continue }
+            let attributes = element.attrs([kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+            if attributes[kAXRoleAttribute] as? String == kAXStaticTextRole,
+               let text = attributes[kAXValueAttribute] as? String,
+               matchesAudioPermissionText(text, appName: appName, usage: usage) { return true }
+            if let children = attributes[kAXChildrenAttribute] as? [AXUIElement] {
+                stack.append(contentsOf: children.prefix(remaining).reversed())
+            }
         }
         return false
+    }
+
+    nonisolated package static func matchesAudioPermissionText(_ text: String, appName: String?, usage: String?) -> Bool {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return false }
+        // The app's audio usage description identifies the question even when macOS translates its title.
+        if words == usage { return true }
+        guard let appName, !appName.isEmpty else { return false }
+        return words == "“\(appName)” would like access to record your system audio."
     }
 
     static func keepsActionKey(_ gesture: KeyboardGesture, frontmostBundle: () -> String?) -> Bool {

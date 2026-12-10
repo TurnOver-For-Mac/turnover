@@ -15,14 +15,16 @@ import TurnOverControl
 import TurnOverSpeech
 
 final class TurnOverApp {
-    private let keyboard = KeyboardHandler()
-    private let lead = LeadWatcher()
+    let keyboard = KeyboardHandler()
+    let lead = LeadWatcher()
     private let status = StatusItem()
     private var voiceOverObservation: NSKeyValueObservation?
     private let inputActivation = KeyboardActivation()
-    private var active: Bool { inputActivation.isActive }
-    private var activation: UInt64? { inputActivation.generation }
-    private var waitingForPrompt = false
+    var active: Bool { inputActivation.isActive }
+    var activation: UInt64? { inputActivation.generation }
+    var pendingMuteRetry: UUID?
+    var muteRetryCount = 0
+    private var resumingAfterMuteLoss = false
     private var voiceOverGoneTimer: Timer?
     private var testSayObserver: NSObjectProtocol?
     private let goneWatch = VoiceOverGoneWatch()
@@ -166,9 +168,13 @@ final class TurnOverApp {
             guard let self else { return }
             if turnOver { self.activate() }
             else {
-                let wasRequested = self.activation != nil
+                // A permission sheet can itself become frontmost during preparation. Reconsider the
+                // returning app even when per-app switching is off. The sheet keeps the keys meanwhile.
+                if self.activation != nil, !self.active, self.needsMute,
+                   NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.UserNotificationCenter" {
+                    self.lead.initialTakeOverPending = true
+                }
                 self.deactivate()
-                if wasRequested, !self.lead.locked, SystemPrompts.permissionPromptInFront { self.waitingForPrompt = true }
             }
         }
         lead.onUnlockedAndFree = { [weak self] in
@@ -362,13 +368,11 @@ final class TurnOverApp {
                 // Coexisting, VoiceOver's process coming or going under a flag that stays on sends no change notice:
                 // the app in front is looked at afresh when it does, so TurnOver reads it while VoiceOver isn't there.
                 let reading = HandOver.voiceOverReading
-                let promptCleared = self.waitingForPrompt && !SystemPrompts.permissionPromptInFront
-                if Coexist.on, reading != self.voiceOverWasReading || promptCleared {
+                if Coexist.on, reading != self.voiceOverWasReading {
                     self.voiceOverWasReading = reading
-                    if self.active, self.needsMute, !VoiceOverTap.hasLease { self.deactivate() }
-                    if promptCleared { self.waitingForPrompt = false }
                     self.lead.initialTakeOverPending = true
                     if let front = NSWorkspace.shared.frontmostApplication { self.lead.look(at: front) }
+                    self.reconcileVoiceOverMute()
                 }
                 // The other way round: VoiceOver on and running while TurnOver still leads. macOS's change notice never
                 // came for a tester (15 Oct 2026: he turned VoiceOver on by hand, TurnOver kept the keys, and
@@ -436,6 +440,7 @@ final class TurnOverApp {
             Log.info("coexist: VoiceOver \(on ? "on" : "off"); TurnOver reads \(on ? "its own apps" : "every app") now")
             if !on { lead.yieldedToVoiceOverByHand = false }
             if let front = NSWorkspace.shared.frontmostApplication { lead.look(at: front) }
+            reconcileVoiceOverMute()
             return
         }
         lead.voiceOverChanged(on: on, byLock: byLock, byInputRecovery: byInputRecovery, byOwnStart: byOwnStart, byPerson: byPerson)
@@ -516,7 +521,7 @@ final class TurnOverApp {
         // front. Off where TurnOver reads (its own tap has the keys) and when TurnOver is switched off.
         // Its setting turns it off: the layer takes Caps Lock where VoiceOver reads, so VoiceOver's own Caps Lock keys
         // (VO-F7, VO-F8, VO-M) are the NVDA key's there (21 Oct 2026).
-        if config.general.windowsKeys, config.general.keysWhereVoiceOverReads, activation == nil, !active, canTakeOver(waitForPrompt: false), InputAccess.granted, NSWorkspace.shared.isVoiceOverEnabled {
+        if config.general.windowsKeys, config.general.keysWhereVoiceOverReads, activation == nil, !active, (Coexist.on ? canTakeOver() : !lead.suspended), InputAccess.granted, NSWorkspace.shared.isVoiceOverEnabled {
             WindowsKeyLayer.shared.start()
         } else {
             WindowsKeyLayer.shared.stop()
@@ -544,17 +549,10 @@ final class TurnOverApp {
         }
     }
 
-    private var needsMute: Bool { Coexist.on && VoiceOverTap.enabled && HandOver.voiceOverReading }
+    var needsMute: Bool { Coexist.on && VoiceOverTap.enabled && HandOver.voiceOverReading }
 
-    private func canTakeOver(waitForPrompt: Bool = true) -> Bool {
-        guard !HandOver.shutdown.begun, !lead.suspended, !lead.locked else { return false }
-        guard Coexist.on else { return true }
-        guard lead.sessionAvailable else { return false }
-        if HandOver.voiceOverReading, SystemPrompts.permissionPromptInFront {
-            if waitForPrompt { waitingForPrompt = true }
-            return false
-        }
-        return true
+    func canTakeOver() -> Bool {
+        !HandOver.shutdown.begun && !lead.suspended && !lead.locked && (!Coexist.on || lead.sessionAvailable)
     }
 
     private func activate() {
@@ -580,7 +578,7 @@ final class TurnOverApp {
         }
     }
 
-    private func inputUnavailable(_ generation: UInt64, awaitingPermission: Bool = false) {
+    func inputUnavailable(_ generation: UInt64, awaitingPermission: Bool = false) {
         guard activation == generation else { return }
         Log.error("keyboard: input unavailable for the current activation; VoiceOver keeps the Mac")
         // Missing permission already gates the lead policy; its existing watch can retry once granted.
@@ -598,56 +596,24 @@ final class TurnOverApp {
         deactivate()
     }
 
-    private func finishActivation(_ generation: UInt64) {
-        guard activation == generation, !active else { return }
-        guard canTakeOver() else { deactivate(); return }
-        guard keyboard.isReady(generation) else { inputUnavailable(generation); return }
-        guard needsMute else { commitActivation(generation); return }
-        guard !VoiceOverTap.hasLease else { return }
-        // 10 Dec 2026: the permission question belongs to VoiceOver. Keep the keyboard
-        // bypassed until the unmuted preparation and the subsequent mute both succeed.
-        VoiceOverTap.prepare(generation, mayMute: { [weak self] in
-            guard let self, self.activation == generation else { return false }
-            return self.canTakeOver() && self.keyboard.isReady(generation) && self.needsMute
-        }, onMuted: { [weak self] in self?.commitActivation(generation) },
-           onLost: { [weak self] in self?.muteUnavailable(generation) })
-        onMain(after: 10) { [weak self] in
-            guard let self, self.activation == generation, !self.active else { return }
-            self.muteUnavailable(generation)
+    func reportAudioPermissionDenial() {
+        Log.error("coexist: Core Audio refused permission to mute VoiceOver")
+        VoiceOverSpeak.sayToVoiceOver(String(localized: "VoiceOver has the keyboard. Allow TurnOver audio access in System Settings, Privacy and Security, Screen and System Audio Recording. Press Command Control Period to try TurnOver again.", comment: "VoiceOver reports a refused CoExist audio permission")) { [weak self] in
+            self?.lead.suspended == true && self?.lead.locked == false && HandOver.voiceOverReading
         }
     }
 
-    private func muteUnavailable(_ generation: UInt64) {
-        guard activation == generation else { return }
-        KeyboardHandler.bypass = true
-        VoiceOverTap.release()
-        let failed = canTakeOver() && needsMute
-        if failed { lead.suspended = true }
-        deactivate()
-        if failed {
-            Log.error("coexist: the mute did not complete or its lease ended; handing back to VoiceOver")
-            VoiceOverSpeak.sayToVoiceOver(String(localized: "VoiceOver has the keyboard. If TurnOver needs audio access, allow it in System Settings, Privacy and Security, Screen and System Audio Recording. Press Command Control Period to try TurnOver again.", comment: "VoiceOver reports a failed CoExist takeover")) { [weak self] in
-                self?.lead.suspended == true && self?.lead.locked == false && !SystemPrompts.permissionPromptInFront && HandOver.voiceOverReading
-            }
-        }
-        // VoiceOver itself may have gone away (including the game exception). The
-        // current app gets a fresh decision with its new reader and keyboard generation.
-        if Coexist.on, !HandOver.voiceOverReading, let app = NSWorkspace.shared.frontmostApplication {
-            lead.initialTakeOverPending = true
-            lead.look(at: app)
-        }
-    }
-
-    private func commitActivation(_ generation: UInt64) {
+    func commitActivation(_ generation: UInt64) {
         guard activation == generation, !active else { return }
         guard canTakeOver() else { deactivate(); return }
         guard keyboard.isReady(generation) else { inputUnavailable(generation); return }
+        pendingMuteRetry = nil
         Watchdog.shared.active = true
         Core.activate()
-        guard activation == generation else { return }
+        guard activation == generation, !active, pendingMuteRetry == nil else { return }
         guard canTakeOver() else { deactivate(); return }
         // 10 Dec 2026: core setup can outlast the helper's three-second lease.
-        guard !needsMute || VoiceOverTap.muteIsCurrent else { muteUnavailable(generation); return }
+        guard !needsMute || VoiceOverTap.muteIsCurrent else { muteUnavailable(generation, .unavailable); return }
         guard inputActivation.confirm(generation, inputReady: keyboard.isReady(generation), coreActive: Core.active) else {
             if Core.active { inputUnavailable(generation) }
             else {
@@ -658,15 +624,22 @@ final class TurnOverApp {
             }
             return
         }
+        let resumed = resumingAfterMuteLoss
+        resumingAfterMuteLoss = false
+        muteRetryCount = 0
         KeyboardHandler.bypass = false
         SecureInputWatch.start()
         // VoiceOver's speech settings may have been changed where it read: TurnOver takes them up (SpeechParity).
         if Coexist.on, SpeechParity.on { SpeechParity.followVoiceOver() }
         ScreenCurtain.apply()
+        let gameHandover = lead.waitingGameHandover
+        lead.waitingGameHandover = nil
+        gameHandover?()
         // Started by Command+Control+T: TurnOver Key has just said "TurnOver on"; the first take-over is not said again.
         // At launch TurnOver names itself ("TurnOver on"); later take-overs say the usual "TurnOver on" or play the chime.
         let atLaunch = Date().timeIntervalSince(launchedAt) < 10
         if let words = LeadWatcher.nextTakeoverWords { LeadWatcher.nextTakeoverWords = nil; lead.announceTakeoverMode(words) }   // a mode's name, once
+        else if resumed { return }
         else if config.general.handOverNothing { if atLaunch { announcedAtLaunch = false } }   // nothing, by choice
         else if announcedAtLaunch, atLaunch { announcedAtLaunch = false; Speech.speakMessage(Edition.editionName) }
         else if atLaunch { Speech.speakMessage(String(localized: "TurnOver on", comment: "Spoken message")) }
@@ -753,15 +726,24 @@ final class TurnOverApp {
         Log.info("quit: the keyboard tap stopped")
     }
 
-    private func deactivate() {
+    func deactivate(forMuteRetry: Bool = false) {
         SecureInputWatch.stop()
         Watchdog.shared.active = false
         let wasActive = active
-        inputActivation.cancel()
         KeyboardHandler.bypass = true
         VoiceOverTap.release()
-        keyboard.stop()
-        if wasActive {
+        if forMuteRetry, let generation = activation {
+            resumingAfterMuteLoss = resumingAfterMuteLoss || wasActive
+            inputActivation.begin(generation)
+        } else {
+            lead.waitingGameHandover = nil
+            pendingMuteRetry = nil
+            muteRetryCount = 0
+            resumingAfterMuteLoss = false
+            inputActivation.cancel()
+            keyboard.stop()
+        }
+        if wasActive, !forMuteRetry {
             // The falling chime as VoiceOver takes over (words would collide with VoiceOver's own "VoiceOver on").
             if config.general.handOverChimes, !config.general.handOverNothing { Tones.handBack() }
         }

@@ -8,7 +8,7 @@
 //
 // 10 Dec 2026: start the tap unmuted so VoiceOver can read a recording permission prompt. TurnOver sends
 // "prepare <generation>", waits for "prepared <generation>" after the first audio callback, then sends
-// "on <generation>" to commit the mute.
+// "on <generation>" to commit the mute. The helper reads back the live tap's mute behavior before acknowledging it.
 // TurnOver sends "still <generation>" every second to renew the three-second lease. Expiry or a change in VoiceOver's
 // process discards the tap. "off", "quit" and pipe closure also discard the tap.
 //
@@ -74,30 +74,56 @@ final class Quiet {
         return "status \(pid) off \(token)"
     }
 
-    func mute(_ generation: UInt64) -> String {
-        checkLease()
+    func mute(_ generation: UInt64) -> String? {
         guard let session, session.generation == generation, case .prepared = session.phase else {
             return "failed \(generation) no matching prepared tap"
         }
+        checkLease()
+        guard self.session?.generation == generation else { return nil }
         var address = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyDescription, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var description = session.description
+        // Keep the original, unmuted creation description untouched, even if the HAL retained it.
+        var description = CATapDescription(stereoMixdownOfProcesses: session.description.processes)
+        description.uuid = session.description.uuid
+        description.name = session.description.name
+        description.isPrivate = session.description.isPrivate
         description.muteBehavior = .mutedWhenTapped
         let status = withUnsafePointer(to: &description) {
             AudioObjectSetPropertyData(session.tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0)
         }
         guard status == noErr else {
             stop()
-            return "failed \(generation) mute \(status)"
+            return captureFailure(generation, "mute", status)
         }
-        let pid = voiceOverPid()
-        let now = ContinuousClock.now
-        guard self.session?.generation == generation, pid == session.pid, now - session.renewedAt < leaseDuration else {
+
+        // A successful write doesn't establish that the running tap took the change.
+        // Core Audio returns a retained description, independent of our request.
+        var liveDescription: Unmanaged<CATapDescription>?
+        let descriptionSize = UInt32(MemoryLayout<Unmanaged<CATapDescription>?>.size)
+        var size = descriptionSize
+        let readStatus = withUnsafeMutablePointer(to: &liveDescription) {
+            AudioObjectGetPropertyData(session.tap, &address, 0, nil, &size, $0)
+        }
+        guard readStatus == noErr else {
             stop()
-            return "failed \(generation) prepared tap expired or VoiceOver changed"
+            return captureFailure(generation, "read mute", readStatus)
         }
+        let appliedDescription = liveDescription?.takeRetainedValue()
+        guard size == descriptionSize, appliedDescription?.muteBehavior == .mutedWhenTapped else {
+            stop()
+            return "failed \(generation) tap did not confirm mute"
+        }
+        checkLease()
+        guard self.session?.generation == generation else { return nil }
         self.session?.phase = .muted
-        self.session?.renewedAt = now
+        self.session?.renewedAt = .now
         return "on \(generation)"
+    }
+
+    private func captureFailure(_ generation: UInt64, _ stage: String, _ status: OSStatus) -> String {
+        // The HAL documents !hog as lack of permission. Generic errors and
+        // timeouts cannot distinguish a refusal from a problem with the device.
+        let outcome = status == kAudioDevicePermissionsError ? "denied" : "failed"
+        return "\(outcome) \(generation) \(stage) \(status)"
     }
 
     private func voiceOverPid() -> pid_t {
@@ -120,12 +146,13 @@ final class Quiet {
         var tap = AudioObjectID(kAudioObjectUnknown)
         var status = AudioHardwareCreateProcessTap(description, &tap)
         defer { if session == nil, tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) } }
-        guard status == noErr, tap != kAudioObjectUnknown else { return "failed \(generation) tap \(status)" }
+        guard status == noErr else { return captureFailure(generation, "tap", status) }
+        guard tap != kAudioObjectUnknown else { return "failed \(generation) tap ID missing" }
         var uidAddress = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyUID, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var uid: CFString = "" as CFString
         var size = UInt32(MemoryLayout<CFString>.size)
         status = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(tap, &uidAddress, 0, nil, &size, $0) }
-        guard status == noErr else { return "failed \(generation) tap UID \(status)" }
+        guard status == noErr else { return captureFailure(generation, "tap UID", status) }
         let settings: [String: Any] = [
             kAudioAggregateDeviceNameKey: "TurnOver: VoiceOver quiet",
             kAudioAggregateDeviceUIDKey: "com.turnover.voiceover-quiet." + UUID().uuidString,
@@ -136,7 +163,8 @@ final class Quiet {
         var device = AudioObjectID(kAudioObjectUnknown)
         status = AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device)
         defer { if session == nil, device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device) } }
-        guard status == noErr, device != kAudioObjectUnknown else { return "failed \(generation) device \(status)" }
+        guard status == noErr else { return captureFailure(generation, "device", status) }
+        guard device != kAudioObjectUnknown else { return "failed \(generation) device ID missing" }
 
         // 10 Dec 2026: AudioDeviceStart can return before the device delivers audio. Use the callback
         // as the readiness signal and let the main queue continue to handle cancellation and expiry.
@@ -149,10 +177,11 @@ final class Quiet {
             if !readiness.isCancelled { readiness.or(data: 1) }
         }
         defer { if session == nil, let procID { AudioDeviceDestroyIOProcID(device, procID) } }
-        guard status == noErr, let procID else { return "failed \(generation) IO proc \(status)" }
+        guard status == noErr else { return captureFailure(generation, "IO proc", status) }
+        guard let procID else { return "failed \(generation) IO proc missing" }
         status = AudioDeviceStart(device, procID)
         defer { if session == nil { AudioDeviceStop(device, procID) } }
-        guard status == noErr else { return "failed \(generation) start \(status)" }
+        guard status == noErr else { return captureFailure(generation, "start", status) }
         guard voiceOverPid() == pid else { return "failed \(generation) VoiceOver changed" }
         session = Session(generation: generation, pid: pid, description: description, tap: tap,
                           device: device, proc: procID, phase: .waiting(readiness))
@@ -217,8 +246,8 @@ Thread.detachNewThread {
                 guard let generation = UInt64(fields[1]) else { say("error invalid generation"); return }
                 if command == "prepare" {
                     if let reply = quiet.prepare(generation) { say(reply) }
-                } else {
-                    say(quiet.mute(generation))
+                } else if let reply = quiet.mute(generation) {
+                    say(reply)
                 }
             default: say("error unknown \(line)")
             }

@@ -26,7 +26,7 @@ public struct VoiceOverMuteConfirmation {
                let pid = Int32(fields[1]),
                fields[2] == "on" || fields[2] == "off" {
                 status = (pid, fields[2] == "on", now)
-            } else if fields.first == "off" || fields.first == "failed" || fields.first == "error" { status = nil }
+            } else if let kind = fields.first, ["off", "failed", "denied", "error"].contains(kind) { status = nil }
         }
         return lines
     }
@@ -38,9 +38,10 @@ public struct VoiceOverMuteConfirmation {
 }
 
 /// 10 Dec 2026: permission can take longer than the app stays in front. Only the
-/// current keyboard generation may commit its prepared tap and then take the keys.
+/// current attempt may commit its prepared tap and then take the keys.
 package struct CoexistMuteLease {
-    package enum Action: Equatable { case mute, takeKeys, release }
+    package enum Loss: Equatable { case unavailable, permissionDenied }
+    package enum Action: Equatable { case mute, takeKeys, release(Loss) }
     private enum Phase { case preparing, committing, muted, released }
     private var phase = Phase.preparing
     private var lastRequest: ContinuousClock.Instant?
@@ -73,12 +74,19 @@ package struct CoexistMuteLease {
             return .mute
         case "on" where words.count == 2 && phase == .committing:
             // 10 Dec 2026: main can be stuck while the helper expires an earlier reply.
-            guard withinLease(at: now) else { phase = .released; return .release }
+            guard withinLease(at: now) else { phase = .released; return .release(.unavailable) }
             phase = .muted
             return .takeKeys
         case "off", "failed":
             phase = .released
-            return .release
+            return .release(.unavailable)
+        case "denied":
+            phase = .released
+            // A denial includes the operation and its Core Audio status. An incomplete reply is retryable.
+            guard words.count >= 4, let raw = words.last, let status = Int32(raw), status != 0 else {
+                return .release(.unavailable)
+            }
+            return .release(.permissionDenied)
         default: return nil
         }
     }

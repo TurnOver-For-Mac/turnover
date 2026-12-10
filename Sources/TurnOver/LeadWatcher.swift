@@ -72,12 +72,20 @@ final class LeadWatcher {
         ]
         for (away, returned, absence, reason) in absences {
             sleepTokens.append(ws.addObserver(forName: away, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated {
-                self?.sessionLock.absences.insert(absence)
+                self?.sessionLock.noteAbsence(absence, now: ProcessInfo.processInfo.systemUptime)
                 self?.goingAway(reason)
             } })
             sleepTokens.append(ws.addObserver(forName: returned, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated {
-                self?.sessionLock.absences.remove(absence)
-                self?.pollScreenLock(woke: true)
+                guard let self else { return }
+                self.sessionLock.noteReturn(absence, now: ProcessInfo.processInfo.systemUptime)
+                if absence == .inactiveSession {
+                    self.back("session active")
+                } else {
+                    // An unlocked snapshot immediately after wake can precede the lock screen coming up.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + SessionLockObservation.wakeDelay) { [weak self] in
+                        self?.pollScreenLock(woke: true)
+                    }
+                }
             } })
         }
         sleepTokens.append(dnc.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
@@ -92,34 +100,49 @@ final class LeadWatcher {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 // A verified unlock resets the observation so a quick relock can be picked up between polls.
-                if Self.sessionScreenLock == false { _ = self.sessionLock.observe(false, watcherLocked: false) }
+                if Self.currentSession?.locked == false { _ = self.sessionLock.observe(false, watcherLocked: false) }
                 self.back("unlocked")
             }
         })
     }
 
-    private static var sessionScreenLock: Bool? {
+    private static var currentSession: (locked: Bool, onConsole: Bool?)? {
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return nil }
-        return (session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+        let locked = (session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+        let onConsole = (session["kCGSSessionOnConsoleKey"] as? NSNumber)?.boolValue
+        return (locked, onConsole)
     }
 
-    var sessionAvailable: Bool { sessionLock.canResume(sessionLocked: Self.sessionScreenLock) }
+    var sessionAvailable: Bool {
+        sessionLock.canResume(sessionLocked: Self.currentSession?.locked, now: ProcessInfo.processInfo.systemUptime)
+    }
 
-    static var screenIsLocked: Bool { sessionScreenLock ?? false }
+    static var screenIsLocked: Bool { currentSession?.locked ?? false }
 
     /// The lock window appeared without a TurnOver lock notice on 22 Nov 2026 (#361).
     func pollScreenLock(woke: Bool = false) {
         if woke { wakeAwaitingSessionState = true }
         // The next regular poll can finish a wake check if the session is temporarily unavailable.
-        guard let screenLock = Self.sessionScreenLock else { return }
+        guard let session = Self.currentSession else { return }
+        if Coexist.on, !sessionLock.absences.isEmpty {
+            var displayAwake: Bool?
+            if sessionLock.absences.contains(.displaySleep) || sessionLock.absences.contains(.sleep) {
+                let display = CGMainDisplayID()
+                displayAwake = CGDisplayIsOnline(display) != 0 && CGDisplayIsAsleep(display) == 0
+            }
+            if sessionLock.reconcileAbsences(onConsole: session.onConsole, displayAwake: displayAwake,
+                                             now: ProcessInfo.processInfo.systemUptime) {
+                wakeAwaitingSessionState = true
+            }
+        }
         let checkingWake = wakeAwaitingSessionState
         wakeAwaitingSessionState = false
-        if screenLock { SystemPrompts.shared.screenDidLock() }
-        switch sessionLock.observe(screenLock, watcherLocked: locked) {
+        if session.locked { SystemPrompts.shared.screenDidLock() }
+        switch sessionLock.observe(session.locked, watcherLocked: locked) {
         case .lock: goingAway("lock detected by session")
         case .unlock: back("unlock detected by session")
         case nil:
-            if checkingWake, !screenLock { back("woke, not locked") }
+            if checkingWake, !session.locked { back("woke, not locked") }
         }
     }
 
@@ -252,7 +275,7 @@ final class LeadWatcher {
     var onUnlockedAndFree: (() -> Void)?
 
     private func back(_ why: String) {
-        guard sessionLock.canResume(sessionLocked: Self.sessionScreenLock) else {
+        guard !Coexist.on || sessionAvailable else {
             wakeAwaitingSessionState = true
             return
         }
@@ -505,6 +528,7 @@ final class LeadWatcher {
     /// second review, 18 Nov 2026). Called on main by the app's shutDown, after HandOver.shutdown has begun.
     func stopForShutdown() {
         settler.stop()
+        waitingGameHandover = nil
         handOverGeneration += 1   // a hand-over's waits find a newer generation and stop
         inFlightGeneration = nil
         Log.info("lead watcher: quitting; every waiting reader decision dropped")
@@ -517,6 +541,7 @@ final class LeadWatcher {
     /// Coexisting: TurnOver's own active state, and the switch, from the app (no VoiceOver toggle).
     var turnOverActive: () -> Bool = { false }
     var turnOverReady: () -> Bool = { false }
+    var waitingGameHandover: (() -> Void)?
     var onCoexistLead: ((Bool) -> Void)?
     /// A reader choice for an app was saved: coexisting, the Activity's app list follows it (the app).
     var onChoiceSaved: (() -> Void)?
@@ -537,6 +562,7 @@ final class LeadWatcher {
             return callerAllows() && (voiceOverOn || (cycle == self.lockCycle && !self.locked && !Self.screenIsLocked))
         }
         guard whileAllowed() else { completion?(false); return }
+        waitingGameHandover = nil
         if !preservingWakeIntent { cancelWakeRestoration() }
         let game = Coexist.on && !voiceOverOn ? NSWorkspace.shared.frontmostApplication : nil
         let gameOff = game.map { Games.leads($0.bundleIdentifier ?? "") } ?? false
@@ -549,6 +575,20 @@ final class LeadWatcher {
                 || (preservingWakeIntent && !HandOver.voiceOverRunning))
             onCoexistLead?(!voiceOverOn)
             guard gameOff || bringBack else { Log.info("coexist: TurnOver \(voiceOverOn ? "steps back" : "takes the keys"); VoiceOver stays on"); return }
+            if gameOff, !turnOverReady() {
+                // A quiet mute retry at login can outlast the native toggle's two-second settling check.
+                // Keep VoiceOver on until TurnOver confirms that it has the keys for this same game.
+                guard turnOverActive() else { completion?(false); return }
+                waitingGameHandover = { [weak self] in
+                    guard let self, whileAllowed(), NSWorkspace.shared.frontmostApplication == game else {
+                        completion?(false)
+                        return
+                    }
+                    self.handOver(voiceOverOn: false, preservingWakeIntent: preservingWakeIntent,
+                                  whileAllowed: callerAllows, completion: completion)
+                }
+                return
+            }
             Log.info("coexist: the game exception: VoiceOver \(voiceOverOn ? "back on" : "off for the game")")
         }
         Log.info("hand-over: asked for VoiceOver \(voiceOverOn ? "on" : "off") (app in front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), VoiceOver was \(NSWorkspace.shared.isVoiceOverEnabled ? "on" : "off"), after a hand \(yieldedToVoiceOverByHand), lock \(lockTurnedVoiceOverOn)")
@@ -569,7 +609,7 @@ final class LeadWatcher {
         inFlightUntil = Date().addingTimeInterval(20)
         // 10 Dec 2026: the game's native off-toggle must not outlive a failed takeover.
         let canToggle = { [weak self] in
-            whileAllowed() && (!gameOff || (self?.turnOverActive() == true && NSWorkspace.shared.frontmostApplication == game))
+            whileAllowed() && (!gameOff || (self?.turnOverReady() == true && NSWorkspace.shared.frontmostApplication == game))
         }
         let finish: (Bool) -> Void = { [weak self] answered in
             if self?.inFlightGeneration == generation {

@@ -5,17 +5,36 @@ import TurnOverCore
 import AXFixtures
 
 func systemPromptReminderTests() {
-    test("system prompts: a permission agent covering the front app keeps VoiceOver audible") {
-        func window(_ pid: pid_t, alpha: Double = 1, layer: Int = 0) -> [String: Any] {
-            [kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha, kCGWindowLayer as String: layer]
+    test("system prompts: only visible windows of the permission agent in front can be checked for the audio prompt") {
+        let frame = CGRect(x: 200, y: 100, width: 400, height: 180)
+        func window(_ pid: pid_t, alpha: Double = 1, layer: Int = 0, bounds: CGRect? = nil) -> [String: Any] {
+            var properties: [String: Any] = [kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha,
+                                             kCGWindowLayer as String: layer]
+            properties[kCGWindowBounds as String] = bounds?.dictionaryRepresentation
+            return properties
         }
-        func covered(_ windows: [[String: Any]]?) -> Bool {
-            SystemPrompts.promptCoversApp(agent: 2, front: 1, windows: windows)
+        func candidates(_ windows: [[String: Any]]?, front: pid_t = 1) -> [CGRect] {
+            SystemPrompts.promptFramesInFront(agent: 2, front: front, windows: windows)
         }
-        check(covered([window(1, layer: 10), window(2), window(1)]), "a prompt above the app's main window belongs to VoiceOver")
-        check(!covered([window(1), window(2)]), "a question behind the app does not cover it")
-        check(!covered([window(2, alpha: 0), window(1)]), "a hidden window does not keep the keys")
-        check(covered(nil), "missing window order leaves VoiceOver audible")
+        let agent = window(2, bounds: frame)
+        check(candidates([window(1, layer: 10), agent, window(1)]) == [frame], "a window above the app's main window is a candidate")
+        check(candidates([window(1), agent]).isEmpty, "a window behind the app is excluded")
+        check(candidates([window(2, alpha: 0, bounds: frame), window(1)]).isEmpty, "a transparent window is excluded")
+        check(candidates([window(3, bounds: frame), window(2)]).isEmpty, "other owners and windows without bounds are excluded")
+        check(candidates([agent], front: 2) == [frame], "a window can also qualify when the agent is the active application")
+        check(candidates(nil).isEmpty, "unknown window order does not identify a prompt")
+    }
+    test("system prompts: audio permission requires TurnOver's specific question or audio usage text") {
+        let usage = "The localized audio usage description from the running build."
+        func matches(_ text: String) -> Bool {
+            SystemPrompts.matchesAudioPermissionText(text, appName: "TurnOver", usage: usage)
+        }
+        check(matches("“TurnOver” would like access to record your system audio."), "recorded macOS audio permission title")
+        check(matches("\n\(usage)\n"), "the audio usage description also identifies a localized prompt")
+        check(!matches("“TurnOver” would like to record this computer’s screen and audio."), "a screen recording prompt")
+        check(!matches("“Other App” would like access to record your system audio."), "another app's system audio request")
+        check(!matches("For information, \(usage)"), "a window merely quoting the usage description")
+        check(!matches(""), "a window without text")
     }
     test("system prompts: handover retires pending work even after TurnOver resumes") {
         let prompts = SystemPrompts()

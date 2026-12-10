@@ -12,7 +12,9 @@ import AppKit
 import TurnOverCore
 import TurnOverSpeech
 
-final class Watchdog: @unchecked Sendable {   // its state is under `lock`
+// The watchdog thread must check main's heartbeat even when main is stuck. All state it shares
+// with the main-run-loop timer, from setup through recovery, is protected by `lock`.
+final class Watchdog: @unchecked Sendable {
     nonisolated static let shared = Watchdog()
     nonisolated private init() {}
     private let lock = NSLock()
@@ -69,7 +71,9 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
         set { lock.lock(); _active = newValue; lock.unlock() }
     }
 
-    var mayResumeKeys: () -> Bool = { false }
+    // TurnOverApp installs this on main. Only the heartbeat on RunLoop.main invokes it.
+    // The watchdog thread never reads, replaces or clears this callback.
+    @MainActor var mayResumeKeys: @MainActor () -> Bool = { false }
 
     func start() {
         // In the common modes: a menu being tracked (TurnOver's own status menu) runs the main thread in another
@@ -81,7 +85,7 @@ final class Watchdog: @unchecked Sendable {   // its state is under `lock`
                 Log.error("watchdog: the main thread is back")
                 // 10 Dec 2026: a trip revokes the helper. A late beat must not retake
                 // the keys from VoiceOver after the original activation has gone away.
-                MainActor.assumeIsolated { KeyboardHandler.bypass = !self.mayResumeKeys() }
+                MainActor.assumeIsolated { KeyboardHandler.bypass = Coexist.on && !self.mayResumeKeys() }
             }
         }
         RunLoop.main.add(beat, forMode: .common)
