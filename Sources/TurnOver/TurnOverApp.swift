@@ -188,6 +188,7 @@ final class TurnOverApp {
         TurnOverMenu.shared.leadModeChanged = { [weak self] in self?.lead.refreshAfterModeChange() }
         Core.lendToVoiceOver = { [weak self] s in self?.lead.lend(seconds: s) }
         MenuAnywhere.shared.register()
+        MenuAnywhere.shared.setMenuKey(voiceOverLeads: !active)
         TurnOverMenu.shared.relaunch = {
             let restart = {
                 Log.info("mode changed: restarting")
@@ -523,6 +524,7 @@ final class TurnOverApp {
 
     private func activate() {
         guard activation == nil, !active, !lead.suspended, !lead.locked else { return }
+        MenuAnywhere.shared.setMenuKey(voiceOverLeads: false)   // TurnOver's keymap answers Command Control M now
         WindowsKeyLayer.shared.stop()
         KeyboardHandler.bypass = true
         let inputGranted = InputAccess.granted
@@ -666,6 +668,7 @@ final class TurnOverApp {
     }
 
     private func deactivate() {
+        MenuAnywhere.shared.setMenuKey(voiceOverLeads: true)   // the tap is down: Command Control M is a hot key
         SecureInputWatch.stop()
         Watchdog.shared.active = false
         let wasActive = active
