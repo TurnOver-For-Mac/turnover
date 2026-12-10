@@ -636,7 +636,8 @@ public struct Config: Codable {
         for old in all.dropLast(7) { try? fm.removeItem(at: dir.appendingPathComponent(old)) }
     }
 
-    public static func load() -> Config {
+    /// The onboarding defaults are only used when there is no settings file (10 Dec 2026, build 26).
+    public static func load(initial: Config = Config()) -> Config {
         loaded = true
         if let data = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(Config.self, from: data) {
             if persists { keepDailyCopy(data) }
@@ -645,16 +646,17 @@ public struct Config: Codable {
         // A file that won't decode is kept beside the new one, never just overwritten (8 Oct 2026). Only TurnOver
         // itself does this: a tool built from older code may simply not read newer settings, and must leave them be
         // (code review, 13 Oct). Each copy is dated, so a second failure doesn't replace the first.
+        var settings = initial
         if FileManager.default.fileExists(atPath: url.path) {
             guard persists else { Log.warning("settings: can't be read by this tool; left as they are"); return Config() }
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
             let broken = url.deletingLastPathComponent().appendingPathComponent("settings-broken-\(f.string(from: Date())).json")
             try? FileManager.default.copyItem(at: url, to: broken)
             Log.warning("settings: couldn't be read; kept as \(broken.lastPathComponent), starting from the defaults")
+            settings = Config()
         }
-        let s = Config()
-        s.save()
-        return s
+        settings.save()
+        return settings
     }
 
     public func save() {

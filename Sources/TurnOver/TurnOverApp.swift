@@ -171,7 +171,6 @@ final class TurnOverApp {
         MenuAnywhere.shared.shouldLead = { [weak self] b in self?.lead.shouldLead(b) ?? false }
         MenuAnywhere.shared.switchLead = { [weak self] to in self?.inputActivation.readerSelected(); self?.lead.switchCurrent(toTurnOver: to) }
         MenuAnywhere.shared.toggleDirect = { [weak self] in self?.lead.toggleDirect() }
-        VoiceOverSettings.automaticExport = { done in ActivityFlow.shared.export(completion: done) }
         // Words from a companion app (Windy: "Windows style"): said by TurnOver where TurnOver reads, since VoiceOver
         // is quiet there; the companion says them through VoiceOver as well, for VoiceOver's apps (17 Oct 2026).
         // Through the control channel, so only a program of TurnOver's own developer can make TurnOver speak (any

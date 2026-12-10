@@ -37,6 +37,12 @@ public enum Edition {
     /// TurnOver's issues on GitHub: Send feedback and app requests open its forms there, filled in.
     public static let issuesURL = "https://github.com/TurnOver-For-Mac/turnover/issues"
 
+    /// The apps TurnOver reads alongside VoiceOver from the start (CoExist, build 26, 10 Dec 2026): the maintainer's
+    /// approved list. The rest of the Mac stays with VoiceOver.
+    public static let coexistApps = [
+        "com.microsoft.Word", "com.apple.MobileSMS", "net.whatsapp.WhatsApp", Games.steamBundle, "com.apple.Terminal",
+    ]
+
     public static let supportedApps: [(bundle: String, name: String)] = [
         ("com.apple.mail", "Mail"),
         ("com.apple.Safari", "Safari"),
