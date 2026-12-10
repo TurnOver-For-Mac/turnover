@@ -595,6 +595,9 @@ public enum VoiceOverSpeak {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").first?.processIdentifier ?? 0
     }
 
+    /// The front app, replaceable in tests.
+    package static var frontPid: () -> pid_t = { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0 }
+
     public static func say(_ text: String, tone: Bool = false) {
         // When VoiceOver is off, select TurnOver explicitly so the CoExist gate does not send the fallback back here
         // (10 Dec 2026).
@@ -609,11 +612,20 @@ public enum VoiceOverSpeak {
         // ignored once (15 Oct 2026): say it in TurnOver's voice so it is never lost (10 Dec 2026).
         if appleScriptAllowedForOutput() == false { Speech.speakMessageInTurnOverVoice(text); return }
         if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
-        sayToVoiceOver(text, current: { true }, onRefused: {
-            refusingPid = voPid
-            Log.info("VoiceOver refused; TurnOver says it: \(Log.words(String(text.prefix(40))))")
-            Speech.speakMessageInTurnOverVoice(text)
-        })
+        let askedPid = frontPid()
+        sayToVoiceOver(text, current: { true }, onRefused: { fallBackToTurnOver(text, voPid: voPid, askedPid: askedPid) })
+    }
+
+    /// VoiceOver refused, some time after the request. Drop the words if another app came forward or TurnOver now reads,
+    /// so an old hint never interrupts the next app (10 Dec 2026, the CoExist audit).
+    package static func fallBackToTurnOver(_ text: String, voPid: pid_t, askedPid: pid_t) {
+        guard frontPid() == askedPid, !Core.turnOverReads else {
+            Log.info("VoiceOver refused, but the app or reader changed since; the words are dropped: \(Log.words(String(text.prefix(40))))")
+            return
+        }
+        refusingPid = voPid
+        Log.info("VoiceOver refused; TurnOver says it: \(Log.words(String(text.prefix(40))))")
+        Speech.speakMessageInTurnOverVoice(text)
     }
 
     /// The selected-reader route never falls back to TurnOver (it passes no `onRefused`). Revalidate on the main actor

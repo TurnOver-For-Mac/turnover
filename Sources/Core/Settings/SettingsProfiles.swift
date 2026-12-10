@@ -117,7 +117,8 @@ public enum SettingsProfiles {
     package static func speakPending() {
         guard let held = pending else { return }
         DispatchQueue.main.async {
-            guard let p = pending, p == held, Core.turnOverReads, frontBundle() == p.bundle else { return }
+            // Confirmed activation only: while taking over, VoiceOver may still be reading (10 Dec 2026, the CoExist audit).
+            guard let p = pending, p == held, Core.active, !Core.takingOver, frontBundle() == p.bundle else { return }
             pending = nil
             Speech.speakMessage(p.words)
         }
@@ -138,7 +139,7 @@ public enum SettingsProfiles {
                 // (10 Dec 2026: the profile observer can run before TurnOver steps back).
                 DispatchQueue.main.async {
                     guard activeName == name, activeByApp, frontBundle() == bundle else { return }
-                    if Core.turnOverReads { Speech.speakMessage(words) }
+                    if Core.active, !Core.takingOver { Speech.speakMessage(words) }   // not mid-takeover (10 Dec 2026, the CoExist audit)
                     else { pending = (bundle, words) }   // VoiceOver leads now; said once TurnOver does (10 Dec 2026)
                 }
             } else {

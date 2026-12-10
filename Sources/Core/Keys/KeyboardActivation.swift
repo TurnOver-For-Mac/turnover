@@ -27,6 +27,9 @@ public final class KeyboardActivation {
     }
 
     public func cancel() {
+        // A takeover withdrawn before confirmation: the held profile name is dropped and speech queued for this
+        // activation is cancelled (10 Dec 2026, the CoExist audit).
+        if generation != nil, !isActive { SettingsProfiles.pending = nil; Speech.cancel() }
         generation = nil
         isActive = false
         Core.takingOver = false

@@ -630,6 +630,7 @@ final class TurnOverApp {
             }
             return
         }
+        SettingsProfiles.speakPending()   // confirmed: a held profile name may be said now (10 Dec 2026, the CoExist audit)
         let resumed = resumingAfterMuteLoss
         resumingAfterMuteLoss = false
         KeyboardHandler.bypass = false

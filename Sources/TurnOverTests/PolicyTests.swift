@@ -312,6 +312,46 @@ func policyTests() {
             expect(turnOver(), ["Writing profile"], "dropped by the app switch")
         }
     }
+    test("CoExist profiles: a held name stays held while taking over, and withdrawal drops it (the CoExist audit)") {
+        withSpeechRoutes { turnOver, _ in
+            let oldFront = SettingsProfiles.frontBundle
+            defer { SettingsProfiles.frontBundle = oldFront; SettingsProfiles.pending = nil }
+            SettingsProfiles.frontBundle = { "test.app" }
+            SettingsProfiles.pending = ("test.app", "Writing profile")
+            Core.withActiveForTesting(true) {
+                Core.withTakingOverForTesting(true) {
+                    SettingsProfiles.speakPending()
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                }
+            }
+            expect(turnOver(), [], "not said before activation is confirmed")
+            check(SettingsProfiles.pending != nil, "still held")
+            let activation = KeyboardActivation()
+            activation.begin(1)
+            activation.cancel()
+            check(SettingsProfiles.pending == nil, "withdrawal drops the held name")
+            check(!Core.takingOver, "and the takeover is over")
+        }
+    }
+    test("CoExist speech: a refused hint is dropped if the app or reader changed (the CoExist audit)") {
+        withSpeechRoutes { turnOver, _ in
+            let oldPid = VoiceOverSpeak.frontPid
+            defer { VoiceOverSpeak.frontPid = oldPid }
+            VoiceOverSpeak.frontPid = { 200 }
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.fallBackToTurnOver("Old hint", voPid: 0, askedPid: 100)
+            }
+            expect(turnOver(), [], "another app is in front")
+            Core.withActiveForTesting(true) {
+                VoiceOverSpeak.fallBackToTurnOver("Old hint", voPid: 0, askedPid: 200)
+            }
+            expect(turnOver(), [], "TurnOver reads there now")
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.fallBackToTurnOver("Current hint", voPid: 0, askedPid: 200)
+            }
+            expect(turnOver(), ["Current hint"], "same app, VoiceOver still leads")
+        }
+    }
     test("mode speech: requested silence and a stale VoiceOver flag are not readiness") {
         check(!ModeSpeechPolicy.canAnnounce(reader: .voiceOver, generation: 1, currentGeneration: 1,
                                            coexisting: true, turnOverActive: false, voiceOverEnabled: true,
