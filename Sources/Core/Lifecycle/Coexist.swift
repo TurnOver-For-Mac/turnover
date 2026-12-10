@@ -8,6 +8,8 @@ import Foundation
 public enum Coexist {
     /// Read once at start (the keyboard thread asks on every key); a change restarts TurnOver. The Key helper applies
     /// the same rule.
+    /// The build 26 update page's choice sets `coexist` before anything reads this; read it earlier at launch and the
+    /// choice only takes effect at the next start (the review, 10 Dec 2026).
     nonisolated public static let on: Bool = wouldBeOn
     /// The setting as it stands now: off unless turned on (experimental since 28 Oct 2026).
     /// macOS 14.2 at least: VoiceOver is kept quiet by an audio process tap, which earlier macOS hasn't; there, two

@@ -369,64 +369,96 @@ extension VoiceOverSettings {
     /// Installed by the app: the export done by accessibility, nobody pressing anything (ActivityFlow, 16 Oct 2026).
     nonisolated(unsafe) public static var automaticExport: ((@escaping (URL?) -> Void) -> Void)?
 
-    public static func startFlow() {
-        guard !flowRunning else { return }
-        if let auto = automaticExport {
-            flowRunning = true
-            Speech.speakMessage(String(localized: "Copying VoiceOver's settings; a moment.", comment: "Spoken message"))
+    public static func startFlow(automatic: Bool = true, completion: @escaping @MainActor () -> Void = {}) {
+        guard !flowRunning else { completion(); return }
+        flowRunning = true
+        @MainActor func end(_ message: String) {
+            flowRunning = false
+            if automatic, Core.started { Speech.speakMessage(message) }
+            else { sayByEitherReader(message) }
+            completion()
+        }
+        @MainActor func copy(_ file: URL) {
+            finish(with: file) {
+                flowRunning = false
+                completion()
+            }
+        }
+        if automatic, let auto = automaticExport {
+            let progress = String(localized: "Copying VoiceOver's settings; a moment.", comment: "Spoken message")
+            if Core.started { Speech.speakMessage(progress) } else { sayByEitherReader(progress) }
             auto { file in
                 DispatchQueue.main.async {
-                    if let file { finish(with: file) } else { flowRunning = false; Speech.speakMessage(String(localized: "VoiceOver's settings couldn't be read this time.", comment: "Spoken message")) }
+                    if let file { copy(file) }
+                    else { end(String(localized: "VoiceOver's settings couldn't be read this time.", comment: "Spoken message")) }
                 }
             }
             return
         }
-        flowRunning = true
-        let since = Date()
-        sayByEitherReader(String(localized: "VoiceOver Utility is opening, with VoiceOver. When the save sheet appears, press Return to save to Downloads; TurnOver copies the settings when the file appears.", comment: "Spoken message"))
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: utilityBundle) else {
-            Speech.speakMessage(String(localized: "VoiceOver Utility wasn't found.", comment: "Spoken message")); flowRunning = false; return
+            end(String(localized: "VoiceOver Utility wasn't found.", comment: "Spoken message"))
+            return
+        }
+        let since = Date()
+        if automatic {
+            sayByEitherReader(String(localized: "VoiceOver Utility is opening, with VoiceOver. When the save sheet appears, press Return to save to Downloads; TurnOver copies the settings when the file appears.", comment: "Spoken message"))
+        } else {
+            // The fresh-install copy page comes before Accessibility (10 Dec 2026, build 26).
+            sayByEitherReader(String(localized: "In VoiceOver Utility, choose File, then Export Preferences. Save the file in Downloads, or quit VoiceOver Utility to go back to the welcome.", comment: "Instructions for copying VoiceOver settings before Accessibility is granted"))
         }
         // The save sheet opens on Downloads: the Utility's save panel remembers its last folder in its own defaults
         // (15 Oct 2026: "set the destination it falls on").
         let downloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path
         CFPreferencesSetAppValue("NSNavLastRootDirectory" as CFString, downloads as CFString, utilityBundle as CFString)
         CFPreferencesAppSynchronize(utilityBundle as CFString)
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
-        var presses = 0
-        func pressExport() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + (presses == 0 ? 3.0 : 1.0)) {
-                presses += 1
+        // Counters in a main-actor box: the tries are scheduled from VoiceOver Utility's launch callback, which isn't
+        // on main, and a captured local var can't cross into it (Swift 6 region checking, 10 Dec 2026).
+        let tries = FlowTries()
+        @MainActor func pressExport(in utility: NSRunningApplication) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (tries.presses == 0 ? 3.0 : 1.0)) {
+                guard !utility.isTerminated else { return }
+                tries.presses += 1
                 if pressExportItem() { Log.info("VoiceOver settings: pressed Export Preferences in VoiceOver Utility"); return }
-                if presses < 8 { pressExport() } else { Log.info("VoiceOver settings: couldn't press Export; the person chooses File, Export Preferences") }
+                if tries.presses < 8 { pressExport(in: utility) } else { Log.info("VoiceOver settings: couldn't press Export; the person chooses File, Export Preferences") }
             }
         }
-        pressExport()
-        var looks = 0
-        func look() {
+        @MainActor func look(in utility: NSRunningApplication) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                looks += 1
+                tries.looks += 1
                 if let f = newestExport(since: since) {
                     // Written in full a moment later.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { finish(with: f) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copy(f) }
                     return
                 }
-                if looks < 240 { look() } else {
-                    flowRunning = false
-                    sayByEitherReader(String(localized: "No VoiceOver settings file appeared; nothing was changed.", comment: "Spoken message"))
+                if tries.looks < 240, !utility.isTerminated { look(in: utility) }
+                else {
+                    end(String(localized: "No VoiceOver settings file appeared; nothing was changed.", comment: "Spoken message"))
                 }
             }
         }
-        look()
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { utility, _ in
+            DispatchQueue.main.async {
+                guard let utility else {
+                    end(String(localized: "VoiceOver Utility couldn't open.", comment: "Spoken message"))
+                    return
+                }
+                if automatic { pressExport(in: utility) }
+                look(in: utility)
+            }
+        }
     }
 
-    private static func finish(with file: URL) {
-        flowRunning = false
+    @MainActor private final class FlowTries { var presses = 0; var looks = 0 }
+
+    private static func finish(with file: URL, completion: @escaping @MainActor () -> Void) {
         let text: String
         do { text = apply(try read(file)) }
         catch { text = "The VoiceOver settings file couldn't be read (\(error)); nothing was changed."; Log.warning("VoiceOver settings: \(error)") }
         for app in NSRunningApplication.runningApplications(withBundleIdentifier: utilityBundle) { app.terminate() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { sayByEitherReader(text) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            sayByEitherReader(text)
+            completion()
+        }
     }
 
     /// File > Export Preferences… in VoiceOver Utility, by accessibility. False if it isn't there or is disabled.
@@ -546,7 +578,7 @@ public enum VoiceOverSpeak {
     public static func say(_ text: String, tone: Bool = false) {
         guard NSWorkspace.shared.isVoiceOverEnabled else { Speech.speakMessage(text); return }
         // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
-        if Coexist.on, Core.active { Speech.speakMessage(text); return }
+        if Core.active, Coexist.on { Speech.speakMessage(text); return }
         if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
         sayToVoiceOver(text, current: { true })
     }

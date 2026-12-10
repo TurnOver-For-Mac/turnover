@@ -45,7 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // builds switched the top row with the reader and put it back wrongly (a tester, 9 Oct 2026).
         // Help make TurnOver, from the TurnOver menu's Help: the page by itself, its button opening GitHub.
         HelpMakeTurnOver.show = { [weak self] in self?.showPages([HelpMakeTurnOver.page], lastLink: (HelpMakeTurnOver.buttonTitle, HelpMakeTurnOver.githubURL)) }
-        welcomeOnFirstRun()
+        VoiceOverSettings.automaticExport = { done in ActivityFlow.shared.export(completion: done) }
+        welcomeOnFirstRun { [weak self] in self?.finishLaunchingReader() }
+    }
+
+    private func finishLaunchingReader() {
         // Opened from Finder or Spotlight, TurnOver comes to the front with no window: VoiceOver said "TurnOver has no
         // windows", and Command Tab was needed to get back (a tester, 10 Oct 2026). A moment after launch, with no
         // window of its own showing (the welcome, the key and permission alerts do show), it steps back.
@@ -83,84 +87,186 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The first time TurnOver runs (or the first time after 1.0): short pages, each with a heading, Next and Back, so
-    /// it can be taken in a piece at a time (12 Oct 2026: "one long list"). Ordinary alerts, so VoiceOver
-    /// (still running) reads each one.
-    private func welcomeOnFirstRun() {
+    private func welcomeOnFirstRun(completion: @escaping @MainActor () -> Void) {
+        let defaults = UserDefaults.standard
+        let key = "welcomed-\(Edition.version)"
+        let settingsExisted = FileManager.default.fileExists(atPath: Config.url.path)
+        if !settingsExisted {
+            Config.persists = true
+            config = Config.load(initial: CoexistOnboarding.firstRunSettings())
+        }
+        if settingsExisted {
+            Config.persists = true
+            var settings = Config.load()
+            if CoexistOnboarding.addNewApps(to: &settings) {
+                Log.info("coexist: this update added apps to the list TurnOver reads")
+                config = settings
+                config.save()
+            }
+        }
+        let showUpdate = CoexistOnboarding.takeUpdatePage(settingsExisted: settingsExisted, build: Edition.build)
+        let versionWelcomed = defaults.bool(forKey: key)
+        let keyboardNavigationTurnedOn = turnOnKeyboardNavigation()
+        let showWelcome = !settingsExisted || showUpdate || !versionWelcomed || NewToTry.pagesDue
+            || keyboardNavigationTurnedOn || HelpMakeTurnOver.due
         // Coexisting, VoiceOver must be on for the welcome and for every app TurnOver doesn't read (the code review, 17 Oct 2026).
         // Asked for once: turnVoiceOverOn waits for VoiceOver and falls back by itself, and a second request on top
         // of a start under way (VoiceOver.app opened over the shortcut's start) brought it no sooner (20 Nov 2026).
-        var askedForVoiceOver = false
-        if Coexist.on, !NSWorkspace.shared.isVoiceOverEnabled { Log.info("welcome: VoiceOver is off; turning it on first"); HandOver.turnVoiceOverOn(); askedForVoiceOver = true }
-        let key = "welcomed-\(Edition.version)"
-        let versionWelcomed = UserDefaults.standard.bool(forKey: key)
-        // Keyboard navigation for the Mac, once, welcome due or not (a code review: behind the welcome, a Mac already
-        // welcomed never got it).
-        let keyboardNavigationTurnedOn = turnOnKeyboardNavigation()
-        // Nothing new: no version welcome due, this build's pages already seen, and nothing changed on the Mac.
-        guard !versionWelcomed || NewToTry.pagesDue || keyboardNavigationTurnedOn || HelpMakeTurnOver.due else { return }
-        // VoiceOver on for the pages, or nobody reads them (a code review, 17 Oct 2026; again on 24 Oct, when CoExist
-        // went). TurnOver's own launch hand-over turns it off after, by the swap setting.
-        // VoiceOver's flag can stay on with VoiceOver gone (quit by script, or crashed): then it is started, since the
-        // toggle would turn the flag off (the test machine, 24 Oct 2026: the welcome open, and nobody speaking).
-        if !askedForVoiceOver, !HandOver.voiceOverReading {
-            if NSWorkspace.shared.isVoiceOverEnabled {
-                Log.info("welcome: VoiceOver's flag is on but it isn't running; starting it first")
-                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Library/CoreServices/VoiceOver.app"), configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
-            } else {
-                Log.info("welcome: VoiceOver is off; turning it on first")
-                HandOver.turnVoiceOverOn()
-            }
+        // Read the live preference here so the update choice can still set Coexist.on for this launch (10 Dec 2026).
+        if (showWelcome && !HandOver.voiceOverReading) || (Coexist.wouldBeOn && !NSWorkspace.shared.isVoiceOverEnabled) {
+            Log.info("welcome: starting VoiceOver")
+            HandOver.turnVoiceOverOn()
         }
-        // macOS 27 renamed Accessibility in Privacy and Security to Device Control and Data Access.
-        let accessName = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 ? String(localized: "Device Control and Data Access", comment: "macOS 27's name for the Accessibility list in Privacy and Security") : String(localized: "Accessibility", comment: "macOS's Accessibility list in Privacy and Security")
-        let updated = UserDefaults.standard.bool(forKey: "welcomed-1.0") || versionWelcomed
+        guard showWelcome else { completion(); return }
+        let finish: @MainActor () -> Void = {
+            defaults.set(true, forKey: key)
+            NewToTry.markSeen()
+            completion()
+        }
+        if !settingsExisted {
+            // Keyboard navigation turned on for the whole Mac is said on the first run too (the review, 10 Dec 2026).
+            var pages = firstRunPages
+            if keyboardNavigationTurnedOn { pages.insert(keyboardNavigationPage, at: pages.count - 1) }
+            WelcomeWindow.run(pages, completion: finish)
+            return
+        }
+        let showReleasePages: @MainActor () -> Void = {
+            self.showReleaseWelcome(versionWelcomed: versionWelcomed, keyboardNavigationTurnedOn: keyboardNavigationTurnedOn)
+            finish()
+        }
+        if showUpdate {
+            WelcomeWindow.run(coexistUpdatePages, completion: showReleasePages)
+        } else {
+            showReleasePages()
+        }
+    }
+
+    private func showReleaseWelcome(versionWelcomed: Bool, keyboardNavigationTurnedOn: Bool) {
         // One page for the keys when the version changes (it was four, of nineteen: "a bit much").
         let keysPages: [(String, String)] = [
             (String(localized: "The keys", comment: "A welcome page's title after an update"),
              String(localized: "Command Control Period turns TurnOver on and off, from anywhere.\nCommand Control Comma is the way in to everything: then M for the menu, S for Settings, K for your keyboard style, H for the guides.\nThe keys are VoiceOver's, NVDA's or JAWS's: Command Control Comma, then K, changes the style.", comment: "The welcome page about keys after an update")),
         ]
-        // The order (7 Nov 2026, the owner): the two keys everything hangs on come straight after the welcome, before the
-        // permissions and the rest. One point a line, read with Up and Down (WelcomeWindow).
-        let firstRunPages: [(String, String)] = [
-            (String(localized: "Welcome to TurnOver", comment: "The first welcome page's title"),
-             String(localized: "TurnOver is a screen reader for the Mac. It reads every app with its own voice, and the keys you already know.\nRead each page with the Up and Down arrows.\nTab reaches the buttons: Next, Back and Skip. Return goes to the next page, Escape skips the rest.", comment: "The first welcome page")),
-            (String(localized: "Two keys to remember", comment: "A welcome page's title"),
-             String(localized: "Command Control Period turns TurnOver on and off, from anywhere. When it's off, VoiceOver reads as usual.\nCommand Control Comma is the way in to everything. Press it, hear TurnOver, then a letter:\nM, the TurnOver menu.\nS, the Settings window.\nK, your keyboard style.\nH, the guides.\nPress Command Control Comma twice to hear every letter.\nCommand Control M opens the menu in one press.", comment: "A welcome page: the two keys")),
-            (String(localized: "Two permissions", comment: "A welcome page's title"),
-             String(localized: "Next, TurnOver needs two permissions: \(accessName), and Input Monitoring.\nmacOS asks for the first.\nFor the second, if no question appears, TurnOver shows you where to turn it on.\nBoth are in System Settings, Privacy and Security.", comment: "A welcome page: the permissions; %@ is macOS's name for Accessibility")),
-            (String(localized: "Your keys", comment: "A welcome page's title"),
-             String(localized: "TurnOver speaks VoiceOver's keys, NVDA's or JAWS's. Command Control Comma, then K, moves between them.\nThe VO keys do what they do in VoiceOver.", comment: "A welcome page: keyboard styles")),
-            (String(localized: "TurnOver and VoiceOver", comment: "A welcome page's title"),
-             String(localized: "While TurnOver is on, it reads everything, and VoiceOver is off.\nTurnOver turns VoiceOver off as it starts and back on as it quits, so you are never without speech. To change that: Settings, Screen reader behaviour.\nCommand Control Shift T keeps the app in front with VoiceOver, or gives it back to TurnOver, and remembers it.", comment: "A welcome page: TurnOver and VoiceOver")),
-            (String(localized: "Help, and helping", comment: "A welcome page's title"),
-             String(localized: "Command Control Comma, then H, opens the guides.\nIf TurnOver ever stops responding, VoiceOver comes on within a few seconds and TurnOver starts again.\nTo report a problem: Send feedback, in the TurnOver menu.\nTo help TurnOver read an app better: This app, then Help improve this app, in the TurnOver menu.", comment: "The last welcome page")),
-        ]
-        // An update: the version's pages (keys that moved, once per version), then this build's new things and what
-        // to test. A first install: the first-run pages, and this build's are marked seen.
-        var pages: [(String, String)]
+        var pages = versionWelcomed ? [] : keysPages
         let build = NewToTry.latest?.build ?? 0
-        if !updated {
-            pages = firstRunPages
-        } else {
-            pages = versionWelcomed ? [] : keysPages
-            pages += NewToTry.pagesDue || !versionWelcomed ? NewToTry.summaryPages() : []
-            if !pages.isEmpty { pages.insert((String(localized: "Welcome to TurnOver build \(String(build))", comment: "A welcome page's title after an update: the build"),
-                          String(localized: "A few short pages: what's new, and what to test.\nRead each page with the Up and Down arrows. Return goes to the next page, Escape skips the rest.\nThe details are in the TurnOver menu (Command Control Comma, then M), under What to test in build \(String(build)).", comment: "A welcome page")), at: 0) }
-        }
-        if keyboardNavigationTurnedOn {
-            pages.append((String(localized: "Tab reaches every control", comment: "A welcome page's title"),
-                          String(localized: "Keyboard navigation was off on this Mac, so Tab reached only text fields and lists. TurnOver has turned it on: Tab now reaches buttons, pop-ups and sliders too, as on Windows. Apps already open pick it up when they next start. It is in System Settings, Keyboard, if you want it off.", comment: "A welcome page")))
-        }
-        // Help make TurnOver (9 Nov 2026, the owner: "a call to action to really get this open sourced"): once on this Mac,
-        // the last page, after an update's pages or a new user's first welcome; its button opens TurnOver on GitHub.
+        pages += NewToTry.pagesDue || !versionWelcomed ? NewToTry.summaryPages() : []
+        if !pages.isEmpty { pages.insert((String(localized: "Welcome to TurnOver build \(String(build))", comment: "A welcome page's title after an update: the build"),
+                      String(localized: "A few short pages: what's new, and what to test.\nRead each page with the Up and Down arrows. Return goes to the next page, Escape skips the rest.\nThe details are in the TurnOver menu (Command Control Comma, then M), under What to test in build \(String(build)).", comment: "A welcome page")), at: 0) }
+        if keyboardNavigationTurnedOn { pages.append((keyboardNavigationPage.title, keyboardNavigationPage.body)) }
+        // Help make TurnOver (9 Nov 2026, the owner: "a call to action to really get this open sourced"): once on this Mac.
+        // It follows the release pages so the six-page welcome can end with Get Started (10 Dec 2026, build 26).
         let helpMake = HelpMakeTurnOver.due
         if helpMake { pages.append(HelpMakeTurnOver.page) }
-        NSApp.activate(ignoringOtherApps: true)
         showPages(pages, lastLink: helpMake ? (HelpMakeTurnOver.buttonTitle, HelpMakeTurnOver.githubURL) : nil)
-        UserDefaults.standard.set(true, forKey: key)
-        NewToTry.markSeen()
         if helpMake { HelpMakeTurnOver.markShown() }
+    }
+
+    private var keyboardNavigationPage: WelcomeWindow.Page {
+        .init(title: String(localized: "Tab reaches every control", comment: "A welcome page's title"),
+              body: String(localized: "Keyboard navigation was off on this Mac, so Tab reached only text fields and lists. TurnOver has turned it on: Tab now reaches buttons, pop-ups and sliders too, as on Windows. Apps already open pick it up when they next start. It is in System Settings, Keyboard, if you want it off.", comment: "A welcome page"))
+    }
+
+    /// macOS 27 calls the Accessibility list "Device Control and Data Access"; the page names what the person will see.
+    private var accessName: String {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+            ? String(localized: "Device Control and Data Access", comment: "macOS 27's name for the Accessibility list in Privacy and Security")
+            : String(localized: "Accessibility", comment: "macOS's Accessibility list in Privacy and Security")
+    }
+
+    private var firstRunPages: [WelcomeWindow.Page] {
+        [
+            .init(title: String(localized: "Welcome to TurnOver", comment: "The first welcome page's title"),
+                  body: [
+                    String(localized: "TurnOver is a screen reader designed to sit alongside VoiceOver.", comment: "The first welcome page"),
+                    String(localized: "VoiceOver stays on and reads most of your Mac, and TurnOver takes over in the apps where it works well, such as Word, Messages, WhatsApp, Steam and Terminal.", comment: "The first welcome page"),
+                    String(localized: "You don't need to switch between them yourself; it happens as you move from app to app.", comment: "The first welcome page"),
+                  ].joined(separator: " ") + "\n" +
+                    String(localized: "Read each page with the arrow keys, and press Return to go on.", comment: "How to read the welcome")),
+            copySettingsPage(),
+            .init(title: String(localized: "Permissions", comment: "The welcome page about permissions"),
+                  body: [
+                    String(localized: "TurnOver needs two permissions: \(accessName), so it can read your apps, and Input Monitoring, so it can hear your keys.", comment: "The welcome page about permissions; %@ is macOS's name for Accessibility"),
+                    String(localized: "macOS will ask for \(accessName).", comment: "The welcome page about permissions; %@ is macOS's name for Accessibility"),
+                    String(localized: "If it doesn't ask for Input Monitoring, TurnOver will take you to the right place in System Settings.", comment: "The welcome page about permissions"),
+                  ].joined(separator: " ") + "\n" + audioPermissionParagraph),
+            .init(title: String(localized: "Keys", comment: "The welcome page about keys"),
+                  body: [
+                    String(localized: "If you know VoiceOver's keys, most of TurnOver's are the same.", comment: "The welcome page about keys"),
+                    String(localized: "If you're coming from NVDA or JAWS on Windows, you can use those keys instead: press Command Control Comma, then K, to choose.", comment: "The welcome page about keys"),
+                    String(localized: "Your choice works system-wide.", comment: "The welcome page about keys"),
+                  ].joined(separator: " ") + "\n" +
+                    String(localized: "The TurnOver menu is Command Control M, and it works anywhere.", comment: "The welcome page about keys")),
+            .init(title: String(localized: "Which apps TurnOver reads", comment: "The welcome page about apps"),
+                  body: [
+                    String(localized: "To start with, TurnOver reads Mail, Safari, Word, Messages, WhatsApp, Music, Podcasts, TV, the App Store, Steam and Terminal, and VoiceOver reads everything else.", comment: "The welcome page about apps: the same apps as Edition.coexistApps"),
+                    String(localized: "If you'd rather VoiceOver read one of these, press Command Control Shift T while you're in it.", comment: "The welcome page about apps"),
+                  ].joined(separator: " ") + "\n" +
+                    String(localized: "Your braille display stays with VoiceOver.", comment: "The welcome page about apps")),
+            .init(title: String(localized: "If something goes wrong", comment: "The last welcome page's title"),
+                  body: [
+                    String(localized: "If TurnOver stops responding, VoiceOver takes over within a few seconds, so you won't be left without speech.", comment: "The last welcome page"),
+                    String(localized: "Command Control Period turns TurnOver off and on from anywhere.", comment: "The last welcome page"),
+                  ].joined(separator: " ") + "\n" +
+                    String(localized: "The guides are under Command Control Comma, then H.", comment: "The last welcome page"),
+                  primary: .init(title: String(localized: "Get Started", comment: "Closes the welcome"), action: .advance)),
+        ]
+    }
+
+    private var coexistUpdatePages: [WelcomeWindow.Page] {
+        [
+            .init(title: String(localized: "A change in how you use TurnOver", comment: "The build 26 update page's title"),
+                  body: [
+                    [
+                        String(localized: "TurnOver has always been designed to sit alongside VoiceOver.", comment: "The build 26 update page"),
+                        String(localized: "Going forward, my official advice is to use it that way, rather than as a complete screen reader replacement.", comment: "The build 26 update page"),
+                        String(localized: "This build makes the move between the two screen readers more seamless, so VoiceOver can do what it does well, and TurnOver can do what it does well.", comment: "The build 26 update page"),
+                    ].joined(separator: " "),
+                    String(localized: "If you choose Use TurnOver Alongside VoiceOver, VoiceOver will stay on, ready to step in, and the list of apps where TurnOver works well, including Word, Messages, WhatsApp, Steam and Terminal, is filled in for you.", comment: "The build 26 update page"),
+                    String(localized: "If you want to keep using TurnOver as a complete replacement, feel free, though mileage will vary, and you may find that some apps work better with VoiceOver than with TurnOver.", comment: "The build 26 update page"),
+                    String(localized: "Your choice of keys, including the NVDA and JAWS options, stays system-wide, and the TurnOver menu, Command Control M, works anywhere, if you want to change how your favourite screen reader works.", comment: "The build 26 update page"),
+                  ].joined(separator: "\n"),
+                  primary: .init(title: String(localized: "Use TurnOver Alongside VoiceOver", comment: "The build 26 update choice that enables CoExist"),
+                                 action: .advance, onPress: { self.applyCoexistUpdateChoice(useAlongside: true) }),
+                  secondary: .init(title: String(localized: "Use TurnOver on Its Own", comment: "The build 26 update choice that keeps the current settings"),
+                                   action: .close, onPress: { self.applyCoexistUpdateChoice(useAlongside: false) })),
+            copySettingsPage(allowsBack: false),
+            .init(title: String(localized: "Permissions", comment: "The welcome page about permissions"),
+                  body: audioPermissionParagraph,
+                  primary: .init(title: String(localized: "Done", comment: "Closes the build 26 onboarding"), action: .advance)),
+        ]
+    }
+
+    private func copySettingsPage(allowsBack: Bool = true) -> WelcomeWindow.Page {
+        .init(title: String(localized: "Bring your VoiceOver settings", comment: "The welcome page about copying VoiceOver settings"),
+              body: [
+                String(localized: "If you've set VoiceOver up the way you like it, TurnOver can copy your voice, speaking rate, pitch and verbosity, so the two screen readers sound the same.", comment: "The welcome page about copying VoiceOver settings"),
+                String(localized: "Nothing in VoiceOver is changed, and you can adjust any of it later in TurnOver Settings.", comment: "The welcome page about copying VoiceOver settings"),
+              ].joined(separator: " ") + "\n" + [
+                String(localized: "There's one thing it can't copy.", comment: "The welcome page about copying VoiceOver settings"),
+                String(localized: "If VoiceOver uses a Siri voice, TurnOver will use another voice, because Apple only lets Siri and VoiceOver use those.", comment: "The welcome page about copying VoiceOver settings"),
+              ].joined(separator: " "),
+              primary: .init(title: String(localized: "Copy Settings", comment: "Starts the VoiceOver settings copy"),
+                             action: .advanceAfter { next in VoiceOverSettings.startFlow(automatic: AXIsProcessTrusted(), completion: next) }),
+              secondary: .init(title: String(localized: "Not Now", comment: "Continues without copying VoiceOver settings"), action: .advance),
+              allowsBack: allowsBack)
+    }
+
+    private var audioPermissionParagraph: String {
+        [
+            String(localized: "There's also a request for audio access.", comment: "The welcome page about audio permission"),
+            String(localized: "TurnOver uses it to quiet VoiceOver in the apps TurnOver reads, so you don't hear both at once.", comment: "The welcome page about audio permission"),
+            String(localized: "When macOS asks, choose Allow.", comment: "The welcome page about audio permission"),
+            String(localized: "If you don't, VoiceOver keeps reading everywhere.", comment: "The welcome page about audio permission"),
+        ].joined(separator: " ")
+    }
+
+    private func applyCoexistUpdateChoice(useAlongside: Bool) {
+        guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: useAlongside, load: {
+            Config.persists = true
+            return Config.load()
+        }) else { return }
+        config = settings
+        config.save()
     }
 
     /// Keyboard navigation (System Settings, Keyboard) off: Tab reaches text fields and lists only, and a Tab through a
@@ -178,10 +284,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Pages as ordinary alerts, so VoiceOver (still running) reads each: a heading and "n of m", then Next (Return),
-    /// Back and Skip; the last has Done, Back and Read the guide (12 Oct 2026).
     func showPages(_ pages: [(String, String)], lastLink: (title: String, url: URL)? = nil) {
-        WelcomeWindow.run(pages, lastLink: lastLink)
+        WelcomeWindow.run(pages.map { WelcomeWindow.Page(title: $0.0, body: $0.1) }, lastLink: lastLink)
     }
 
     private func startReader() {
