@@ -67,7 +67,14 @@ extension BrowseModeDocument {
         clearSelection()
         guard let info = caretInfo() else { return }
         info.expand(.line)
-        position = start ? info.start : max(info.start, info.end - 1)
+        // End as NVDA's: the line's end, one character back (cursorManager), which passes over TurnOver's own break.
+        if !start {
+            let lineStart = info.start
+            info.collapse(toEnd: true)
+            info.move(.character, -1)
+            info.start = max(info.start, lineStart)
+        }
+        position = info.start
         speakUnit(.character)
     }
 

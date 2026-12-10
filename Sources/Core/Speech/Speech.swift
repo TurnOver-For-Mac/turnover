@@ -690,10 +690,10 @@ public enum Speech {
         let spellingError = String(localized: "spelling error", comment: "Said before a misspelled word")
         var text = info.text
         var prefix: [String] = []
-        if unit != .character {
+        if unit != .character || (info.speaksFieldsByCharacter && reason != .sayAll) {
             let fields = info.controlFieldSpeech()
             prefix.append(contentsOf: fields.prefix)
-            if let t = fields.text { text = t }
+            if unit != .character, let t = fields.text { text = t }
             // Say all queues three chunks ahead: its tones sound when the chunk starts, not when it is queued (they
             // sounded two paragraphs early: code review, 16 Oct 2026). SayAll takes them with `takeSayAllTones`.
             if reason == .sayAll { sayAllTones.append(contentsOf: info.pendingTones) } else { info.pendingTones.forEach { $0() } }

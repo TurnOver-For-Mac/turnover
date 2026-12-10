@@ -23,7 +23,11 @@ import AppKit
 public final class WebBuffer {
     public struct Segment {
         public let start: Int; public let end: Int; public let element: AXUIElement; public let isLink: Bool
-        public init(start: Int, end: Int, element: AXUIElement, isLink: Bool) { self.start = start; self.end = end; self.element = element; self.isLink = isLink }
+        /// The link this text is in (its AXLink), for what a reading by character enters and leaves (8 Dec 2026).
+        public let link: AXUIElement?
+        public init(start: Int, end: Int, element: AXUIElement, isLink: Bool, link: AXUIElement? = nil) {
+            self.start = start; self.end = end; self.element = element; self.isLink = isLink; self.link = link
+        }
     }
     public struct Line {
         public let start: Int
@@ -45,10 +49,17 @@ public final class WebBuffer {
         /// Every announced element this line is inside (outermost first), whether entered here or on an earlier line:
         /// NVDA's control field stack, which decides what each line says (PresentationCategory, 8 Dec 2026).
         public let inside: [AXUIElement]
+        /// A line that is only the start ("list with 3 items") or the end ("end of list") of a list, VoiceOver's stops
+        /// around a list in its order (the owner, 8 Dec 2026): its words say the list, so the list is not said again.
+        public let boundary: AXUIElement?
+        public let boundaryIsEnd: Bool
+        /// Whether the break after this line is on the page (a <br>, preformatted text): a line's other breaks are
+        /// TurnOver's, between blocks, and reading by character passes them (the owner, 10 Dec 2026).
+        public var pageBreak = false
         public init(start: Int, end: Int, element: AXUIElement?, entering: [AXUIElement], isControl: Bool, fields: [String], hasBreak: Bool,
-                    table: AXUIElement? = nil, row: AXUIElement? = nil, inside: [AXUIElement] = []) {
+                    table: AXUIElement? = nil, row: AXUIElement? = nil, inside: [AXUIElement] = [], boundary: AXUIElement? = nil, boundaryIsEnd: Bool = false) {
             self.start = start; self.end = end; self.element = element; self.entering = entering; self.isControl = isControl; self.fields = fields; self.hasBreak = hasBreak
-            self.table = table; self.row = row; self.inside = inside
+            self.table = table; self.row = row; self.inside = inside; self.boundary = boundary; self.boundaryIsEnd = boundaryIsEnd
         }
         public var endWithBreak: Int { end + (hasBreak ? 1 : 0) }
     }
@@ -155,7 +166,7 @@ public final class WebBuffer {
 
     private var out = ""                       // the text so far
     private var outLength = 0                  // its length in UTF-16 units (measuring `out` each line made a build quadratic on a non-ASCII page, 8 Oct 2026)
-    private var current: [(String, AXUIElement, Bool)] = []   // pieces of the line being built: text, element, isLink
+    private var current: [(String, AXUIElement, Bool, AXUIElement?)] = []   // pieces of the line being built: text, element, isLink, its link
     private var currentElement: AXUIElement?
     private var pendingEntering: [AXUIElement] = []
     private var containerStack: [AXUIElement] = []
@@ -267,6 +278,8 @@ public final class WebBuffer {
         let textPiecesAtOpen: Int
         /// Opened again by reading on: its span may be in the copy already, and is lengthened rather than added.
         var resumed = false
+        /// A list given a line of its own for its start, so its end gets one too (VoiceOver's order).
+        var hasBoundaries = false
     }
     /// Where a pass stopped: the copy's length and counts then, and the walk's state, so the copy can be cut back to
     /// it and read again from there (the reader's part of a long page, when the page is read again).
@@ -766,7 +779,7 @@ public final class WebBuffer {
                 if r.location != NSNotFound {
                     if let p = lastTextEnd, !current.isEmpty, r.location >= p {
                         let between = docText.substring(with: NSRange(location: p, length: r.location - p))
-                        if between.contains("\n") { flush() }
+                        if between.contains("\n") { flush(pageBreak: true) }
                         // Pieces that touch on the page touch in the buffer: "(" + "Stop squark" + ")" is not "( Stop squark )".
                         space = between.contains { $0.isWhitespace }
                     }
@@ -846,9 +859,19 @@ public final class WebBuffer {
             if block, currentElement == nil { currentElement = el }
             // Each item of a list is a line of its own: Chromium's listbox options are bare texts, and with no line
             // break between them on the page they ran together ("Google DocsExample Doc"; Google Drive's file list).
-            read(Frame(element: el, role: role, kids: childrenToRead(el, role: role), depth: depth, isLink: false, ownLine: false,
-                       isBlock: block, announced: announced, eachOnALine: role == "AXList" || role == "AXOutline",
-                       start: outLength, countAtOpen: current.count, textPiecesAtOpen: textPieces))
+            var frame = Frame(element: el, role: role, kids: childrenToRead(el, role: role), depth: depth, isLink: false, ownLine: false,
+                              isBlock: block, announced: announced, eachOnALine: role == "AXList" || role == "AXOutline",
+                              start: outLength, countAtOpen: current.count, textPiecesAtOpen: textPieces)
+            // VoiceOver's order: a list's start and end are stops of their own, "list with 3 items" ... "end of list",
+            // as VoiceOver reads a list (the owner, 8 Dec 2026). NVDA's and JAWS's say the list with its first item.
+            if announced, role == "AXList", !frame.kids.isEmpty, config.documentFormatting.rolesAfterText,
+               WebTextInfo.reporting(for: el).0 == .speech, let words = WebTextInfo.describe(el, forEntering: true) {
+                currentElement = el
+                addPiece(words, el, false)
+                flush(boundary: el)
+                frame.hasBoundaries = true
+            }
+            read(frame)
         }
     }
 
@@ -904,6 +927,11 @@ public final class WebBuffer {
             if frame.isBlock { flush() }
             if Self.tableRowRoles.contains(frame.role) { tableRowStack.removeLast() }
             if frame.announced { containerStack.removeLast(); pendingEntering.removeAll { $0.isSame(frame.element) } }
+            if frame.hasBoundaries, !stopped {
+                currentElement = frame.element
+                addPiece(WebTextInfo.leaving(Role.list.displayString), frame.element, false)
+                flush(boundary: frame.element, boundaryIsEnd: true)
+            }
             if frame.announced, frame.role != "AXHeading", outLength > frame.start {
                 // NVDA's comma; one opened again by reading on had its span cut where the pass stopped: lengthened.
                 if frame.resumed, let k = newContainers.lastIndex(where: { $0.start == frame.start && $0.element.isSame(frame.element) }) {
@@ -920,8 +948,8 @@ public final class WebBuffer {
     }
 
     /// A piece of the line being built (one with words is counted, for a link a pass stops inside).
-    private func addPiece(_ s: String, _ el: AXUIElement, _ link: Bool) {
-        current.append((s, el, link))
+    private func addPiece(_ s: String, _ el: AXUIElement, _ inLink: Bool) {
+        current.append((s, el, inLink, inLink ? frames.last(where: \.isLink)?.element : nil))
         if s.contains(where: { !$0.isWhitespace }) { textPieces += 1 }
     }
 
@@ -935,7 +963,7 @@ public final class WebBuffer {
     }
 
     /// Emit the line being built, wrapped, with its segments.
-    private func flush(control: Bool = false, fields: [String] = []) {
+    private func flush(control: Bool = false, fields: [String] = [], boundary: AXUIElement? = nil, boundaryIsEnd: Bool = false, pageBreak: Bool = false) {
         guard !current.isEmpty else { return }
         let full = current.map(\.0).joined()
         guard !full.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { current = []; return }
@@ -944,9 +972,9 @@ public final class WebBuffer {
         // Segments in absolute offsets.
         var cursor = lineStart
         var segs: [Segment] = []
-        for (piece, el, link) in current {
+        for (piece, el, isLink, link) in current {
             let len = (piece as NSString).length
-            if len > 0 { segs.append(Segment(start: cursor, end: cursor + len, element: el, isLink: link)) }
+            if len > 0 { segs.append(Segment(start: cursor, end: cursor + len, element: el, isLink: isLink, link: link)) }
             cursor += len
         }
         out += full + "\n"
@@ -964,9 +992,11 @@ public final class WebBuffer {
         }
         for (a, b) in Self.wrapPieces(full as NSString, maxLen: maxLen) {
             // A control's fields go with every piece: a label wrapped over lines says the control on each, as NVDA does.
-            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: fields, hasBreak: b == (full as NSString).length, table: table, row: row, inside: containerStack))
+            newLines.append(Line(start: lineStart + a, end: lineStart + b, element: currentElement, entering: first ? entering : [], isControl: control, fields: fields, hasBreak: b == (full as NSString).length, table: table, row: row, inside: containerStack,
+                                 boundary: boundary, boundaryIsEnd: boundaryIsEnd))
             first = false
         }
+        if pageBreak, !newLines.isEmpty { newLines[newLines.count - 1].pageBreak = true }
         _ = totalEnd
         current = []
         currentElement = nil
@@ -1010,6 +1040,13 @@ public final class WebBuffer {
     // MARK: Lookup
 
     /// The line holding an offset: the last line that starts at or before it.
+    /// Whether `offset` is a break TurnOver put at a line's end, between two blocks, not one on the page (Line.pageBreak).
+    public func isOwnBreak(at offset: Int) -> Bool {
+        guard let j = lineIndex(at: offset) else { return false }
+        let l = lines[j]
+        return l.hasBreak && !l.pageBreak && offset == l.end
+    }
+
     public func lineIndex(at offset: Int) -> Int? {
         guard !lines.isEmpty else { return nil }
         var lo = 0, hi = lines.count - 1

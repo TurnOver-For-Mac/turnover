@@ -184,6 +184,9 @@ open class TextInfo {
     // MARK: Primitives (override)
 
     open func storyLength() -> Int { 0 }
+    /// A position that moving by character or word passes over, as if it were not there: a browse mode buffer's own
+    /// break between two blocks, which the page does not have (BufferTextInfo).
+    open func passesOver(_ offset: Int) -> Bool { false }
     /// Nil when counting characters would require fetching an unbounded text value.
     open func characterStoryLength() -> Int? { storyLength() }
     open func textRange(_ s: Int, _ e: Int) -> String { "" }
@@ -251,8 +254,12 @@ open class TextInfo {
     /// optionally, the text with inline markers ("link" before link runs). Documents override.
     open func controlFieldSpeech() -> (prefix: [String], text: String?) { ([], nil) }
     /// How many of the first words of controlFieldSpeech's prefix are said before the text in VoiceOver's order too:
-    /// browse mode's headings, lists and other containers, so where the reading is is known at once (8 Dec 2026).
+    /// what the reading left ("out of list") and browse mode's headings, lists and other containers, so where the
+    /// reading is is known at once (8 Dec 2026).
     open var leadingFieldCount: Int { 0 }
+    /// Whether controlFieldSpeech is asked by character too, for what a character move enters and leaves ("link",
+    /// "out of list"), as NVDA says it. Its words are then ignored: the character is spelled (8 Dec 2026).
+    open var speaksFieldsByCharacter: Bool { false }
     /// Sounds to play before the text (element kinds set to "tone"), collected by the last controlFieldSpeech.
     public var pendingTones: [() -> Void] = []
 
@@ -394,21 +401,31 @@ open class TextInfo {
         let forward = direction > 0
         var position = endPoint == .end ? end : start
         var moved = 0
-        for _ in 0..<abs(direction) {
+        func step(from p: Int) -> Int? {
             let next: Int
             if forward {
-                guard position < length else { break }
-                let range = unitOffsets(unit, position)
-                if unit == .character, range.0 == range.1 { break }
+                guard p < length else { return nil }
+                let range = unitOffsets(unit, p)
+                if unit == .character, range.0 == range.1 { return nil }
                 next = range.1
             } else {
-                guard position > 0 else { break }
-                let range = unitOffsets(unit, position - 1)
-                if unit == .character, range.0 == range.1 { break }
+                guard p > 0 else { return nil }
+                let range = unitOffsets(unit, p - 1)
+                if unit == .character, range.0 == range.1 { return nil }
                 next = range.0
             }
-            guard forward ? next > position : next < position else { break }
-            position = next
+            return forward ? (next > p ? next : nil) : (next < p ? next : nil)
+        }
+        let passing = unit == .character || unit == .word
+        for _ in 0..<abs(direction) {
+            // A position passed over is no step: the move goes on past it, or, with nothing past it, stays.
+            var p = position, stepped = false
+            while let n = step(from: p) {
+                p = n; stepped = true
+                if !(passing && passesOver(p)) { break }
+            }
+            guard stepped, !(passing && passesOver(p)) else { break }
+            position = p
             moved += 1
         }
         let lastPlace = endPoint == .end ? length : length - 1
