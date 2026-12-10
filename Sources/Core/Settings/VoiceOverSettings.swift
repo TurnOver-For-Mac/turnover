@@ -582,23 +582,44 @@ extension VoiceOverSettings {
 /// Words for the person while VoiceOver leads: VoiceOver says them itself (its AppleScript `output`, which works
 /// when "Allow VoiceOver to be controlled with AppleScript" is on), else an accessibility announcement, which
 /// VoiceOver may or may not read (it didn't, for the layer, 15 Oct 2026). A tone first, so there's always something.
+///
+/// When VoiceOver refuses the words, TurnOver says them in its own voice. Seen 10 Dec 2026 (macOS 27.2.1, VoiceOver 10):
+/// `output` failed with "doesn't understand the output message" (-1708) and even `get properties` failed, while
+/// "Allow VoiceOver to be controlled with AppleScript" was on; the layer key then sounded dead ("the shortcut to open
+/// the turnover menu isn't working"), though its letters still worked. Some days in November it spoke, so the refusal
+/// is remembered per VoiceOver process, and a new VoiceOver is tried again.
 public enum VoiceOverSpeak {
+    /// The VoiceOver process that last refused, read and written on main only.
+    private static var refusingPid: pid_t = 0
+    private static func voiceOverPid() -> pid_t {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").first?.processIdentifier ?? 0
+    }
+
     public static func say(_ text: String, tone: Bool = false) {
         // When VoiceOver is off, select TurnOver explicitly so the CoExist gate does not send the fallback back here
         // (10 Dec 2026).
         guard Speech.voiceOverEnabledForOutput() else { Speech.speakMessageInTurnOverVoice(text); return }
         // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
         if Speech.coexistingForOutput(), Core.turnOverReads || Speech.voiceOverGoneForOutput { Speech.speakMessage(text); return }
+        // VoiceOver refused its words once: TurnOver's own voice, never speakMessage, which would route back here
+        // while VoiceOver leads (10 Dec 2026).
+        let voPid = voiceOverPid()
+        if voPid != 0, voPid == refusingPid { Speech.speakMessageInTurnOverVoice(text); return }
         // Without "Allow VoiceOver to be controlled with AppleScript" only the announcement is left, which VoiceOver
         // ignored once (15 Oct 2026): say it in TurnOver's voice so it is never lost (10 Dec 2026).
         if appleScriptAllowedForOutput() == false { Speech.speakMessageInTurnOverVoice(text); return }
         if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
-        sayToVoiceOver(text, current: { true })
+        sayToVoiceOver(text, current: { true }, onRefused: {
+            refusingPid = voPid
+            Log.info("VoiceOver refused; TurnOver says it: \(Log.words(String(text.prefix(40))))")
+            Speech.speakMessageInTurnOverVoice(text)
+        })
     }
 
-    /// The selected-reader route never falls back to TurnOver. Revalidate on the main actor
+    /// The selected-reader route never falls back to TurnOver (it passes no `onRefused`). Revalidate on the main actor
     /// immediately before each submission; a script already submitted to VoiceOver cannot be recalled.
-    public static func sayToVoiceOver(_ text: String, current: @escaping @MainActor () -> Bool) {
+    public static func sayToVoiceOver(_ text: String, current: @escaping @MainActor () -> Bool,
+                                      onRefused: (@MainActor () -> Void)? = nil) {
         guard current() else { return }
         if let outputTestDriver { outputTestDriver(text, .announcement) }
         else {
@@ -616,11 +637,12 @@ public enum VoiceOverSpeak {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() }
-        catch { Log.info("VoiceOver couldn't take the words to say: \(error.localizedDescription)"); return }
+        catch { Log.info("VoiceOver couldn't take the words to say: \(error.localizedDescription)"); onRefused?(); return }
         DispatchQueue.global(qos: .userInitiated).async {
             process.waitUntilExit()
             if process.terminationStatus != 0 {
                 Log.info("VoiceOver didn't take the words to say (status \(process.terminationStatus)): \(Log.words(String(text.prefix(40))))")
+                if let onRefused { onMain { onRefused() } }
             }
         }
     }
