@@ -63,6 +63,15 @@ extension AXHandler {
             }
             focusChanged(element, pid: pid)
         case kAXFocusedWindowChangedNotification:
+            // An ordinary app in the background is not where the keys go, for its window as for its focus
+            // (ruleBackgroundApplication). Finder, put back behind Steam's Big Picture, reported its window changing a
+            // tenth of a second later and was said as "Finder, window" over the game (10 Dec 2026, macOS 27.2).
+            if pid != activePid, let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular,
+               !isHelperOfActiveApp(app), !AXHandler.systemUIAgents.contains(app.bundleIdentifier ?? ""),
+               NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+                Log.io("window change from \(app.localizedName ?? "pid \(pid)") in the background; ignored")
+                return
+            }
             foregroundChanged(element, appName: nil)
             // The window's own focus follows; if the app does not say, ask it.
             if let app = observers[pid].map({ _ in AXUIElementCreateApplication(pid) }), let f = app.element(kAXFocusedUIElementAttribute), !f.isSame(element) {
