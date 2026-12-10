@@ -169,6 +169,8 @@ package final class CodexAppModule: AppModule {
         timer?.cancel()
         timer = nil
         reader.cancel()
+        powerStatusReader.cancel()
+        lastPowerStatus = nil
         manualRead = nil
         state = CodexReplyState()
         announcedWindow = nil
@@ -662,6 +664,45 @@ package final class CodexAppModule: AppModule {
         var progress = LiveRegions.ReplyProgress()
     }
     private var notices: [Notice] = []
+    private let powerStatusReader = AXWalkRunner<String>()
+    private var lastPowerStatus: (key: Date, text: String)?
+
+    /// Codex's Power item and its polite status are siblings. Its names are localized, so prefer the
+    /// program's class names and use the English item name when Chromium omits its DOM attributes.
+    private func handlePowerStatus(_ status: AXUIElement, window: AXUIElement) -> Bool {
+        let classNames = status.attr("AXDOMClassList") as? [String] ?? []
+        let exactStatus = classNames.contains { $0.hasPrefix("KeyboardAnnouncement-") }
+        guard let focus = API.focusObject, focus.axRole == "AXMenuItem" else { return exactStatus }
+        let focusClasses = focus.element.attr("AXDOMClassList") as? [String] ?? []
+        guard focus.name == "Power" || focusClasses.contains(where: { $0.hasPrefix("SliderKeyboardControl-") }),
+              let parent = focus.element.element(kAXParentAttribute), exactStatus || parent.role != "AXMenu",
+              status.element(kAXParentAttribute)?.isSame(parent) == true else { return exactStatus }
+        let keyAt = InputManager.lastKeyDownAt
+        guard ["kb:leftArrow", "kb:rightArrow"].contains(InputManager.lastKeyIdentifier),
+              Date().timeIntervalSince(keyAt) < 0.4 else { return true }
+
+        let generation = visit
+        let source = ElementKey(status)
+        let focusedItem = ElementKey(focus.element)
+        let focusedWindow = ElementKey(window)
+        powerStatusReader.submit(collect: { request in
+            let budget = AXWalkBudget(request: request, duration: 100_000_000, maxAXQueries: 20)
+            let text = AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+                ClaudeTranscript.text(of: source.element, skipHidden: false)
+            }
+            return budget.check() ? text : ""
+        }, publish: { [weak self] text in
+            guard let self, generation == visit, eligible, config.presentation.reportDynamicContentChanges,
+                  InputManager.lastKeyDownAt == keyAt, API.focusObject?.isSameElement(as: focusedItem.element) == true,
+                  AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute)?.isSame(focusedWindow.element) == true,
+                  !text.isEmpty, lastPowerStatus?.key != keyAt || lastPowerStatus?.text != text else { return }
+            lastPowerStatus = (keyAt, text)
+            SilentArrowWatch.noteEvent()
+            speakInChat { Speech.speakNews(text) }
+            Log.io("codex: power status read")
+        })
+        return true
+    }
 
     nonisolated private static func belongsToWeb(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget) -> Bool {
         var node: AXUIElement? = element
@@ -695,6 +736,13 @@ package final class CodexAppModule: AppModule {
                 return
             }
         }
+        // The Chromium popup opens into a group named for the very same model and effort as its button.
+        // The focused Power item and the expansion are announced separately (7 December 2026).
+        if event.kind == .focusEntered, event.obj.axRole == "AXGroup", eligible,
+           let opener = API.focusObject, opener.axRole == "AXPopUpButton",
+           !event.obj.name.isEmpty, event.obj.name == opener.name,
+           ["kb:enter", "kb:numpadEnter", "kb:space"].contains(InputManager.lastKeyIdentifier),
+           Date().timeIntervalSince(InputManager.lastKeyDownAt) < 0.4 { return }
         if event.kind == .gainFocus, event.obj.axRole == "AXHeading", eligible,
            ["ChatGPT said:", "Codex said:", "You said:"].contains(event.obj.name) {
             schedule(after: .milliseconds(180))
@@ -716,6 +764,8 @@ package final class CodexAppModule: AppModule {
         guard let window, let front = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute),
               window.isSame(front) else { return }
         if web == nil { next(); return }
+        let isStatus = element.string(kAXSubroleAttribute) == "AXApplicationStatus" || element.string("AXARIARole") == "status"
+        if isStatus, handlePowerStatus(element, window: window) { return }
         let page: CodexTranscript.Page
         if let known = state.current, CodexTranscript.present(known, window: window) {
             if let web, let current = known.web, !web.isSame(current) { next(); return }
@@ -726,7 +776,6 @@ package final class CodexAppModule: AppModule {
             page = CodexTranscript.Page(window: ElementKey(window), address: web.map(CodexTranscript.chatAddress) ?? "",
                                         title: native.isEmpty ? document : native, anchor: web.map(ElementKey.init))
         }
-        let isStatus = element.string(kAXSubroleAttribute) == "AXApplicationStatus" || element.string("AXARIARole") == "status"
         guard page.identified else {
             if readReplies || isStatus { next() }
             return
