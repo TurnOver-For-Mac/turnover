@@ -37,10 +37,32 @@ extension AXHandler {
         return pid > 0
     }
 
+    /// A game being put back in front (LeadWatcher, under CoExist): for a moment every other app coming forward is
+    /// passed over in silence, so the game stays the app TurnOver is in and nothing is said or sounded when it is back.
+    /// Trial 7 (10 Dec 2026) said "Finder, Downloads, window, list view, zombie-crew-dance.mp4…", then Steam, then
+    /// "Steam Helper, Steam Big Picture Mode, window" with two window sounds, in the 0.15 s the put-back took; the
+    /// owner: "the hitch is kinda annoying". If the game is not back in front when the moment ends, the app that is
+    /// gets its usual arrival then.
+    package func holdForGame(pid: pid_t, for seconds: TimeInterval) {
+        heldForGame = (pid, Date().addingTimeInterval(seconds))
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.05) { [weak self] in
+            guard let self, let held = self.heldForGame, held.pid == pid, Date() >= held.until else { return }
+            self.heldForGame = nil
+            if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != self.activePid {
+                Log.io("game hold over: \(front.localizedName ?? "?") is in front, not the game")
+                self.appActivated(front)
+            }
+        }
+    }
+
     func appActivated(_ app: NSRunningApplication, preservingFocus observedFocus: TurnOverObject? = nil) {
         let pid = app.processIdentifier
         guard Self.activationNamesApplication(pid: pid) else {
             Log.io("app activation ignored: it names no running application (pid \(pid))")
+            return
+        }
+        if let held = heldForGame, Date() < held.until, pid != held.pid, pid != getpid() {
+            Log.io("app activation passed over while the game is put back: \(app.localizedName ?? "?") pid \(pid)")
             return
         }
         // Find's prompt belongs to the app it was opened over: any other app coming to the front, TurnOver's own

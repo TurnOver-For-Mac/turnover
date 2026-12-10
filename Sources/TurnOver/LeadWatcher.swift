@@ -423,7 +423,8 @@ final class LeadWatcher {
             case .putBack:
                 putBackTimes.append(now); loggedLetThrough = false
                 Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after \(game.localizedName ?? "the game"); back to the game")
-                Speech.cancel()   // not Finder's window, read in the moment before the game is back
+                // Finder's arrival and the game's return pass in silence; what the game was saying goes on (10 Dec 2026).
+                AXHandler.shared.holdForGame(pid: game.processIdentifier, for: 1.0)
                 bringGameForward(game)
                 return
             case .limitReached:
