@@ -191,5 +191,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
         if last, lastLink != nil { openLink = true } else { openGuide = last }
         NSApp.stopModal()
     }
+    // Escape's fallback, if it reaches the text view before the window's key equivalent (the review, 10 Dec 2026).
+    @objc func cancelOperation(_ sender: Any?) { if window.escapeCloses { NSApp.stopModal() } }
     func windowWillClose(_ notification: Notification) { NSApp.stopModal() }
 }

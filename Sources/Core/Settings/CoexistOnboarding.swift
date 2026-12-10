@@ -4,6 +4,8 @@ import Foundation
 @MainActor
 public enum CoexistOnboarding {
     private static let seenKey = "coexistOnboarding26Seen"
+    /// Every app ever put on the person's list by an update, so an app they gave back to VoiceOver isn't added again.
+    private static let offeredKey = "coexistAppsOffered"
     private static let apps = Edition.coexistApps
 
     public static func firstRunSettings(defaults: UserDefaults = .standard) -> Config {
@@ -39,5 +41,24 @@ public enum CoexistOnboarding {
             settings.applications.leadBundles.append(bundle)
         }
         defaults.set(true, forKey: "coexist")
+        defaults.set(Array(Set(defaults.stringArray(forKey: offeredKey) ?? []).union(apps)).sorted(), forKey: offeredKey)
+    }
+
+    /// An update that adds apps to Edition.coexistApps gives them to people reading alongside VoiceOver, once each
+    /// (the maintainer, 10 Dec 2026: "each time we update and have an app working better we'll add it"). An app the
+    /// person gave back to VoiceOver stays theirs. Returns whether the list changed.
+    public static func addNewApps(to settings: inout Config, defaults: UserDefaults = .standard) -> Bool {
+        let offered = Set(defaults.stringArray(forKey: offeredKey) ?? [])
+        guard (defaults.object(forKey: "coexist") as? Bool) == true, settings.applications.perAppReaders,
+              settings.applications.leadMode == "apps" else { return false }
+        if offered.isEmpty {
+            // Chosen before the list was remembered: what they have now counts as offered.
+            defaults.set(Array(Set(apps)).sorted(), forKey: offeredKey)
+            return false
+        }
+        let fresh = apps.filter { !offered.contains($0) && !settings.applications.leadBundles.contains($0) }
+        defaults.set(Array(offered.union(apps)).sorted(), forKey: offeredKey)
+        settings.applications.leadBundles += fresh
+        return !fresh.isEmpty
     }
 }

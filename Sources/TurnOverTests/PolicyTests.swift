@@ -9,8 +9,9 @@ import TurnOverControl
 import AXFixtures
 
 private let approvedCoexistApps = [
-    "com.microsoft.Word", "com.apple.MobileSMS", "net.whatsapp.WhatsApp",
-    "com.valvesoftware.steam", "com.apple.Terminal",
+    "com.apple.mail", "com.apple.Safari", "com.microsoft.Word", "com.apple.MobileSMS", "net.whatsapp.WhatsApp",
+    "com.apple.Music", "com.apple.podcasts", "com.apple.TV", "com.apple.AppStore", "com.valvesoftware.steam",
+    "com.apple.Terminal",
 ]
 
 private func withCoexistOnboardingDefaults(_ body: (UserDefaults) -> Void) {
@@ -207,16 +208,31 @@ func policyTests() {
         check(Coexist.wouldBeOn == ((UserDefaults.standard.object(forKey: "coexist") as? Bool) ?? false), "CoExist off unless turned on (experimental, 28 Oct 2026)")
         for app in Edition.supportedApps { check(app.bundle.contains("."), "\(app.name) has a bundle id") }
     }
-    test("CoExist onboarding: a new install enables CoExist for the five approved apps") {
+    test("CoExist onboarding: a new install enables CoExist for the approved apps") {
         withCoexistOnboardingDefaults { defaults in
             let settings = CoexistOnboarding.firstRunSettings(defaults: defaults)
             check(defaults.bool(forKey: "coexist"), "CoExist is enabled")
             expect(settings.applications.leadBundles, approvedCoexistApps)
             check(settings.applications.switchesAsAppsChange, "automatically switch readers")
             check(approvedCoexistApps.allSatisfy { settings.applications.listedForTurnOver($0) }, "TurnOver leads in the approved apps")
-            check(!settings.applications.listedForTurnOver("com.apple.Safari"), "VoiceOver leads outside the list")
+            check(!settings.applications.listedForTurnOver("com.apple.Notes"), "VoiceOver leads outside the list")
             check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults),
                   "a relaunch after the new welcome does not show the update page")
+        }
+    }
+    test("CoExist onboarding: an update gives newly listed apps once, never one given back to VoiceOver") {
+        withCoexistOnboardingDefaults { defaults in
+            var settings = CoexistOnboarding.firstRunSettings(defaults: defaults)
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "nothing new straight after the welcome")
+            // An app given back to VoiceOver, and an older list that lacked Music.
+            settings.applications.leadBundles.removeAll { $0 == "com.apple.Music" || $0 == "com.apple.mail" }
+            var offered = Set(defaults.stringArray(forKey: "coexistAppsOffered") ?? [])
+            offered.remove("com.apple.Music")
+            defaults.set(Array(offered), forKey: "coexistAppsOffered")
+            check(CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "the update adds the new app")
+            check(settings.applications.leadBundles.contains("com.apple.Music"), "Music added")
+            check(!settings.applications.leadBundles.contains("com.apple.mail"), "Mail stays with VoiceOver")
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults), "once only")
         }
     }
     test("CoExist onboarding: the update page is shown once to existing users from build 26") {
