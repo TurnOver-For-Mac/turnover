@@ -346,6 +346,24 @@ func policyTests() {
         ]
         for (what, inputs, want) in table { expect(LeadPolicy.leads(inputs), want, what) }
     }
+    test("game put-back: Finder coming forward by itself under CoExist, as a table") {
+        typealias I = GamePutBack.Inputs
+        func i(finder: Bool = true, secs: TimeInterval = 0.65, key: Bool = false, coexist: Bool = true, vo: Bool = true, done: Int = 0) -> I {
+            I(newcomerIsFinder: finder, secondsSinceGame: secs, keySinceGame: key, coexistOn: coexist, voiceOverOn: vo, putBacksInWindow: done)
+        }
+        let table: [(String, I, GamePutBack.Decision)] = [
+            ("Finder in time, no key: put back", i(), .putBack),
+            ("Finder at 1.5 s: put back", i(secs: 1.5), .putBack),
+            ("a key since the game came forward: left", i(key: true), .leave),
+            ("later than 1.5 s: left", i(secs: 1.6), .leave),
+            ("another app, not Finder: left", i(finder: false), .leave),
+            ("VoiceOver off: left", i(vo: false), .leave),
+            ("CoExist off: left", i(coexist: false), .leave),
+            ("the second put-back in 10 s: put back", i(done: 1), .putBack),
+            ("the third try in 10 s: let through", i(done: 2), .limitReached),
+        ]
+        for (what, inputs, want) in table { check(GamePutBack.decide(inputs) == want, what) }
+    }
     test("speech: a capital's pitch is used up by the next utterance even when nothing is said") {
         Speech.mode = .off
         Speech.speakMessage(Speech.capitalMark + "A")

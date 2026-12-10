@@ -378,24 +378,59 @@ final class LeadWatcher {
                                       inVoiceOverList: config.applications.effectiveVoiceOverBundles.contains(bundle), inLeadList: config.applications.leadBundles.contains(bundle)))
     }
 
-    /// The game VoiceOver was turned off for, and when: VoiceOver's quit hands the front to the app it was started
-    /// over (Finder, after a visit there), two seconds into Big Picture, with no key pressed. That is "it slides off
-    /// the app" (16-17 Oct 2026): the game is put back in front.
-    private var gameAtToggle: NSRunningApplication?
-    private var gameToggleAt = Date.distantPast
+    /// The game TurnOver leads that last came forward, and when. Under CoExist VoiceOver stays on, and Finder then
+    /// makes itself the front app by itself: measured 10 Dec 2026 (macOS 27.2.1, VoiceOver on and quiet, TurnOver
+    /// leading), Steam's Big Picture comes forward and 0.6 to 0.7 s later Finder takes the front with no key pressed
+    /// (five times out of five). Asking for Steam again once Finder had the front held it for the 11 s watched (twice);
+    /// asking before Finder arrived made no difference. The first try against this, in October (16-17 Oct 2026), was
+    /// turning VoiceOver off for the game, which is gone now. Here the game is put back, at most twice in 10 s.
+    private var lastGame: NSRunningApplication?
+    private var lastGameAt = Date.distantPast
+    private var putBackTimes: [Date] = []
+    private var loggedLetThrough = false
+
+    private func bringGameForward(_ game: NSRunningApplication) {
+        // Opening the running Steam app is what was measured to hold; activate() is for any other game.
+        let key = game.bundleIdentifier
+        if key == Games.steamBundle || key == Games.steamHelperBundle,
+           let steam = NSRunningApplication.runningApplications(withBundleIdentifier: Games.steamBundle).first,
+           let url = steam.bundleURL {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+                if let error { Log.warning("coexist: could not bring Steam forward: \(error.localizedDescription)") }
+            }
+        } else {
+            game.activate()
+        }
+    }
 
     func look(at app: NSRunningApplication) { appActivated(app) }
     private func appActivated(_ app: NSRunningApplication) {
-        if Coexist.on, let game = gameAtToggle, !game.isTerminated, Date().timeIntervalSince(gameToggleAt) < 6,
-           app.processIdentifier != game.processIdentifier, !Games.leads(app.bundleIdentifier ?? ""),
-           InputManager.lastKeyDownAt < gameToggleAt {
-            Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after VoiceOver's quit; back to \(game.localizedName ?? "the game")")
-            Speech.cancel()   // not Finder's window, read in the moment before the game is back
-            putGameBack(game)
-            return
+        let now = Date()
+        if Games.leads(app.bundleIdentifier ?? "") {
+            lastGame = app; lastGameAt = now
+        } else if let game = lastGame, !game.isTerminated {
+            putBackTimes.removeAll { now.timeIntervalSince($0) > GamePutBack.window }
+            switch GamePutBack.decide(.init(newcomerIsFinder: app.bundleIdentifier == "com.apple.finder",
+                                            secondsSinceGame: now.timeIntervalSince(lastGameAt),
+                                            keySinceGame: InputManager.lastKeyDownAt > lastGameAt,
+                                            coexistOn: Coexist.on, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled,
+                                            putBacksInWindow: putBackTimes.count)) {
+            case .putBack:
+                putBackTimes.append(now); loggedLetThrough = false
+                Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after \(game.localizedName ?? "the game"); back to the game")
+                Speech.cancel()   // not Finder's window, read in the moment before the game is back
+                bringGameForward(game)
+                return
+            case .limitReached:
+                if !loggedLetThrough { loggedLetThrough = true; Log.info("coexist: Finder let through after \(putBackTimes.count) put-backs in \(Int(GamePutBack.window)) s") }
+            case .leave:
+                break
+            }
         }
         // (Keys to the game's process alone, tried 16 Oct 2026: Command Tab went to Steam instead of the system, and
-        // the person was stuck in Big Picture. With VoiceOver off for the game there is nothing to keep keys from.)
+        // the person was stuck in Big Picture. Written when VoiceOver was off for the game; it now stays on there, 10 Dec 2026.)
         KeyboardHandler.redirectPid = nil
         KeyboardHandler.frontPid = app.processIdentifier
         KeyboardHandler.frontAppEpoch &+= 1   // a waiting first arrow of the Quick Nav chord is dropped (15 Nov 2026)
@@ -464,8 +499,9 @@ final class LeadWatcher {
         // Locked or asleep: VoiceOver keeps the screen until it is unlocked.
         guard !locked else { return }
         // Coexisting there is no toggle to wait for: the guard gave 1.7 s of silence into a TurnOver app and 1.6 s of
-        // two voices out of one (a code review on 17 Oct 2026). It stays only while a game's VoiceOver toggle is under way.
-        let toggling = !Coexist.on || !NSWorkspace.shared.isVoiceOverEnabled || Games.leads(bundle)
+        // two voices out of one (a code review on 17 Oct 2026). It stays only while VoiceOver is off and a toggle may be
+        // under way. (Games had it too while VoiceOver was turned off for them; that ended on 10 Dec 2026.)
+        let toggling = !Coexist.on || !NSWorkspace.shared.isVoiceOverEnabled
         // Not while anything is moving (Command held for the switcher, a hand-over under way, VoiceOver starting or
         // stopping): one check waits and then decides for whatever app is in front, so the reader settles on the last
         // app alone (18 Nov 2026, seven switches in 40 s). Looked at before "already the right reader", which a
@@ -585,28 +621,14 @@ final class LeadWatcher {
         let gameOff = game.map { Games.leads($0.bundleIdentifier ?? "") } ?? false
         if Coexist.on {
             lastHandOverAt = Date()
-            // The Steam exception (16 Oct 2026, late: Finder kept coming forward under VoiceOver in Big
-            // Picture, keys or no keys): VoiceOver is turned off as a game TurnOver leads comes to the front, the old
-            // way, and on again as the next app does.
+            // VoiceOver stays on when a game TurnOver leads comes forward (10 Dec 2026); Finder's grab of the front
+            // is answered in appActivated. Only bringing VoiceOver back, when it was off, goes on to the toggle.
+            // (The Steam exception, 16 Oct 2026, turned VoiceOver off for the game; it is gone.)
             let bringBack = voiceOverOn && (!NSWorkspace.shared.isVoiceOverEnabled
                 || (preservingWakeIntent && !HandOver.voiceOverRunning))
             onCoexistLead?(!voiceOverOn)
-            guard gameOff || bringBack else { Log.info("coexist: TurnOver \(voiceOverOn ? "steps back" : "takes the keys"); VoiceOver stays on"); return }
-            if gameOff, !turnOverReady() {
-                // A quiet mute retry at login can outlast the native toggle's two-second settling check.
-                // Keep VoiceOver on until TurnOver confirms that it has the keys for this same game.
-                guard turnOverActive() else { completion?(false); return }
-                waitingGameHandover = { [weak self] in
-                    guard let self, whileAllowed(), NSWorkspace.shared.frontmostApplication == game else {
-                        completion?(false)
-                        return
-                    }
-                    self.handOver(voiceOverOn: false, preservingWakeIntent: preservingWakeIntent,
-                                  whileAllowed: callerAllows, completion: completion)
-                }
-                return
-            }
-            Log.info("coexist: the game exception: VoiceOver \(voiceOverOn ? "back on" : "off for the game")")
+            guard bringBack else { Log.info("coexist: TurnOver \(voiceOverOn ? "steps back" : "takes the keys"); VoiceOver stays on"); return }
+            Log.info("coexist: VoiceOver was off; back on")
         }
         Log.info("hand-over: asked for VoiceOver \(voiceOverOn ? "on" : "off") (app in front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), VoiceOver was \(NSWorkspace.shared.isVoiceOverEnabled ? "on" : "off"), after a hand \(yieldedToVoiceOverByHand), lock \(lockTurnedVoiceOverOn)")
         if Uninstaller.running && !voiceOverOn { completion?(false); return }   // uninstalling: VoiceOver stays on
