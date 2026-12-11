@@ -391,16 +391,18 @@ final class LeadWatcher {
     // 11 Dec 2026: direct-app and VoiceOver keys can bypass InputManager, and either mouse
     // button can select another app in the Dock. Read session counters and event ages here on main.
     private func gameInput() -> GameInputSnapshot {
+        // 11 Dec 2026: hardware input only. The combined session state also counts keys that TurnOver and VoiceOver
+        // post themselves (CoExist quieting VoiceOver as Steam arrived), which read as the person acting.
         func count(_ type: CGEventType) -> UInt32 {
-            CGEventSource.counterForEventType(.combinedSessionState, eventType: type)
+            CGEventSource.counterForEventType(.hidSystemState, eventType: type)
         }
         func secondsSince(_ type: CGEventType) -> TimeInterval {
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type)
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: type)
         }
         return GameInputSnapshot(readerKey: InputManager.lastKeyDownAt, keys: count(.keyDown),
                                  modifiers: count(.flagsChanged), leftClicks: count(.leftMouseDown),
                                  rightClicks: count(.rightMouseDown),
-                                 commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand),
+                                 commandDown: CGEventSource.flagsState(.hidSystemState).contains(.maskCommand),
                                  // 11 Dec 2026: a held Command Tab ends with Command's release, which can come
                                  // well after Tab itself, so a modifier change counts as the moment of choice too.
                                  secondsSinceKeyOrClick: min(secondsSince(.keyDown), secondsSince(.flagsChanged),
@@ -468,8 +470,8 @@ final class LeadWatcher {
         defer {
             let target = previousVisit.map { String(describing: $0.target) } ?? "none"
             let seconds = previousVisit.map { now.timeIntervalSince($0.arrived) } ?? 0
-            let keySince = previousVisit.map { input.acted(since: $0.input) } ?? false
-            Log.io("games: \(newcomer) after \(target), \(String(format: "%.3f", seconds))s, key since \(keySince), decision \(decision)")
+            let keySince = previousVisit.flatMap { input.actedBecause(since: $0.input) } ?? "none"
+            Log.io("games: \(newcomer) after \(target), \(String(format: "%.3f", seconds))s, acted \(keySince), decision \(decision)")
         }
         guard isFrontmost else { return false }
         // 11 Dec 2026: Finder took Big Picture's place with VoiceOver already off.

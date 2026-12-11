@@ -21,13 +21,18 @@ package struct GameInputSnapshot {
 
     fileprivate var choseSteam: Bool { commandDown || (0...0.5).contains(secondsSinceKeyOrClick) }
 
-    package func acted(since arrival: Self) -> Bool {
-        if commandDown || readerKey != arrival.readerKey || keys != arrival.keys ||
-            leftClicks != arrival.leftClicks || rightClicks != arrival.rightClicks { return true }
+    package func acted(since arrival: Self) -> Bool { actedBecause(since: arrival) != nil }
+
+    /// Which input counts as the person acting, for the log (11 Dec 2026: "key since true" was logged with no key pressed).
+    package func actedBecause(since arrival: Self) -> String? {
+        if commandDown { return "command down" }
+        if readerKey != arrival.readerKey { return "reader key" }
+        if keys != arrival.keys { return "key \(keys &- arrival.keys)" }
+        if leftClicks != arrival.leftClicks || rightClicks != arrival.rightClicks { return "click" }
         // 11 Dec 2026: Steam may arrive while Command is still down in the app switcher.
         // Releasing that same Command completes the choice. Any further modifier change wins.
         let finishedSwitch = arrival.commandDown && modifiers == (arrival.modifiers &+ 1)
-        return modifiers != arrival.modifiers && !finishedSwitch
+        return modifiers != arrival.modifiers && !finishedSwitch ? "modifier \(modifiers &- arrival.modifiers)" : nil
     }
 }
 
