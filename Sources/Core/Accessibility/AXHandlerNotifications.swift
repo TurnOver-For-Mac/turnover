@@ -91,6 +91,7 @@ extension AXHandler {
                 self.focusChanged(f, pid: pid)
             }
         case kAXSelectedTextChangedNotification:
+            if takeFocusFromCaret(element, pid: pid) { return }
             EventHandler.queue(Event(.caret, object(for: element)))
         case kAXValueChangedNotification:
             // Safari sends a thousand of these a second for dying elements while a page loads; only the focus's matter,

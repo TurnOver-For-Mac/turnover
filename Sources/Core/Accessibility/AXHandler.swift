@@ -37,7 +37,7 @@ public final class AXHandler {
     let driveAlertFocusRead = AXWalkRunner<DriveAlertFocus?>()
     /// Where the focus was before it rested a moment on a nameless group (FocusChanges.present).
     var beforeNamelessStop: (ancestors: [TurnOverObject], focus: TurnOverObject?, at: Date)?
-    var lastGainFocus: (AXUIElement, Date)?
+    package var lastGainFocus: (AXUIElement, Date)?
     /// When the browser last reported a focus move; a hidden child that TurnOver announces by itself does not count.
     var lastBrowserFocusNewsAt = Date.distantPast
     var lastWebAreaFocus = Date.distantPast
