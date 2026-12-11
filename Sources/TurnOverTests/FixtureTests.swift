@@ -1402,15 +1402,15 @@ func focusRuleTests() {
         page.setPassThrough(toFocus, announce: true, manual: true)
     }
 
-    test("caret focus: old configuration defaults on and explicit off round trips") {
-        check(Config.VirtualBuffers().autoPassThroughOnCaretMove, "new configuration defaults on")
+    test("caret focus: defaults off, as in NVDA, and explicit on round trips") {
+        check(!Config.VirtualBuffers().autoPassThroughOnCaretMove, "new configuration defaults off")
         do {
             let old = try JSONDecoder().decode(Config.VirtualBuffers.self, from: Data("{}".utf8))
-            check(old.autoPassThroughOnCaretMove, "older saved settings enable caret focus")
+            check(!old.autoPassThroughOnCaretMove, "settings saved without it leave caret focus off")
             var changed = old
-            changed.autoPassThroughOnCaretMove = false
+            changed.autoPassThroughOnCaretMove = true
             let decoded = try JSONDecoder().decode(Config.VirtualBuffers.self, from: JSONEncoder().encode(changed))
-            check(!decoded.autoPassThroughOnCaretMove, "explicit off is preserved")
+            check(decoded.autoPassThroughOnCaretMove, "explicit on is preserved")
         } catch { Harness.fail("caret setting Codable: \(error)") }
     }
 
@@ -1510,13 +1510,13 @@ func focusRuleTests() {
         }
     }
 
-    test("caret focus: default settings reject delayed entry after VO Right or another command") {
+    test("caret focus: switched on, it rejects delayed entry after VO Right or another command") {
         for vo in [false, true] {
             for delay in [0.0, 0.55] {
                 withModeWords(trailing: true) { trial, page in
                     config.virtualBuffers = Config.VirtualBuffers()
+                    config.virtualBuffers.autoPassThroughOnCaretMove = true
                     check(config.virtualBuffers.autoFocusMode, "native automatic focus uses its default")
-                    check(config.virtualBuffers.autoPassThroughOnCaretMove, "caret automatic focus uses its default")
                     page.position = page.buffer.offset(of: AXReplay.element(65)) ?? 0
                     let down = KeyboardGesture(identifier: "kb:downArrow")!
                     guard let command = page.script(for: down) else { Harness.fail("arrow command"); return }
@@ -1534,7 +1534,7 @@ func focusRuleTests() {
                     let before = trial.events
                     modeFocus(66, page: page)
                     trial.advance(0.4)
-                    check(!page.passThrough, "obsolete native entry cannot restore focus mode with defaults")
+                    check(!page.passThrough, "obsolete native entry cannot restore focus mode")
                     expect(page.position, movedTo, "obsolete event cannot restore the old reading position")
                     expect(trial.events, before, "obsolete event repeats neither the field nor its mode")
                     modeFocus(66, page: page)
