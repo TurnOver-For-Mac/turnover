@@ -62,98 +62,20 @@ public enum HelpImprove {
             VoiceOverSpeak.say(String(localized: "TurnOver already reads \(name). To report a problem, choose Tell us what's wrong in the TurnOver menu.", comment: "Request this app: TurnOver already reads the named app"))
             return
         }
-        // 11 Dec 2026: keep the app chosen at the key press even if focus moves. Its receipt is checked locally.
-        let receipt = app.bundleURL?.appendingPathComponent("Contents/_MASReceipt/receipt")
-        Task {
-            let ticks = Task {
-                while (try? await Task.sleep(for: .seconds(1))) != nil, !Task.isCancelled {
-                    Tones.waitingTick()
-                }
-            }
-            let (url, status) = await requestDestination(name: name, receipt: receipt)
-            ticks.cancel()
-            let logName = name.components(separatedBy: .newlines).joined(separator: " ")
-            Log.info("app request: \(logName), \(status.rawValue)")
-            guard let url, NSWorkspace.shared.open(url) else {
-                VoiceOverSpeak.say(String(localized: "Could not open the request in your browser.", comment: "Request this app: the browser could not be opened"))
-                return
-            }
-            if status == .existing {
-                VoiceOverSpeak.say(String(localized: "Someone has already asked for \(name). Their request is open in your browser: add a thumbs up to it, and a comment if you like.", comment: "Request this app: an existing request for the named app opened"))
-            } else {
-                VoiceOverSpeak.say(String(localized: "The request form is open in your browser, filled in for \(name). Say what's hard to do with VoiceOver, then submit it. Thank you.", comment: "Request this app: a new request form for the named app opened"))
-            }
+        // 11 Dec 2026: TurnOver connects only to its update site, so it opens the form rather than searching GitHub
+        // for an existing request; the maintainer joins duplicates by hand. The App Store receipt is checked locally.
+        let fromAppStore = app.bundleURL.map {
+            FileManager.default.fileExists(atPath: $0.appendingPathComponent("Contents/_MASReceipt/receipt").path)
+        } ?? false
+        Log.info("app request: \(name.components(separatedBy: .newlines).joined(separator: " "))")
+        guard let url = appRequestFormURL(name: name, fromAppStore: fromAppStore), NSWorkspace.shared.open(url) else {
+            VoiceOverSpeak.say(String(localized: "Could not open the request in your browser.", comment: "Request this app: the browser could not be opened"))
+            return
         }
-    }
-
-    private nonisolated enum RequestStatus: String, Sendable {
-        case existing, new, searchFailed = "search failed"
-    }
-
-    @concurrent private nonisolated static func requestDestination(name: String, receipt: URL?) async -> (URL?, RequestStatus) {
-        let status: RequestStatus
-        do {
-            if let issue = try await findAppRequest(name: name) {
-                return (URL(string: repo + "/issues/\(issue)"), .existing)
-            }
-            status = .new
-        } catch {
-            status = .searchFailed
-        }
-        let fromAppStore = receipt.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-        return (appRequestFormURL(name: name, fromAppStore: fromAppStore), status)
-    }
-
-    private nonisolated struct AppRequestSearch: Decodable {
-        struct Issue: Decodable {
-            let number: Int
-            let title: String
-        }
-        let items: [Issue]
-        let incompleteResults: Bool
-
-        enum CodingKeys: String, CodingKey {
-            case items
-            case incompleteResults = "incomplete_results"
-        }
-    }
-
-    private nonisolated static func findAppRequest(name: String) async throws -> Int? {
-        guard let url = appRequestSearchURL(name: name) else { throw URLError(.badURL) }
-        // 11 Dec 2026: search publicly without cookies or credentials. The resource timeout also cuts off a slow
-        // response that keeps sending bytes, so the person can get straight to the form if GitHub is slow.
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = nil
-        configuration.urlCredentialStorage = nil
-        configuration.timeoutIntervalForRequest = 3
-        configuration.timeoutIntervalForResource = 3
-        let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
-        var request = URLRequest(url: url)
-        request.setValue("TurnOver", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let search = try JSONDecoder().decode(AppRequestSearch.self, from: data)
-        if let issue = search.items.first(where: { appRequestTitleMatches($0.title, name: name) }) {
-            return issue.number
-        }
-        if search.incompleteResults { throw URLError(.badServerResponse) }
-        return nil
-    }
-
-    nonisolated package static func appRequestSearchURL(name: String) -> URL? {
-        let phrase = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let query = "repo:TurnOver-For-Mac/turnover is:issue is:open label:\"app request\" in:title \"\(phrase)\""
-        return appRequestURL("https://api.github.com/search/issues", queryItems: [URLQueryItem(name: "q", value: query)])
+        VoiceOverSpeak.say(String(localized: "The request form is open in your browser, filled in for \(name). Say what's hard to do with VoiceOver, then submit it. Thank you.", comment: "Request this app: a new request form for the named app opened"))
     }
 
     nonisolated private static func appRequestTitle(name: String) -> String { "App request: \(name)" }
-
-    nonisolated package static func appRequestTitleMatches(_ title: String, name: String) -> Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines)
-            .caseInsensitiveCompare(appRequestTitle(name: name)) == .orderedSame
-    }
 
     nonisolated package static func appRequestFormURL(name: String, fromAppStore: Bool) -> URL? {
         appRequestURL(repo + "/issues/new", queryItems: [
