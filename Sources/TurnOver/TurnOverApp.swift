@@ -652,35 +652,12 @@ final class TurnOverApp {
 
     // MARK: Coexisting with VoiceOver: on and off while running
 
-    /// The system's keyboard focus is a password field (asked briefly: a busy app is taken as no).
-    private static func systemFocusIsPasswordField() -> Bool {
-        // The front app's own element, with its own short timeout (the system-wide element's would set every call's).
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return false }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        guard let f = app.element(kAXFocusedUIElementAttribute) else { return false }
-        return f.string(kAXSubroleAttribute) == "AXSecureTextField"
-    }
-
-    private var secureTimer: Timer?
     private func startCoexist() {
         // The Key helper asks, instead of quitting TurnOver: Command Control Period is on and off (16 Oct 2026). Through
         // the control channel: only TurnOver Key (signed by the same developer) can turn TurnOver off.
         ControlServer.shared.handlers["toggle"] = { [weak self] _, reply in
             reply(["op": "ack"])
             self?.toggleCoexist()
-        }
-        // VoiceOver is silenced by the audio tap (VoiceOverTap), not by an Activity any more (18 Oct 2026). An Activity
-        // left by an earlier build comes out, once: it kept VoiceOver's speech off in TurnOver's apps, password fields
-        // included, where VoiceOver must be heard.
-        if ActivityFlow.shared.marker.installed {
-            Log.info("coexist: an Activity from an earlier build; taking it out")
-            // Said first: VoiceOver Utility comes forward for about ten seconds and drives itself (an update from build
-            // 19 or earlier; it was silent, and looked like something going wrong).
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                Speech.speakMessage(String(localized: "Tidying up VoiceOver's settings from an earlier TurnOver. VoiceOver Utility opens and closes by itself; a moment.", comment: "Spoken message"))
-                ActivityFlow.shared.set(apps: nil) { text in Log.info("activity removed: \(text)"); Speech.speakMessage(String(localized: "Done.", comment: "Spoken message")) }
-            }
         }
     }
     private func toggleCoexist() {
