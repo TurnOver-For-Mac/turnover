@@ -6,7 +6,7 @@ import AXFixtures
 import TurnOverAX
 
 func keyboardRoutingTests() {
-    test("Windows keys: Option letters require current non-editable TurnOver focus") {
+    test("Windows keys: Option typing chords require current non-editable TurnOver focus") {
         guard AXReplay.isAvailable else { return }
         let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
         AXReplay.load(.init(app: "Fixture", bundle: "org.example.fixture", recorded: "synthetic", root: 1,
@@ -27,7 +27,7 @@ func keyboardRoutingTests() {
         let field = TurnOverObject(element: AXReplay.element(4))
         let protectedControl = TurnOverObject(element: AXReplay.element(5))
         @MainActor func allowed(front: pid_t?, secure: Bool = false, application: Int = 1) -> Bool {
-            WindowsSystemKeys.optionLetterFocusIsCurrent(frontPid: front, secureInput: secure) { _ in AXReplay.element(application) }
+            WindowsSystemKeys.optionTypingFocusIsCurrent(frontPid: front, secureInput: secure) { _ in AXReplay.element(application) }
         }
         API.setFocusObject(button, ancestors: [])
         check(allowed(front: button.pid), "a known button with the real keyboard focus")
@@ -127,9 +127,12 @@ func keyboardRoutingTests() {
                                     focus: focus, nodes: [app] + nodes))
             defer { AXReplay.unload() }
             if focus == 2 {
-                let reply = AXReplay.element(focus).attributesResult(["AXEditableAncestor", "AXEditable"])
+                let reply = AXReplay.element(focus).attributesResult(["AXEditableAncestor", "AXEditable",
+                                                                     "AXContainsProtectedContent", "AXProtectedContent"])
                 expect(reply.attributes["AXEditableAncestor"]?.status, .batchNull)
                 expect(reply.attributes["AXEditable"]?.error, .noValue)
+                expect(reply.attributes["AXContainsProtectedContent"]?.error, .noValue)
+                expect(reply.attributes["AXProtectedContent"]?.error, .noValue)
             }
             let result = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
             let actual: String

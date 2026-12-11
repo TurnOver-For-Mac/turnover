@@ -308,9 +308,18 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         let flags: CGEventFlags
         var times: Int = 1
 
+        private var modifiers: CGEventFlags {
+            flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift])
+        }
+
+        var endsVoiceOverMenuVisit: Bool {
+            // 11 Dec 2026: activating an item or returning the VO cursor to keyboard focus can leave AX focus in place.
+            (code == Int64(kVK_Space) && modifiers == WindowsKeyLayer.vo) ||
+                (code == Int64(kVK_F4) && modifiers == WindowsKeyLayer.vo.union(.maskShift))
+        }
+
         // 11 Dec 2026: match the destination, so aliases and both readers' key tables share menu ownership.
         var opensVoiceOverMenu: Bool {
-            let modifiers = flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift])
             switch modifiers {
             case WindowsKeyLayer.vo:
                 switch Int(code) {
@@ -756,31 +765,30 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         }
         guard type == .keyDown else { return Unmanaged.passUnretained(event) }
         if !isRepeat { swallowedUps.remove(code) }
-        if passNext, !isRepeat {
-            passNext = false
-            windowsPresses.remember(.unchanged, for: code)
-            return Unmanaged.passUnretained(event)
-        }
+        let passingNext = passNext && !isRepeat
+        if passingNext { passNext = false }
         let shift = flags.contains(.maskShift), control = flags.contains(.maskControl)
         let plain = !flags.contains(.maskCommand) && !flags.contains(.maskAlternate)
         if flags.contains(Self.vo) {
             // 11 Dec 2026: fresh native VoiceOver chords pass. A translated press keeps its release.
             if isRepeat, swallowedUps.contains(code) { return nil }
             if !isRepeat {
-                if Target(code: code, flags: flags).opensVoiceOverMenu { browseFocus.openedVoiceOverMenu() }
+                updateVoiceOverMenu(for: Target(code: code, flags: flags), postedByLayer: false)
                 windowsPresses.remember(.unchanged, for: code)
             }
             return Unmanaged.passUnretained(event)
         }
         // 11 Dec 2026: a chooser takes plain typing and navigation, including the key that dismisses it.
         // Keep that entire physical press native even if browsing resumes before its repeat or release.
-        if !readerModifierDown, browseFocus.voiceOverMenuIsOpen,
-           plain || (code == Int64(kVK_Tab) && flags.contains(.maskAlternate)) {
+        if !readerModifierDown, plain || (code == Int64(kVK_Tab) && flags.contains(.maskAlternate)),
+           browseFocus.passesVoiceOverMenuKey(dismisses: !isRepeat && [kVK_Escape, kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(code)),
+                                             renews: !isRepeat && plain && !control) {
             if isRepeat, swallowedUps.contains(code) { return nil }
-            if !isRepeat {
-                if [kVK_Escape, kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(code)) { browseFocus.closedVoiceOverMenu() }
-                windowsPresses.remember(.unchanged, for: code)
-            }
+            if !isRepeat { windowsPresses.remember(.unchanged, for: code) }
+            return Unmanaged.passUnretained(event)
+        }
+        if passingNext {
+            windowsPresses.remember(.unchanged, for: code)
             return Unmanaged.passUnretained(event)
         }
         if readerModifierDown, control, !shift, flags.contains(.maskCommand), !flags.contains(.maskAlternate),
@@ -1038,7 +1046,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     private func performWindowsSystemKey(code: Int64, flags: CGEventFlags, generation: UInt64) -> Bool {
         let identifier = WindowsSystemKeys.identifier(code: code, flags: flags)
-        if WindowsSystemKeys.isOptionLetter(code: code, flags: flags),
+        if WindowsSystemKeys.isOptionTypingChord(code: code, flags: flags),
            IsSecureEventInputEnabled() || !browseFocus.allowsApplicationShortcuts(in: WindowsRemap.frontApp.visit) { return false }
         var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: false) }
         if let target = WindowsSystemKeys.nativeTarget(for: identifier) {
@@ -1207,7 +1215,10 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             guard isRequested(generation), (!requiresBrowse || browseFocus.isBrowsing), (!requiresLetters || browseFocus.takesLetters),
                   WindowsRemap.frontApp.visit == front.visit, HandOver.voiceOverReading else { return }
             if appleScriptPreference?.enabled == true, let name { Self.submitBrowseCommand(name, source: source) }
-            else if appleScriptPreference?.enabled != true, let fallback { Self.postChord(fallback, source: source, fallback: true) }
+            else if appleScriptPreference?.enabled != true, let fallback {
+                updateVoiceOverMenu(for: fallback, postedByLayer: true, in: front.visit)
+                Self.postChord(fallback, source: source, fallback: true)
+            }
             else { Self.unavailable() }
         }
     }
@@ -1234,8 +1245,15 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         } catch { unavailable() }
     }
 
+    private func updateVoiceOverMenu(for target: Target, postedByLayer: Bool, in visit: UInt64 = WindowsRemap.frontApp.visit) {
+        guard target.flags.contains(Self.vo) else { return }
+        if target.opensVoiceOverMenu { browseFocus.openedVoiceOverMenu(in: visit) }
+        // 11 Dec 2026: a translated VoiceOver command can leave the menu or Dock without changing AX focus.
+        else if postedByLayer || target.endsVoiceOverMenuVisit { browseFocus.closedVoiceOverMenu(in: visit) }
+    }
+
     private func post(_ t: Target, source: VoiceOverDispatch? = nil) {
-        if t.opensVoiceOverMenu { browseFocus.openedVoiceOverMenu() }
+        updateVoiceOverMenu(for: t, postedByLayer: true)
         Self.posting.async { Self.postChord(t, source: source) }
     }
 

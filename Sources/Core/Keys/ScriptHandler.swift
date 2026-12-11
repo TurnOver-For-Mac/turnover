@@ -67,9 +67,9 @@ public enum ScriptHandler {
 
         if !gesture.isApplicationRemap {
             if !styleAlias, config.general.windowsKeys, !gesture.isTurnOverModifier,
-               WindowsSystemKeys.isOptionLetter(code: gesture.keyCode, flags: gesture.flags) {
+               WindowsSystemKeys.isOptionTypingChord(code: gesture.keyCode, flags: gesture.flags) {
                 // 11 Dec 2026: Option+L can type @ on a German keyboard, even with browse mode on.
-                guard gesture.identifier != "kb:option+l", WindowsSystemKeys.allowsOptionLetters() else { return nil }
+                guard gesture.identifier != "kb:option+l", WindowsSystemKeys.allowsOptionTypingChords() else { return nil }
             }
             // The user's own keys first (the keyboard commands editor): a key given to a command or an app, or taken away.
             switch UserGestures.lookup(gesture) {

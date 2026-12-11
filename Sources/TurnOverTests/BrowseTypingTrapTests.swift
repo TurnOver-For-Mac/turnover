@@ -147,9 +147,9 @@ func browseTypingTrapTests() {
                     KeySettings.refresh()
                     for (name, gesture) in textKeys {
                         let commaHasCommand = gesture.keyCode == 43 && style != "mac"
-                        let windowsOptionLetter = config.general.windowsKeys &&
-                            WindowsSystemKeys.isOptionLetter(code: gesture.keyCode, flags: gesture.flags)
-                        if commaHasCommand || windowsOptionLetter { continue }
+                        let windowsOptionTypingChord = config.general.windowsKeys &&
+                            WindowsSystemKeys.isOptionTypingChord(code: gesture.keyCode, flags: gesture.flags)
+                        if commaHasCommand || windowsOptionTypingChord { continue }
                         expect(ScriptHandler.findScript(for: gesture)?.name, "browseModeTrap", "\(style): \(name)")
                         check(InputManager.handleKeyDown(gesture), "\(style): \(name) is kept from the page")
                     }
@@ -172,12 +172,12 @@ func browseTypingTrapTests() {
         }
     }
 
-    test("browse typing trap: Windows Option letters go to text and password fields") {
+    test("browse typing trap: Windows Option letters and Option-period go to text and password fields") {
         for secure in [false, true] {
             withPage(secure: secure) { page, _, _, _ in
                 let samples = [("e", "é"), ("e", ""), ("n", "ñ"), ("n", ""), ("s", "ß"),
-                               ("l", "@"), ("shift+s", "Í"), ("d", "∂"), ("b", "∫"), ("t", "†")]
-                let optionLetters = samples.map { key, characters in
+                               (".", "≥"), ("l", "@"), ("shift+s", "Í"), ("d", "∂"), ("b", "∫"), ("t", "†")]
+                let optionTypingChords = samples.map { key, characters in
                     let binding = KeyboardGesture(identifier: "kb:option+" + key)!
                     let flags = key == "t" ? binding.flags.union(CGEventFlags(rawValue: 0x40)) : binding.flags
                     return KeyboardGesture(keyCode: binding.keyCode, modifiers: binding.modifiers,
@@ -189,7 +189,7 @@ func browseTypingTrapTests() {
                     KeySettings.refresh()
                     for passThrough in [false, true] {
                         page.passThrough = passThrough
-                        for gesture in optionLetters {
+                        for gesture in optionTypingChords {
                             check(ScriptHandler.findScript(for: gesture) == nil,
                                   "\(style): \(gesture.identifier) has no reader command in the field")
                             check(!InputManager.handleKeyDown(gesture),

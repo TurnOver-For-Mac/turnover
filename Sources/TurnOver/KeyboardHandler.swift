@@ -614,12 +614,12 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         // Control Home) keep their keys. The key's release is translated to match.
         // The lookup happens once, here, and is handed on; a TurnOver chord is not looked up on this thread at all.
         let passNext = InputManager.passNextKey && !isRepeat
-        let windowsOptionLetter = settings.windowsKeys && !mods.contains(.turnover) &&
-            WindowsSystemKeys.isOptionLetter(code: code, flags: sourceFlags)
-        if windowsOptionLetter, isRepeat, quarantined.contains(code) { return nil }
+        let windowsOptionTypingChord = settings.windowsKeys && !mods.contains(.turnover) &&
+            WindowsSystemKeys.isOptionTypingChord(code: code, flags: sourceFlags)
+        if windowsOptionTypingChord, isRepeat, quarantined.contains(code) { return nil }
         let prepareAfterSwitcher = Self.switcherPreparation(settings: settings, modifiers: mods)
         var delivery: WindowsKeyPress.Delivery? =
-            passNext || windowsOptionLetter ||
+            passNext || windowsOptionTypingChord ||
             (settings.windowsKeys && mods.contains(.command) && !mods.contains(.turnover)) ? .unchanged : nil
         if !passNext, prepareAfterSwitcher == nil, settings.windowsKeys, !mods.contains(.turnover),
            let mapped = WindowsRemap.delivery(code: code, flags: sourceFlags),

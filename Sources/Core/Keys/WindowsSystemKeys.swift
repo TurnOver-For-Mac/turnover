@@ -29,22 +29,24 @@ nonisolated package enum WindowsSystemKeys {
 
     private static let native = [spotlight, emoji, screenshot, minimise, minimiseAll]
 
-    package static func isOptionLetter(code: Int64, flags: CGEventFlags) -> Bool {
+    package static func isOptionTypingChord(code: Int64, flags: CGEventFlags) -> Bool {
         let modifiers = flags.intersection([.maskAlternate, .maskShift, .maskControl, .maskCommand])
         let key = KeyNames.name(for: code)
+        // 11 Dec 2026: Option-period can type a character in an editor as well as open the emoji picker elsewhere.
+        if key == "." { return modifiers == .maskAlternate }
         return (modifiers == .maskAlternate || modifiers == [.maskAlternate, .maskShift]) &&
             key.count == 1 && key.first?.isLetter == true
     }
 
-    @MainActor static func allowsOptionLetters() -> Bool {
-        optionLetterFocusIsCurrent(frontPid: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+    @MainActor static func allowsOptionTypingChords() -> Bool {
+        optionTypingFocusIsCurrent(frontPid: NSWorkspace.shared.frontmostApplication?.processIdentifier,
                                   secureInput: IsSecureEventInputEnabled(),
                                   application: { AXUIElementCreateApplication($0) })
     }
 
     // 11 Dec 2026: TurnOver's focus can lag the keyboard, including within the same app.
     // Verify the known focus and its editability with a short deadline and no live ancestor walk.
-    @MainActor package static func optionLetterFocusIsCurrent(frontPid: pid_t?, secureInput: Bool,
+    @MainActor package static func optionTypingFocusIsCurrent(frontPid: pid_t?, secureInput: Bool,
                                                              application: (pid_t) -> AXUIElement) -> Bool {
         guard !secureInput, let frontPid, frontPid > 0, let focus = API.focusObject, focus.pid == frontPid else { return false }
         let focusRole = Role.from(axRole: focus.axRole, subrole: focus.axSubrole)

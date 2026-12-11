@@ -9,6 +9,7 @@ import TurnOverAX
 nonisolated final class WindowsBrowseFocus: Sendable {
     private typealias Focus = TurnOverCore.BrowseModeDocument.KeyboardFocus
     private static let retryDelays: [TimeInterval] = [0.25, 0.5, 1, 2, 4, 5, 5, 5]
+    private static let voiceOverMenuTimeout: Duration = .seconds(4)
 
     private struct Snapshot: Sendable {
         var visit: UInt64?
@@ -19,10 +20,16 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         var awaitingFocusRead = false
         var finderFilesHaveFocus = false
         var focusChange: UInt64 = 0
-        var voiceOverMenuVisit: UInt64?
+        var voiceOverMenu: (visit: UInt64, expiresAt: ContinuousClock.Instant)?
 
         var isBrowsing: Bool {
-            visit == WindowsRemap.frontApp.visit && voiceOverMenuVisit != visit && !awaitingFocusRead && isOn
+            let frontVisit = WindowsRemap.frontApp.visit
+            return visit == frontVisit && !isVoiceOverMenuOpen(in: frontVisit) && !awaitingFocusRead && isOn
+        }
+
+        func isVoiceOverMenuOpen(in visit: UInt64, at now: ContinuousClock.Instant = ContinuousClock.now) -> Bool {
+            guard let menu = voiceOverMenu else { return false }
+            return menu.visit == visit && now < menu.expiresAt
         }
     }
     private let snapshot = Locked(Snapshot())
@@ -41,7 +48,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     func allowsApplicationShortcuts(in visit: UInt64) -> Bool {
         let current = snapshot.value
         guard current.visit == visit, WindowsRemap.frontApp.visit == visit, !current.awaitingFocusRead,
-              current.voiceOverMenuVisit != visit else { return false }
+              !current.isVoiceOverMenuOpen(in: visit) else { return false }
         switch current.focus {
         case .other: return true
         case .document: return current.isOn
@@ -50,14 +57,29 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     }
 
     // 11 Dec 2026: VoiceOver can show a chooser while AX still reports the web page behind it.
-    var voiceOverMenuIsOpen: Bool { snapshot.value.voiceOverMenuVisit == WindowsRemap.frontApp.visit }
-
-    func openedVoiceOverMenu() {
-        snapshot.lock.withLock { snapshot.unsafeValue.voiceOverMenuVisit = WindowsRemap.frontApp.visit }
+    func openedVoiceOverMenu(in visit: UInt64 = WindowsRemap.frontApp.visit) {
+        snapshot.lock.withLock {
+            guard visit == WindowsRemap.frontApp.visit else { return }
+            snapshot.unsafeValue.voiceOverMenu = (visit, ContinuousClock.now + Self.voiceOverMenuTimeout)
+        }
     }
 
-    func closedVoiceOverMenu() {
-        snapshot.lock.withLock { snapshot.unsafeValue.voiceOverMenuVisit = nil }
+    func passesVoiceOverMenuKey(dismisses: Bool, renews: Bool) -> Bool {
+        snapshot.lock.withLock {
+            let visit = WindowsRemap.frontApp.visit
+            let now = ContinuousClock.now
+            guard snapshot.unsafeValue.isVoiceOverMenuOpen(in: visit, at: now) else { return false }
+            if dismisses { snapshot.unsafeValue.voiceOverMenu = nil }
+            else if renews { snapshot.unsafeValue.voiceOverMenu = (visit, now + Self.voiceOverMenuTimeout) }
+            return true
+        }
+    }
+
+    func closedVoiceOverMenu(in visit: UInt64? = nil) {
+        snapshot.lock.withLock {
+            if let visit, snapshot.unsafeValue.voiceOverMenu?.visit != visit { return }
+            snapshot.unsafeValue.voiceOverMenu = nil
+        }
     }
 
     var finderFilesHaveFocus: Bool {

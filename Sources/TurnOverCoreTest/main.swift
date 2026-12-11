@@ -547,10 +547,10 @@ if let dir = keyReferenceDirectory {
         let own = StyleKeymap.keys(for: style)
         for id in ids {
             guard let g = KeyboardGesture(identifier: id) else { continue }
-            // 11 Dec 2026: document the built-in Option-letter bindings without a live editor or browse focus.
-            let optionLetter = config.general.windowsKeys && WindowsSystemKeys.isOptionLetter(code: g.keyCode, flags: g.flags)
+            // 11 Dec 2026: document the built-in Option typing chords without a live editor or browse focus.
+            let optionTypingChord = config.general.windowsKeys && WindowsSystemKeys.isOptionTypingChord(code: g.keyCode, flags: g.flags)
             let resolved = ScriptHandler.findScript(for: g, frontmostBundle: { nil })
-            guard let s = resolved ?? (optionLetter ? GlobalCommands.shared.script(for: g) : nil) else { continue }
+            guard let s = resolved ?? (optionTypingChord ? GlobalCommands.shared.script(for: g) : nil) else { continue }
             // A key from the style's own table is listed under the style's name, whatever command it reaches.
             let category = own[normalizeGestureIdentifier(id)] != nil ? style.spokenName : s.category == ScriptableObject.defaultCategory ? "TurnOver" : s.category
             sections[category, default: []].append((display(id), s.description))

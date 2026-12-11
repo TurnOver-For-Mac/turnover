@@ -36,6 +36,8 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=windows.replace('lastControlTap.value = ContinuousClock.now', 'lastControlTap.value = Audit.controlClock.value')
     windows=windows.replace('!IsSecureEventInputEnabled(), browseFocus.allowsApplicationShortcuts(in: front.visit)',
                             '!Audit.browserSecureInput.value, browseFocus.allowsApplicationShortcuts(in: front.visit)')
+    windows=windows.replace('IsSecureEventInputEnabled() || !browseFocus.allowsApplicationShortcuts',
+                            'Audit.browserSecureInput.value || !browseFocus.allowsApplicationShortcuts')
     windows=body(windows,'private static func submitBrowseCommand(_ name:', 'Audit.browseCommands.value.append(name)')
     windows=windows.replace('Self.posting.async { Self.postChord(t, source: source) }', 'Self.postChord(t, source: source)')
     windows=windows.replace('Self.posting.async { [self] in', 'do {')
@@ -101,6 +103,7 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     browse_focus=browse_focus.replace('private func focusChanged()', 'func focusChanged()')
     browse_focus=browse_focus.replace('private var pendingRead:', 'var pendingRead:')
     browse_focus=browse_focus.replace('DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)', 'Audit.focusDelays.value.append(delay)')
+    browse_focus=browse_focus.replace('ContinuousClock.now', 'Audit.browseClock.value')
     p.joinpath('WindowsBrowseFocus.swift').write_text(browse_focus)
     handler=(repo/'Sources/TurnOver/KeyboardHandler.swift').read_text()
     handler=body(handler,'    init()', '')
@@ -479,6 +482,7 @@ finderFocus(role: "AXList")
 coexistKeys.auditBrowseFocusChanged()
 for (code, flags, target) in [(Int64(48), CGEventFlags.maskAlternate, Audit.Target(code:122,flags:[.maskControl,.maskAlternate],times:2)),
                               (15, .maskAlternate, Audit.Target(code:49,flags:.maskCommand)),
+                              (47, .maskAlternate, Audit.Target(code:49,flags:[.maskControl,.maskCommand])),
                               (11, .maskAlternate, Audit.Target(code:46,flags:[.maskControl,.maskAlternate],times:2)),
                               (17, .maskAlternate, Audit.Target(code:2,flags:[.maskControl,.maskAlternate])),
                               (110, [], Audit.Target(code:46,flags:[.maskControl,.maskAlternate,.maskShift]))] {
@@ -627,7 +631,7 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    .init(id:11,attrs:["AXRole":.string("AXGroup"),"AXContainsProtectedContent":.bool(true),"AXParent":.element(2)])]
   AXReplay.load(AXFixture(app:"Browser",bundle:"test.browser",recorded:"",root:2,application:1,focus:id,nodes:nodes))
  }
- func heading(_ taken: Bool) {
+ func heading(_ taken: Bool, _ message: String = "CoExist browse snapshot routes the heading press and release") {
   AXReplay.reads = []
   let before = Audit.targets.value.count
   let down = event(.keyDown, 4)
@@ -637,8 +641,7 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
   let routed = taken ? routedDown == nil && routedUp == nil : routedDown === down && routedUp === up
   let targets = Audit.targets.value.dropFirst(before)
   let translated = targets.count == 1 && targets.first?.code == 4 && targets.first?.flags == [.maskControl, .maskAlternate, .maskCommand]
-  check(routed && (taken ? translated : targets.isEmpty),
-        "CoExist browse snapshot routes the heading press and release")
+  check(routed && (taken ? translated : targets.isEmpty), message)
   check(AXReplay.reads?.isEmpty == true,"CoExist heading makes no AX reads on the tap")
  }
  func quickNav(_ taken: Bool, scriptingEnabled: Bool? = true) {
@@ -835,11 +838,12 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    _ = keys.handle(.keyDown, event(.keyDown, code, flags: flags))
    _ = keys.handle(.keyUp, event(.keyUp, code, flags: flags))
   }
-  func readerSpace(_ flags: CGEventFlags) {
+  func readerPress(_ code: Int64, _ flags: CGEventFlags = []) {
    if modifierCode == 0 { keys.auditCapsDown(true) } else { _ = keys.handle(.keyDown,event(.keyDown,modifierCode)) }
-   press(49, flags)
+   press(code, flags)
    if modifierCode == 0 { keys.auditCapsDown(false) } else { _ = keys.handle(.keyUp,event(.keyUp,modifierCode)) }
   }
+  func readerSpace(_ flags: CGEventFlags) { readerPress(49, flags) }
   func nativePress(_ code: Int64, flags: CGEventFlags = []) {
    for (type, repeated) in [(CGEventType.keyDown, false), (.keyDown, true), (.keyUp, false)] {
     let physical = event(type, code, repeatKey: repeated, flags: flags)
@@ -855,12 +859,17 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    // macOS composes these sequences; both events of every keystroke must reach the input method.
    nativePress(14, flags: .maskAlternate); nativePress(14)
    nativePress(45, flags: .maskAlternate); nativePress(45)
-   for code: Int64 in [1,37,34,0,17,15,2,11,46] { nativePress(code, flags: .maskAlternate) }
+   for code: Int64 in [1,37,34,0,17,15,2,11,46,47] { nativePress(code, flags: .maskAlternate) }
    nativePress(1, flags: [.maskAlternate,.maskShift])
    check(Audit.commands.value.isEmpty && Audit.targets.value.isEmpty && Audit.browseCommands.value.isEmpty,
          "Text, password and unknown focus pass accents, sharp S and German at-sign input without commands")
   }
   focus(2); keys.auditBrowseFocusChanged()
+  Audit.browserSecureInput.value = true
+  Audit.targets.value = []
+  nativePress(47, flags: .maskAlternate)
+  check(Audit.targets.value.isEmpty, "Secure input keeps Option-period native even with a known document")
+  Audit.browserSecureInput.value = false
   readerSpace([]); nativePress(14, flags: .maskAlternate); readerSpace([])
   for (code, holdsReader, flags, target) in [(Int64(98), true, CGEventFlags(), Int64(32)),
                                              (48, false, .maskAlternate, 122), (34, false, vo, 34),
@@ -886,12 +895,63 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
          "Menu navigation, type-ahead and Escape send no browse commands")
    heading(true)
    openMenu(); nativePress(36); heading(true)
+   openMenu(); nativePress(76); heading(true, "Keypad Enter dismisses the VoiceOver menu")
+   openMenu(); nativePress(49, flags: vo); heading(true, "Native VO+Space dismisses the VoiceOver menu")
    openMenu()
    let click = event(.leftMouseDown, 0)
    check(keys.handle(.leftMouseDown, click)?.takeUnretainedValue() === click, "Click dismisses the menu and passes through")
    heading(true)
    openMenu(); keys.auditBrowseFocusChanged(); heading(true)
   }
+  nativePress(2, flags: vo)
+  nativePress(124, flags: vo)
+  heading(false, "Entering the Dock suspends document browse keys")
+  nativePress(118, flags: vo.union(.maskShift))
+  heading(true, "Returning the VoiceOver cursor from the Dock to keyboard focus resumes browsing")
+  nativePress(2, flags: vo)
+  Audit.targets.value = []
+  readerPress(style == "jaws" ? 41 : 51)
+  check(Audit.targets.value == [.init(code: 118, flags: vo.union(.maskShift))],
+        "The layer posts VO+Shift+F4 to move the VoiceOver cursor to keyboard focus")
+  heading(true, "Leaving the Dock with a layer-posted VoiceOver chord resumes browsing")
+  nativePress(2, flags: vo)
+  Audit.targets.value = []
+  readerPress(style == "jaws" ? 4 : 5)
+  check(Audit.targets.value == [.init(code: style == "jaws" ? 1 : 5, flags: vo)],
+        "The reader posts a VoiceOver shortcut that does not open a menu")
+  heading(true, "A layer-posted non-menu shortcut releases the suspension without a focus change")
+
+  func advanceMenuClock(_ duration: Duration) {
+   Audit.browseClock.value = Audit.browseClock.value.advanced(by: duration)
+  }
+  press(48, .maskAlternate)
+  advanceMenuClock(.seconds(4))
+  heading(true, "The VoiceOver menu suspension expires after four idle seconds")
+
+  for (code, flags): (Int64, CGEventFlags) in [(48, .maskAlternate), (14, .maskControl)] {
+   press(48, .maskAlternate)
+   advanceMenuClock(.seconds(3))
+   nativePress(code, flags: flags)
+   advanceMenuClock(.seconds(1))
+   heading(true, "Option+Tab and Control chords pass through without renewing the menu suspension")
+  }
+  press(48, .maskAlternate)
+  advanceMenuClock(.seconds(3))
+  nativePress(14)
+  advanceMenuClock(.seconds(3))
+  nativePress(14, flags: .maskShift)
+  advanceMenuClock(.seconds(3))
+  let menuDown = event(.keyDown, 4)
+  check(keys.handle(.keyDown, menuDown)?.takeUnretainedValue() === menuDown,
+        "Plain keys renew the VoiceOver menu suspension past the original deadline")
+  advanceMenuClock(.seconds(4))
+  let menuRepeat = event(.keyDown, 4, repeatKey: true)
+  let menuUp = event(.keyUp, 4)
+  check(keys.handle(.keyDown, menuRepeat)?.takeUnretainedValue() === menuRepeat &&
+        keys.handle(.keyUp, menuUp)?.takeUnretainedValue() === menuUp,
+        "A menu key keeps its native repeat and release across expiry")
+  heading(true, "A held key leaves the menu idle timeout unchanged")
+
   press(48, .maskAlternate)
   let visit = WindowsRemap.frontApp.visit
   WindowsRemap.frontApp = .init(bundle:"test.browser",pid:AXReplay.floor + 1,visit:visit + 1)
