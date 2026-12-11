@@ -418,8 +418,8 @@ func policyTests() {
                                         voiceOverEnabled: false, offForApp: true), true,
                "a listed app assigned to VoiceOver gets it back")
         expect(LeadPolicy.coexistToggle(bundle: "com.apple.finder", turnOverLeads: true,
-                                        voiceOverEnabled: false, offForApp: true), true,
-               "an ordinary TurnOver app returns to muted CoExist after a game")
+                                        voiceOverEnabled: false, offForApp: true), nil,
+               "an ordinary TurnOver app keeps VoiceOver off after a game, until an app VoiceOver reads")
     }
     test("game put-back: VoiceOver quitting allows one return within six seconds unless the user acted") {
         let initial = GameInputSnapshot(keys: 7)

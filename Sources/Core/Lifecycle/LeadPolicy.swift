@@ -46,7 +46,9 @@ nonisolated public enum LeadPolicy {
         if turnOverLeads && turnsVoiceOverOff(bundle: bundle) {
             return voiceOverEnabled ? false : nil
         }
-        return offForApp && !voiceOverEnabled ? true : nil
+        // 11 Dec 2026: from Steam to an app TurnOver reads, bringing VoiceOver back gave its start announcement over
+        // TurnOver and a second reading of the app once it was muted again. VoiceOver returns only for an app it reads.
+        return offForApp && !voiceOverEnabled && !turnOverLeads ? true : nil
     }
 }
 
