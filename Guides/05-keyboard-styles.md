@@ -35,13 +35,15 @@ Page Down change the speed for that say all. Every other key is NVDA's.
 
 ## On a Mac keyboard
 
-- **Insert doesn't exist**, so every Insert, NVDA or JAWS key chord becomes Caps Lock.
+- **The reader key is usually Caps Lock.** You can also configure Insert on a keyboard that has it. In Desktop layout, keypad 0 can act as the reader key in keypad command mode.
 - **The Mac's own shortcuts win.** Where a Windows reader's key collides with a Mac shortcut (Command Comma opens
   every app's settings, Command Period cancels), the reader's command sits on a second key, listed on its page.
 - **Windows' Control is often the Mac's Command** for app shortcuts: copy, find, new tab. In screen reader chords it
   stays Control.
 - **Home, End, Page Up and Page Down** are Fn with the arrows on a laptop keyboard. F1 to F12 need Fn unless the Mac
   is set to use them as standard function keys.
+
+For shortcuts that work while VoiceOver reads a CoExist app, see [NVDA and JAWS keys where VoiceOver reads](coexist.html).
 
 ## In every style
 

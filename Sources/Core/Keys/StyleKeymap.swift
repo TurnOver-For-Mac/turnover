@@ -72,7 +72,7 @@ public enum StyleKeymap {
     static func resolve(_ value: String) -> Script? {
         if value.hasPrefix("=") {
             guard let other = KeyboardGesture(identifier: String(value.dropFirst())) else { return nil }
-            return ScriptHandler.findScript(for: other, styleTable: false)
+            return ScriptHandler.findStyleAlias(for: other)
         }
         return ScriptHandler.findScript(named: value)
     }

@@ -101,6 +101,17 @@ package struct SessionLockObservation {
         absences.isEmpty && sessionLocked == false && now >= wakeSettlesAt
     }
 
+    package enum UnlockReadiness: Equatable { case awaitingSession, settling, awaitingKeyboard, ready, timedOut }
+    package static let unlockSettleDelay: TimeInterval = 1
+    package static let secureInputWaitLimit: TimeInterval = 15
+
+    package static func unlockReadiness(sessionLocked: Bool?, secureInput: Bool, elapsed: TimeInterval) -> UnlockReadiness {
+        guard sessionLocked == false else { return .awaitingSession }
+        guard elapsed >= unlockSettleDelay else { return .settling }
+        guard secureInput else { return .ready }
+        return elapsed < secureInputWaitLimit ? .awaitingKeyboard : .timedOut
+    }
+
     package mutating func noteAbsence(_ absence: Absence, now: TimeInterval) {
         absences.insert(absence)
         if absence == .sleep {

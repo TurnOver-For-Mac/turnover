@@ -21,13 +21,15 @@ public struct AXFixture: Codable {
     /// An attribute's value, as JSON: {"s": "text"}, {"n": 3}, {"b": true}, {"e": 12}, {"es": [1, 2]},
     /// {"ss": ["a"]}, {"pt": [x, y]}, {"sz": [w, h]}, {"rg": [location, length]}, {"rc": [x, y, w, h]}, {"u": "url"}.
     public enum Value: Codable, Equatable {
+        case null
         case string(String), number(Double), bool(Bool), element(Int), elements([Int]), strings([String])
         case point(Double, Double), size(Double, Double), range(Int, Int), rect(Double, Double, Double, Double), url(String)
 
-        enum K: String, CodingKey { case s, n, b, e, es, ss, pt, sz, rg, rc, u }
+        enum K: String, CodingKey { case s, n, b, e, es, ss, pt, sz, rg, rc, u, null }
         public init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
-            if let v = try c.decodeIfPresent(String.self, forKey: .s) { self = .string(v) }
+            if c.contains(.null), try c.decodeNil(forKey: .null) { self = .null }
+            else if let v = try c.decodeIfPresent(String.self, forKey: .s) { self = .string(v) }
             else if let v = try c.decodeIfPresent(Double.self, forKey: .n) { self = .number(v) }
             else if let v = try c.decodeIfPresent(Bool.self, forKey: .b) { self = .bool(v) }
             else if let v = try c.decodeIfPresent(Int.self, forKey: .e) { self = .element(v) }
@@ -43,6 +45,7 @@ public struct AXFixture: Codable {
         public func encode(to e: Encoder) throws {
             var c = e.container(keyedBy: K.self)
             switch self {
+            case .null: try c.encodeNil(forKey: .null)
             case .string(let v): try c.encode(v, forKey: .s)
             case .number(let v): try c.encode(v, forKey: .n)
             case .bool(let v): try c.encode(v, forKey: .b)
@@ -308,6 +311,7 @@ public enum AXReplay {
 
     static func cf(_ v: AXFixture.Value) -> CFTypeRef {
         switch v {
+        case .null: return kCFNull
         case .string(let s): return s as CFString
         case .number(let n): return (n == n.rounded() && abs(n) < 1e15 ? NSNumber(value: Int(n)) : NSNumber(value: n)) as CFNumber
         case .bool(let b): return b ? kCFBooleanTrue : kCFBooleanFalse
