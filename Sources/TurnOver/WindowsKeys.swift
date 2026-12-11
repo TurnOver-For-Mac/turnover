@@ -330,8 +330,14 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     }
 
     private struct VoiceOverDispatch: Sendable {
-        let code: Int64
+        let codeForLog: Int64?
         let isRepeat: Bool
+
+        init(code: Int64, isRepeat: Bool) {
+            // 11 Dec 2026: secure input may end before the posting queue dispatches this key.
+            self.codeForLog = IsSecureEventInputEnabled() ? nil : code
+            self.isRepeat = isRepeat
+        }
     }
     static let vo: CGEventFlags = [.maskControl, .maskAlternate]
 
@@ -624,7 +630,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-        let source = VoiceOverDispatch(code: code, isRepeat: isRepeat)
+        var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: isRepeat) }
         if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
             cancelLoneModifiers()
             delivery.apply(to: event)
@@ -1034,7 +1040,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         let identifier = WindowsSystemKeys.identifier(code: code, flags: flags)
         if WindowsSystemKeys.isOptionLetter(code: code, flags: flags),
            IsSecureEventInputEnabled() || !browseFocus.allowsApplicationShortcuts(in: WindowsRemap.frontApp.visit) { return false }
-        let source = VoiceOverDispatch(code: code, isRepeat: false)
+        var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: false) }
         if let target = WindowsSystemKeys.nativeTarget(for: identifier) {
             post(Target(code: target.keyCode, flags: target.flags))
             return true
@@ -1224,7 +1230,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         event.setParam(.init(string: name), forKeyword: AEKeyword(keyDirectObject))
         do {
             _ = try event.sendEvent(options: [.noReply, .neverInteract, .dontRecord], timeout: 1)
-            Log.nvdaVoiceOverDispatch(physicalCode: source.code, route: "command", destination: name, isRepeat: source.isRepeat)
+            Log.nvdaVoiceOverDispatch(physicalCode: source.codeForLog, route: "command", destination: name, isRepeat: source.isRepeat)
         } catch { unavailable() }
     }
 
@@ -1275,7 +1281,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             names.append(KeyNames.name(for: t.code))
             let chord = names.joined(separator: "+") + (t.times > 1 ? " x\(t.times)" : "")
-            Log.nvdaVoiceOverDispatch(physicalCode: source.code, route: fallback ? "fallback" : "chord",
+            Log.nvdaVoiceOverDispatch(physicalCode: source.codeForLog, route: fallback ? "fallback" : "chord",
                                       destination: chord, isRepeat: source.isRepeat)
         }
         if t.code == Int64(kVK_Control), t.flags.isEmpty {

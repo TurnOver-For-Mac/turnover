@@ -8,6 +8,7 @@ import TurnOverAX
 // worker walks the focus. The key tap only consults the last publication or changes its mode.
 nonisolated final class WindowsBrowseFocus: Sendable {
     private typealias Focus = TurnOverCore.BrowseModeDocument.KeyboardFocus
+    private static let retryDelays: [TimeInterval] = [0.25, 0.5, 1, 2, 4, 5, 5, 5]
 
     private struct Snapshot: Sendable {
         var visit: UInt64?
@@ -127,6 +128,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         guard front?.visit != app.visit else { return }
         detach()
         front = app
+        markPending()
         refresh(attempt: 0)
     }
 
@@ -199,7 +201,6 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     @MainActor private func refresh(attempt: Int) {
         guard let front, front.pid > 0, front.visit == WindowsRemap.frontApp.visit else { return }
         let change = focusChange
-        markPending()
         if observer == nil { observe(AXUIElementCreateApplication(front.pid), pid: front.pid) }
         reads.async { [self] in
             let current = { [self] in focusRevision == change && WindowsRemap.frontApp.visit == front.visit }
@@ -240,10 +241,9 @@ nonisolated final class WindowsBrowseFocus: Sendable {
             logMode(changed, reason: "classification")
             announce(changed)
         }
-        // 11 Dec 2026: a missed notification can last the whole visit. Keep one timed retry until AX recovers.
-        if focus == nil || !observesBoth {
-            let delays = [0.25, 0.5, 1.0, 2.0]
-            scheduleRead(after: delays[min(attempt, delays.count - 1)], attempt: attempt + 1)
+        // 11 Dec 2026: Safari may miss a notification. Give AX eight chances to recover after each watch or notification.
+        if (focus == nil || !observesBoth), attempt < Self.retryDelays.count {
+            scheduleRead(after: Self.retryDelays[attempt], attempt: attempt + 1)
         }
     }
 

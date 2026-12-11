@@ -14,8 +14,10 @@ extension BrowseModeDocument {
 
     // 10 Dec 2026, the CoExist audit review: nil means AX could not establish the focus, including during navigation.
     nonisolated public static func focusedBrowseDocument(in application: AXUIElement, deadline: DispatchTime) -> KeyboardFocus? {
+        // 11 Dec 2026: one missing Safari reply must not spend the entire ancestry walk's budget.
+        let perCallLimit: Float = 0.25
         let names = [kAXFrontmostAttribute, kAXFocusedUIElementAttribute]
-        guard let app = beforeDeadline(application, deadline, { application.attributesResult(names) }),
+        guard let app = beforeDeadline(application, deadline, perCallLimit: perCallLimit, { application.attributesResult(names) }),
               app.isAligned, app.attributes[kAXFrontmostAttribute]?.value as? Bool == true,
               let focus = app.attributes[kAXFocusedUIElementAttribute]?.value,
               CFGetTypeID(focus) == AXUIElementGetTypeID() else { return nil }
@@ -24,7 +26,7 @@ extension BrowseModeDocument {
         let nodeNames = [kAXRoleAttribute, kAXSubroleAttribute, kAXParentAttribute, "AXEditable", "AXEditableAncestor",
                          "AXContainsProtectedContent", "AXProtectedContent"]
         for depth in 0..<64 {
-            guard let node = beforeDeadline(element, deadline, { element.attributesResult(nodeNames) }),
+            guard let node = beforeDeadline(element, deadline, perCallLimit: perCallLimit, { element.attributesResult(nodeNames) }),
                   node.isAligned, let role = node.attributes[kAXRoleAttribute]?.value as? String else { return nil }
             // 11 Dec 2026: an unresolved role or a protected editor must never enable Windows typing shortcuts.
             guard !role.isEmpty, role != "AXUnknown",
@@ -47,7 +49,9 @@ extension BrowseModeDocument {
             if let value = ancestor.value, CFGetTypeID(value) == AXUIElementGetTypeID() { return .editable }
             guard editable.value as? Bool == false || missing(editable), missing(ancestor) else { return nil }
             if depth == 0 {
-                guard let settable = beforeDeadline(element, deadline, { element.attributeSettableResult(kAXValueAttribute) }) else { return nil }
+                guard let settable = beforeDeadline(element, deadline, perCallLimit: perCallLimit, {
+                    element.attributeSettableResult(kAXValueAttribute)
+                }) else { return nil }
                 if settable.value == true { return .editable }
                 guard settable.value == false || missing(settable) else { return nil }
             }
@@ -60,12 +64,12 @@ extension BrowseModeDocument {
         return nil
     }
 
-    nonisolated package static func beforeDeadline<T>(_ element: AXUIElement, _ deadline: DispatchTime, _ read: () -> T) -> T? {
+    nonisolated package static func beforeDeadline<T>(_ element: AXUIElement, _ deadline: DispatchTime,
+                                                     perCallLimit: Float = .infinity, _ read: () -> T) -> T? {
         let now = DispatchTime.now()
         guard now < deadline else { return nil }
         let seconds = Float(deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000
-        // 11 Dec 2026: allow a slow Safari ancestry walk, but one missing reply must not spend its entire budget.
-        guard AXUIElementSetMessagingTimeout(element, min(0.25, seconds)) == .success else { return nil }
+        guard AXUIElementSetMessagingTimeout(element, min(perCallLimit, seconds)) == .success else { return nil }
         defer { AXUIElementSetMessagingTimeout(element, 0) }
         let result = read()
         return DispatchTime.now() < deadline ? result : nil

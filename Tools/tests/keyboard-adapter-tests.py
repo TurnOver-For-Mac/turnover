@@ -80,6 +80,7 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     }
     @MainActor func auditWatchFocus() { auditStartWatchFocus(); auditFinishFocusRead() }
     @MainActor func auditNotifyFocus() { browseFocus.focusChanged() }
+    @MainActor func auditScheduledFocusRead() -> DispatchWorkItem? { browseFocus.pendingRead }
     @MainActor func auditStartFocusRead() { browseFocus.pendingRead?.perform() }
     @MainActor func auditWaitForFocusRead() { browseFocus.reads.sync {} }
     @MainActor func auditFinishFocusRead() { auditWaitForFocusRead(); Audit.deliverFocusReply() }
@@ -628,10 +629,15 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  }
  func heading(_ taken: Bool) {
   AXReplay.reads = []
-  let before = Audit.posts.value.count
-  let down = keys.handle(.keyDown,event(.keyDown,4))
-  let up = keys.handle(.keyUp,event(.keyUp,4))
-  check((down == nil) == taken && (up == nil) == taken && Audit.posts.value.count == before + (taken ? 1 : 0),
+  let before = Audit.targets.value.count
+  let down = event(.keyDown, 4)
+  let up = event(.keyUp, 4)
+  let routedDown = keys.handle(.keyDown, down)?.takeUnretainedValue()
+  let routedUp = keys.handle(.keyUp, up)?.takeUnretainedValue()
+  let routed = taken ? routedDown == nil && routedUp == nil : routedDown === down && routedUp === up
+  let targets = Audit.targets.value.dropFirst(before)
+  let translated = targets.count == 1 && targets.first?.code == 4 && targets.first?.flags == [.maskControl, .maskAlternate, .maskCommand]
+  check(routed && (taken ? translated : targets.isEmpty),
         "CoExist browse snapshot routes the heading press and release")
   check(AXReplay.reads?.isEmpty == true,"CoExist heading makes no AX reads on the tap")
  }
@@ -713,10 +719,8 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  heading(false); toggle()
  keys.auditReadFocus(); heading(false)
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
- Audit.focusDelays.value = []
  focus(99); keys.auditBrowseFocusChanged(); heading(false)
- for _ in 0..<5 { keys.auditReadFocus(); heading(false) }
- check(Audit.focusDelays.value == [0, 0.25, 0.5, 1, 2, 2, 2], "CoExist keeps retrying unknown focus at the capped interval")
+ keys.auditReadFocus(); heading(false)
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:2)
  heading(false); keys.auditWatchFocus(); heading(false)
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
@@ -775,23 +779,52 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
   check(slowQueries.count >= 4 && !slowQueries.contains(true), "CoExist completes a multi-query AX walk over 35 ms off main")
   heading(true)
 
+  let retryDelays: [TimeInterval] = [0.25, 0.5, 1, 2, 4, 5, 5, 5]
   Audit.focusDelays.value = []
-  focus(99); keys.auditBrowseFocusChanged()
-  for _ in 0..<5 { keys.auditReadFocus(); heading(false) }
-  let failedDelays = Audit.focusDelays.value
-  focus(2); keys.auditReadFocus(); heading(true)
-  check(Audit.focusDelays.value == failedDelays, "CoExist recovers at the capped retry interval and resumes notification-driven reads")
+  focus(99); keys.auditBrowseFocusChanged(); heading(false)
+  for _ in retryDelays { keys.auditReadFocus(); heading(false) }
+  check(Audit.focusDelays.value == [0] + retryDelays && keys.auditScheduledFocusRead() == nil,
+        "CoExist stops unreadable focus retries after eight timers with a five-second maximum interval")
+
+  Audit.focusDelays.value = []
+  keys.auditBrowseFocusChanged(); heading(false)
+  for _ in retryDelays.dropLast(3) { keys.auditReadFocus(); heading(false) }
+  focus(2); keys.auditStartFocusRead(); keys.auditWaitForFocusRead()
+  heading(false)
+  Audit.deliverFocusReply(); heading(true)
+  check(Audit.focusDelays.value == [0] + Array(retryDelays.prefix(6)) && keys.auditScheduledFocusRead() == nil,
+        "CoExist restarts the timers on a notification and stops them when focus and both notifications are available")
 
   Audit.focusObservesBoth.value = false
   Audit.focusDelays.value = []
-  WindowsRemap.frontApp = .init(bundle: "test.browser", pid: AXReplay.floor + 1, visit: 5)
+  WindowsRemap.frontApp = .init(bundle: "com.apple.Safari", pid: AXReplay.floor + 1, visit: 5)
   keys.auditWatchFocus(); heading(true)
-  for _ in 0..<5 { keys.auditReadFocus(); heading(true) }
-  check(Audit.focusDelays.value == [0.25, 0.5, 1, 2, 2, 2], "CoExist keeps polling at the capped interval when AX notifications are missing")
-  focus(3); keys.auditStartFocusRead(); keys.auditWaitForFocusRead()
-  heading(false) // The poll started from a confirmed document, and the editor sent no notification.
+  let pollGate = Audit.FocusQueryGate()
+  Audit.focusQueryGate.value = pollGate
+  keys.auditStartFocusRead()
+  check(pollGate.entered.wait(timeout: .now() + .seconds(1)) == .success, "CoExist starts Safari's timed focus retry")
+  heading(true)
+  Audit.focusQueryGate.value = nil
+  pollGate.proceed.signal()
+  keys.auditFinishFocusRead(); heading(true)
+
+  focus(3); keys.auditStartFocusRead(); keys.auditWaitForFocusRead(); heading(true)
   Audit.deliverFocusReply(); heading(false)
   focus(2); keys.auditReadFocus(); heading(true)
+  focus(99); keys.auditReadFocus(); heading(false)
+  focus(2); keys.auditReadFocus(); heading(true)
+  for _ in retryDelays.dropFirst(5) { keys.auditReadFocus(); heading(true) }
+  check(Audit.focusDelays.value == retryDelays && keys.auditScheduledFocusRead() == nil,
+        "CoExist stops Safari polling after eight timers even with a missing notification")
+
+  Audit.focusDelays.value = []
+  keys.auditNotifyFocus(); heading(false)
+  keys.auditReadFocus(); heading(true)
+  let replacedPoll = keys.auditScheduledFocusRead()
+  focus(3); keys.auditNotifyFocus(); heading(false)
+  check(replacedPoll?.isCancelled == true, "CoExist cancels a waiting Safari timer when focus changes")
+  keys.auditReadFocus(); heading(false)
+  check(Audit.focusDelays.value == [0, 0.25, 0, 0.25], "CoExist starts a fresh Safari retry schedule for each notification")
   Audit.focusObservesBoth.value = true
  }
  if style != "narrator" {

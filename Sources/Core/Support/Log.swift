@@ -4,6 +4,7 @@
 // the script it resolved to, and everything it says.
 import Foundation
 import AppKit
+import Carbon.HIToolbox
 
 nonisolated public enum Log {
     public enum Level: Int, Comparable { case debug = 0, io, info, warning, error
@@ -105,7 +106,7 @@ nonisolated public enum Log {
         let key = NVDAClassification(bundle: bundle, result: result, stale: stale)
         let now = ContinuousClock.now
         if let lastClassification, lastClassification.key == key, now < lastClassification.next { return }
-        // 11 Dec 2026: a provider without notifications can be polled throughout the visit.
+        // 11 Dec 2026: a provider without notifications can give the same result on successive retries.
         lastClassification = (key, now.advanced(by: attempt < 4 ? .seconds(1) : .seconds(10)))
         nvdaLogQueue.async {
             io("NVDA browse: \(bundle) \(result) \(elapsedMilliseconds)ms attempt=\(attempt)\(stale ? " stale" : "")")
@@ -116,8 +117,8 @@ nonisolated public enum Log {
         nvdaLogQueue.async { info("NVDA browse mode: \(bundle) \(mode) \(reason)") }
     }
 
-    package static func nvdaVoiceOverDispatch(physicalCode: Int64, route: String, destination: String, isRepeat: Bool) {
-        guard level <= .io else { return }
+    package static func nvdaVoiceOverDispatch(physicalCode: Int64?, route: String, destination: String, isRepeat: Bool) {
+        guard level <= .io, let physicalCode, !IsSecureEventInputEnabled() else { return }
         let key = NVDADispatch(physicalCode: physicalCode, route: route, destination: destination)
         let permitted = nvdaDispatches.lock.withLock {
             let now = ContinuousClock.now
@@ -131,7 +132,10 @@ nonisolated public enum Log {
             return true
         }
         guard permitted else { return }
-        nvdaLogQueue.async { io("NVDA VoiceOver dispatch: physicalCode=\(physicalCode) \(route)=\(destination)") }
+        nvdaLogQueue.async {
+            guard !IsSecureEventInputEnabled() else { return }
+            io("NVDA VoiceOver dispatch: physicalCode=\(physicalCode) \(route)=\(destination)")
+        }
     }
 
     /// NVDA+Control+Shift+F1: the first press marks where the log is; the second copies the log from there to the
