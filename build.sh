@@ -22,6 +22,25 @@ IDENTITY="${TURNOVER_IDENTITY:-${DEVID:--}}"
 # One app, named "TurnOver". The marker is checked in every slice of the core below (code review, 16 Oct 2026).
 APPNAME="TurnOver"
 SWIFTFLAGS=""
+# --no-install: build, test and assemble only. --fast: for the edit, build, try loop; see CONF below.
+NOINSTALL=0; FAST=0
+for a in "$@"; do
+  case "$a" in
+    --no-install) NOINSTALL=1 ;;
+    --fast) FAST=1 ;;
+    *) echo "build.sh: unknown option $a (--no-install, --fast)"; exit 2 ;;
+  esac
+done
+# The release configuration optimises each module whole, so a one-line change compiled all of TurnOverCore again: about
+# 4.5 minutes of a 4 min 50 s build (2 Dec 2026). --fast builds the debug configuration with the same -O, which compiles
+# only the files that changed: 4 s for one line, 63 s from nothing. The code is optimised as in release, but the
+# optimiser cannot look across files, so it can be a little slower; a published build never uses it.
+CONF=release
+if [ "$FAST" = 1 ]; then
+  if [ "$TURNOVER_UNIVERSAL" = 1 ] || [ "$TURNOVER_STRIP" = 1 ]; then echo "build.sh: --fast is for development, not with TURNOVER_UNIVERSAL or TURNOVER_STRIP"; exit 2; fi
+  CONF=debug; SWIFTFLAGS="-Xswiftc -O"
+  echo "build.sh: --fast: debug configuration with -O, compiling only what changed"
+fi
 BUNDLEID="com.turnover.reader"; FEEDURL="https://doll-eye.github.io/turnover-updates/appcast.xml"; MARKER="TURNOVER-EDITION-BETA"
 # A contributor's build is TurnOver Developer (issue 248, 7 Nov 2026): installed beside the published TurnOver, not over
 # it, with its own identity, so each copy keeps its own permissions and the TurnOver menu switches between them. Any
@@ -60,7 +79,7 @@ mkdir -p "$BUILD"
 # (Every product, the Settings app and the test runners too: a stale one of those installed or ran as if new. From an
 # outside audit, pull request 13, 26 Oct 2026.)
 for f in turnover turnover-probe turnover-plugin turnover-plugin-host turnover-trust-keeper turnover-key turnover-settings turnover-tests turnover-coretest libTurnOverCore.dylib; do
-  rm -f "$BUILD/release/$f"
+  rm -f "$BUILD/$CONF/$f"
 done
 # The recipes and official listings, built into the program (make-embedded.py).
 python3 make-embedded.py || { echo "STOP: make-embedded.py failed"; exit 1; }
@@ -73,18 +92,18 @@ python3 Tools/build-app-index.py --check
 set +e
 # The compiler lists the translatable strings as it goes (Package.swift's translatable), for the catalog.
 export TURNOVER_STRINGS="$BUILD/strings"
-swift build -c release --scratch-path "$BUILD" $SWIFTFLAGS 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]'
+swift build -c "$CONF" --scratch-path "$BUILD" $SWIFTFLAGS 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]'
 BUILD_STATUS=${PIPESTATUS[0]}
 set -e
 [ "$BUILD_STATUS" -eq 0 ] || { echo "build failed"; exit "$BUILD_STATUS"; }
-[ -x "$BUILD/release/turnover" ] && [ -x "$BUILD/release/turnover-key" ] && [ -f "$BUILD/release/libTurnOverCore.dylib" ] || { echo "build failed"; exit 1; }
+[ -x "$BUILD/$CONF/turnover" ] && [ -x "$BUILD/$CONF/turnover-key" ] && [ -f "$BUILD/$CONF/libTurnOverCore.dylib" ] || { echo "build failed"; exit 1; }
 # The script host (docs/PLUGIN-SCRIPTS-PLAN.md, 15 Nov 2026) must be able to lock itself in its sandbox on this Mac: its
 # self-test tries to read the home folder, write /tmp, reach the network and start a program, and fails unless the
 # sandbox refuses all of them. A host that cannot sandbox itself would mean scripts either do not run or run unlocked.
-[ -x "$BUILD/release/turnover-plugin-host" ] && "$BUILD/release/turnover-plugin-host" --self-test || { echo "STOP: turnover-plugin-host failed to build or its sandbox self-test failed"; exit 1; }
+[ -x "$BUILD/$CONF/turnover-plugin-host" ] && "$BUILD/$CONF/turnover-plugin-host" --self-test || { echo "STOP: turnover-plugin-host failed to build or its sandbox self-test failed"; exit 1; }
 # The keeper of plugin script approvals (docs/PLUGIN-SCRIPTS-PLAN.md, "The keeper", 15 Nov 2026): built with the rest. Its proof
 # comes below, once the signing identity and the final program are known.
-[ -x "$BUILD/release/turnover-trust-keeper" ] || { echo "STOP: turnover-trust-keeper failed to build"; exit 1; }
+[ -x "$BUILD/$CONF/turnover-trust-keeper" ] || { echo "STOP: turnover-trust-keeper failed to build"; exit 1; }
 # The unit tests (Sources/TurnOverTests): a failing test stops the install (8 Oct 2026). TURNOVER_SKIP_TESTS=1 to skip.
 # In copies side by side, one per processor (2 Dec 2026: 33 s instead of 199 s; the tests mostly wait on a clock), and
 # beside the rest of the build: the helpers, the bundle and its signing need none of them. Their lines are printed
@@ -99,7 +118,7 @@ wait_for_tests() {
 }
 if [ "$TURNOVER_SKIP_TESTS" != 1 ]; then
   TESTLOG="$BUILD/tests.log"
-  ( "$BUILD/release/turnover-tests" --parallel && bash Tools/tests/mode-wiring-test.sh "$BUILD" && bash Tools/tests/braille-thread-test.sh ) > "$TESTLOG" 2>&1 &
+  ( "$BUILD/$CONF/turnover-tests" --parallel && bash Tools/tests/mode-wiring-test.sh "$BUILD" "$CONF" && bash Tools/tests/braille-thread-test.sh ) > "$TESTLOG" 2>&1 &
   TESTPID=$!
   trap '[ -n "$TESTPID" ] && pkill -P "$TESTPID" 2>/dev/null; [ -n "$TESTPID" ] && kill "$TESTPID" 2>/dev/null; true' EXIT
   # A published build (TURNOVER_STRIP or TURNOVER_UNIVERSAL) waits for them here, before the Intel build and the signing
@@ -108,7 +127,7 @@ if [ "$TURNOVER_SKIP_TESTS" != 1 ]; then
 fi
 
 # TURNOVER_UNIVERSAL=1 (for release builds): an Intel build as well, merged with the Apple Silicon one, so the app runs on both.
-BIN="$BUILD/release"
+BIN="$BUILD/$CONF"
 if [ "$TURNOVER_UNIVERSAL" = 1 ]; then
   X86="$BUILD-x86_64"
   for f in turnover turnover-probe turnover-plugin turnover-plugin-host turnover-trust-keeper turnover-key turnover-settings turnover-tests turnover-coretest libTurnOverCore.dylib; do
@@ -123,7 +142,7 @@ if [ "$TURNOVER_UNIVERSAL" = 1 ]; then
   BIN="$BUILD/universal"
   rm -rf "$BIN"; mkdir -p "$BIN"
   for f in turnover turnover-plugin turnover-plugin-host turnover-trust-keeper turnover-key turnover-settings libTurnOverCore.dylib; do
-    lipo -create "$BUILD/release/$f" "$X86/release/$f" -output "$BIN/$f"
+    lipo -create "$BUILD/$CONF/$f" "$X86/release/$f" -output "$BIN/$f"
   done
   echo "Universal: $(lipo -archs "$BIN/turnover")"
 fi
@@ -191,7 +210,7 @@ fi
 python3 make-strings.py sync "$TURNOVER_STRINGS" || { echo "STOP: make-strings.py sync failed"; exit 1; }
 
 # The probe: sign in place.
-sign --force --sign "$IDENTITY" --identifier com.turnover.probe "$BUILD/release/turnover-probe"
+sign --force --sign "$IDENTITY" --identifier com.turnover.probe "$BUILD/$CONF/turnover-probe"
 
 # The reader: assemble the bundle.
 rm -rf "$APP"
@@ -229,7 +248,7 @@ python3 make-changes.py try CHANGELOG.md "$APP/Contents/Resources/new-to-try.jso
 # The core is a dynamic library (add-ons link it); the executable looks for it in Contents/Frameworks.
 cp "$BIN/libTurnOverCore.dylib" "$APP/Contents/Frameworks/libTurnOverCore.dylib"
 # Sparkle (updates): its framework already holds both architectures.
-SPARKLE="$BUILD/release/Sparkle.framework"
+SPARKLE="$BUILD/$CONF/Sparkle.framework"
 [ -d "$SPARKLE" ] || { echo "Sparkle.framework missing from the build"; exit 1; }
 ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
@@ -257,7 +276,7 @@ fi
 # A build not stripped for release is a developer's build: only it honours the developer switches (Edition.isDevBuild).
 [ "$TURNOVER_STRIP" = 1 ] || /usr/libexec/PlistBuddy -c "Add :TODevBuild bool true" "$APP/Contents/Info.plist"
 # A development build (installed here) takes no updates: a published build would replace the work in progress.
-[ "$1" = "--no-install" ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist" 2>/dev/null || true   # gone already from a developer build
+[ "$NOINSTALL" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist" 2>/dev/null || true   # gone already from a developer build
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 # TurnOver Key (Command+Control+Period starts and quits TurnOver): a login-item helper inside the bundle.
 # TurnOver Settings: the settings in a window, an app of its own inside TurnOver.app (18 Oct 2026).
@@ -332,7 +351,7 @@ fi
 # The tests started beside the build: their result decides the install.
 wait_for_tests
 
-if [ "$1" != "--no-install" ]; then
+if [ "$NOINSTALL" != 1 ]; then
   # A restart, not a quit: TurnOver leaves VoiceOver as it is (it turns VoiceOver on when it really goes).
   mkdir -p "$HOME/Library/Application Support/TurnOver" && touch "$HOME/Library/Application Support/TurnOver/restarting"
   # Never replace a working TurnOver with a broken bundle: on 8 Oct 2026 an install left no executable, and no screen
