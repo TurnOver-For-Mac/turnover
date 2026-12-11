@@ -5,14 +5,17 @@ fixes code that is not live. Each has a date and a reason. To reopen one, open a
 
 ## Settled
 
-- **One reader at a time** (24 Oct 2026, replacing "VoiceOver stays on" of 16 Oct). While TurnOver is on it reads
-  everything, password fields and macOS's own prompts included, and VoiceOver is off; VoiceOver comes back when
-  TurnOver quits or hangs, so a blind person is never without speech. CoExist, VoiceOver kept running and silenced by
-  a sound tap, is an experiment, off unless turned on (28 Oct 2026). The README says the rest under Where TurnOver
+- **Alongside VoiceOver by default** (10 Dec 2026, for build 26, replacing "One reader at a time" of 24 Oct 2026).
+  CoExist is the normal setup: VoiceOver stays on and reads most of the Mac, and TurnOver reads the apps it does better
+  (a new install starts with eleven; Command Control Shift T gives the app in front to VoiceOver). Existing users choose
+  once, on one page after updating. TurnOver alone, reading everything with VoiceOver off, stays available: CoExist off in
+  Settings, Screen reader behaviour. VoiceOver comes back when TurnOver quits or hangs, so a blind person is never
+  without speech. The reasons are in docs/coexist-review-2026-12-10.md; the README says the rest under Where TurnOver
   stands.
-- **On or off, and that is all** (22 Oct 2026). TurnOver is on or off; VoiceOver is on or off; TurnOver reads
-  everywhere while it is on. No apps labelled for a reader, no switching as apps change, unless the experimental
-  readers-per-app switch is on (Command Control Shift T turns it on when it gives an app to VoiceOver, 7 Nov 2026). The two things that relate the readers are in Settings, Screen reader behaviour:
+- **On or off, and that is all, with CoExist off** (22 Oct 2026; since 10 Dec 2026 it holds only with CoExist off,
+  see the entry above). TurnOver is on or off; VoiceOver is on or off; TurnOver reads everywhere while it is on. No
+  apps labelled for a reader, no switching as apps change, unless the readers-per-app switch is on (Command Control
+  Shift T turns it on when it gives an app to VoiceOver, 7 Nov 2026; CoExist turns it on). The two things that relate the readers are in Settings, Screen reader behaviour:
   CoExist, and the swap (TurnOver on when VoiceOver goes off, and off when it comes on). Discussion 46 asked the
   community about the default behind this.
 - **The keys follow the reader they are named after** (15 Oct 2026). VoiceOver keys do what VoiceOver's do; NVDA keys
