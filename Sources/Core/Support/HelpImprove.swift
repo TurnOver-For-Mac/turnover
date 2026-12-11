@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Help improve this app (7 Nov 2026, the owner: "a really easy flow from within TurnOver itself for people to contribute
 // whilst I keep control of core functionality and gatekeep security"). The TurnOver menu's This app section offers
-// four ways in, for the app in front:
+// ways to help, for the app in front:
 // - Tell us what's wrong: TurnOver's problem form, filled in with the app, the build and a report of how the app is
 //   built, for anyone, no technical knowledge needed.
+// - Request TurnOver for this app: find or open a GitHub request using just its name (11 Dec 2026).
 // - Build it with my AI: a folder describing the app, and Claude Code, Codex or Gemini CLI opened in it with the
 //   request typed in, following AI-CONTRIBUTOR.md. The AI writes the app's module and opens a pull request; the
 //   module fence (.github/workflows/module-fence.yml) keeps it to that app.
@@ -24,6 +25,9 @@ public enum HelpImprove {
         var items = [
             MenuItem("Tell us what's wrong in \(name)", .action { report(pid: pid, name: name, form: .problem) },
                      hint: "A short form opens in your browser, already filled in with \(name) and how it is built, never what is in it. You say what happens. Nothing to install; you need a free GitHub account"),
+            MenuItem(verbatim: String(localized: "Request TurnOver for \(name)", comment: "This app menu: ask for TurnOver to read the named app"),
+                     .action { requestApp(NSRunningApplication(processIdentifier: pid)) },
+                     hint: String(localized: "Opens an existing request or a short form in your browser. You need a free GitHub account to respond.", comment: "This app menu: hint for requesting TurnOver for an app")),
         ]
         // The quickest fix: name, key or quieten the item TurnOver is on, with nothing to install (PluginMaker).
         if Edition.includesPlugins {
@@ -39,6 +43,132 @@ public enum HelpImprove {
         items.append(MenuItem("Ask for a building block", .action { report(pid: pid, name: name, form: .buildingBlock) },
                               hint: "For when \(name) needs something new from TurnOver itself. A short form opens in your browser, already filled in"))
         return items
+    }
+
+    // MARK: Requesting an app
+
+    public static func requestFrontApp() {
+        requestApp(NSWorkspace.shared.frontmostApplication)
+    }
+
+    private static func requestApp(_ app: NSRunningApplication?) {
+        guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              let name = app.localizedName ?? app.bundleURL?.deletingPathExtension().lastPathComponent,
+              !name.isEmpty else {
+            VoiceOverSpeak.say(String(localized: "Switch to the app you'd like to request, then try again.", comment: "Request this app: no app in front"))
+            return
+        }
+        if let bundle = app.bundleIdentifier, Edition.supports(bundle) {
+            VoiceOverSpeak.say(String(localized: "TurnOver already reads \(name). To report a problem, choose Tell us what's wrong in the TurnOver menu.", comment: "Request this app: TurnOver already reads the named app"))
+            return
+        }
+        // 11 Dec 2026: keep the app chosen at the key press even if focus moves. Its receipt is checked locally.
+        let receipt = app.bundleURL?.appendingPathComponent("Contents/_MASReceipt/receipt")
+        Task {
+            let ticks = Task {
+                while (try? await Task.sleep(for: .seconds(1))) != nil, !Task.isCancelled {
+                    Tones.waitingTick()
+                }
+            }
+            let (url, status) = await requestDestination(name: name, receipt: receipt)
+            ticks.cancel()
+            let logName = name.components(separatedBy: .newlines).joined(separator: " ")
+            Log.info("app request: \(logName), \(status.rawValue)")
+            guard let url, NSWorkspace.shared.open(url) else {
+                VoiceOverSpeak.say(String(localized: "Could not open the request in your browser.", comment: "Request this app: the browser could not be opened"))
+                return
+            }
+            if status == .existing {
+                VoiceOverSpeak.say(String(localized: "Someone has already asked for \(name). Their request is open in your browser: add a thumbs up to it, and a comment if you like.", comment: "Request this app: an existing request for the named app opened"))
+            } else {
+                VoiceOverSpeak.say(String(localized: "The request form is open in your browser, filled in for \(name). Say what's hard to do with VoiceOver, then submit it. Thank you.", comment: "Request this app: a new request form for the named app opened"))
+            }
+        }
+    }
+
+    private nonisolated enum RequestStatus: String, Sendable {
+        case existing, new, searchFailed = "search failed"
+    }
+
+    @concurrent private nonisolated static func requestDestination(name: String, receipt: URL?) async -> (URL?, RequestStatus) {
+        let status: RequestStatus
+        do {
+            if let issue = try await findAppRequest(name: name) {
+                return (URL(string: repo + "/issues/\(issue)"), .existing)
+            }
+            status = .new
+        } catch {
+            status = .searchFailed
+        }
+        let fromAppStore = receipt.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        return (appRequestFormURL(name: name, fromAppStore: fromAppStore), status)
+    }
+
+    private nonisolated struct AppRequestSearch: Decodable {
+        struct Issue: Decodable {
+            let number: Int
+            let title: String
+        }
+        let items: [Issue]
+        let incompleteResults: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case items
+            case incompleteResults = "incomplete_results"
+        }
+    }
+
+    private nonisolated static func findAppRequest(name: String) async throws -> Int? {
+        guard let url = appRequestSearchURL(name: name) else { throw URLError(.badURL) }
+        // 11 Dec 2026: search publicly without cookies or credentials. The resource timeout also cuts off a slow
+        // response that keeps sending bytes, so the person can get straight to the form if GitHub is slow.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 3
+        configuration.timeoutIntervalForResource = 3
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url: url)
+        request.setValue("TurnOver", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let search = try JSONDecoder().decode(AppRequestSearch.self, from: data)
+        if let issue = search.items.first(where: { appRequestTitleMatches($0.title, name: name) }) {
+            return issue.number
+        }
+        if search.incompleteResults { throw URLError(.badServerResponse) }
+        return nil
+    }
+
+    nonisolated package static func appRequestSearchURL(name: String) -> URL? {
+        let phrase = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let query = "repo:TurnOver-For-Mac/turnover is:issue is:open label:\"app request\" in:title \"\(phrase)\""
+        return appRequestURL("https://api.github.com/search/issues", queryItems: [URLQueryItem(name: "q", value: query)])
+    }
+
+    nonisolated private static func appRequestTitle(name: String) -> String { "App request: \(name)" }
+
+    nonisolated package static func appRequestTitleMatches(_ title: String, name: String) -> Bool {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare(appRequestTitle(name: name)) == .orderedSame
+    }
+
+    nonisolated package static func appRequestFormURL(name: String, fromAppStore: Bool) -> URL? {
+        appRequestURL(repo + "/issues/new", queryItems: [
+            URLQueryItem(name: "template", value: "request-an-app.yml"),
+            URLQueryItem(name: "title", value: appRequestTitle(name: name)),
+            URLQueryItem(name: "app", value: fromAppStore ? "\(name) (from the App Store)" : name),
+        ])
+    }
+
+    nonisolated private static func appRequestURL(_ address: String, queryItems: [URLQueryItem]) -> URL? {
+        var components = URLComponents(string: address)!
+        components.queryItems = queryItems
+        // 11 Dec 2026: GitHub decodes a bare plus as a space in queries. Keep names such as C++ intact.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
     }
 
     // MARK: The report and the forms

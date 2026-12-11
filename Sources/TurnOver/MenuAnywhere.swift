@@ -92,6 +92,7 @@ final class MenuAnywhere {
         "t": (String(localized: "switch reader", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.switchLead?(MenuAnywhere.shared.voiceOverWasReading) }),
         "d": (String(localized: "direct: this app's keys straight to it, TurnOver quiet", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.toggleDirect?() }),
         "a": (String(localized: "all apps: TurnOver in its apps, everywhere, or VoiceOver everywhere", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.cycleLeadMode?() }),
+        "w": (String(localized: "request this app", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { HelpImprove.requestFrontApp() }),
         "k": (String(localized: "keyboard style: VoiceOver, NVDA or JAWS keys", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("toggleKeyboardStyle") }),
         "j": (String(localized: "that was wrong", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("markProblem") }),
         "h": (String(localized: "guide", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { TurnOverGuide.open() }),
@@ -111,7 +112,7 @@ final class MenuAnywhere {
     /// The letters in the list's order, as said when the layer is pressed twice. Name first, then the key ("menu M"), as the
     /// list says each one (25 Nov 2026); a plugin command's title is said as its plugin wrote it.
     static var letterList: String {
-        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "s": String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "ask for this app A", comment: "A letter's command, as the TurnOver layer lists them"), "v": String(localized: "copy VoiceOver settings V", comment: "A letter's command, as the TurnOver layer lists them"), "k": String(localized: "keyboard style K", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "that was wrong J", comment: "A letter's command, as the TurnOver layer lists them"),
+        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "s": String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "all apps A", comment: "A letter's command, as the TurnOver layer lists them"), "w": String(localized: "request this app W", comment: "A letter's command, as the TurnOver layer lists them"), "v": String(localized: "copy VoiceOver settings V", comment: "A letter's command, as the TurnOver layer lists them"), "k": String(localized: "keyboard style K", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "that was wrong J", comment: "A letter's command, as the TurnOver layer lists them"),
                      "h": String(localized: "guide H", comment: "A letter's command, as the TurnOver layer lists them"), "i": String(localized: "describe image I", comment: "A letter's command, as the TurnOver layer lists them"), "c": String(localized: "copy last spoken C", comment: "A letter's command, as the TurnOver layer lists them"), "g": String(localized: "gesture control G", comment: "A letter's command, as the TurnOver layer lists them"), "r": String(localized: "recognition R", comment: "A letter's command, as the TurnOver layer lists them"), "e": String(localized: "screen interface E", comment: "A letter's command, as the TurnOver layer lists them"), "d": String(localized: "direct D", comment: "A letter's command, as the TurnOver layer lists them"), "/": String(localized: "shortcuts slash", comment: "A letter's command, as the TurnOver layer lists them")]
         let own = listOrder.filter { letters[$0] != nil }.compactMap { names[$0] } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { "\($0.title) \($0.letter.uppercased())" }
         return String(localized: "\(own.joined(separator: ", ")). Or Down Arrow for a list", comment: "The TurnOver layer's letters, then the list")
@@ -123,7 +124,7 @@ final class MenuAnywhere {
 
     /// The layer's commands as a list to arrow through, Return running one (15 Oct 2026: never read out in one
     /// go; Up and Down through them, hearing each, and Return on it).
-    static let listOrder = ["m", "s", "t", "d", "a", "v", "k", "j", "h", "i", "c", "g", "r", "e", "/"]
+    static let listOrder = ["m", "s", "t", "d", "a", "w", "v", "k", "j", "h", "i", "c", "g", "r", "e", "/"]
     func openLayerList() {
         let items = Self.listOrder.compactMap { k -> MenuItem? in
             guard let l = Self.letters[k] else { return nil }
@@ -180,7 +181,7 @@ final class MenuAnywhere {
     /// The keys claimed while VoiceOver leads: the layer's letters, and Escape.
     private static let claimable: [(code: Int, key: String)] = [
         (kVK_ANSI_N, "n"), (kVK_ANSI_S, "s"), (kVK_ANSI_Slash, "/"), (kVK_ANSI_M, "m"), (kVK_ANSI_A, "a"), (kVK_ANSI_R, "r"), (kVK_ANSI_T, "t"), (kVK_ANSI_D, "d"),
-        (kVK_ANSI_K, "k"), (kVK_ANSI_J, "j"), (kVK_ANSI_H, "h"), (kVK_ANSI_I, "i"), (kVK_ANSI_C, "c"), (kVK_ANSI_V, "v"),
+        (kVK_ANSI_W, "w"), (kVK_ANSI_K, "k"), (kVK_ANSI_J, "j"), (kVK_ANSI_H, "h"), (kVK_ANSI_I, "i"), (kVK_ANSI_C, "c"), (kVK_ANSI_V, "v"),
         (kVK_ANSI_G, "g"), (kVK_DownArrow, "list"), (kVK_UpArrow, "list"), (kVK_Escape, "escape"),
     ]
     private var claimed: [EventHotKeyRef?] = []
@@ -265,13 +266,14 @@ final class MenuAnywhere {
         runClaimed(key, l)
     }
 
-    /// A letter chosen while VoiceOver leads: switch reader and the modes run as they are; the rest step TurnOver
-    /// in, run, and hand back.
+    /// A letter chosen while VoiceOver leads. Some commands can run without taking the lead.
     private func runClaimed(_ key: String, _ l: (spoken: String, kind: Kind, action: @MainActor () -> Void)) {
         // Switch reader where VoiceOver is reading: TurnOver takes this app, no stepping in and handing back (that
         // read the list, not who was talking, and gave the app to VoiceOver;).
         if key == "t" { Log.io("layer: t → switch reader (VoiceOver was reading: to TurnOver)"); switchLead?(true); return }
         if key == "a" { Log.io("layer: a → the next reading mode"); cycleLeadMode?(); return }
+        // 11 Dec 2026: a request only needs the app's name and the browser. Keep VoiceOver reading during the search.
+        if key == "w" { l.action(); return }
         // The keyboard style changes without stepping in: stepping in read the window first and buried the style's
         // name under it ("wasn't properly reading the switching", the owner, 28 Oct 2026). VoiceOver says the new style.
         if key == "k" {

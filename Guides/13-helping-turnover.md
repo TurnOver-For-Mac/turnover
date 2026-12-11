@@ -56,9 +56,13 @@ Command Control Period starts and stops whichever you used last.
 
 ## Request an app
 
-If an app is hard to use with VoiceOver and TurnOver doesn't read it yet, ask for it with the **Request an app** form
-on [GitHub](https://github.com/TurnOver-For-Mac/turnover/issues/new/choose). Search for the app first: if someone has
-already asked, add a thumbs up to their request instead. The thumbs up show which apps matter to the most people.
+If an app is hard to use with VoiceOver and TurnOver doesn't read it yet, press **Command Control Comma**, then **W**
+while you're in it. TurnOver looks for a request on GitHub. If someone has already asked, their request opens in your
+browser. Give it a thumbs up and add a comment if you like. Otherwise, the **Request an app** form opens with the
+app's name filled in. Say what's hard to do with VoiceOver and submit the form. The thumbs up show which apps matter
+to the most people.
+
+You can also search for a request and open the form yourself on [GitHub](https://github.com/TurnOver-For-Mac/turnover/issues/new/choose).
 
 Each request is weighed against three questions: is the app hard to use with VoiceOver, can TurnOver do better with
 what the app reports, and is it used often enough to keep working. Not every app will be taken on, and you can
