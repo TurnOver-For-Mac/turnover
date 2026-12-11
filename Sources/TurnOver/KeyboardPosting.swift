@@ -94,7 +94,10 @@ extension KeyboardHandler {
         for (f, code) in lift { state.remove(f); modifier(code, down: false, flags: state) }
         let toApp = ordered ? nil : arrowTarget(code: Int64(g.keyCode), flags: g.flags)
         let text = Array(g.characters.utf16)
-        let ownText = ordered && g.isTypingKeyForCaretFocus && !text.isEmpty && text.count <= 8 &&
+        // 11 Dec 2026: ordered switcher replay can carry a real Option character, as well as plain typing.
+        let optionLetter = g.timestamp != 0 && !g.isTurnOverModifier &&
+            WindowsSystemKeys.isOptionLetter(code: g.keyCode, flags: g.flags)
+        let ownText = ordered && (g.isTypingKeyForCaretFocus || optionLetter) && !text.isEmpty && text.count <= 8 &&
             !g.characters.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(g.keyCode), keyDown: down) else { continue }

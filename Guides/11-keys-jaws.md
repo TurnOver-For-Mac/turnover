@@ -1,10 +1,12 @@
 # JAWS keys: every key
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 3 Nov 2026). The Windows keys and Finder entries were refreshed from the command tables on 11 Dec 2026. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 11 Dec 2026), so it matches the build it came with. Don't edit it by hand.
 
 The JAWS keys style: JAWS's laptop layout. **TurnOver** in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the [NVDA keys page](keys-nvda.html) lists the rest. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
 Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see [The TurnOver layer](the-turnover-layer.html).
+
+Option-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.
 
 ## JAWS keys
 
@@ -220,7 +222,6 @@ Switch styles with Command Control Comma, then K. TurnOver's own commands behind
 | Option D | Opens the Desktop folder in Finder, its items under the arrows (Windows: Windows+D) |
 | Option E | Opens the home folder in Finder |
 | Option I | Opens System Settings |
-| Option L | Locks the screen |
 | Option M | Minimises all windows in the current app |
 | Option N | Opens or closes Notification Centre |
 | Option Period | Opens the emoji picker |
@@ -324,7 +325,38 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 
 | Key | What it does |
 |---|---|
+| Command 1 | Switches to a recent or new Claude conversation |
+| Command 2 | Switches to a recent or new Claude conversation |
+| Command 3 | Switches to a recent or new Claude conversation |
+| Command 4 | Switches to a recent or new Claude conversation |
+| Command 5 | Switches to a recent or new Claude conversation |
+| Command 6 | Switches to a recent or new Claude conversation |
+| Command 7 | Switches to a recent or new Claude conversation |
+| Command 8 | Switches to a recent or new Claude conversation |
+| Command 9 | Switches to a recent or new Claude conversation |
+| Command N | Switches to a recent or new Claude conversation |
+| Down arrow | Reads the selected Claude command |
+| Enter | Chooses a Claude menu item |
+| Numpad enter | Confirms a Claude session deletion |
+| Space | Chooses a Claude menu item |
 | TurnOver Shift R | Reads Claude's latest reply |
+| TurnOver Space | Activates Claude's focused menu item |
+| Up arrow | Reads the selected Claude command |
+
+## Codex
+
+| Key | What it does |
+|---|---|
+| Control 1 | Switches to a numbered Codex chat |
+| Control 2 | Switches to a numbered Codex chat |
+| Control 3 | Switches to a numbered Codex chat |
+| Control 4 | Switches to a numbered Codex chat |
+| Control 5 | Switches to a numbered Codex chat |
+| Control 6 | Switches to a numbered Codex chat |
+| Control 7 | Switches to a numbered Codex chat |
+| Control 8 | Switches to a numbered Codex chat |
+| Control 9 | Switches to a numbered Codex chat |
+| TurnOver Shift R | Reads the latest Codex reply |
 
 ## Contacts
 
@@ -357,14 +389,6 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Shift Tab | Back to the previous part |
 | Tab | On to the next part, in the screen's order: sections, conversations, messages, the message box |
 | Up arrow | Previous message or conversation |
-
-## Excel
-
-| Key | What it does |
-|---|---|
-| TurnOver Command C | Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C) |
-| TurnOver Option C | Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C) |
-| TurnOver Space | Cell review; reads the cells around with the arrows, protected ones too; Escape stops (NVDA+Space in Excel) |
 
 ## Finder
 
@@ -428,11 +452,13 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Command Shift D | Writing a message: Command Shift D sends it, and says so |
 | Command Shift N | Checks for new mail and says so |
 | Command Shift U | Marks the message read or unread, and says which |
+| Down arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
 | Enter | Searching: Return searches, says how many results, and goes to them |
 | Escape | Reading a message: back to the message list (closes the message's own window) |
 | Option Command Apostrophe | Writing a message: decreases the quote level, and says it |
 | Shift Tab | From the message list: the mailbox list (Shift Tab) |
 | Tab | From the mailbox list: the message list (Tab) |
+| Up arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
 
 ## Maps
 
@@ -465,6 +491,24 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Shift Tab | Back to the previous part |
 | Tab | On to the next part, in the screen's order: sections, conversations, messages, the message box |
 | Up arrow | Previous message or conversation |
+
+## Microsoft Excel
+
+| Key | What it does |
+|---|---|
+| TurnOver Command C | Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C) |
+| TurnOver Option C | Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C) |
+| TurnOver Space | Cell review; reads the cells around with the arrows, protected ones too; Escape stops (NVDA+Space in Excel) |
+
+## Microsoft Word
+
+| Key | What it does |
+|---|---|
+| Escape | In the ribbon, sidebar, status bar or toolbar: back to the document |
+| Shift Tab | In a sheet: the previous control, its buttons included |
+| Tab | In a sheet: the next control, its buttons included |
+| TurnOver Down arrow | In a table: the cell below, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
+| TurnOver Up arrow | In a table: the cell above, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
 
 ## Music
 
@@ -514,6 +558,10 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 
 | Key | What it does |
 |---|---|
+| Command 0 | Changes the Notes view and reads the focus |
+| Command 1 | Changes the Notes view and reads the focus |
+| Command 2 | Changes the Notes view and reads the focus |
+| Command 3 | Changes the Notes view and reads the focus |
 | Control Command 1 | Straight to Folders |
 | Control Command 2 | Straight to Notes list |
 | Control Command 3 | Straight to Note |
@@ -632,7 +680,16 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 |---|---|
 | Escape | From the describe box to reading the folders and shortcuts, from the top |
 
-## Siri
+## Spotify
+
+| Key | What it does |
+|---|---|
+| Command Down arrow | Sends Spotify's volume down shortcut and says quieter |
+| Command Left arrow | Sends Spotify's previous track shortcut and says previous track |
+| Command Right arrow | Sends Spotify's next track shortcut and says next track |
+| Command Up arrow | Sends Spotify's volume up shortcut and says louder |
+
+## Spotlight
 
 | Key | What it does |
 |---|---|
@@ -723,14 +780,17 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Tab | On to the next part, in the screen's order: sections, conversations, messages, the message box |
 | Up arrow | Previous message or conversation |
 
-## Word
+## Zoom
 
 | Key | What it does |
 |---|---|
-| Escape | In the ribbon, sidebar, status bar or toolbar: back to the document |
-| Shift Tab | In a sheet: the previous control, its buttons included |
-| Tab | In a sheet: the next control, its buttons included |
-| TurnOver Down arrow | In a table: the cell below, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
-| TurnOver Left arrow | In a table: the previous cell in the row, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
-| TurnOver Right arrow | In a table: the next cell in the row, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
-| TurnOver Up arrow | In a table: the cell above, the caret at its start (NVDA's table keys; TurnOver plus the arrows) |
+| Command Shift 2 | Says who is speaking in the meeting |
+| Command Shift A | Mutes or unmutes your microphone in the meeting, and says which |
+| Command Shift V | Starts or stops your video in the meeting, and says which |
+| Option Command 4 | Sends a reaction in the meeting, and says it |
+| Option Command 5 | Sends a reaction in the meeting, and says it |
+| Option Command 6 | Sends a reaction in the meeting, and says it |
+| Option Command 7 | Sends a reaction in the meeting, and says it |
+| Option Command 8 | Sends a reaction in the meeting, and says it |
+| Option Command 9 | Sends a reaction in the meeting, and says it |
+| Option Y | Raises or lowers your hand in the meeting, and says which |

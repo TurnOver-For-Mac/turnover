@@ -50,9 +50,19 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
     public let isRepeat: Bool
     /// The real flags, for re-posting the key.
     public let flags: CGEventFlags
+    /// 11 Dec 2026: a Windows editing translation may use the focused control's Mac bindings.
+    /// Global bindings are checked against the original press only.
+    package private(set) var isApplicationRemap = false
 
     public init(keyCode: Int64, modifiers: Modifiers, characters: String, timestamp: UInt64, isRepeat: Bool, flags: CGEventFlags) {
         self.keyCode = keyCode; self.modifiers = modifiers; self.characters = characters; self.timestamp = timestamp; self.isRepeat = isRepeat; self.flags = flags
+    }
+
+    package func remappedForApplication(keyCode: Int64, modifiers: Modifiers, characters: String, flags: CGEventFlags) -> Self {
+        var result = Self(keyCode: keyCode, modifiers: modifiers, characters: characters,
+                          timestamp: timestamp, isRepeat: isRepeat, flags: flags)
+        result.isApplicationRemap = true
+        return result
     }
 
     /// A gesture from a binding identifier ("kb:turnover+shift+h"), for running a script from the shortcuts list.

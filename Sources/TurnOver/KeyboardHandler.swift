@@ -423,6 +423,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let sourceFlags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        if type == .keyUp, Self.arrowNames[code] != nil { arrowDownWhileOff.up(code: code) }
         // Observe native state even when direct-app routing bypasses reader commands.
         if type == .flagsChanged, code == 57 { _ = capsFlags(event, KeySettings.current) }
         // VoiceOver's own on-and-off shortcut goes straight on, never held for TurnOver's decision: held for a main
@@ -433,6 +434,19 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             // A modifier pressed with it isn't a modifier pressed alone: no Dock or menu when it is let go.
             controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
             return Unmanaged.passUnretained(event)
+        }
+        if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
+            cancelLoneModifiers()
+            // 11 Dec 2026: a press already delivered to the old app must not repeat into the switcher
+            // or its pending destination. Command-Tab still cycles, and the matching release always goes on.
+            if type == .keyDown, SwitcherCloseWatcher.isWatching.value,
+               !(code == 48 && sourceFlags.contains(.maskCommand)) { return nil }
+            if type == .keyUp, Keypad.codes.contains(code) {
+                _ = keypadRouter.route(.keyUp, code: code, flags: sourceFlags, isRepeat: false,
+                                       settings: KeySettings.current, modifierHeld: false)
+            }
+            delivery.apply(to: event)
+            return passOrRedirect(event, recording: type == .keyDown ? code : nil, flags: sourceFlags)
         }
         // A direct app in front (Command Control Comma, D): every key goes to it alone, before TurnOver's commands and
         // without VoiceOver ever seeing it, as a game wants (18 Oct 2026: "like a direct touch"). Command and
@@ -525,10 +539,6 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
         controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
-        if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
-            delivery.apply(to: event)
-            return passOrRedirect(event, recording: type == .keyDown ? code : nil, flags: sourceFlags)
-        }
         if let r = keypad(type, event, code, settings) { return r }
         if let r = quickNavArrow(type, event, code, settings) { return r }
         if type == .keyUp {
@@ -559,8 +569,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             }
             return nil
         }
-        // 11 Dec 2026: Right Option+T keeps the configured commander ahead of the Windows-key alias.
-        if code == 17, optionCode == 61, settings.optionCommander, !readerModifierDown, !InputManager.passNextKey,
+        // 11 Dec 2026: Windows-style Right Option+T uses the same focus check as other Option letters.
+        if !settings.windowsKeys, code == 17, optionCode == 61, settings.optionCommander, !readerModifierDown, !InputManager.passNextKey,
            event.flags.intersection([.maskControl, .maskCommand, .maskShift]).isEmpty, event.flags.contains(.maskAlternate) {
             let g = KeyboardGesture(keyCode: code, modifiers: .option, characters: "", timestamp: 0, isRepeat: false, flags: event.flags)
             // Through the user's keys, where right Option T is the time and date unless they gave it something else
@@ -592,17 +602,25 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         if settings.controlOptionIsTurnOver, mods.contains(.control), mods.contains(.option) {
             mods.remove(.control); mods.remove(.option); mods.insert(.turnover)
         }
+        var gestureFlags = event.flags
+        if settings.windowsKeys, optionCode == 61, mods == .option {
+            gestureFlags.insert(CGEventFlags(rawValue: 0x40))
+        }
         var gesture = KeyboardGesture(keyCode: code, modifiers: mods, characters: Self.characters(of: event),
                                       timestamp: KeyboardEventTime.quartzTicks(event.timestamp),
-                                      isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, flags: event.flags)
+                                      isRepeat: isRepeat, flags: gestureFlags)
         // The Windows style: a Windows key TurnOver has no command of its own for becomes the Mac key that does the
         // same (Control C to Command C, Control Left to Option Left). TurnOver's own bindings (browse mode's Home,
         // Control Home) keep their keys. The key's release is translated to match.
         // The lookup happens once, here, and is handed on; a TurnOver chord is not looked up on this thread at all.
         let passNext = InputManager.passNextKey && !isRepeat
+        let windowsOptionLetter = settings.windowsKeys && !mods.contains(.turnover) &&
+            WindowsSystemKeys.isOptionLetter(code: code, flags: sourceFlags)
+        if windowsOptionLetter, isRepeat, quarantined.contains(code) { return nil }
         let prepareAfterSwitcher = Self.switcherPreparation(settings: settings, modifiers: mods)
         var delivery: WindowsKeyPress.Delivery? =
-            passNext || (settings.windowsKeys && mods.contains(.command) && !mods.contains(.turnover)) ? .unchanged : nil
+            passNext || windowsOptionLetter ||
+            (settings.windowsKeys && mods.contains(.command) && !mods.contains(.turnover)) ? .unchanged : nil
         if !passNext, prepareAfterSwitcher == nil, settings.windowsKeys, !mods.contains(.turnover),
            let mapped = WindowsRemap.delivery(code: code, flags: sourceFlags),
            ScriptHandler.mainHasScript(for: gesture) == false {
@@ -615,7 +633,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             quarantined.insert(code)
             return nil
         case .passed:
-            if let delivery { windowsPresses.remember(delivery, for: code) }
+            if !isRepeat, let delivery { windowsPresses.remember(delivery, for: code) }
             if code == 48, event.flags.contains(.maskCommand) { clearLeftoverModifiers(before: "Command Tab") }
             return passOrRedirect(event, recording: code, flags: sourceFlags)
         case .passedAs(let other):
@@ -629,7 +647,6 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     private func quickNavArrow(_ type: CGEventType, _ event: CGEvent, _ code: Int64, _ settings: KeySettings) -> Unmanaged<CGEvent>?? {
         guard let name = Self.arrowNames[code], type == .keyDown || type == .keyUp else { return nil }
         if type == .keyUp {
-            arrowDownWhileOff.up(code: code)
             guard code == arrowHeld else { return nil }   // the chord's second arrow is let go through `quarantined`
             arrowHeld = nil
             if !arrowChorded && !arrowRepeated { onMain { ArrowQuickNav.single(name) } }

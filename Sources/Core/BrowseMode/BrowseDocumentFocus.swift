@@ -21,10 +21,20 @@ extension BrowseModeDocument {
               CFGetTypeID(focus) == AXUIElementGetTypeID() else { return nil }
         var element = focus as! AXUIElement
         var document: AXUIElement?
-        let nodeNames = [kAXRoleAttribute, kAXParentAttribute, "AXEditable", "AXEditableAncestor"]
+        let nodeNames = [kAXRoleAttribute, kAXSubroleAttribute, kAXParentAttribute, "AXEditable", "AXEditableAncestor",
+                         "AXContainsProtectedContent", "AXProtectedContent"]
         for depth in 0..<64 {
             guard let node = beforeDeadline(element, deadline, { element.attributesResult(nodeNames) }),
                   node.isAligned, let role = node.attributes[kAXRoleAttribute]?.value as? String else { return nil }
+            // 11 Dec 2026: an unresolved role or a protected editor must never enable Windows typing shortcuts.
+            guard !role.isEmpty, role != "AXUnknown",
+                  let subrole = node.attributes[kAXSubroleAttribute],
+                  let protected = node.attributes["AXContainsProtectedContent"],
+                  let protectedContent = node.attributes["AXProtectedContent"] else { return nil }
+            if subrole.value as? String == kAXSecureTextFieldSubrole || protected.value as? Bool == true ||
+                protectedContent.value as? Bool == true { return .editable }
+            guard missing(subrole) || subrole.value is String, missing(protected) || protected.value as? Bool == false,
+                  missing(protectedContent) || protectedContent.value as? Bool == false else { return nil }
             if role == "AXWindow" || role == "AXApplication" {
                 guard depth > 0 else { return nil }
                 return document.map(KeyboardFocus.document) ?? .other

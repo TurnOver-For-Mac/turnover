@@ -8,13 +8,12 @@ import TurnOverAX
 nonisolated package enum WindowsApplicationKeys {
     private static let modifierMask: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand, .maskShift]
 
-    /// 11 Dec 2026: physical Command+D already bookmarks on the Mac. Control+D preserves that action.
-    package static func browserTarget(code: Int64, flags: CGEventFlags, bundle: String) -> WindowsKeyPress.Delivery? {
-        let mods = flags.intersection(modifierMask)
-        switch (code, mods) {
-        case (Int64(kVK_F5), []), (Int64(kVK_ANSI_R), .maskControl):
+    /// 11 Dec 2026: the VoiceOver-led layer uses these shortcuts outside typing contexts.
+    package static func browserPageTarget(code: Int64, flags: CGEventFlags, bundle: String) -> WindowsKeyPress.Delivery? {
+        switch (code, flags.intersection(modifierMask)) {
+        case (Int64(kVK_F5), []):
             return .rewritten(code: Int64(kVK_ANSI_R), flags: .maskCommand)
-        case (Int64(kVK_F6), []), (Int64(kVK_ANSI_L), .maskControl):
+        case (Int64(kVK_F6), []):
             return .rewritten(code: Int64(kVK_ANSI_L), flags: .maskCommand)
         case (Int64(kVK_ANSI_D), .maskControl):
             return .rewritten(code: Int64(kVK_ANSI_D), flags: .maskCommand)
@@ -23,6 +22,15 @@ nonisolated package enum WindowsApplicationKeys {
                 return .rewritten(code: code, flags: [.maskCommand, .maskShift])
             }
             return .rewritten(code: Int64(kVK_ANSI_Y), flags: .maskCommand)
+        default:
+            return nil
+        }
+    }
+
+    package static func browserTarget(code: Int64, flags: CGEventFlags, bundle: String) -> WindowsKeyPress.Delivery? {
+        switch (code, flags.intersection(modifierMask)) {
+        case (Int64(kVK_ANSI_R), .maskControl), (Int64(kVK_ANSI_L), .maskControl):
+            return .rewritten(code: code, flags: .maskCommand)
         case (Int64(kVK_ANSI_J), .maskControl):
             if bundle == "org.mozilla.firefox" {
                 return .rewritten(code: code, flags: .maskCommand)

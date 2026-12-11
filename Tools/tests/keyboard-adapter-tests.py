@@ -27,12 +27,21 @@ def use_fixture_clock(source):
 with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     p=Path(tmp)
     windows=(repo/'Sources/TurnOver/WindowsKeys.swift').read_text()
-    windows=body(windows,'private static func postChord(_ t:', '''Audit.posts.value.append(t.code)
+    windows=body(windows,'private static func emitChord(_ t:', '''Audit.posts.value.append(t.code)
 Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))''')
+    windows=windows.replace('guard !CGEventSource.flagsState(.combinedSessionState).contains(.maskControl) else { return }',
+                            'guard !Audit.controlHeld.value else { return }')
+    windows=windows.replace('let time = ContinuousClock.now\n            let interval = Duration.seconds(max(1, NSEvent.doubleClickInterval))',
+                            'let time = Audit.controlClock.value\n            let interval = Duration.seconds(max(1, Audit.doubleClickInterval.value))')
+    windows=windows.replace('lastControlTap.value = ContinuousClock.now', 'lastControlTap.value = Audit.controlClock.value')
+    windows=windows.replace('!IsSecureEventInputEnabled(), browseFocus.allowsApplicationShortcuts(in: front.visit)',
+                            '!Audit.browserSecureInput.value, browseFocus.allowsApplicationShortcuts(in: front.visit)')
     windows=body(windows,'private static func submitBrowseCommand(_ name:', 'Audit.browseCommands.value.append(name)')
-    windows=windows.replace('posting.async { postChord(t, source: source) }', 'postChord(t, source: source)')
+    windows=windows.replace('Self.posting.async { Self.postChord(t, source: source) }', 'Self.postChord(t, source: source)')
     windows=windows.replace('Self.posting.async { [self] in', 'do {')
     windows=windows.replace('Self.reportReads.async {', 'do {')
+    for action in ['openHomeFolder', 'openDesktopFolder', 'openSystemSettings']:
+        windows=windows.replace(f'GlobalCommands.{action}()', f'Audit.commands.value.append("{action}")')
     windows=windows.replace('NSPasteboard.general.string(forType: .string)', 'Audit.clipboard.value')
     windows=windows.replace('config.save()', 'Audit.commands.value.append("save settings")')
     windows=windows.replace('WindowsKeyReports.revertSettings()', 'Audit.commands.value.append("revert settings")')
@@ -162,6 +171,10 @@ nonisolated enum Audit {
  static let deliveries = Locked<[Delivery]>([])
  static let posts = Locked<[Int64]>([])
  static let targets = Locked<[Target]>([])
+ static let controlClock = Locked(ContinuousClock.now)
+ static let controlHeld = Locked(false)
+ static let doubleClickInterval = Locked<TimeInterval>(0.5)
+ static let browserSecureInput = Locked(false)
  static func openLog() -> Bool { commands.value.append("log"); return true }
  static func clickAtPointer(right: Bool) { commands.value.append(right ? "right click" : "left click") }
  static func lockAtPointer(right: Bool) { commands.value.append(right ? "right lock" : "left lock") }
@@ -233,6 +246,7 @@ nonisolated enum Audit {
  static let orderedTrace = Locked<[String]>([])
  static let findTimes = Locked<[UInt64]>([])
  static let gestureTimes = Locked<[UInt64]>([])
+ static let lastDownWasApplicationRemap = Locked(false)
  static let promptSpaceKey = Locked<Int64?>(nil)
  static func record(_ e: CGEvent, _ pid: Int32) {
   deliveries.lock.lock()
@@ -311,6 +325,7 @@ nonisolated enum ScriptHandler {
   if prepareAfterSwitcher != nil { Audit.callbacks.value.append("switcher preparation supplied") }
   Audit.calls.value += 1
   Audit.gestureTimes.value.append(g.timestamp)
+  Audit.lastDownWasApplicationRemap.value = g.isApplicationRemap
   if Audit.promptSpaceKey.value == g.keyCode { return .passedAs(49) }
   if g.keyCode == 6 && g.modifiers == [.turnover,.shift] { Audit.asleep.value = false; return .taken }
   if InputManager.passNextKey { InputManager.passNextKey = false; return .passed }
@@ -411,16 +426,17 @@ let toggleUp=event(.keyUp,96)
 check(coexistKeys.handle(.keyUp,toggleUp)?.takeUnretainedValue() === toggleUp,
       "CoExist default Command F5 release survives lifting Command first")
 check(Audit.posts.value.isEmpty,"CoExist default Command F5 does not post the menu-bar shortcut")
-check(coexistKeys.handle(.keyDown,event(.keyDown,37,flags:.maskAlternate)) == nil && Audit.posts.value == [12],
-      "CoExist Option L still locks when VoiceOver uses the default shortcut")
-check(coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) == nil,
-      "CoExist Lock also consumes its matching release")
+let optionL = event(.keyDown,37,flags:.maskAlternate)
+check(coexistKeys.handle(.keyDown,optionL)?.takeUnretainedValue() === optionL &&
+      optionL.flags == .maskAlternate && Audit.posts.value.isEmpty &&
+      coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) != nil,
+      "CoExist leaves Option L available on every layout")
 Audit.posts.value = []
 // 11 Dec 2026: the Finder file-view aliases must leave Return and deletion alone in editable fields.
 func finderFocus(role: String) {
  let nodes: [AXFixture.Node] = [
   .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(2)]),
-  .init(id:2,attrs:["AXRole":.string(role),"AXWindow":.element(3)]),
+  .init(id:2,attrs:["AXRole":.string(role),"AXWindow":.element(3),"AXParent":.element(3),"AXReplayReadOnlyAttributes":.strings(["AXValue"])]),
   .init(id:3,attrs:["AXRole":.string("AXWindow"),"AXSubrole":.string("AXStandardWindow")])]
  AXReplay.load(AXFixture(app:"Finder",bundle:"com.apple.finder",recorded:"",root:3,application:1,focus:2,nodes:nodes))
 }
@@ -458,8 +474,10 @@ for code in [Int64(36), 51, 117] {
  check(coexistKeys.handle(.keyDown,event(.keyDown,code)) != nil && coexistKeys.handle(.keyUp,event(.keyUp,code)) != nil,
        "CoExist Finder leaves Return and deletion alone in a search field")
 }
-AXReplay.unload()
+finderFocus(role: "AXList")
+coexistKeys.auditBrowseFocusChanged()
 for (code, flags, target) in [(Int64(48), CGEventFlags.maskAlternate, Audit.Target(code:122,flags:[.maskControl,.maskAlternate],times:2)),
+                              (15, .maskAlternate, Audit.Target(code:49,flags:.maskCommand)),
                               (11, .maskAlternate, Audit.Target(code:46,flags:[.maskControl,.maskAlternate],times:2)),
                               (17, .maskAlternate, Audit.Target(code:2,flags:[.maskControl,.maskAlternate])),
                               (110, [], Audit.Target(code:46,flags:[.maskControl,.maskAlternate,.maskShift]))] {
@@ -468,7 +486,10 @@ for (code, flags, target) in [(Int64(48), CGEventFlags.maskAlternate, Audit.Targ
        && coexistKeys.handle(.keyDown,event(.keyDown,code,repeatKey:true)) == nil
        && coexistKeys.handle(.keyUp,event(.keyUp,code)) == nil
        && Audit.targets.value == [target], "CoExist Windows system shortcut posts its VoiceOver action once")
+ _ = coexistKeys.handle(.keyDown,event(.keyDown,53))
+ _ = coexistKeys.handle(.keyUp,event(.keyUp,53))
 }
+AXReplay.unload()
 WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Safari",pid:123,visit:2)
 let bookmark = event(.keyDown,2,flags:.maskCommand)
 check(coexistKeys.handle(.keyDown,bookmark)?.takeUnretainedValue() === bookmark && bookmark.flags == .maskCommand,
@@ -487,6 +508,99 @@ for (passNext, expected) in [(false, CGEventFlags.maskCommand), (true, .maskCont
         "CoExist keeps the first routing choice across an app switch")
  }
 }
+@MainActor func browserAliasScope() {
+ settings()
+ config.general.turnOverKey = "caps"
+ KeySettings.refresh()
+ let keys = WindowsKeyLayer(); keys.auditPrepare()
+ let primary = KeyboardHandler(); primary.auditPrepare()
+ let controlDown = event(.keyDown, 125, flags: .maskControl)
+ check(primary.tapEvent(.keyDown, controlDown)?.takeUnretainedValue() === controlDown &&
+       controlDown.flags.contains(.maskAlternate) && Audit.lastDownWasApplicationRemap.value,
+       "Control Down reaches normal lookup as application navigation")
+ _ = primary.tapEvent(.keyUp, event(.keyUp, 125))
+ SwitcherCloseWatcher.isWatching.value = true
+ let prepare = KeyboardHandler.switcherPreparation(settings: KeySettings.current, modifiers: .control)
+ let deferred = prepare?(KeyboardGesture(identifier: "kb:control+downArrow")!)
+ check(deferred?.isApplicationRemap == true && deferred?.modifiers == .option,
+       "Control Down has the same application-only lookup after the switcher")
+ SwitcherCloseWatcher.isWatching.value = false
+ let optionPress = event(.keyDown, 1, flags: .maskAlternate)
+ check(primary.tapEvent(.keyDown, optionPress)?.takeUnretainedValue() === optionPress,
+       "The application owns the initial Option-letter press")
+ SwitcherCloseWatcher.isWatching.value = true
+ check(primary.tapEvent(.keyDown, event(.keyDown, 1, repeatKey: true, flags: .maskAlternate)) == nil,
+       "A remembered press cannot repeat into the application switcher")
+ let optionRelease = event(.keyUp, 1, flags: .maskAlternate)
+ check(primary.tapEvent(.keyUp, optionRelease)?.takeUnretainedValue() === optionRelease,
+       "The switcher preserves the matching native release")
+ SwitcherCloseWatcher.isWatching.value = false
+ let safari = WindowsRemap.FrontApp(bundle: "com.apple.Safari", pid: AXReplay.floor + 1, visit: 101)
+ WindowsRemap.frontApp = safari
+ let cases: [(Int64, CGEventFlags, Int64)] = [(96, .maskSecondaryFn, 15), (97, [], 37), (2, .maskControl, 2), (4, .maskControl, 16)]
+ func focus(_ focused: Int) {
+  let readOnly: AXFixture.Value = .strings(["AXValue"])
+  AXReplay.load(.init(app:"Browser",bundle:safari.bundle,recorded:"",root:2,application:1,focus:focused,nodes:[
+   .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(focused)]),
+   .init(id:2,attrs:["AXRole":.string("AXWebArea"),"AXParent":.element(5),"AXReplayReadOnlyAttributes":readOnly]),
+   .init(id:3,attrs:["AXRole":.string("AXTextArea"),"AXParent":.element(2)]),
+   .init(id:4,attrs:["AXRole":.string("AXTextField"),"AXSubrole":.string("AXSecureTextField"),"AXParent":.element(2)]),
+   .init(id:5,attrs:["AXRole":.string("AXWindow")]),
+   .init(id:6,attrs:["AXRole":.string("AXButton"),"AXParent":.element(5),"AXReplayReadOnlyAttributes":readOnly])]))
+ }
+ func checkAliases(_ translated: Bool, _ context: String) {
+  for (code, flags, target) in cases {
+   for (type, repeated) in [(CGEventType.keyDown, false), (.keyDown, true), (.keyUp, false)] {
+    let input = event(type, code, repeatKey: repeated, flags: flags)
+    check(keys.handle(type, input)?.takeUnretainedValue() === input &&
+          input.getIntegerValueField(.keyboardEventKeycode) == (translated ? target : code) &&
+          input.flags == (translated ? .maskCommand : flags),
+          "CoExist browser key \\(code) preserves its delivery in " + context)
+   }
+  }
+ }
+ func toggleMode() {
+  keys.auditCapsDown(true)
+  _ = keys.handle(.keyDown, event(.keyDown, 49))
+  keys.auditCapsDown(false)
+  _ = keys.handle(.keyUp, event(.keyUp, 49))
+ }
+ focus(2)
+ keys.auditWatchFocus()
+ checkAliases(true, "a confirmed browser document")
+ for (code, flags, _) in cases + [(37, .maskControl, 37)] {
+  for type in [CGEventType.keyDown, .keyUp] {
+   let input = event(type, code, flags: flags)
+   check(primary.tapEvent(type, input)?.takeUnretainedValue() === input && input.flags == flags &&
+         input.getIntegerValueField(.keyboardEventKeycode) == code,
+         "TurnOver-led Windows style keeps the native browser key \\(code)")
+  }
+ }
+ toggleMode()
+ checkAliases(false, "document focus mode")
+ toggleMode()
+ checkAliases(true, "restored browse mode")
+ Audit.browserSecureInput.value = true
+ checkAliases(false, "secure input")
+ Audit.browserSecureInput.value = false
+ focus(3)
+ keys.auditNotifyFocus()
+ checkAliases(false, "pending focus classification")
+ keys.auditReadFocus()
+ checkAliases(false, "a browser text editor")
+ focus(4)
+ keys.auditBrowseFocusChanged()
+ checkAliases(false, "a browser password field")
+ focus(6)
+ keys.auditBrowseFocusChanged()
+ checkAliases(true, "known noneditable browser chrome")
+ WindowsRemap.frontApp = .init(bundle:safari.bundle,pid:safari.pid,visit:safari.visit + 1)
+ checkAliases(false, "an unknown foreground visit")
+ AXReplay.unload()
+ keys.stop()
+ primary.auditTearDown()
+}
+browserAliasScope()
 settings()
 for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("windows", 49, 114), ("jaws", 6, 0), ("jaws", 6, 114), ("narrator", 49, 0), ("narrator", 49, 114)] {
  settings()
@@ -505,7 +619,11 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    .init(id:4,attrs:["AXRole":.string("AXWebArea"),"AXParent":.element(2),"AXReplayReadOnlyAttributes":readOnly]),
    .init(id:5,attrs:["AXRole":.string("AXDocument"),"AXParent":.element(6),"AXReplayReadOnlyAttributes":readOnly]),
    .init(id:6,attrs:["AXRole":.string("AXWindow")]),
-   .init(id:7,attrs:["AXRole":.string("AXButton"),"AXParent":.element(6),"AXReplayReadOnlyAttributes":readOnly])]
+   .init(id:7,attrs:["AXRole":.string("AXButton"),"AXParent":.element(6),"AXReplayReadOnlyAttributes":readOnly]),
+   .init(id:8,attrs:["AXRole":.string("AXTextField"),"AXSubrole":.string("AXSecureTextField"),"AXParent":.element(2)]),
+   .init(id:9,attrs:["AXRole":.string("AXUnknown"),"AXParent":.element(6),"AXReplayReadOnlyAttributes":readOnly]),
+   .init(id:10,attrs:["AXRole":.string("AXGroup"),"AXSubrole":.string("AXSecureTextField"),"AXParent":.element(2)]),
+   .init(id:11,attrs:["AXRole":.string("AXGroup"),"AXContainsProtectedContent":.bool(true),"AXParent":.element(2)])]
   AXReplay.load(AXFixture(app:"Browser",bundle:"test.browser",recorded:"",root:2,application:1,focus:id,nodes:nodes))
  }
  func heading(_ taken: Bool) {
@@ -689,6 +807,62 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    press(49, flags)
    if modifierCode == 0 { keys.auditCapsDown(false) } else { _ = keys.handle(.keyUp,event(.keyUp,modifierCode)) }
   }
+  func nativePress(_ code: Int64, flags: CGEventFlags = []) {
+   for (type, repeated) in [(CGEventType.keyDown, false), (.keyDown, true), (.keyUp, false)] {
+    let physical = event(type, code, repeatKey: repeated, flags: flags)
+    let routed = keys.handle(type, physical)?.takeUnretainedValue()
+    check(routed === physical && routed?.flags == flags && routed?.getIntegerValueField(.keyboardEventKeycode) == code,
+          "CoExist delivers the original physical key, modifiers, repeat and release")
+   }
+  }
+  for id in [3, 8, 9, 10, 11, 99] {
+   focus(id); keys.auditBrowseFocusChanged()
+   Audit.commands.value = []; Audit.targets.value = []; Audit.browseCommands.value = []
+   // 11 Dec 2026: US Option+E then E, Option+N then N, Option+S, and German Option+L.
+   // macOS composes these sequences; both events of every keystroke must reach the input method.
+   nativePress(14, flags: .maskAlternate); nativePress(14)
+   nativePress(45, flags: .maskAlternate); nativePress(45)
+   for code: Int64 in [1,37,34,0,17,15,2,11,46] { nativePress(code, flags: .maskAlternate) }
+   nativePress(1, flags: [.maskAlternate,.maskShift])
+   check(Audit.commands.value.isEmpty && Audit.targets.value.isEmpty && Audit.browseCommands.value.isEmpty,
+         "Text, password and unknown focus pass accents, sharp S and German at-sign input without commands")
+  }
+  focus(2); keys.auditBrowseFocusChanged()
+  readerSpace([]); nativePress(14, flags: .maskAlternate); readerSpace([])
+  for (code, holdsReader, flags, target) in [(Int64(98), true, CGEventFlags(), Int64(32)),
+                                             (48, false, .maskAlternate, 122), (34, false, vo, 34),
+                                             (110, false, [], 46)] {
+   func openMenu() {
+    if holdsReader {
+     if modifierCode == 0 { keys.auditCapsDown(true) } else { _ = keys.handle(.keyDown,event(.keyDown,modifierCode)) }
+    }
+    Audit.targets.value = []
+    press(code, flags)
+    if holdsReader {
+     if modifierCode == 0 { keys.auditCapsDown(false) } else { _ = keys.handle(.keyUp,event(.keyUp,modifierCode)) }
+    }
+    check(flags == vo ? Audit.targets.value.isEmpty : Audit.targets.value.last?.code == target,
+          "The rotor, application chooser, item chooser or shortcut menu receives its opening chord")
+    Audit.targets.value = []; Audit.browseCommands.value = []
+   }
+   openMenu()
+   for key: Int64 in [123,124,125,126,4,14,49] { nativePress(key) }
+   if code == 48 { nativePress(48, flags: .maskAlternate) }
+   nativePress(53)
+   check(Audit.targets.value.isEmpty && Audit.browseCommands.value.isEmpty,
+         "Menu navigation, type-ahead and Escape send no browse commands")
+   heading(true)
+   openMenu(); nativePress(36); heading(true)
+   openMenu()
+   let click = event(.leftMouseDown, 0)
+   check(keys.handle(.leftMouseDown, click)?.takeUnretainedValue() === click, "Click dismisses the menu and passes through")
+   heading(true)
+   openMenu(); keys.auditBrowseFocusChanged(); heading(true)
+  }
+  press(48, .maskAlternate)
+  let visit = WindowsRemap.frontApp.visit
+  WindowsRemap.frontApp = .init(bundle:"test.browser",pid:AXReplay.floor + 1,visit:visit + 1)
+  keys.auditWatchFocus(); heading(true)
   for shift in [false, true] {
    let flags: CGEventFlags = shift ? .maskShift : []
    for (code, key) in [(Int64(46), Int64(3)), (12, 12), (13, 14), (35, shift ? 116 : 121)] {
@@ -715,9 +889,10 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
    Audit.appleScriptEnabled.value = enabled
    Audit.browseClock.value = Audit.browseClock.value.advanced(by:.seconds(2))
    for (code,name) in [(Int64(123),"read previous character"),(124,"read next character")] {
-    Audit.browseCommands.value = []; Audit.unavailable.value = 0; press(code)
-    check(Audit.browseCommands.value == (enabled ? [name] : []) && Audit.unavailable.value == (enabled ? 0 : 1),
-          "Character navigation uses VoiceOver's command and cues when scripting is off")
+    Audit.browseCommands.value = []; Audit.targets.value = []; Audit.unavailable.value = 0; press(code)
+    check(Audit.browseCommands.value == (enabled ? [name] : []) && Audit.unavailable.value == 0 &&
+          Audit.targets.value == (enabled ? [] : [.init(code:code,flags:[])]),
+          "Character navigation uses the plain page arrow when VoiceOver scripting is off")
    }
   }
   for enabled in [true,false] {
@@ -959,18 +1134,35 @@ for style in ["jaws", "windows"] {
   AXReplay.unload()
  }
  Audit.targets.value = []
- check(keys.handle(.keyDown, event(.keyDown, 15, flags: .maskAlternate)) == nil &&
-       keys.handle(.keyUp, event(.keyUp, 15, flags: .maskAlternate)) == nil &&
-       Audit.targets.value == [.init(code: 49, flags: .maskCommand)], "CoExist Option+R still opens Spotlight")
- for shiftCode in [Int64(56), 60] {
-  Audit.targets.value = []
+ check(keys.handle(.keyDown, event(.keyDown, 15, flags: .maskAlternate)) != nil &&
+       keys.handle(.keyUp, event(.keyUp, 15, flags: .maskAlternate)) != nil &&
+       Audit.targets.value.isEmpty, "CoExist leaves Option+R native with unconfirmed focus")
+ func tapShift(_ shiftCode: Int64) {
   let down = event(.flagsChanged, shiftCode, flags: .maskShift)
   let up = event(.flagsChanged, shiftCode)
   check(keys.handle(.flagsChanged, down)?.takeUnretainedValue() === down &&
         keys.handle(.flagsChanged, up)?.takeUnretainedValue() === up && down.flags == .maskShift && up.flags.isEmpty,
         "CoExist passes the physical Shift events unchanged")
+ }
+ for shiftCode in [Int64(56), 60] {
+  Audit.controlClock.value = Audit.controlClock.value.advanced(by: .seconds(4))
+  Audit.targets.value = []
+  tapShift(shiftCode)
   check(Audit.targets.value == [.init(code: 59, flags: [])], "CoExist lone Shift posts native VoiceOver pause or resume")
  }
+ Audit.doubleClickInterval.value = 1.5
+ Audit.controlClock.value = Audit.controlClock.value.advanced(by: .milliseconds(1500))
+ tapShift(56)
+ check(Audit.targets.value == [.init(code: 59, flags: [])], "CoExist suppresses a second lone Control tap inside the configured interval")
+ Audit.controlClock.value = Audit.controlClock.value.advanced(by: .milliseconds(1))
+ Audit.controlHeld.value = true
+ tapShift(60)
+ check(Audit.targets.value == [.init(code: 59, flags: [])], "CoExist does not post lone Control while physical Control is held")
+ Audit.controlHeld.value = false
+ tapShift(56)
+ check(Audit.targets.value == [.init(code: 59, flags: []), .init(code: 59, flags: [])],
+       "CoExist allows a later lone Control tap after the cooldown")
+ Audit.doubleClickInterval.value = 0.5
  Audit.targets.value = []
  _ = keys.handle(.flagsChanged, event(.flagsChanged, 56, flags: .maskShift))
  let capitalA = event(.keyDown, 0, flags: .maskShift)
@@ -1024,11 +1216,14 @@ func keypadShortcutReport(_ keys: WindowsKeyLayer) {
   .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(2)]),
   .init(id:2,attrs:["AXRole":.string("AXMenuItem"),"AXMenuItemCmdChar":.string("N")])]))
  Audit.messages.value = []; Audit.targets.value = []; Audit.unavailable.value = 0
+ Audit.controlClock.value = Audit.controlClock.value.advanced(by: .seconds(4))
+ _ = keys.handle(.flagsChanged, event(.flagsChanged, 56, flags: .maskShift))
  check(keys.handle(.keyDown, event(.keyDown, 84, flags: nvdaShift)) == nil &&
+       keys.handle(.flagsChanged, event(.flagsChanged, 56)) != nil &&
        keys.handle(.keyDown, event(.keyDown, 84, repeatKey: true, flags: nvdaShift)) == nil &&
        keys.handle(.keyUp, event(.keyUp, 84)) == nil &&
        Audit.messages.value == ["command n"] && Audit.targets.value.isEmpty && Audit.unavailable.value == 0,
-       "Shift with keypad 2 reports the focused shortcut once")
+       "Shift with keypad 2 reports the focused shortcut once without posting a Control tap")
  AXReplay.unload()
  WindowsRemap.frontApp = front
 }
@@ -1162,6 +1357,13 @@ nvdaCheck(67, nvdaShift, mouse: "right lock", caps: false)
 nvdaCheck(83, nvdaShift, unavailable: true, caps: false)
 nvdaCheck(85, nvdaShift, unavailable: true, caps: false)
 keypadShortcutReport(nvdaKeys)
+Audit.controlClock.value = Audit.controlClock.value.advanced(by: .seconds(4))
+Audit.targets.value = []
+_ = nvdaKeys.handle(.flagsChanged, event(.flagsChanged, 56, flags: .maskShift))
+check(nvdaKeys.handle(.keyDown, event(.keyDown, 82, flags: .maskShift)) == nil &&
+      nvdaKeys.handle(.flagsChanged, event(.flagsChanged, 56)) != nil &&
+      nvdaKeys.handle(.keyUp, event(.keyUp, 82)) == nil && Audit.targets.value.isEmpty,
+      "CoExist keypad zero consumption cancels the lone Shift action")
 nvdaCheck(89, [], unavailable: true)
 nvdaCheck(83, [], unavailable: true)
 Audit.appleScriptEnabled.value = false

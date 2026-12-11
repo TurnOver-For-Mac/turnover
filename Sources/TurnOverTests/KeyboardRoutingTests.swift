@@ -6,6 +6,78 @@ import AXFixtures
 import TurnOverAX
 
 func keyboardRoutingTests() {
+    test("Windows keys: Option letters require current non-editable TurnOver focus") {
+        guard AXReplay.isAvailable else { return }
+        let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+        AXReplay.load(.init(app: "Fixture", bundle: "org.example.fixture", recorded: "synthetic", root: 1,
+                            application: 1, focus: 2, nodes: [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(2)]),
+            .init(id: 2, attrs: ["AXRole": .string("AXButton"), "AXEditable": .bool(false), "AXEditableAncestor": .null]),
+            .init(id: 3, attrs: ["AXRole": .string("AXButton")]),
+            .init(id: 4, attrs: ["AXRole": .string("AXTextField")]),
+            .init(id: 5, attrs: ["AXRole": .string("AXButton"), "AXProtectedContent": .bool(true)]),
+            .init(id: 6, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(5)]),
+        ]))
+        defer {
+            API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+            AXReplay.unload()
+        }
+        let button = TurnOverObject(element: AXReplay.element(2))
+        let staleButton = TurnOverObject(element: AXReplay.element(3))
+        let field = TurnOverObject(element: AXReplay.element(4))
+        let protectedControl = TurnOverObject(element: AXReplay.element(5))
+        @MainActor func allowed(front: pid_t?, secure: Bool = false, application: Int = 1) -> Bool {
+            WindowsSystemKeys.optionLetterFocusIsCurrent(frontPid: front, secureInput: secure) { _ in AXReplay.element(application) }
+        }
+        API.setFocusObject(button, ancestors: [])
+        check(allowed(front: button.pid), "a known button with the real keyboard focus")
+        check(!allowed(front: button.pid, secure: true), "secure input blocks the shortcut even when a button is reported")
+        check(!allowed(front: button.pid + 1), "focus belongs to the previous app")
+        check(!allowed(front: nil), "the front application is unknown")
+        API.setFocusObject(staleButton, ancestors: [])
+        check(!allowed(front: staleButton.pid), "the current AX focus differs from TurnOver's cached object")
+        API.setFocusObject(button, ancestors: [field])
+        check(!allowed(front: button.pid), "a focus inside an editable control is treated as typing")
+        API.setFocusObject(protectedControl, ancestors: [])
+        check(!allowed(front: protectedControl.pid, application: 6),
+              "a custom protected control is treated as typing even with a non-text role")
+        API.setFocusObject(nil, ancestors: [])
+        check(!allowed(front: button.pid), "TurnOver has no focus")
+        check(WindowsSystemKeys.nativeTarget(for: "kb:option+l") == nil, "the shared table no longer locks")
+        check(ScriptHandler.findScript(named: "windows_lock") == nil, "the Lock script is gone")
+    }
+
+    test("Windows keys: translated Control Down cannot minimise a list, table or outline window") {
+        guard AXReplay.isAvailable else { return }
+        let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+        let savedStyle = config.general.keyboardStyle
+        defer {
+            API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+            config.general.keyboardStyle = savedStyle
+            KeySettings.refresh()
+            AXReplay.unload()
+        }
+        config.general.keyboardStyle = "windows"
+        KeySettings.refresh()
+        let original = KeyboardGesture(identifier: "kb:control+downArrow")!
+        let optionDown = KeyboardGesture(identifier: "kb:option+downArrow")!
+        let translated = original.remappedForApplication(keyCode: optionDown.keyCode, modifiers: optionDown.modifiers,
+                                                         characters: optionDown.characters, flags: optionDown.flags)
+        for role in ["AXList", "AXTable", "AXOutline"] {
+            AXReplay.load(.init(app: "Fixture", bundle: "org.example.fixture", recorded: "synthetic", root: 1,
+                                application: 1, focus: 2, nodes: [
+                .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(2)]),
+                .init(id: 2, attrs: ["AXRole": .string(role), "AXParent": .element(1)]),
+            ]))
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(2)), ancestors: [])
+            check(ScriptHandler.findScript(for: original)?.name != "windows_minimise", "\(role): Control Down does not minimise")
+            check(ScriptHandler.findScript(for: translated)?.name != "windows_minimise", "\(role): lookup keeps translation out of the global shortcuts")
+            check(ScriptHandler.findScript(for: translated, styleTable: false)?.name != "windows_minimise",
+                  "\(role): lookup without the style table also excludes the global binding")
+            expect(GlobalCommands.shared.script(for: optionDown)?.name, "windows_minimise", "physical Option Down remains bound")
+        }
+    }
+
     test("CoExist JAWS partial lines: bound the selected caret and line ranges") {
         let line = CFRange(location: 6, length: 10)
         let selection = CFRange(location: 8, length: 3)

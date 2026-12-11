@@ -205,12 +205,17 @@ public enum Core {
         _ = GlobalCommands.shared
         if Edition.includesPlugins { GlobalPluginHandler.shared.register(ProfilesPlugin.self) }   // first: the user's own fixes
         if Edition.includesPluginScripts { GlobalPluginHandler.shared.register(ScriptPlugins.self) }   // after ProfilesPlugin: it chains onto its reloads
+        registerBuiltInCommandPlugins()
+        started = true
+    }
+
+    /// 11 Dec 2026: the key reference uses the built-in command tables without starting a reader.
+    package static func registerBuiltInCommandPlugins() {
         GlobalPluginHandler.shared.register(MenuNavigationPlugin.self)
         GlobalPluginHandler.shared.register(VoiceOverKeysPlugin.self)
         GlobalPluginHandler.shared.register(HeldListPlugin.self)
         GlobalPluginHandler.shared.register(SettingsPanePlugin.self)
         GlobalPluginHandler.shared.register(FilePanelPlugin.self)   // the Open and Save panels, read the light way (17 Nov 2026)
-        started = true
     }
 
     /// The reader is reading: watch the applications and speak.

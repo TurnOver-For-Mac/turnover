@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import ApplicationServices
+import CoreGraphics
 import TurnOverCore
 import TurnOverAX
 import AXFixtures
@@ -16,7 +17,14 @@ private final class BrowseTypingField: EditableText {
 
 func browseTypingTrapTests() {
     func key(_ code: Int64, _ modifiers: Modifiers = [], _ characters: String = "") -> KeyboardGesture {
-        KeyboardGesture(keyCode: code, modifiers: modifiers, characters: characters, timestamp: 0, isRepeat: false, flags: [])
+        var flags: CGEventFlags = []
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        if Keypad.codes.contains(code) { flags.insert(.maskNumericPad) }
+        return KeyboardGesture(keyCode: code, modifiers: modifiers, characters: characters,
+                               timestamp: 0, isRepeat: false, flags: flags)
     }
     // Public sample keys only.
     let symbolKeys: [(String, KeyboardGesture)] = [
@@ -56,6 +64,8 @@ func browseTypingTrapTests() {
         InputManager.passNextKey = false
         InputManager.captureNext = nil
         config.general.keyboardStyle = "mac"
+        // 11 Dec 2026: replay supplies the modifiers. This fixture has no physical Control-Option chord.
+        config.general.turnOverKey = "caps"
         config.keyboard.userGestures = [:]
         config.keyboard.speakCommandKeys = false
         config.keyboard.speakTypedCharacters = .off
@@ -137,7 +147,9 @@ func browseTypingTrapTests() {
                     KeySettings.refresh()
                     for (name, gesture) in textKeys {
                         let commaHasCommand = gesture.keyCode == 43 && style != "mac"
-                        if commaHasCommand { continue }
+                        let windowsOptionLetter = config.general.windowsKeys &&
+                            WindowsSystemKeys.isOptionLetter(code: gesture.keyCode, flags: gesture.flags)
+                        if commaHasCommand || windowsOptionLetter { continue }
                         expect(ScriptHandler.findScript(for: gesture)?.name, "browseModeTrap", "\(style): \(name)")
                         check(InputManager.handleKeyDown(gesture), "\(style): \(name) is kept from the page")
                     }
@@ -160,28 +172,82 @@ func browseTypingTrapTests() {
         }
     }
 
-    // The trap is the last resort: a key that a handler asked after the page would run is not kept (review, 16 Nov
-    // 2026: Option D and Option B did nothing on a web page in browse mode). The scripts are found, not run, so no
-    // Finder window or status menu list opens.
-    test("browse typing trap: a global command on a typing key reaches its command") {
-        withPage { page, _, _, _ in
-            let optionD = key(2, .option, "∂")
-            let optionB = key(11, .option, "∫")
-            let unbound = key(6, [], "z")
+    test("browse typing trap: Windows Option letters go to text and password fields") {
+        for secure in [false, true] {
+            withPage(secure: secure) { page, _, _, _ in
+                let samples = [("e", "é"), ("e", ""), ("n", "ñ"), ("n", ""), ("s", "ß"),
+                               ("l", "@"), ("shift+s", "Í"), ("d", "∂"), ("b", "∫"), ("t", "†")]
+                let optionLetters = samples.map { key, characters in
+                    let binding = KeyboardGesture(identifier: "kb:option+" + key)!
+                    let flags = key == "t" ? binding.flags.union(CGEventFlags(rawValue: 0x40)) : binding.flags
+                    return KeyboardGesture(keyCode: binding.keyCode, modifiers: binding.modifiers,
+                                           characters: characters, timestamp: 0, isRepeat: false, flags: flags)
+                }
+                let unbound = key(6, [], "z")
+                for style in ["windows", "jaws"] {
+                    config.general.keyboardStyle = style
+                    KeySettings.refresh()
+                    for passThrough in [false, true] {
+                        page.passThrough = passThrough
+                        for gesture in optionLetters {
+                            check(ScriptHandler.findScript(for: gesture) == nil,
+                                  "\(style): \(gesture.identifier) has no reader command in the field")
+                            check(!InputManager.handleKeyDown(gesture),
+                                  "\(style): \(gesture.identifier) reaches the application")
+                        }
+                    }
+                    page.passThrough = false
+                    expect(ScriptHandler.findScript(for: unbound)?.name, "browseModeTrap",
+                           "\(style): a plain letter is still kept in browse mode")
+                    if style == "jaws" {
+                        let alias = KeyboardGesture(identifier: "kb:turnover+f11")!
+                        expect(ScriptHandler.findScript(for: alias)?.name, "focusStatusMenus",
+                               "the JAWS reader shortcut still opens the status menus")
+                    }
+                }
+                config.general.keyboardStyle = "mac"
+                KeySettings.refresh()
+                let optionD = KeyboardGesture(identifier: "kb:option+d")!
+                expect(ScriptHandler.findScript(for: optionD)?.name, "browseModeTrap",
+                       "Mac style still keeps Option D in browse mode")
+                page.passThrough = true
+                check(ScriptHandler.findScript(for: unbound) == nil, "a plain unbound letter goes to the field in focus mode")
+                check(ScriptHandler.findScript(for: optionD) == nil, "Mac style sends Option D to the field in focus mode")
+            }
+        }
+    }
+
+    test("browse typing trap: focus mode passes both keys in a dead-key sequence") {
+        withPage { page, field, trial, sent in
+            page.passThrough = true
+            let savedOnward = InputManager.keyGoesOnAs
+            var delivered: [String] = []
+            InputManager.keyGoesOnAs = { gesture in
+                delivered.append(gesture.identifier)
+                return .asItIs
+            }
+            defer { InputManager.keyGoesOnAs = savedOnward }
+
+            // 11 Dec 2026: replay the empty dead key and the composed character reported on the next down.
+            let sequences = [[key(14, .option), key(14, [], "é")],
+                             [key(45, .option), key(45, [], "ñ")]]
             for style in ["windows", "jaws"] {
                 config.general.keyboardStyle = style
                 KeySettings.refresh()
-                expect(page.script(for: optionD)?.name, "browseModeTrap", "\(style): the page alone would keep Option D")
-                expect(ScriptHandler.findScript(for: optionD)?.name, "showDesktop", "\(style): Option D is Show Desktop")
-                expect(ScriptHandler.findScript(for: optionB)?.name, "focusStatusMenus", "\(style): Option B is Status Menus")
-                expect(ScriptHandler.findScript(for: unbound)?.name, "browseModeTrap", "\(style): a key with no command anywhere is still kept")
+                delivered.removeAll()
+                let before = field.typed.count
+                for sequence in sequences {
+                    for gesture in sequence {
+                        check(!InputManager.handleKeyDown(gesture), "\(style): \(gesture.identifier) reaches the application")
+                    }
+                }
+                expect(delivered, ["kb:option+e", "kb:e", "kb:option+n", "kb:n"],
+                       "\(style): both presses of each sequence reach application delivery in order")
+                trial.drain()
+                expect(Array(field.typed.dropFirst(before)), ["é", "ñ"],
+                       "\(style): only the composed characters reach the typing echo")
             }
-            config.general.keyboardStyle = "mac"
-            KeySettings.refresh()
-            expect(ScriptHandler.findScript(for: optionD)?.name, "browseModeTrap", "mac: Option D has no command, so it is kept")
-            page.passThrough = true
-            check(ScriptHandler.findScript(for: unbound) == nil, "focus mode: a key with no command goes to the field")
-            check(ScriptHandler.findScript(for: optionD) == nil, "focus mode, mac: Option D goes to the field")
+            check(sent.value.isEmpty, "neither sequence is reposted")
         }
     }
 

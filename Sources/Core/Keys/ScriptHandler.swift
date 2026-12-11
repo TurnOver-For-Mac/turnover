@@ -54,21 +54,33 @@ public enum ScriptHandler {
         findScript(for: gesture, styleTable: styleTable) { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     }
 
+    static func findStyleAlias(for gesture: KeyboardGesture) -> Script? {
+        findScript(for: gesture, styleTable: false, styleAlias: true) { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    }
+
     package static func findScript(for gesture: KeyboardGesture, styleTable: Bool = true,
+                                   styleAlias: Bool = false,
                                    frontmostBundle: () -> String?) -> Script? {
         // A protected prompt can ignore an Accessibility press even when it reports success (issue 352).
         // Give its plain action keys back to macOS even when TurnOver still reports focus in another app.
         if SystemPrompts.keepsActionKey(gesture, frontmostBundle: frontmostBundle) { return nil }
 
-        // The user's own keys first (the keyboard commands editor): a key given to a command or an app, or taken away.
-        switch UserGestures.lookup(gesture) {
-        case .script(let s)?: return s
-        case .removed?: return nil
-        case nil: break
+        if !gesture.isApplicationRemap {
+            if !styleAlias, config.general.windowsKeys, !gesture.isTurnOverModifier,
+               WindowsSystemKeys.isOptionLetter(code: gesture.keyCode, flags: gesture.flags) {
+                // 11 Dec 2026: Option+L can type @ on a German keyboard, even with browse mode on.
+                guard gesture.identifier != "kb:option+l", WindowsSystemKeys.allowsOptionLetters() else { return nil }
+            }
+            // The user's own keys first (the keyboard commands editor): a key given to a command or an app, or taken away.
+            switch UserGestures.lookup(gesture) {
+            case .script(let s)?: return s
+            case .removed?: return nil
+            case nil: break
+            }
+            // The style's own table (Narrator and JAWS keys over TurnOver's commands), before the built-in keys.
+            if styleTable, let s = StyleKeymap.script(for: gesture) { return s }
+            for p in GlobalPluginHandler.shared.plugins { if let s = p.script(for: gesture) { return s } }
         }
-        // The style's own table (Narrator and JAWS keys over TurnOver's commands), before the built-in keys.
-        if styleTable, let s = StyleKeymap.script(for: gesture) { return s }
-        for p in GlobalPluginHandler.shared.plugins { if let s = p.script(for: gesture) { return s } }
         if let pid = API.focusPid, let s = AppModuleHandler.shared.appModule(for: pid).script(for: gesture) { return s }
         // Browse mode's trap for a typing key with no command is the last resort, not an answer: every handler asked
         // after the page still gets the key first. Asked in the page's turn, it took Option D (Show Desktop) and
@@ -90,7 +102,7 @@ public enum ScriptHandler {
             }
             for a in API.focusAncestors { if let s = a.script(for: gesture), s.canPropagate { return s } }
         }
-        if let s = GlobalCommands.shared.script(for: gesture) { return s }
+        if !gesture.isApplicationRemap, let s = GlobalCommands.shared.script(for: gesture) { return s }
         return browseModeTrap
     }
 

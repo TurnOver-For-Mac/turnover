@@ -139,7 +139,6 @@ public final class GlobalCommands: ScriptableObject {
             NotificationCentrePanel.toggle()
         }.isAvailable = windowsOn
         let systemShortcuts = [
-            ("lock", String(localized: "Locks the screen", comment: "A keyboard command"), WindowsSystemKeys.lock),
             ("spotlight", String(localized: "Opens Spotlight", comment: "A keyboard command"), WindowsSystemKeys.spotlight),
             ("emoji", String(localized: "Opens the emoji picker", comment: "A keyboard command"), WindowsSystemKeys.emoji),
             ("screenshot", String(localized: "Starts a selection for a screenshot", comment: "A keyboard command"), WindowsSystemKeys.screenshot),

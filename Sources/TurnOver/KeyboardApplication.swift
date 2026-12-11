@@ -119,8 +119,8 @@ extension KeyboardHandler {
         if event.flags.contains(.maskControl) { modifiers.insert(.control) }
         if event.flags.contains(.maskAlternate) { modifiers.insert(.option) }
         if event.flags.contains(.maskCommand) { modifiers.insert(.command) }
-        return KeyboardGesture(keyCode: code, modifiers: modifiers, characters: characters(of: event),
-                               timestamp: gesture.timestamp, isRepeat: gesture.isRepeat, flags: event.flags)
+        return gesture.remappedForApplication(keyCode: code, modifiers: modifiers, characters: characters(of: event),
+                                             flags: event.flags)
     }
 
 

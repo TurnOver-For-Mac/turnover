@@ -18,9 +18,10 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         var awaitingFocusRead = false
         var finderFilesHaveFocus = false
         var focusChange: UInt64 = 0
+        var voiceOverMenuVisit: UInt64?
 
         var isBrowsing: Bool {
-            visit == WindowsRemap.frontApp.visit && !awaitingFocusRead && isOn
+            visit == WindowsRemap.frontApp.visit && voiceOverMenuVisit != visit && !awaitingFocusRead && isOn
         }
     }
     private let snapshot = Locked(Snapshot())
@@ -35,6 +36,28 @@ nonisolated final class WindowsBrowseFocus: Sendable {
 
     var isBrowsing: Bool { snapshot.value.isBrowsing }
     var focusRevision: UInt64 { snapshot.value.focusChange }
+
+    func allowsApplicationShortcuts(in visit: UInt64) -> Bool {
+        let current = snapshot.value
+        guard current.visit == visit, WindowsRemap.frontApp.visit == visit, !current.awaitingFocusRead,
+              current.voiceOverMenuVisit != visit else { return false }
+        switch current.focus {
+        case .other: return true
+        case .document: return current.isOn
+        case .editable, nil: return false
+        }
+    }
+
+    // 11 Dec 2026: VoiceOver can show a chooser while AX still reports the web page behind it.
+    var voiceOverMenuIsOpen: Bool { snapshot.value.voiceOverMenuVisit == WindowsRemap.frontApp.visit }
+
+    func openedVoiceOverMenu() {
+        snapshot.lock.withLock { snapshot.unsafeValue.voiceOverMenuVisit = WindowsRemap.frontApp.visit }
+    }
+
+    func closedVoiceOverMenu() {
+        snapshot.lock.withLock { snapshot.unsafeValue.voiceOverMenuVisit = nil }
+    }
 
     var finderFilesHaveFocus: Bool {
         let current = snapshot.value
@@ -152,6 +175,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     @MainActor private func focusChanged() {
         focusChange &+= 1
         markPending()
+        closedVoiceOverMenu()
         pendingRead?.cancel()
         scheduleRead(after: 0, attempt: 0)
     }
@@ -185,11 +209,10 @@ nonisolated final class WindowsBrowseFocus: Sendable {
             // 11 Dec 2026: each worker creates its own handles so setting the IPC timeout never borrows the observer's.
             let app = AXUIElementCreateApplication(front.pid)
             let (focus, files): (Focus?, Bool) = AXReadScope.with(while: current) {
-                if front.bundle == "com.apple.finder" {
-                    let files = WindowsApplicationKeys.finderFileView(in: app, deadline: deadline)
-                    return (files == nil ? nil : .other, files == true)
-                }
-                return (TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline), false)
+                let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline)
+                // 11 Dec 2026: a Finder search or rename field is editable even though it is outside the file list.
+                guard front.bundle == "com.apple.finder", case .other = focus else { return (focus, false) }
+                return (focus, WindowsApplicationKeys.finderFileView(in: app, deadline: deadline) == true)
             }
             let elapsed = Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000)
             DispatchQueue.main.async { [self] in
