@@ -231,21 +231,22 @@ nonisolated final class WindowsBrowseFocus: Sendable {
             let deadline = start + .milliseconds(1500)
             // 11 Dec 2026: each worker creates its own handles so setting the IPC timeout never borrows the observer's.
             let app = AXUIElementCreateApplication(front.pid)
-            let (focus, files): (Focus?, Bool) = AXReadScope.with(while: current) {
-                let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline)
+            let (focus, files, why): (Focus?, Bool, String) = AXReadScope.with(while: current) {
+                var why = ""
+                let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline, why: &why)
                 // 11 Dec 2026: a Finder search or rename field is editable even though it is outside the file list.
-                guard front.bundle == "com.apple.finder", case .other = focus else { return (focus, false) }
-                return (focus, WindowsApplicationKeys.finderFileView(in: app, deadline: deadline) == true)
+                guard front.bundle == "com.apple.finder", case .other = focus else { return (focus, false, why) }
+                return (focus, WindowsApplicationKeys.finderFileView(in: app, deadline: deadline) == true, why)
             }
             let elapsed = Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000)
             DispatchQueue.main.async { [self] in
-                finish(focus, finderFiles: files, app: front, change: change, elapsed: elapsed, attempt: attempt)
+                finish(focus, finderFiles: files, app: front, change: change, elapsed: elapsed, attempt: attempt, why: why)
             }
         }
     }
 
     @MainActor private func finish(_ focus: Focus?, finderFiles: Bool, app: WindowsRemap.FrontApp, change: UInt64,
-                                   elapsed: Int, attempt: Int) {
+                                   elapsed: Int, attempt: Int, why: String = "") {
         let current = change == focusChange && app.visit == front?.visit && app.visit == WindowsRemap.frontApp.visit
         let result = switch focus {
         case .document: "document"
@@ -256,6 +257,8 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         Log.nvdaBrowseClassification(bundle: app.bundle, result: result, elapsedMilliseconds: elapsed,
                                      attempt: attempt + 1, stale: !current)
         guard current else { return }
+        // 11 Dec 2026: which check gave up (roles and AX statuses only), after Safari stayed unreadable through two fixes.
+        if focus == nil { Log.io("NVDA browse: \(app.bundle) unreadable because \(why)") }
         let changed: Bool? = snapshot.lock.withLock {
             update(&snapshot.unsafeValue, focus: focus, visit: app.visit, finderFiles: finderFiles)
         }
