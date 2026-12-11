@@ -412,10 +412,69 @@ public final class WebTextInfo: TextInfo {
         }
     }
 
+    /// What is said when a reading leaves an element, as NVDA says it ("out of list"). By line, containers only: not
+    /// landmarks, which NVDA leaves unsaid by line, nor quotes, said by their level (BufferTextInfo). 8 Dec 2026.
+    public static func describeLeaving(_ el: AXUIElement, byCharacter: Bool = false) -> String? {
+        let voiceOver = config.documentFormatting.rolesAfterText
+        // By character or word, NVDA also says leaving a single-line field and a landmark; VoiceOver says the end of a
+        // landmark by line too (the owner, 8 Dec 2026).
+        if byCharacter {
+            switch el.role {
+            case "AXHeading": return leaving(Role.heading.displayString)
+            case "AXLink": return leaving(Role.link.displayString)
+            // A form control: "out of button", "end of toggle button", in every style (the owner, 9 Dec 2026), by the
+            // role its line says.
+            case let r where BrowseModeDocument.controlRoles.contains(r):
+                return leaving(ObjectFactory.make(el).role.displayString)
+            default: break
+            }
+        }
+        if byCharacter || voiceOver, (el.string(kAXSubroleAttribute) ?? "").hasPrefix("AXLandmark"), let d = describe(el, forEntering: true) {
+            return leaving(d)
+        }
+        guard PresentationCategory.of(el) == .container else { return nil }
+        let name: String
+        switch el.role {
+        case "AXList": name = Role.list.displayString
+        case "AXTable": name = Role.table.displayString
+        case "AXMenuBar": name = Role.menuBar.displayString
+        case "AXToolbar": name = Role.toolBar.displayString
+        default:
+            switch el.string(kAXSubroleAttribute) ?? "" {
+            case "AXDocumentArticle": name = String(localized: "article", comment: "A web page's article")
+            case "AXApplicationDialog": name = Role.dialog.displayString
+            case "AXApplicationAlertDialog", "AXApplicationAlert": name = String(localized: "alert", comment: "A role: an alert")
+            default: return nil
+            }
+        }
+        return leaving(name)
+    }
+
+    private static let controlWordRoles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXComboBox", "AXMenuButton", "AXSlider", "AXIncrementor"]
+
+    /// A control's role and states as its line says them (WebBuffer builds the line's fields the same way).
+    static func controlWords(_ el: AXUIElement) -> String {
+        let obj = ObjectFactory.make(el)
+        let label = obj.name.isEmpty ? (obj.value ?? "") : obj.name
+        let fields = Speech.objectPropertiesSpeech(obj, reason: .focus).filter { $0 != label && !$0.isEmpty }
+        return fields.isEmpty ? obj.role.displayString : fields.joined(separator: ", ")
+    }
+
+    /// What the reading says on leaving a part of a page: NVDA's "out of list", VoiceOver's "end of list" in
+    /// VoiceOver's order (the owner, 8 Dec 2026).
+    public static func leaving(_ name: String) -> String {
+        config.documentFormatting.rolesAfterText
+            ? String(localized: "end of \(name)", comment: "VoiceOver's words as the reading leaves a list, a table or another part of a page: its role")
+            : String(localized: "out of \(name)", comment: "The reading left a list, a table or another part of a page: its role")
+    }
+
     /// How an element is announced when the reading enters it (NVDA's control field start).
     public static func describe(_ el: AXUIElement, forEntering: Bool) -> String? {
         let role = el.role
         let sub = el.string(kAXSubroleAttribute) ?? ""
+        // A control entered by character or word says what its line says after the label: "toggle button, not pressed",
+        // "pop up button, collapsed", not a role of its own ("check box", "combo box"; the owner, 10 Dec 2026).
+        if forEntering, controlWordRoles.contains(role) { return controlWords(el) }
         switch role {
         case "AXHeading":
             let level = (el.attr(kAXValueAttribute) as? NSNumber)?.intValue ?? 0
