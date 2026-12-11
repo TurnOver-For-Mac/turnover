@@ -1,5 +1,6 @@
 name: Request an app
 description: Ask for TurnOver to read an app better than VoiceOver does today
+title: "App request: "
 labels: [app request]
 body:
   - type: markdown
