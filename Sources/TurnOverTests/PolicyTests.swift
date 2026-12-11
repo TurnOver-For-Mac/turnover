@@ -484,8 +484,8 @@ func policyTests() {
         check(!commandReleased.acted(since: steamArrival), "Releasing Command completes the switch")
 
         var anotherModifier = trial
-        anotherModifier.input = GameInputSnapshot(keys: 1, modifiers: 3)
-        expect(anotherModifier.activate("Finder", at: 1.128), .leave, "A further modifier change lets Finder take focus")
+        anotherModifier.input = GameInputSnapshot(keys: 1, modifiers: 3, modifierDown: true)
+        expect(anotherModifier.activate("Finder", at: 1.128), .leave, "A further modifier still held lets Finder take focus")
 
         trial.input = GameInputSnapshot(keys: 1, modifiers: 2, secondsSinceKeyOrClick: 0.674)
         expect(trial.activate("Finder", at: 1.128), .putBack, "Finder took over without further input")
