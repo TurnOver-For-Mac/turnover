@@ -38,7 +38,10 @@ extension BrowseModeDocument {
         }
         // 11 Dec 2026: Safari reports no keyboard focus while VoiceOver's cursor reads a page.
         // With nowhere for typing to go, a single document in the focused window can enable browse keys.
-        if focus.error == .noValue || focus.status == .batchNull {
+        // 11 Dec 2026, macOS 27.2: in the installed app Safari answers with an undocumented error, -25238, outside
+        // AXError's documented range (-25200 to -25214), while a page is read with nothing focused. A documented error
+        // (cannotComplete, apiDisabled, invalidUIElement) still means the focus is unknown.
+        if focus.error == .noValue || focus.status == .batchNull || focus.error.map({ $0.rawValue < -25214 }) == true {
             return browseDocumentInFocusedWindow(of: application, deadline: deadline, perCallLimit: perCallLimit, why: &why)
         }
         guard let focusedElement = focus.value, CFGetTypeID(focusedElement) == AXUIElementGetTypeID() else {
