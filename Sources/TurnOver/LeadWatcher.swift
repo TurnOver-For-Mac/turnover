@@ -876,10 +876,12 @@ final class LeadWatcher {
             if self?.inFlightGeneration == generation {
                 self?.inFlightGeneration = nil
                 if answered, voiceOverOn, Coexist.on { self?.coexistVoiceOverBackOn() }
-                if gameOff, !answered, canToggle(), HandOver.voiceOverReading {
+                // VoiceOver never went off: the listed app no longer owns the switch, even if the person has moved on
+                // (an Opus review, 11 Dec 2026: a stale owner later turned a by-hand off straight back on).
+                if gameOff, !answered, HandOver.voiceOverReading {
                     self?.gameAtToggle = nil
                     self?.inputAtGameToggle = nil
-                    self?.onCoexistLead?(false)
+                    if canToggle() { self?.onCoexistLead?(false) }
                 }
             }
             completion?(answered)
