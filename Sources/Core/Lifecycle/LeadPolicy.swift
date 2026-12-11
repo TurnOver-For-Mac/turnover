@@ -38,6 +38,7 @@ nonisolated public enum GamePutBack {
     public enum Target { case steamGame, bigPicture, otherGame }
     public enum Newcomer { case finder, steam, steamHelper, other }
     public enum Decision { case putBack, raiseBigPicture, waiting, leave, limitReached }
+    package enum LaunchEvidence { case none, steamAncestor, playFallback }
 
     public struct Inputs {
         public var target: Target
@@ -62,16 +63,27 @@ nonisolated public enum GamePutBack {
         }
     }
 
-    // 11 Dec 2026: Finder arrived after 1.6 s in trial 16, beyond the original 1.5 s.
+    // 11 Dec 2026: In trial 16, Finder arrived 1.99 s after the game and 1.6 s after
+    // Steam Helper. A 2.5 s window from the game leaves about half a second of margin.
     public static let maxSeconds: TimeInterval = 2.5
     public static let maxPutBacks = 2
     public static let window: TimeInterval = 10
 
+    package static func isWithinPutBackWindow(secondsSinceGame: TimeInterval,
+                                             secondsSinceRequest: TimeInterval?,
+                                             raiseBigPicture: Bool) -> Bool {
+        if raiseBigPicture {
+            return secondsSinceRequest.map { (0..<2).contains($0) } == true
+        }
+        return (0...maxSeconds).contains(secondsSinceGame)
+    }
+
     public static func decide(_ i: Inputs) -> Decision {
+        let answeringForBigPicture = i.target == .bigPicture && i.newcomer == .steam
         guard i.coexistOn, i.voiceOverOn, !i.keySinceGame,
-              (0...maxSeconds).contains(i.secondsSinceGame) else { return .leave }
-        let answeringForBigPicture = i.target == .bigPicture && i.newcomer == .steam &&
-            i.secondsSinceRequest.map { (0..<2).contains($0) } == true
+              isWithinPutBackWindow(secondsSinceGame: i.secondsSinceGame,
+                                    secondsSinceRequest: i.secondsSinceRequest,
+                                    raiseBigPicture: answeringForBigPicture) else { return .leave }
         let steamTookGame = i.target == .steamGame && (i.newcomer == .steam || i.newcomer == .steamHelper)
         guard i.newcomer == .finder || steamTookGame || answeringForBigPicture else { return .leave }
         // Steam, Helper and Steam again can arrive within milliseconds while one activation is in flight.
@@ -97,5 +109,13 @@ nonisolated public enum GamePutBack {
         guard let steamFrontSince, let enterAt, let launchedAt else { return false }
         return steamFrontSince <= enterAt && enterAt <= launchedAt && launchedAt <= now &&
             now.timeIntervalSince(enterAt) <= 3
+    }
+
+    package static func playLaunchEvidence(steamFrontSince: Date?, enterAt: Date, launchedAt: Date?, now: Date,
+                                           knownRegularApp: @autoclosure () -> Bool,
+                                           isDefaultBrowser: @autoclosure () -> Bool) -> LaunchEvidence {
+        guard matchesPlayLaunch(steamFrontSince: steamFrontSince, enterAt: enterAt, launchedAt: launchedAt, now: now),
+              !knownRegularApp(), !isDefaultBrowser() else { return .none }
+        return .playFallback
     }
 }

@@ -47,9 +47,7 @@ final class LeadWatcher {
         gameTerminationToken = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.launchedGame == app { self.launchedGame = nil }
-                if self.gameVisit?.app == app { self.gameVisit = nil }
+                self?.gameActivations.terminated(app)
             }
         }
         if let front = NSWorkspace.shared.frontmostApplication { _ = handleGameActivation(front) }
@@ -388,53 +386,72 @@ final class LeadWatcher {
                                       inVoiceOverList: config.applications.effectiveVoiceOverBundles.contains(bundle), inLeadList: config.applications.leadBundles.contains(bundle)))
     }
 
-    // 11 Dec 2026: Steam Helper came forward 0.36 s after a native game's first window,
-    // then Steam and Helper again. These arrivals belong to the same visit to the game.
-    private struct GameVisit {
-        let app: NSRunningApplication
-        let target: GamePutBack.Target
-        let arrived: Date
-        // Direct-app and VoiceOver keys can bypass InputManager. Snapshot the system counts
-        // before looking up the new app, so a key during that lookup is also respected.
-        struct Keyboard: Equatable {
-            let readerKey = InputManager.lastKeyDownAt
-            let keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
-            let modifiers = CGEventSource.counterForEventType(.combinedSessionState, eventType: .flagsChanged)
-        }
-        let keyboard: Keyboard
-        var requested: Date?
+    private var gameActivations = GameActivations<NSRunningApplication>()
 
-        var keySinceArrival: Bool {
-            keyboard != Keyboard() ||
-                CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+    // 11 Dec 2026: direct-app and VoiceOver keys can bypass InputManager, and either mouse
+    // button can select another app in the Dock. Read the session counters here on main.
+    private func gameInput() -> GameInputSnapshot {
+        func count(_ type: CGEventType) -> UInt32 {
+            CGEventSource.counterForEventType(.combinedSessionState, eventType: type)
         }
+        return GameInputSnapshot(readerKey: InputManager.lastKeyDownAt, keys: count(.keyDown),
+                                 modifiers: count(.flagsChanged), leftClicks: count(.leftMouseDown),
+                                 rightClicks: count(.rightMouseDown),
+                                 commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand))
     }
 
-    private var gameVisit: GameVisit?
-    private var launchedGame: NSRunningApplication?
-    private var steamFrontSince: Date?
-    private var putBackTimes: [Date] = []
-
-    private func gameTookFront(_ app: NSRunningApplication, afterSteamSince since: Date?, now: Date) -> Bool {
-        if launchedGame == app { return true }
-        guard app.activationPolicy == .regular else { return false }
+    private func gameLaunchEvidence(_ app: NSRunningApplication, afterSteamSince since: Date?, now: Date) -> GamePutBack.LaunchEvidence {
+        let bundle = app.bundleIdentifier
+        guard app.activationPolicy == .regular, bundle?.hasPrefix("com.valvesoftware.") != true else { return .none }
         let clients = NSRunningApplication.runningApplications(withBundleIdentifier: Games.steamBundle)
         let steamPIDs = Set(clients.map(\.processIdentifier))
-        if GamePutBack.hasSteamAncestor(app.processIdentifier, clients: steamPIDs, parent: SpeechPortSender.parent(of:)) { return true }
-        guard !clients.isEmpty, InputManager.lastKeyIdentifier == "kb:enter" else { return false }
+        if GamePutBack.hasSteamAncestor(app.processIdentifier, clients: steamPIDs, parent: SpeechPortSender.parent(of:)) {
+            return .steamAncestor
+        }
+        guard !clients.isEmpty, InputManager.lastKeyIdentifier == "kb:enter" else { return .none }
         let enter = InputManager.lastKeyDownAt
         // A later key can have gone straight to the game or to the system switcher.
-        guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) >= now.timeIntervalSince(enter) else { return false }
-        return GamePutBack.matchesPlayLaunch(steamFrontSince: since, enterAt: enter, launchedAt: app.launchDate, now: now)
+        guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) >= now.timeIntervalSince(enter) else { return .none }
+        // 11 Dec 2026: Enter on a Steam news or store link can launch a browser. Only look up
+        // the app lists and HTTPS handler for a new process that actually matches the Play timing.
+        return GamePutBack.playLaunchEvidence(steamFrontSince: since, enterAt: enter, launchedAt: app.launchDate, now: now,
+                                              knownRegularApp: isKnownRegularApp(app), isDefaultBrowser: isDefaultHTTPSBrowser(app))
+    }
+
+    private func isKnownRegularApp(_ app: NSRunningApplication) -> Bool {
+        if Games.isGame(app) { return false }
+        let apps = config.applications
+        let bundle = app.bundleIdentifier
+        let directKey = InputManager.directKey(bundle: bundle, name: app.localizedName)
+        if apps.directApps.contains(directKey) { return true }
+        guard let bundle else { return false }
+        return apps.voiceOverBundles.contains(bundle) || pins[bundle] != nil || Edition.supports(bundle) ||
+            Edition.experimentalApps.contains(bundle) || AppModuleHandler.shared.moduleType(for: bundle) != nil
+    }
+
+    private func isDefaultHTTPSBrowser(_ app: NSRunningApplication) -> Bool {
+        guard let httpsURL = URL(string: "https://example.com"),
+              let browserURL = NSWorkspace.shared.urlForApplication(toOpen: httpsURL) else { return false }
+        if let appURL = app.bundleURL, appURL.resolvingSymlinksInPath() == browserURL.resolvingSymlinksInPath() {
+            return true
+        }
+        guard let bundle = app.bundleIdentifier else { return false }
+        return Bundle(url: browserURL)?.bundleIdentifier == bundle
     }
 
     /// Only a workspace activation opens a visit. Settling the reader or looking at the same
     /// window again must not reset the clock or forget a key that has already gone down.
     private func handleGameActivation(_ app: NSRunningApplication) -> Bool {
         let now = Date()
-        let keyboard = GameVisit.Keyboard()
+        let input = gameInput()
         guard NSWorkspace.shared.frontmostApplication == app else { return false }
-        if launchedGame?.isTerminated == true { launchedGame = nil }
+        guard Coexist.on, NSWorkspace.shared.isVoiceOverEnabled, !suspended, !locked else {
+            gameActivations.endVisit()
+            return false
+        }
+        // The activation and termination notifications can arrive in either order.
+        if let game = gameActivations.launchedGame?.app, game.isTerminated { gameActivations.terminated(game) }
+        if let game = gameActivations.visit?.app, game.isTerminated { gameActivations.terminated(game) }
         let newcomer: GamePutBack.Newcomer
         switch app.bundleIdentifier {
         case Games.steamBundle: newcomer = .steam
@@ -442,76 +459,44 @@ final class LeadWatcher {
         case "com.apple.finder": newcomer = .finder
         default: newcomer = .other
         }
-        let fromSteam = steamFrontSince
-        let isSteam = newcomer == .steam || newcomer == .steamHelper
-        steamFrontSince = isSteam ? (fromSteam ?? now) : nil
-        guard Coexist.on, NSWorkspace.shared.isVoiceOverEnabled, !suspended, !locked else {
-            gameVisit = nil
-            return false
+        let decision = gameActivations.activate(app, newcomer: newcomer, at: now, input: input,
+                                                gameLeads: Games.leads(app.bundleIdentifier ?? "")) { since in
+            gameLaunchEvidence(app, afterSteamSince: since, now: now)
         }
-        if let visit = gameVisit, visit.app == app {
-            // Confirmation or a duplicate notice must preserve even a key pressed during a return.
-            if visit.target != .bigPicture { gameVisit?.requested = nil }
-            return false
-        }
-        if let visit = gameVisit, !visit.app.isTerminated,
-           visit.target == .steamGame || launchedGame == nil {
-            putBackTimes.removeAll { now.timeIntervalSince($0) >= GamePutBack.window }
-            let decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
-                secondsSinceGame: now.timeIntervalSince(visit.arrived), keySinceGame: visit.keySinceArrival,
-                coexistOn: Coexist.on, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled,
-                putBacksInWindow: putBackTimes.count, secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) }))
-            switch decision {
-            case .putBack, .raiseBigPicture:
-                guard NSWorkspace.shared.frontmostApplication == app, !visit.keySinceArrival else { return false }
-                let raiseBigPicture = decision == .raiseBigPicture
-                // Only opening Steam for this very helper may trigger its Big Picture follow-up.
-                gameVisit?.requested = raiseBigPicture ? nil : now
-                putBackTimes.append(now)
-                Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself; putting \(visit.app.localizedName ?? "the game") back")
-                AXHandler.shared.holdForGame(pid: visit.app.processIdentifier, for: 1.0)
-                bringGameForward(visit, from: app, raiseBigPicture: raiseBigPicture)
-                // macOS can refuse a background activation. When the speech hold ends, also
-                // restore key routing and reader ownership for the app actually in front.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) { [weak self] in
-                    guard let self, self.gameVisit?.arrived == visit.arrived, self.putBackTimes.last == now,
-                          let front = NSWorkspace.shared.frontmostApplication,
-                          front != visit.app, KeyboardHandler.frontPid != front.processIdentifier else { return }
-                    self.appActivated(front)
-                }
-                return true
-            case .waiting:
-                return true
-            case .limitReached:
-                // Further Steam notifications in this burst cannot start a fresh request.
-                break
-            case .leave:
-                break
+        switch decision {
+        case .leave, .limitReached: return false
+        case .waiting: return true
+        case .putBack, .raiseBigPicture:
+            guard let visit = gameActivations.visit, NSWorkspace.shared.frontmostApplication == app,
+                  !gameInput().acted(since: visit.input) else { return false }
+            let requested = Date()
+            let raiseBigPicture = decision == .raiseBigPicture
+            gameActivations.didRequest(at: requested, raiseBigPicture: raiseBigPicture)
+            Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself; putting \(visit.app.localizedName ?? "the game") back")
+            AXHandler.shared.holdForGame(pid: visit.app.processIdentifier, for: 1.0)
+            bringGameForward(visit, from: app, raiseBigPicture: raiseBigPicture)
+            // macOS can refuse a background activation. When the speech hold ends, also
+            // restore key routing and reader ownership for the app actually in front.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) { [weak self] in
+                guard let self, self.gameActivations.visit?.arrived == visit.arrived,
+                      self.gameActivations.lastRequest == requested,
+                      let front = NSWorkspace.shared.frontmostApplication,
+                      front != visit.app, KeyboardHandler.frontPid != front.processIdentifier else { return }
+                self.appActivated(front)
             }
+            return true
         }
-
-        let target: GamePutBack.Target
-        if newcomer == .other, gameTookFront(app, afterSteamSince: fromSteam, now: now) {
-            launchedGame = app
-            target = .steamGame
-        } else if Games.leads(app.bundleIdentifier ?? "") {
-            target = newcomer == .steamHelper ? .bigPicture : .otherGame
-        } else {
-            gameVisit = nil
-            return false
-        }
-        // Steam can switch between its client and helper on the way out. Neither may forget
-        // the Command-Tab or Command-Q that started the switch and pull Steam over its destination.
-        let keys = isSteam && fromSteam != nil ? gameVisit?.keyboard ?? keyboard : keyboard
-        gameVisit = GameVisit(app: app, target: target, arrived: now, keyboard: keys)
-        return false
     }
 
-    private func bringGameForward(_ visit: GameVisit, from newcomer: NSRunningApplication, raiseBigPicture: Bool) {
+    private func bringGameForward(_ visit: GameActivations<NSRunningApplication>.Visit,
+                                  from newcomer: NSRunningApplication, raiseBigPicture: Bool) {
         let game = visit.app
         func stillWanted() -> Bool {
-            guard !game.isTerminated, !visit.keySinceArrival,
-                  Date().timeIntervalSince(visit.arrived) <= GamePutBack.maxSeconds else { return false }
+            let now = Date()
+            guard !game.isTerminated, !gameInput().acted(since: visit.input),
+                  GamePutBack.isWithinPutBackWindow(secondsSinceGame: now.timeIntervalSince(visit.arrived),
+                      secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) },
+                      raiseBigPicture: raiseBigPicture) else { return false }
             let front = NSWorkspace.shared.frontmostApplication
             return front == newcomer || front == game
         }
@@ -712,7 +697,7 @@ final class LeadWatcher {
     func stopForShutdown() {
         if let token { NSWorkspace.shared.notificationCenter.removeObserver(token) }
         if let gameTerminationToken { NSWorkspace.shared.notificationCenter.removeObserver(gameTerminationToken) }
-        gameVisit = nil
+        gameActivations.endVisit()
         settler.stop()
         waitingGameHandover = nil
         handOverGeneration += 1   // a hand-over's waits find a newer generation and stop

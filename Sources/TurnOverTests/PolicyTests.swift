@@ -375,7 +375,7 @@ func policyTests() {
              inputs(.steamGame, .steam, seconds: 0.362, putBacks: 1, requestAge: 0.003), .waiting),
             ("Steam Helper follows again 0.035 s after the put-back request",
              inputs(.steamGame, .steamHelper, seconds: 0.394, putBacks: 1, requestAge: 0.035), .waiting),
-            ("Finder follows Steam Helper 1.601 s later",
+            ("In trial 16, Finder follows the game by 1.99 s and Steam Helper by 1.6 s",
              inputs(seconds: 1.995, putBacks: 1, requestAge: 1.636), .putBack),
             ("Steam takes over from another game", inputs(.otherGame, .steam), .leave),
             ("Steam Helper takes over from another game", inputs(.otherGame, .steamHelper), .leave),
@@ -395,8 +395,12 @@ func policyTests() {
             ("Steam comes forward from Big Picture without a Finder put-back", inputs(.bigPicture, .steam), .leave),
             ("Steam answers Big Picture's Finder put-back within 2 s",
              inputs(.bigPicture, .steam, seconds: 2.5, putBacks: 1, requestAge: 1.9), .raiseBigPicture),
-            ("Steam answers Big Picture's Finder put-back after the game window",
-             inputs(.bigPicture, .steam, seconds: 2.51, putBacks: 1, requestAge: 1.9), .leave),
+            ("Steam answers Big Picture's Finder put-back after the game window but within 2 s of the request",
+             inputs(.bigPicture, .steam, seconds: 2.51, putBacks: 1, requestAge: 1.9), .raiseBigPicture),
+            ("Steam answers Big Picture's Finder put-back at the request timestamp",
+             inputs(.bigPicture, .steam, putBacks: 1, requestAge: 0), .raiseBigPicture),
+            ("Steam's timestamp precedes Big Picture's Finder put-back request",
+             inputs(.bigPicture, .steam, putBacks: 1, requestAge: -0.01), .leave),
             ("Steam answers Big Picture's Finder put-back at 2 s",
              inputs(.bigPicture, .steam, seconds: 2.5, putBacks: 1, requestAge: 2), .leave),
             ("Steam Helper is ineligible to answer Big Picture's Finder put-back",
@@ -445,6 +449,131 @@ func policyTests() {
         check(!matches(launchAge: 2.5), "The process was already running before Enter")
         check(!matches(enterAge: 5, launchAge: 4), "The process and Enter are both stale")
         check(!matches(launchAge: -0.1), "The reported launch is in the future")
+    }
+    struct GameActivationTrial {
+        var activations = GameActivations<String>()
+        var input = GameInputSnapshot()
+
+        @discardableResult
+        mutating func activate(_ app: String, at seconds: TimeInterval,
+                               launch: ((Date?, Date) -> GamePutBack.LaunchEvidence)? = nil) -> GamePutBack.Decision {
+            let newcomer: GamePutBack.Newcomer
+            switch app {
+            case "Steam": newcomer = .steam
+            case "Steam Helper": newcomer = .steamHelper
+            case "Finder": newcomer = .finder
+            default: newcomer = .other
+            }
+            let now = Date(timeIntervalSince1970: 100 + seconds)
+            let decision = activations.activate(app, newcomer: newcomer, at: now, input: input,
+                gameLeads: newcomer == .steam || newcomer == .steamHelper,
+                launchEvidence: { since in launch?(since, now) ?? (app == "Game" ? .steamAncestor : .none) })
+            if decision == .putBack || decision == .raiseBigPicture {
+                activations.didRequest(at: now, raiseBigPicture: decision == .raiseBigPicture)
+            }
+            return decision
+        }
+    }
+    test("game put-back: a key carries through rapid Steam switches but a later visit can put Big Picture back") {
+        var trial = GameActivationTrial()
+        trial.activate("Steam Helper", at: 0)
+        trial.input = GameInputSnapshot(keys: 1)
+        expect(trial.activate("Steam", at: 0.1), .leave, "The key lets Steam take focus")
+        var later = trial
+        trial.activate("Steam Helper", at: 0.2)
+        expect(trial.activate("Finder", at: 0.3), .leave, "The Helper still respects the key")
+        later.activate("Steam Helper", at: 1.4)
+        expect(later.activate("Finder", at: 1.5), .putBack, "A later Helper visit uses the current input counts")
+    }
+    test("game put-back: Finder's self-grab returns to the Big Picture the user chose while a game runs") {
+        var trial = GameActivationTrial()
+        trial.activate("Game", at: 0)
+        trial.input = GameInputSnapshot(keys: 1, modifiers: 1, commandDown: true)
+        expect(trial.activate("Steam", at: 0.1), .leave, "Command-Tab lets Steam take focus")
+        trial.input = GameInputSnapshot(keys: 1, modifiers: 2)
+        trial.activate("Steam Helper", at: 0.2)
+        expect(trial.activate("Finder", at: 0.8), .putBack, "Finder took the front without further input")
+        expect(trial.activations.visit?.app, "Steam Helper", "The return target is the chosen Big Picture")
+        expect(trial.activations.launchedGame?.app, "Game", "Switching away keeps the confirmed launch")
+    }
+    test("game put-back: an unchosen Big Picture cannot put itself back over a confirmed game") {
+        var trial = GameActivationTrial()
+        trial.activate("Game", at: 0)
+        // Steam takes the front after the game window and opens its helper without a key or click.
+        trial.activate("Steam", at: 3)
+        trial.activate("Steam Helper", at: 3.1)
+        expect(trial.activate("Finder", at: 3.8), .leave, "The user never chose Steam")
+    }
+    test("game put-back: unsolicited Steam and Helper arrivals keep the confirmed game as the return target") {
+        var trial = GameActivationTrial()
+        trial.activate("Game", at: 0)
+        expect(trial.activate("Steam Helper", at: 0.36), .putBack, "The Helper initiates the return to the game")
+        expect(trial.activate("Steam", at: 0.37), .waiting, "Steam cannot replace the game during the return")
+        expect(trial.activate("Steam Helper", at: 0.39), .waiting, "The Helper cannot replace the game either")
+        expect(trial.activations.visit?.app, "Game", "The game remains the return target")
+        trial.activate("Game", at: 0.5)
+        expect(trial.activate("Finder", at: 1.99), .putBack, "The confirmed return preserves the game visit")
+    }
+    test("game put-back: Play timing excludes known apps and its fallback lasts only for the visit") {
+        for (app, browser, known) in [("Browser", true, false), ("Known app", false, true), ("Unknown app", false, false)] {
+            var trial = GameActivationTrial()
+            trial.activate("Steam", at: 0)
+            let enter = Date(timeIntervalSince1970: 100.05)
+            trial.input = GameInputSnapshot(readerKey: enter, keys: 1)
+            trial.activate(app, at: 0.2) { since, now in
+                GamePutBack.playLaunchEvidence(steamFrontSince: since, enterAt: enter, launchedAt: enter.addingTimeInterval(0.05),
+                                               now: now, knownRegularApp: known, isDefaultBrowser: browser)
+            }
+            if browser || known {
+                expect(trial.activations.visit?.app, nil, "\(app) does not qualify on Play timing")
+                expect(trial.activations.launchedGame?.app, nil, "\(app) is never remembered as a game")
+                trial.activate("Steam Helper", at: 0.5)
+                expect(trial.activate("Finder", at: 1.1), .putBack, "The ordinary app leaves Big Picture's Finder guard available")
+            } else {
+                expect(trial.activations.visit?.app, app, "The unknown app qualifies during the Play launch visit")
+                expect(trial.activations.launchedGame?.app, nil, "Timing alone never sets the running game")
+                expect(trial.activate("Finder", at: 0.25), .putBack, "The current fallback visit can put the app back")
+                trial.activate("Text Editor", at: 0.3)
+                expect(trial.activations.launchedGame?.app, nil, "The fallback is forgotten when its visit ends")
+                trial.activate(app, at: 0.4)
+                expect(trial.activations.visit?.app, nil, "A later visit needs new launch evidence")
+            }
+        }
+    }
+    test("game put-back: Steam stays in front when a game quits on either side of the activation notice") {
+        for terminationFirst in [true, false] {
+            var trial = GameActivationTrial()
+            trial.activate("Game", at: 0)
+            trial.input = GameInputSnapshot(keys: 1, modifiers: 2)
+            if terminationFirst { trial.activations.terminated("Game") }
+            expect(trial.activate("Steam", at: 0.1), .leave, "Command-Q lets Steam take focus")
+            if !terminationFirst { trial.activations.terminated("Game") }
+            expect(trial.activations.visit?.app, "Steam", "The game's termination leaves the Steam visit in place")
+            expect(trial.activations.launchedGame?.app, nil, "The game's termination clears the launch")
+            trial.activate("Steam Helper", at: 0.2)
+            var switchAway = trial
+            expect(trial.activate("Finder", at: 0.8), .putBack, "Big Picture is protected after the game quits")
+            expect(trial.activations.visit?.app, "Steam Helper", "Restore Big Picture")
+            switchAway.input = GameInputSnapshot(keys: 2, modifiers: 4)
+            switchAway.activate("Steam", at: 0.3)
+            expect(switchAway.activate("Finder", at: 0.4), .leave, "Command-Tab through Steam can choose Finder")
+            expect(switchAway.activations.visit?.app, nil, "The switch away ends the Steam visit")
+        }
+    }
+    test("game put-back: either mouse button lets a new app take focus") {
+        for click in [GameInputSnapshot(leftClicks: 1), GameInputSnapshot(rightClicks: 1)] {
+            var trial = GameActivationTrial()
+            trial.activate("Game", at: 0)
+            trial.input = click
+            expect(trial.activate("Finder", at: 0.1), .leave, "A click lets Finder take focus")
+            expect(trial.activations.visit?.app, nil, "Finder ends the game visit")
+        }
+    }
+    test("game put-back: Steam may answer Big Picture after the original visit window") {
+        var trial = GameActivationTrial()
+        trial.activate("Steam Helper", at: 0)
+        expect(trial.activate("Finder", at: 2), .putBack, "Finder starts the put-back within the visit window")
+        expect(trial.activate("Steam", at: 3), .raiseBigPicture, "Steam answers within the request window")
     }
     test("speech: a capital's pitch is used up by the next utterance even when nothing is said") {
         Speech.mode = .off
