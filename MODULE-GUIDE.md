@@ -29,6 +29,25 @@ back to Unclaimed. Your pull request sets "Being worked on" in the app's `STATUS
 
 An app with no record yet is fine: your pull request adds one.
 
+### Three questions before an app gets time
+
+VoiceOver reads most apps, and TurnOver leads only where it does clearly better. Each app TurnOver leads in has to
+be kept working as the app changes, so the maintainer takes one on only when all three answers are yes. Ask them in
+order and stop at the first no.
+
+1. **Is the app hard to use with VoiceOver?** Name a task that VoiceOver makes slow, confusing or impossible, and
+   what you hear. "It feels clunky" isn't enough. The task you name is also the test of whether TurnOver did better.
+2. **Can TurnOver do better?** The app has to report something useful to accessibility: look in Accessibility
+   Inspector. If it reports nothing, TurnOver is as stuck as VoiceOver. The fix also has to fit in the app's
+   module; if it needs a change to TurnOver's core, ask for a building block first.
+3. **Is it worth keeping up?** It is used often, by many people or every day, and it changes slowly enough that the
+   work won't break with each update.
+
+Write one line of evidence for each answer in the app's `STATUS.md`. Requests from users come in through the
+**Request an app** issue form, one issue per app; the thumbs up on each request show which apps matter to the most
+people. The three questions still decide. An app the maintainer doesn't take on is still open to anyone who wants to
+build its module: claim it as below.
+
 ### Look before you code
 
 Use the app with VoiceOver first, then with TurnOver, and write down what goes wrong, task by task: "Tab from the

@@ -54,6 +54,16 @@ Command Control Period starts and stops whichever you used last.
 
 **Build it myself** opens the same description of the app, and the guide to writing a module.
 
+## Request an app
+
+If an app is hard to use with VoiceOver and TurnOver doesn't read it yet, ask for it with the **Request an app** form
+on [GitHub](https://github.com/TurnOver-For-Mac/turnover/issues/new/choose). Search for the app first: if someone has
+already asked, add a thumbs up to their request instead. The thumbs up show which apps matter to the most people.
+
+Each request is weighed against three questions: is the app hard to use with VoiceOver, can TurnOver do better with
+what the app reports, and is it used often enough to keep working. Not every app will be taken on, and you can
+always build its module yourself, as above.
+
 ## Ask for a building block
 
 Now and then an app needs something new from TurnOver itself. Choose **Ask for a building block**: a short form
