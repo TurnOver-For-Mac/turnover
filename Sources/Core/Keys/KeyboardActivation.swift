@@ -15,18 +15,24 @@ public final class KeyboardActivation {
         readerSelected()
         self.generation = generation
         isActive = false
+        Core.takingOver = true   // until confirmed or cancelled (10 Dec 2026)
     }
 
     @discardableResult
     public func confirm(_ generation: UInt64, inputReady: Bool, coreActive: Bool = true) -> Bool {
         guard self.generation == generation, !isActive, inputReady, coreActive else { return false }
         isActive = true
+        Core.takingOver = false
         return true
     }
 
     public func cancel() {
+        // A takeover withdrawn before confirmation: the held profile name is dropped and speech queued for this
+        // activation is cancelled (10 Dec 2026, the CoExist audit).
+        if generation != nil, !isActive { SettingsProfiles.pending = nil; Speech.cancel() }
         generation = nil
         isActive = false
+        Core.takingOver = false
     }
 
     /// Permission recovery starts VoiceOver before cancelling input. Its one matching on-notification is ours,
