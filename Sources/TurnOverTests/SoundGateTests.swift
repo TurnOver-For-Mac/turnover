@@ -46,6 +46,40 @@ import TurnOverCore
         config.general.sounds = "turnover"
         for (what, play) in named { heard = []; play(); expect(heard.isEmpty, false, "\(what) plays") }
     }
+    test("Windows key layer: an unmapped reader chord requests one tone with either sound set") {
+        let savedSounds = config.general.sounds, savedProbe = Tones.outputProbe, savedSink = Speech.sink
+        defer { config.general.sounds = savedSounds; Tones.outputProbe = savedProbe; Speech.sink = savedSink }
+        var heard: [String] = []
+        Tones.outputProbe = { heard.append($0) }
+        Speech.sink = { _ in check(false, "the chord has no spoken feedback") }
+        for set in ["voiceover", "turnover"] {
+            config.general.sounds = set
+            heard = []
+            Tones.unmappedReaderChord()
+            expect(heard, ["tone"], "one tone with \(set) sounds")
+        }
+    }
+    test("keys: a TurnOver chord nothing handles makes the unmapped-chord tone once, not on repeat, in every keyboard style") {
+        let savedStyle = config.general.keyboardStyle, savedProbe = Tones.outputProbe
+        defer { config.general.keyboardStyle = savedStyle; KeySettings.refresh(); Tones.outputProbe = savedProbe }
+        var heard: [String] = []
+        Tones.outputProbe = { heard.append($0) }
+        for style in ["voiceover", "nvda", "jaws"] {
+            config.general.keyboardStyle = style
+            KeySettings.refresh()
+            guard let g = KeyboardGesture(identifier: "kb:turnover+control+option+shift+command+f19") else { check(false, "the gesture is made"); continue }
+            check(ScriptHandler.findScript(for: g) == nil, "\(style): nothing handles the chord")
+            heard = []
+            check(InputManager.handleKeyDown(g), "\(style): the chord is swallowed")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            expect(heard, ["tone"], "\(style): one tone")
+            let again = KeyboardGesture(keyCode: g.keyCode, modifiers: g.modifiers, characters: "", timestamp: 0, isRepeat: true, flags: g.flags)
+            heard = []
+            check(InputManager.handleKeyDown(again), "\(style): the repeat is swallowed")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            expect(heard, [], "\(style): no tone on key repeat")
+        }
+    }
     test("sounds: a prepared file plays now; an unprepared one is skipped and plays nothing later; a failed one returns false") {
         let saved = config.general.sounds
         defer { config.general.sounds = saved; VoiceOverSounds.cache.setHold(nil) }

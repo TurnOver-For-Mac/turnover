@@ -39,6 +39,7 @@ final class LeadWatcher {
         token = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
+                MenuAnywhere.shared.frontAppChanged(to: app.processIdentifier)
                 self?.settleRetried = false   // a new switch: a failed hand-over may be tried once more again
                 self?.appActivated(app)
             }

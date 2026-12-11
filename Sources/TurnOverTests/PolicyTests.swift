@@ -231,8 +231,10 @@ func policyTests() {
         check(app.contains("MenuAnywhere.shared.cycleLeadMode =") && app.contains("self?.lead.cycleMode()"), "the actual layer callback reaches the mode change")
         check(menu.contains("cycleLeadMode?(); return"), "the claimed layer A key invokes its callback")
         check(app.contains("lead.announceTakeoverMode(words)"), "activation delivers the pending mode name")
-        expect(menu.components(separatedBy: "announceClaimedLayer()").count - 1, 3,
-               "both normal and Coexist layer paths call the cue owner")
+        expect(menu.components(separatedBy: "startClaimedLayer()").count - 1, 3,
+               "both normal and Coexist layer paths call the one starter (its definition and two calls)")
+        expect(menu.components(separatedBy: "announceClaimedLayer()").count - 1, 2,
+               "the starter calls the cue owner (its definition and one call)")
         check(menu.contains("NSSound.beep()"), "the claimed layer retains its audible cue")
     }
     test("one app: the full reader, CoExist off unless turned on, plugins on unless turned off") {

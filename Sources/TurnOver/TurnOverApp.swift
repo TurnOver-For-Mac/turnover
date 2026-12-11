@@ -100,9 +100,8 @@ final class TurnOverApp {
                                           }, hint: "Every build on GitHub, newest first, to go back to one if the newest breaks something: download it, replace the app, and skip the newer one in Updates"),
             MenuItem("Uninstall TurnOver", .submenu { Uninstaller.menuItems() })]
         TurnOverMenu.shared.readsApp = { [weak self] b in self?.lead.shouldLead(b) ?? false }
-        TurnOverMenu.shared.switchReader = { [weak self] in
+        TurnOverMenu.shared.switchReader = { [weak self] to in
             self?.inputActivation.readerSelected()
-            let to = MenuAnywhere.shared.voiceOverWasReading
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.lead.switchCurrent(toTurnOver: to) }
         }
         // Each style its own reader's key (the parity audit, 13 Oct 2026): NVDA+Control+Escape in the Windows style,
@@ -190,7 +189,6 @@ final class TurnOverApp {
         }
         QuickNavWatch.shared.turnOverActive = { [weak self] in self?.active ?? false }
         QuickNavWatch.shared.start()
-        ArrowQuickNav.startInStep()
         MenuAnywhere.shared.handOver = { [weak self] on in self?.lead.handOver(voiceOverOn: on) }
         MenuAnywhere.shared.shouldLead = { [weak self] b in self?.lead.shouldLead(b) ?? false }
         MenuAnywhere.shared.switchLead = { [weak self] to in self?.inputActivation.readerSelected(); self?.lead.switchCurrent(toTurnOver: to) }
@@ -357,6 +355,7 @@ final class TurnOverApp {
                 guard let self else { return }
                 let wasGone = self.goneWatch.gone
                 self.goneWatch.voiceOverStarted(flagOn: NSWorkspace.shared.isVoiceOverEnabled)
+                QuickNavWatch.shared.voiceOverChanged(on: true, pid: app.processIdentifier)
                 if wasGone { Log.info("VoiceOver's process started again: TurnOver's speech stopped; VoiceOver speaks") }
             }
         }
@@ -371,6 +370,7 @@ final class TurnOverApp {
                 let reading = HandOver.voiceOverReading
                 if Coexist.on, reading != self.voiceOverWasReading {
                     self.voiceOverWasReading = reading
+                    QuickNavWatch.shared.voiceOverChanged(on: reading)
                     self.lead.initialTakeOverPending = true
                     if let front = NSWorkspace.shared.frontmostApplication { self.lead.look(at: front) }
                     self.reconcileVoiceOverMute()
@@ -410,6 +410,7 @@ final class TurnOverApp {
     private var heldForVoiceOver = false
 
     private func voiceOverChanged(_ on: Bool) {
+        QuickNavWatch.shared.voiceOverChanged(on: on)
         // The person's own toggle, heard by the key tap just before: theirs, over any recovery or hand-over of TurnOver's
         // (VoiceOverChangeOrigin; Codex's second review, 18 Nov 2026).
         let person = HandOver.personToggle.take(secureInputNow: IsSecureEventInputEnabled())
