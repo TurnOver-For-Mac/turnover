@@ -141,7 +141,7 @@ enum VoiceOverTap {
         // lets go now as before; only the helper's tap on the quitting process stays, renewed once, until it goes.
         if quitHold.begin(now: ProcessInfo.processInfo.systemUptime, flagOn: NSWorkspace.shared.isVoiceOverEnabled,
                           pid: voiceOverPid, muted: wasMuted) {
-            Log.info("coexist mute: holding through VoiceOver's quit")
+            Log.info(quitHoldIsHandOver ? "hand-over: holding VoiceOver's mute through its quit" : "coexist mute: holding through VoiceOver's quit")
             send("still \(held.generation)", to: input)
             watchQuitHold()
             return
@@ -155,15 +155,91 @@ enum VoiceOverTap {
         quitHoldTimer?.invalidate()
         quitHoldTimer = nil
         guard let ms = quitHold.end(now: ProcessInfo.processInfo.systemUptime).map({ Int($0 * 1000) }) else { return }
-        Log.info("coexist mute: held through VoiceOver's quit, \(ms) ms (\(why))")
+        Log.info("\(quitHoldIsHandOver ? "hand-over: VoiceOver's mute" : "coexist mute:") held through VoiceOver's quit, \(ms) ms (\(why))")
         if sendingOff { sendOff() }
     }
 
     /// The listed app's off toggle is posted: the next release, within a few seconds, may hold through the quit.
     static func holdNextReleaseThroughQuit() {
         guard quitHoldTimer == nil else { return }
+        quitHoldIsHandOver = false
         quitHold.arm(now: ProcessInfo.processInfo.systemUptime)
     }
+
+    /// 11 Dec 2026 (the maintainer: "that turn on and off thing is great, can we include that in the VoiceOver taking over
+    /// in the non-CoExist?"). Without CoExist there is no standing tap, so the hand-over makes one: VoiceOver's running
+    /// process is muted first, then `post` posts the off toggle, and the mute is held through VoiceOver's quit by the
+    /// same CoexistQuitHold (its endings and 2.5 s cap). The toggle waits at most `limit` for the mute; unconfirmed by
+    /// then, or with no helper, audio access or reading VoiceOver to tap, `post` runs straight away and VoiceOver is
+    /// heard as before. Nothing here blocks main. `post` answers whether it posted the toggle.
+    static func muteForHandOver(within limit: Double = 0.3, post: @escaping @MainActor () -> Bool) {
+        let t0 = ProcessInfo.processInfo.systemUptime
+        func ms() -> Int { Int((ProcessInfo.processInfo.systemUptime - t0) * 1000) }
+        let pid = voiceOverPid
+        // Audio access is never asked for in the middle of a hand-over: only once a mute has been confirmed on this Mac
+        // (CoExist, or an earlier hand-over) is the helper's first, unmuted step known to bring no permission prompt.
+        let unavailable: String? = !on ? "audio tap or helper unavailable"
+            : !UserDefaults.standard.bool(forKey: tapProvenKey) ? "audio access not yet confirmed on this Mac"
+            : lease != nil || quitHold.isHolding ? "a mute already in use"
+            : permissionPromptInFront ? "a permission prompt is in front"
+            : !HandOver.voiceOverReading || pid == 0 ? "VoiceOver isn't reading" : nil   // never a VoiceOver starting
+        if let unavailable {
+            Log.info("hand-over: VoiceOver not muted (\(unavailable))")
+            _ = post()
+            return
+        }
+        handOverAttempt &+= 1
+        let attempt = handOverAttempt
+        handOverPending = attempt
+        handOverLease = nil
+        func ours() -> Bool { handOverLease?.attempt == attempt && lease?.generation == handOverLease?.generation }
+        func settle(muted: Bool, _ why: String) {
+            guard handOverPending == attempt else { return }
+            handOverPending = nil
+            guard muted, ours() else {
+                Log.info("hand-over: VoiceOver not muted (\(why))")
+                if ours() { release() }
+                _ = post()
+                return
+            }
+            Log.info("hand-over: VoiceOver muted for its quit (\(ms()) ms)")
+            quitHoldIsHandOver = true
+            quitHold.arm(now: ProcessInfo.processInfo.systemUptime)
+            guard post() else {
+                quitHold.disarm()
+                if ours() { release() }
+                Log.info("hand-over: toggle not posted; VoiceOver's mute let go")
+                return
+            }
+            // Let go once the flag goes off: the release then becomes the hold through the quit. Let go anyway if the
+            // flag stays on (the toggle swallowed) or the process changes, so VoiceOver is heard.
+            let end = ProcessInfo.processInfo.systemUptime + 2
+            func check() {
+                guard ours() else { return }   // released elsewhere; that release held through the quit if it could
+                let flagOn = NSWorkspace.shared.isVoiceOverEnabled
+                if flagOn, voiceOverPid == pid, ProcessInfo.processInfo.systemUptime < end {
+                    onMain(after: 0.05) { check() }
+                    return
+                }
+                if flagOn { Log.info("hand-over: VoiceOver still on 2 s after the toggle, or a new VoiceOver; its mute let go") }
+                release()
+            }
+            check()
+        }
+        prepare(mayMute: { (handOverPending == attempt || ours()) && voiceOverPid == pid },
+                onMuted: { settle(muted: true, "") },
+                onLost: { _, detail in settle(muted: false, detail ?? "the mute was lost") })
+        if let generation = lease?.generation { handOverLease = (attempt, generation) }
+        else { settle(muted: false, "the helper couldn't start") }
+        onMain(after: limit) { settle(muted: false, "not confirmed within \(Int(limit * 1000)) ms") }
+    }
+    private static let tapProvenKey = "voMuteTapConfirmed"
+    private static var handOverAttempt: UInt64 = 0
+    private static var handOverPending: UInt64?
+    /// The lease a hand-over's mute made, so a later CoExist lease is never let go by it.
+    private static var handOverLease: (attempt: UInt64, generation: UInt64)?
+    /// Whether the armed or current quit hold is a hand-over's (no CoExist), not a listed app's.
+    private static var quitHoldIsHandOver = false
 
     private static var quitHold = CoexistQuitHold()
     private static var quitHoldTimer: Timer?
@@ -174,7 +250,7 @@ enum VoiceOverTap {
     private static func watchQuitHold() {
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in MainActor.assumeIsolated {
             let step = quitHold.step(now: ProcessInfo.processInfo.systemUptime, flagOn: NSWorkspace.shared.isVoiceOverEnabled,
-                                     pid: voiceOverPid, coexistOn: Coexist.on, helperRunning: process?.isRunning == true)
+                                     pid: voiceOverPid, coexistOn: Coexist.on || quitHoldIsHandOver, helperRunning: process?.isRunning == true)
             if case .release(let why) = step { endQuitHold(why) }
         } }
         quitHoldTimer = timer
@@ -270,6 +346,7 @@ enum VoiceOverTap {
     private static func handleReply(_ text: String) {
         guard let action = lease?.receive(text) else { return }
         if case .release(let reason) = action {
+            if reason == .permissionDenied { UserDefaults.standard.removeObject(forKey: tapProvenKey) }
             lost(reason, detail: text)
             return
         }
@@ -280,6 +357,8 @@ enum VoiceOverTap {
             guard !permissionPromptInFront else { lost(); return }
             send("on \(generation)", to: input)
         case .takeKeys:
+            // 11 Dec 2026: audio access is proven, so a hand-over without CoExist may mute VoiceOver (muteForHandOver).
+            if !UserDefaults.standard.bool(forKey: tapProvenKey) { UserDefaults.standard.set(true, forKey: tapProvenKey) }
             let timer = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated {
                 guard lease?.generation == generation else { return }
                 guard mayMute?() == true, lease?.renew() == true else { lost(); return }

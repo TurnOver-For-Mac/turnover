@@ -908,7 +908,7 @@ final class LeadWatcher {
             // The shortcut both ways: it flips the flag in about 100 ms. VoiceOver.app is the fallback for on, for when
             // the shortcut doesn't reach macOS (25 Oct 2026); opened first, it took ten seconds to bring VoiceOver
             // (27 Oct 2026, "incredibly slow").
-            @MainActor func postToggle() {
+            @MainActor func postToggle(then next: @escaping @MainActor () -> Void) {
                 if gameOff, let front {
                     self.gameAtToggle = front
                     self.gameToggleAt = Date()
@@ -917,48 +917,62 @@ final class LeadWatcher {
                     // 11 Dec 2026: the maintainer must not hear VoiceOver say it is turning off for a listed app.
                     VoiceOverTap.holdNextReleaseThroughQuit()
                 }
-                HandOver.postToggle()
+                // 11 Dec 2026: without CoExist, VoiceOver's own off announcement is muted too (VoiceOverTap.muteForHandOver):
+                // the toggle waits up to 300 ms for the mute, then is posted whether or not it came. CoExist, and VoiceOver
+                // coming on, are unchanged.
+                guard !voiceOverOn, !Coexist.on else { HandOver.postToggle(); next(); return }
+                VoiceOverTap.muteForHandOver {
+                    // Rechecked after the wait; `next` then finds a newer hand-over, a cancellation or VoiceOver already off.
+                    guard generation == self.handOverGeneration, canToggle(), isOn() else { next(); return false }
+                    self.ourChangeUntil = Date().addingTimeInterval(3)
+                    HandOver.postToggle()
+                    next()
+                    return true
+                }
             }
-            postToggle()
-            // 2. The flag flips.
-            self.poll(generation, every: 0.05, upTo: voiceOverOn ? 1.2 : 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { [weak self] flipped in
-                guard let self else { return }
-                guard canToggle() else { finish(false); return }
-                let flagMs = Int(Date().timeIntervalSince(t0) * 1000)
-                if !flipped, voiceOverOn, !isOn(), !running() {
-                    Log.info("hand-over: the shortcut did not turn VoiceOver on in \(flagMs) ms; opening VoiceOver.app")
-                    self.ourChangeUntil = Date().addingTimeInterval(15)   // a slow start is still ours, not a choice by hand
-                    HandOver.openVoiceOver("hand-over")
-                    self.poll(generation, every: 0.1, upTo: 12, whileAllowed: canToggle, until: { isOn() && running() }) { came in
-                        finish(came)
-                        Log.info("hand-over timing: VoiceOver on by VoiceOver.app: \(came ? "reading after \(Int(Date().timeIntervalSince(t0) * 1000)) ms" : "not reading within 12 s")")
-                    }
-                    return
-                }
-                if !flipped {
-                    // Ignored: VoiceOver was still shutting down (or starting) from the last switch, and a toggle then
-                    // is swallowed; VoiceOver stayed off in Claude for 6 s (4 Oct 2026). Let it finish, then once more.
-                    Log.info("hand-over: VoiceOver did not go \(voiceOverOn ? "on" : "off"); waiting for it to settle, then again")
-                    self.poll(generation, every: 0.1, upTo: 6, whileAllowed: canToggle, until: { isOn() == running() }) { settled in
-                        guard canToggle() else { finish(false); return }
-                        guard isOn() != voiceOverOn else { finish(true); return }
-                        guard settled else { Log.warning("hand-over: VoiceOver still changing after 6 s more; not toggled again"); finish(false); return }
-                        self.ourChangeUntil = Date().addingTimeInterval(3)   // (a late second toggle was read as the user's choice and pinned the app, 8 Oct 2026)
-                        if !voiceOverOn { self.secondTogglePosted = true }   // VoiceOver.app opened only ever brings it on
-                        if voiceOverOn { HandOver.openVoiceOver("hand-over, again") } else { postToggle() }
-                        self.poll(generation, every: 0.05, upTo: 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { again in
-                            finish(again)
-                            Log.info("hand-over: second toggle \(again ? "worked" : "did not work either"): VoiceOver \(isOn() ? "on" : "off")")
+            postToggle {
+                // 2. The flag flips.
+                self.poll(generation, every: 0.05, upTo: voiceOverOn ? 1.2 : 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { [weak self] flipped in
+                    guard let self else { return }
+                    guard canToggle() else { finish(false); return }
+                    let flagMs = Int(Date().timeIntervalSince(t0) * 1000)
+                    if !flipped, voiceOverOn, !isOn(), !running() {
+                        Log.info("hand-over: the shortcut did not turn VoiceOver on in \(flagMs) ms; opening VoiceOver.app")
+                        self.ourChangeUntil = Date().addingTimeInterval(15)   // a slow start is still ours, not a choice by hand
+                        HandOver.openVoiceOver("hand-over")
+                        self.poll(generation, every: 0.1, upTo: 12, whileAllowed: canToggle, until: { isOn() && running() }) { came in
+                            finish(came)
+                            Log.info("hand-over timing: VoiceOver on by VoiceOver.app: \(came ? "reading after \(Int(Date().timeIntervalSince(t0) * 1000)) ms" : "not reading within 12 s")")
                         }
+                        return
                     }
-                    return
-                }
-                finish(true)   // the requested flag state was observed, not merely requested
-                // 3. VoiceOver's process appears or goes (timing only).
-                self.poll(generation, every: 0.05, upTo: 6, until: { running() == voiceOverOn }) { seen in
-                    if seen, voiceOverOn, Coexist.on { self.coexistVoiceOverBackOn() }
-                    let processMs = Int(Date().timeIntervalSince(t0) * 1000)
-                    Log.info("hand-over timing: VoiceOver \(voiceOverOn ? "on" : "off"): flag \(flipped ? "flipped" : "did not flip") in \(flagMs) ms, process \(seen ? "\(processMs) ms" : "not observed within 6 s")")
+                    if !flipped {
+                        // Ignored: VoiceOver was still shutting down (or starting) from the last switch, and a toggle then
+                        // is swallowed; VoiceOver stayed off in Claude for 6 s (4 Oct 2026). Let it finish, then once more.
+                        Log.info("hand-over: VoiceOver did not go \(voiceOverOn ? "on" : "off"); waiting for it to settle, then again")
+                        self.poll(generation, every: 0.1, upTo: 6, whileAllowed: canToggle, until: { isOn() == running() }) { settled in
+                            guard canToggle() else { finish(false); return }
+                            guard isOn() != voiceOverOn else { finish(true); return }
+                            guard settled else { Log.warning("hand-over: VoiceOver still changing after 6 s more; not toggled again"); finish(false); return }
+                            self.ourChangeUntil = Date().addingTimeInterval(3)   // (a late second toggle was read as the user's choice and pinned the app, 8 Oct 2026)
+                            if !voiceOverOn { self.secondTogglePosted = true }   // VoiceOver.app opened only ever brings it on
+                            let pollAgain: @MainActor () -> Void = {
+                                self.poll(generation, every: 0.05, upTo: 2, whileAllowed: canToggle, until: { isOn() == voiceOverOn }) { again in
+                                    finish(again)
+                                    Log.info("hand-over: second toggle \(again ? "worked" : "did not work either"): VoiceOver \(isOn() ? "on" : "off")")
+                                }
+                            }
+                            if voiceOverOn { HandOver.openVoiceOver("hand-over, again"); pollAgain() } else { postToggle(then: pollAgain) }
+                        }
+                        return
+                    }
+                    finish(true)   // the requested flag state was observed, not merely requested
+                    // 3. VoiceOver's process appears or goes (timing only).
+                    self.poll(generation, every: 0.05, upTo: 6, until: { running() == voiceOverOn }) { seen in
+                        if seen, voiceOverOn, Coexist.on { self.coexistVoiceOverBackOn() }
+                        let processMs = Int(Date().timeIntervalSince(t0) * 1000)
+                        Log.info("hand-over timing: VoiceOver \(voiceOverOn ? "on" : "off"): flag \(flipped ? "flipped" : "did not flip") in \(flagMs) ms, process \(seen ? "\(processMs) ms" : "not observed within 6 s")")
+                    }
                 }
             }
         }
