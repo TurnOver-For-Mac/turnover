@@ -60,6 +60,15 @@ package final class FinderAppModule: AppModule {
             KeyboardGesture(identifier: "kb:enter")?.send()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Speech.speakMessage(String(localized: "rename", comment: "Spoken message")) }
         }.isAvailable = { config.general.windowsKeys }
+        script("finder_windowsParent", String(localized: "Goes to the enclosing folder (Windows: Backspace)", comment: "A keyboard command"), gestures: ["kb:backspace"], category: cat) { [weak self] g in
+            guard let target = WindowsApplicationKeys.finderTarget(code: g.keyCode, flags: g.flags),
+                  let key = KeyboardGesture(identifier: "kb:" + target) else { return }
+            self?.sendAgainIfIgnored(key, what: "Backspace", foldersOnly: false)
+        }.isAvailable = { [weak self] in config.general.windowsKeys && self?.inFileView() == true }
+        script("finder_windowsTrash", String(localized: "Moves the selection to the Bin (Windows: Delete)", comment: "A keyboard command"), gestures: ["kb:delete"], category: cat) { g in
+            guard !g.isRepeat, let target = WindowsApplicationKeys.finderTarget(code: g.keyCode, flags: g.flags) else { return }
+            KeyboardGesture(identifier: "kb:" + target)?.send()
+        }.isAvailable = { [weak self] in config.general.windowsKeys && self?.inFileView() == true }
         // Tab and Shift Tab between the parts of the window, as in Windows Explorer: toolbar … search, files, sidebar,
         // and round. Finder's own Tab in the files chose the next file, and its sidebar never takes the keyboard, so
         // TurnOver holds the sidebar (ObjectNavigator.hold) (7 Oct 2026).

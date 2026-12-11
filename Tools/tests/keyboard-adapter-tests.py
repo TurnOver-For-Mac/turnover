@@ -7,8 +7,7 @@ import subprocess, tempfile, os, shutil
 repo = Path(__file__).resolve().parents[2]
 build = Path(os.environ.get('TURNOVER_BUILD', Path.home() / 'Library/Developer/TurnOver/build'))
 product = build / 'out/Products' / ('Debug' if '--tsan' in os.sys.argv or '--debug' in os.sys.argv else 'Release')
-probe_build = Path('/private/tmp/agents/codex/turnover-keyboard-adapters')
-probe_build.mkdir(parents=True, exist_ok=True)
+probe_build = Path(tempfile.gettempdir())
 def body(s, marker, replacement):
     a=s.index('{',s.index(marker)); i=a+1; depth=1
     while depth:
@@ -28,10 +27,20 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=body(windows,'private static func submitBrowseCommand(_ name:', 'Audit.browseCommands.value.append(name)')
     windows=windows.replace('posting.async { postChord(t) }', 'postChord(t)')
     windows=windows.replace('Self.posting.async { [self] in', 'do {')
+    windows=windows.replace('Self.reportReads.async {', 'do {')
+    windows=windows.replace('NSPasteboard.general.string(forType: .string)', 'Audit.clipboard.value')
+    windows=windows.replace('config.save()', 'Audit.commands.value.append("save settings")')
+    windows=windows.replace('WindowsKeyReports.revertSettings()', 'Audit.commands.value.append("revert settings")')
+    windows=windows.replace('_ = ProfileStore.shared.reload(force: true, quiet: true)', 'Audit.commands.value.append("reload plugins")')
+    windows=windows.replace('Log.markOrCopy(announce: Self.say)', 'Audit.commands.value.append("mark log")')
     windows=windows.replace('let now = ContinuousClock.now', 'let now = Audit.browseClock.value')
     windows=windows.replace('VoiceOverSettings.appleScriptEnabled()', 'Audit.readAppleScriptPreference()')
     windows=body(windows,'private static func unavailable()', 'Audit.unavailable.value += 1')
     windows=body(windows,'static func say(_ text:', 'Audit.messages.value.append(text)')
+    windows=windows.replace('Log.openInTextEdit()', 'Audit.openLog()')
+    windows=windows.replace('NVDAMouse.click(right: right, announce: Self.say)', 'Audit.clickAtPointer(right: right)')
+    windows=windows.replace('NVDAMouse.click(right: true, announce: Self.say)', 'Audit.clickAtPointer(right: true)')
+    windows=windows.replace('NVDAMouse.lock(right: right, announce: Self.say)', 'Audit.lockAtPointer(right: right)')
     windows=windows.replace('if owned, connect != 0 { IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), KeySettings.current.insertIsTurnOver ? realCapsOn : false) }',
                             'if owned { Audit.lockStates.value.append(KeySettings.current.insertIsTurnOver ? realCapsOn : false) }')
     windows=windows.replace('private func handle(_ type:', 'func handle(_ type:')
@@ -140,6 +149,10 @@ nonisolated enum Audit {
  static let deliveries = Locked<[Delivery]>([])
  static let posts = Locked<[Int64]>([])
  static let targets = Locked<[Target]>([])
+ static func openLog() -> Bool { commands.value.append("log"); return true }
+ static func clickAtPointer(right: Bool) { commands.value.append(right ? "right click" : "left click") }
+ static func lockAtPointer(right: Bool) { commands.value.append(right ? "right lock" : "left lock") }
+ static let clipboard = Locked<String?>(nil)
  static let browseCommands = Locked<[String]>([])
  static let browseClock = Locked(ContinuousClock.now)
  static let appleScriptEnabled = Locked<Bool?>(true)
@@ -208,6 +221,7 @@ nonisolated func onMain(after delay: TimeInterval = 0, _ body: @escaping @MainAc
  static let shared = TurnOverMenu()
  nonisolated static let anyOpen = Locked(false)
  var isOpen: Bool { false }
+ var quit: (() -> Void)? = { Audit.commands.value.append("quit") }
  func openSettings() { Audit.commands.value.append("settings") }
 }
 nonisolated enum InputManager {
@@ -264,6 +278,7 @@ nonisolated enum ScriptHandler {
 }
 nonisolated enum Keypad {
  static let codes = TurnOverCore.Keypad.codes
+ static let zero = TurnOverCore.Keypad.zero
  static func toggleWindows(announce: (String) -> Void = { _ in }) {
   MainActor.assumeIsolated { config.keyboard.keypadCommands.toggle(); KeySettings.refresh() }
  }
@@ -274,6 +289,9 @@ nonisolated enum Keypad {
  nonisolated static let listReturnRegistered = Locked(false)
  nonisolated static var hasListReturn: Bool { listReturnRegistered.value }
  func open() { Audit.commands.value.append("menu") }
+ func openSettings(_ section: String? = nil) { Audit.commands.value.append(section ?? "settings") }
+ func openProfiles() { Audit.commands.value.append("profiles") }
+ func openShortcuts() { Audit.commands.value.append("shortcuts") }
  func recognize() {}
  func recognizeInterface() {}
 }
@@ -329,10 +347,12 @@ if CommandLine.arguments.contains("--option-l-toggle") {
        "CoExist configured Option L release survives lifting Option first")
  check(Audit.posts.value.isEmpty,"CoExist configured Option L posts neither Lock nor the Dock")
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Safari",pid:123)
- check(coexistKeys.handle(.keyDown,event(.keyDown,37,flags:.maskControl)) == nil && Audit.posts.value == [37],
+ let address = event(.keyDown,37,flags:.maskControl)
+ check(coexistKeys.handle(.keyDown,address)?.takeUnretainedValue() === address && address.flags == .maskCommand,
        "CoExist Control L is translated into the browser's address-bar command")
- check(coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) == nil,
-       "CoExist adding Option before release cannot pass the translated L release")
+ let release = event(.keyUp,37,flags:.maskAlternate)
+ check(coexistKeys.handle(.keyUp,release)?.takeUnretainedValue() === release && release.flags == .maskCommand,
+       "CoExist adding Option before release cannot change the translated L release")
  print("Option L adapter assertions: \\(checked); failures: \\(failed)")
  exit(failed == 0 ? 0 : 1)
 }
@@ -351,6 +371,17 @@ check(coexistKeys.handle(.keyDown,event(.keyDown,37,flags:.maskAlternate)) == ni
 check(coexistKeys.handle(.keyUp,event(.keyUp,37,flags:.maskAlternate)) == nil,
       "CoExist Lock also consumes its matching release")
 Audit.posts.value = []
+// 11 Dec 2026: the Finder file-view aliases must leave Return and deletion alone in editable fields.
+func finderFocus(role: String) {
+ let nodes: [AXFixture.Node] = [
+  .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(2)]),
+  .init(id:2,attrs:["AXRole":.string(role),"AXWindow":.element(3)]),
+  .init(id:3,attrs:["AXRole":.string("AXWindow"),"AXSubrole":.string("AXStandardWindow")])]
+ AXReplay.load(AXFixture(app:"Finder",bundle:"com.apple.finder",recorded:"",root:3,application:1,focus:2,nodes:nodes))
+}
+WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.finder",pid:AXReplay.floor + 1,visit:1)
+finderFocus(role: "AXList")
+coexistKeys.auditWatchFocus()
 MenuAnywhere.listReturnRegistered.value = true
 let listDown = event(.keyDown,36)
 check(coexistKeys.handle(.keyDown,listDown)?.takeUnretainedValue() === listDown,
@@ -364,6 +395,53 @@ check(coexistKeys.handle(.keyUp,event(.keyUp,36)) != nil && Audit.posts.value.is
       "CoExist native Return release posts no Escape or Finder command")
 check(coexistKeys.handle(.keyDown,event(.keyDown,36)) == nil && Audit.posts.value == [125],
       "CoExist fresh Return outside the list opens Finder's selection")
+_ = coexistKeys.handle(.keyUp,event(.keyUp,36))
+for (code, flags, nativeCode, nativeFlags) in [(Int64(120), CGEventFlags(), Int64(36), CGEventFlags()), (36, .maskShift, 36, []),
+                                               (51, [], 126, [.maskCommand, .maskSecondaryFn, .maskNumericPad]), (117, [], 51, .maskCommand)] {
+ Audit.targets.value = []
+ let down = coexistKeys.handle(.keyDown,event(.keyDown,code,flags:flags))
+ let held = coexistKeys.handle(.keyDown,event(.keyDown,code,repeatKey:true))
+ let up = coexistKeys.handle(.keyUp,event(.keyUp,code))
+ check(down == nil && held == nil && up == nil, "CoExist Finder file shortcut owns the press, repeat and release, key \\(code)")
+ check(Audit.targets.value == [.init(code:nativeCode,flags:nativeFlags)],
+       "CoExist Finder file shortcut sends its native target once, key \\(code), received \\(Audit.targets.value)")
+}
+finderFocus(role: "AXTextField")
+coexistKeys.auditBrowseFocusChanged()
+Audit.targets.value = []
+for code in [Int64(36), 51, 117] {
+ check(coexistKeys.handle(.keyDown,event(.keyDown,code)) != nil && coexistKeys.handle(.keyUp,event(.keyUp,code)) != nil,
+       "CoExist Finder leaves Return and deletion alone in a search field")
+}
+AXReplay.unload()
+for (code, flags, target) in [(Int64(48), CGEventFlags.maskAlternate, Audit.Target(code:122,flags:[.maskControl,.maskAlternate],times:2)),
+                              (11, .maskAlternate, Audit.Target(code:46,flags:[.maskControl,.maskAlternate],times:2)),
+                              (17, .maskAlternate, Audit.Target(code:2,flags:[.maskControl,.maskAlternate])),
+                              (110, [], Audit.Target(code:46,flags:[.maskControl,.maskAlternate,.maskShift]))] {
+ Audit.targets.value = []
+ check(coexistKeys.handle(.keyDown,event(.keyDown,code,flags:flags)) == nil
+       && coexistKeys.handle(.keyDown,event(.keyDown,code,repeatKey:true)) == nil
+       && coexistKeys.handle(.keyUp,event(.keyUp,code)) == nil
+       && Audit.targets.value == [target], "CoExist Windows system shortcut posts its VoiceOver action once")
+}
+WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Safari",pid:123,visit:2)
+let bookmark = event(.keyDown,2,flags:.maskCommand)
+check(coexistKeys.handle(.keyDown,bookmark)?.takeUnretainedValue() === bookmark && bookmark.flags == .maskCommand,
+      "CoExist leaves native Mac Command+D available for bookmarks")
+_ = coexistKeys.handle(.keyUp,event(.keyUp,2))
+for (passNext, expected) in [(false, CGEventFlags.maskCommand), (true, .maskControl)] {
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Safari",pid:123,visit:2)
+ if passNext { coexistKeys.auditPassNext() }
+ let press = event(.keyDown,37,flags:.maskControl)
+ check(coexistKeys.handle(.keyDown,press)?.takeUnretainedValue() === press && press.flags == expected,
+       "CoExist routes the raw or translated address shortcut on its first down")
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"com.apple.Terminal",pid:123,visit:3)
+ for type in [CGEventType.keyDown, .keyUp] {
+  let tail = event(type,37,repeatKey:type == .keyDown,flags:.maskControl)
+  check(coexistKeys.handle(type,tail)?.takeUnretainedValue() === tail && tail.flags == expected,
+        "CoExist keeps the first routing choice across an app switch")
+ }
+}
 settings()
 for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("windows", 49, 114), ("jaws", 6, 0), ("jaws", 6, 114), ("narrator", 49, 0), ("narrator", 49, 114)] {
  settings()
@@ -470,11 +548,11 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  focus(4); keys.auditBrowseFocusChanged(); heading(true)
  focus(6); keys.auditNotifyFocus()
  heading(false); toggle()
- keys.auditReadFocus(); heading(true)
+ keys.auditReadFocus(); heading(false)
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
  Audit.focusDelays.value = []
- focus(99); keys.auditBrowseFocusChanged(); heading(true)
- for _ in 0..<4 { keys.auditReadFocus(); heading(true) }
+ focus(99); keys.auditBrowseFocusChanged(); heading(false)
+ for _ in 0..<4 { keys.auditReadFocus(); heading(false) }
  check(Audit.focusDelays.value == [0, 0.25, 0.5, 1.0], "CoExist retries unknown focus three times with backoff and stops")
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:2)
  heading(false); keys.auditWatchFocus(); heading(false)
@@ -496,12 +574,132 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  focus(7); keys.auditBrowseFocusChanged(); heading(false)
  check(Audit.messages.value == ["browse mode", "focus mode", "browse mode", "focus mode", "browse mode", "focus mode", "browse mode", "focus mode"],
        "CoExist automatic and manual mode changes are announced exactly once in order")
+ if style != "narrator" {
+  config.keyboard.keypadCommands = false; KeySettings.refresh()
+  focus(2); keys.auditBrowseFocusChanged()
+  let vo: CGEventFlags = [.maskControl, .maskAlternate]
+  func press(_ code: Int64, _ flags: CGEventFlags = []) {
+   _ = keys.handle(.keyDown, event(.keyDown, code, flags: flags))
+   _ = keys.handle(.keyUp, event(.keyUp, code, flags: flags))
+  }
+  func readerSpace(_ flags: CGEventFlags) {
+   if modifierCode == 0 { keys.auditCapsDown(true) } else { _ = keys.handle(.keyDown,event(.keyDown,modifierCode)) }
+   press(49, flags)
+   if modifierCode == 0 { keys.auditCapsDown(false) } else { _ = keys.handle(.keyUp,event(.keyUp,modifierCode)) }
+  }
+  for shift in [false, true] {
+   let flags: CGEventFlags = shift ? .maskShift : []
+   for (code, key) in [(Int64(46), Int64(3)), (12, 12), (13, 14), (35, shift ? 116 : 121)] {
+    Audit.targets.value = []; press(code, flags)
+    let targetFlags = code == 35 ? vo.union(.maskShift) : vo.union(.maskCommand).union(flags)
+    check(Audit.targets.value == [.init(code: key, flags: targetFlags)], "Document routes frame, quote, spelling and paragraph searches in both directions")
+   }
+   for code: Int64 in [25,26,28,32,0,45,1,31,34,43] {
+    Audit.unavailable.value = 0
+    let down = keys.handle(.keyDown, event(.keyDown,code,flags:flags))
+    let held = keys.handle(.keyDown, event(.keyDown,code,repeatKey:true,flags:flags))
+    let up = keys.handle(.keyUp, event(.keyUp,code))
+    check(down == nil && held == nil && up == nil && Audit.unavailable.value == 1, "An unsupported browse target sounds once and owns its release")
+   }
+  }
+  for (code, key, control, targetFlags): (Int64,Int64,Bool,CGEventFlags) in [
+   (126,126,false,vo),(125,125,false,vo),(123,123,true,vo),(124,124,true,vo),
+   (126,116,true,vo.union(.maskShift)),(125,121,true,vo.union(.maskShift)),(115,115,true,vo),(119,119,true,vo),
+   (36,49,false,vo),(76,49,false,vo),(49,49,false,vo)] {
+   Audit.targets.value = []; press(code, control ? .maskControl : [])
+   check(Audit.targets.value == [.init(code:key,flags:targetFlags)], "Browse movement and activation follow the VoiceOver cursor")
+  }
+  for enabled in [true,false] {
+   Audit.appleScriptEnabled.value = enabled
+   Audit.browseClock.value = Audit.browseClock.value.advanced(by:.seconds(2))
+   for (code,name) in [(Int64(123),"read previous character"),(124,"read next character")] {
+    Audit.browseCommands.value = []; Audit.unavailable.value = 0; press(code)
+    check(Audit.browseCommands.value == (enabled ? [name] : []) && Audit.unavailable.value == (enabled ? 0 : 1),
+          "Character navigation uses VoiceOver's command and cues when scripting is off")
+   }
+  }
+  for enabled in [true,false] {
+   Audit.appleScriptEnabled.value = enabled
+   Audit.browseClock.value = Audit.browseClock.value.advanced(by:.seconds(2))
+   for (code,name) in [(Int64(116),"go up one page"),(121,"go down one page")] {
+    Audit.browseCommands.value = []; Audit.targets.value = []; press(code)
+    check(Audit.browseCommands.value == (enabled ? [name] : []) &&
+          Audit.targets.value == (enabled ? [] : [.init(code:code,flags:[])]), "Page review falls back to the app's page key with scripting off")
+   }
+  }
+  readerSpace(.maskShift); heading(false)
+  Audit.targets.value = []; press(125)
+  check(Audit.targets.value == [.init(code:125,flags:vo)], "Disabling single letters preserves document arrow navigation")
+  readerSpace(.maskShift); heading(true)
+  readerSpace([]); heading(false)
+  let escape = keys.handle(.keyDown, event(.keyDown,53))
+  let heldEscape = keys.handle(.keyDown, event(.keyDown,53,repeatKey:true))
+  let escapeUp = keys.handle(.keyUp, event(.keyUp,53))
+  check(escape == nil && heldEscape == nil && escapeUp == nil, "Document Escape restores browse mode and owns its release")
+  heading(true)
+  check(keys.handle(.keyDown,event(.keyDown,53)) != nil && keys.handle(.keyUp,event(.keyUp,53)) != nil,
+        "Escape already in browse mode reaches the app")
+  readerSpace([]); heading(false); readerSpace(.maskControl); heading(true)
+  focus(3); keys.auditBrowseFocusChanged()
+  readerSpace(.maskControl)
+  for code: Int64 in [46,12,13,35,25,26,28,32,0,45,1,31,34,43,49,53] {
+   let down = event(.keyDown,code)
+   check(keys.handle(.keyDown,down)?.takeUnretainedValue() === down && keys.handle(.keyUp,event(.keyUp,code)) != nil,
+         "Document searches and activation preserve ordinary editor input")
+  }
+ }
  keys.stop()
+ AXReplay.reads = nil
+ AXReplay.unload()
+}
+for style in ["windows", "jaws"] {
+ settings(); config.general.keyboardStyle = style; config.general.turnOverKey = "caps"; KeySettings.refresh()
+ WindowsKeyLayer.buildStyleChords()
+ let layer = WindowsKeyLayer(); layer.auditPrepare(); layer.auditCapsDown(true)
+ var choices: [(Int64,String)] = [(5,"settings"),(46,"settings"),(1,"Speech"),(0,"Braille"),(40,"Keyboard"),(11,"Web pages"),
+                                  (2,"Documents"),(35,"profiles"),(8,"save settings"),(15,"revert settings"),(99,"reload plugins")]
+ if style == "windows" { choices += [(9,"Speech"),(32,"Sounds"),(31,"Item details")] }
+ func chord(_ code: Int64, _ flags: CGEventFlags) {
+  _ = layer.handle(.keyDown,event(.keyDown,code,flags:flags))
+  _ = layer.handle(.keyDown,event(.keyDown,code,repeatKey:true,flags:flags))
+  _ = layer.handle(.keyUp,event(.keyUp,code))
+ }
+ for (code, name) in choices {
+  Audit.commands.value = []; chord(code,.maskControl)
+  check(Audit.commands.value == [name], "A reader settings shortcut opens or applies the requested setting once")
+ }
+ Audit.commands.value = []; chord(122,[.maskControl,.maskShift])
+ check(Audit.commands.value == ["mark log"], "Reader Control Shift F1 marks or copies once")
+ Audit.clipboard.value = "adapter sample"; Audit.messages.value = []; chord(8,[])
+ check(Audit.messages.value == ["adapter sample"], "Reader C reads the clipboard once without pasting")
+ Audit.messages.value = []; chord(111,[]); chord(111,[])
+ check(Audit.messages.value.last == WindowsKeyReports.time(seconds:false,repeated:true), "A second physical F12 reports the date")
+ if style == "jaws" {
+  Audit.messages.value = []; chord(111,.maskControl); chord(111,.maskControl)
+  check(Audit.messages.value.last == WindowsKeyReports.time(seconds:true,repeated:true), "A second physical JAWS Control F12 reports the ISO week")
+ }
+ check(WindowsKeyReports.clipboard(nil) == "There is no text on the clipboard" &&
+       WindowsKeyReports.clipboard(String(repeating:"x",count:1024)).count == 1024 &&
+       WindowsKeyReports.clipboard(String(repeating:"x",count:1025)).contains("1025"), "Clipboard announcements use the same privacy limit for both readers")
+ layer.stop()
+}
+do {
+ AXReplay.load(AXFixture(app:"Files",bundle:"audit",recorded:"",root:2,application:1,focus:3,nodes:[
+  .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedWindow":.element(2)]),
+  .init(id:2,attrs:["AXRole":.string("AXWindow"),"AXPosition":.point(0,0),"AXSize":.size(500,300),"AXChildren":.elements([3,4])]),
+  .init(id:3,attrs:["AXRole":.string("AXStaticText"),"AXPosition":.point(0,22),"AXSize":.size(100,20),"AXValue":.string("Document body")]),
+  .init(id:4,attrs:["AXRole":.string("AXStaticText"),"AXPosition":.point(0,280),"AXSize":.size(100,20),"AXValue":.string("12 items")])]))
+ AXReplay.reads = []
+ check(WindowsKeyReports.statusBar(pid:AXReplay.floor + 1) == "12 items", "Status reads only the bottom strip of the focused application window")
+ check(AXReplay.reads?.contains { $0.id == 3 && $0.attribute == "AXValue" } == false,
+       "A status report skips values elsewhere in the window")
  AXReplay.reads = nil
  AXReplay.unload()
 }
 for style in ["jaws", "windows"] {
  settings()
+ WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"audit",pid:AXReplay.floor + 1)
+ Audit.clipboard.value = "Public clipboard fixture"
  config.general.keyboardStyle = style
  config.general.turnOverKey = "caps"
  KeySettings.refresh()
@@ -509,35 +707,86 @@ for style in ["jaws", "windows"] {
  let keys = WindowsKeyLayer()
  keys.auditPrepare()
  let vo: CGEventFlags = [.maskControl, .maskAlternate]
- let status = (Int64(119), CGEventFlags.maskShift, nil as Audit.Target?, true, "status bar")
+ let status = (Int64(119), CGEventFlags.maskShift, nil as Audit.Target?, false, "status bar")
+ let desktopStatus = (Int64(119), CGEventFlags(), nil as Audit.Target?, false, "status bar")
  let rotor = (Int64(98), CGEventFlags(), Audit.Target(code: 32, flags: vo) as Audit.Target?, false, "F7 rotor")
  let vectors: [(Int64, CGEventFlags, Audit.Target?, Bool, String)] = style == "jaws" ? [
-  status, rotor,
+  status, desktopStatus, rotor,
   (43, [], .init(code: 8, flags: vo), false, "character"),
   (0, .maskShift, .init(code: 97, flags: vo), false, "selection"),
   (45, [], .init(code: 121, flags: vo.union(.maskCommand)), false, "next sentence"),
   (16, [], .init(code: 116, flags: vo.union(.maskCommand)), false, "previous sentence"),
-  (45, .maskShift, nil, true, "status bar alias"),
-  (96, [], .init(code: 32, flags: vo), false, "links rotor"),
+  (4, [], .init(code: 1, flags: vo), false, "sentence"),
+  (34, .maskControl, .init(code: 35, flags: vo), false, "paragraph"),
+  (32, .maskControl, .init(code: 116, flags: vo.union(.maskShift)), false, "previous paragraph"),
+  (31, .maskControl, .init(code: 121, flags: vo.union(.maskShift)), false, "next paragraph"),
+  (41, [], .init(code: 118, flags: vo.union(.maskShift)), false, "reader cursor to focus"),
+  (39, [], .init(code: 118, flags: vo.union(.maskCommand)), false, "focus to reader cursor"),
+  (42, [], .init(code: 42, flags: vo), false, "disclosure"),
+  (122, [], .init(code: 4, flags: vo.union(.maskShift)), false, "help tag"),
+  (122, .maskShift, .init(code: 99, flags: vo), false, "description"),
+  (45, .maskShift, nil, false, "status bar alias"),
+  (43, .maskShift, nil, false, "focused shortcut"),
+  (116, .maskShift, .init(code: 15, flags: vo, times: 2), false, "read row from here"),
+  (121, .maskShift, .init(code: 8, flags: vo, times: 2), false, "read column from here"),
+  (96, [], .init(code: 32, flags: vo), false, "forms rotor"),
   (97, [], .init(code: 32, flags: vo), false, "headings rotor"),
   (109, [], .init(code: 122, flags: vo, times: 2), false, "application chooser"),
   (103, [], .init(code: 46, flags: vo, times: 2), false, "status menus"),
   (8, [.maskAlternate, .maskShift], .init(code: 8, flags: vo), false, "column header"),
   (15, [.maskAlternate, .maskShift], .init(code: 15, flags: vo), false, "row header"),
   (9, .maskAlternate, nil, true, "braille mode"),
-  (7, .maskAlternate, nil, true, "clipboard"),
- ] : [status, rotor, (45, [], nil, false, "menu")]
+  (7, .maskAlternate, nil, false, "clipboard"),
+  (9, .maskControl, nil, false, "app version"),
+  (12, [], nil, false, "app module"),
+  (118, [], nil, false, "quit"),
+  (122, .maskControl, nil, false, "log"),
+  (38, [.maskControl, .maskShift], nil, false, "menu"),
+  (4, [.maskControl, .maskShift], nil, false, "shortcuts"),
+  (28, [], nil, false, "left click"),
+  (25, [], nil, false, "right click"),
+  (30, [], nil, false, "inherited pointer right click"),
+  (38, .maskShift, nil, true, "unsupported partial line"),
+  (37, .maskShift, nil, true, "partial line blocks the inherited location report"),
+  (34, [], .init(code: 37, flags: vo), false, "alias to base L"),
+  (37, [], .init(code: 124, flags: .maskAlternate), false, "physical JAWS L"),
+  (0, [], .init(code: 0, flags: vo), false, "inherited say all"),
+ ] : [status, desktopStatus, rotor, (45, [], nil, false, "menu"), (12, [], nil, false, "quit"), (122, [], nil, false, "log"),
+      (47, [.maskControl, .maskShift], nil, false, "focused shortcut"),
+      (37, .maskShift, .init(code: 118, flags: vo, times: 2), false, "location report")]
  for (code, flags, target, unavailable, name) in vectors {
   let label = "CoExist \\(style) \\(name)"
-  Audit.targets.value = []; Audit.unavailable.value = 0; Audit.commands.value = []
+  Audit.targets.value = []; Audit.unavailable.value = 0; Audit.commands.value = []; Audit.messages.value = []
   keys.auditCapsDown(true)
   check(keys.handle(.keyDown, event(.keyDown, code, flags: flags)) == nil, label + " consumes the press")
   keys.auditCapsDown(false)
   check(keys.handle(.keyDown, event(.keyDown, code, repeatKey: true)) == nil &&
         keys.handle(.keyUp, event(.keyUp, code)) == nil, label + " keeps repeat and release after lifting Caps")
+  let command: String? = name == "inherited pointer right click" ? "right click" :
+      (["menu", "quit", "log", "shortcuts", "left click", "right click"].contains(name) ? name : nil)
   check(Audit.targets.value == (target.map { [$0] } ?? []) &&
         Audit.unavailable.value == (unavailable ? 1 : 0) &&
-        Audit.commands.value == (name == "menu" ? ["menu"] : []), label + " sends only the requested action")
+        Audit.commands.value == (command.map { [$0] } ?? []),
+        label + " sends only the requested action")
+  switch name {
+  case "status bar", "status bar alias": check(Audit.messages.value == ["no status bar found"], label + " reports a missing status bar once")
+  case "clipboard": check(Audit.messages.value == ["Public clipboard fixture"], label + " reads clipboard text once")
+  case "app version": check(Audit.messages.value == ["no app"], label + " runs the version report once")
+  case "app module": check(Audit.messages.value == ["no application"], label + " runs the module report once")
+  case "focused shortcut":
+   check(Audit.messages.value == ["no shortcut key"], label + " reports a missing shortcut once")
+   AXReplay.load(AXFixture(app:"Menu fixture",bundle:"audit",recorded:"",root:1,application:1,focus:2,nodes:[
+    .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(2)]),
+    .init(id:2,attrs:["AXRole":.string("AXMenuItem"),"AXMenuItemCmdChar":.string("N")])]))
+   Audit.messages.value = []
+   keys.auditCapsDown(true)
+   _ = keys.handle(.keyDown, event(.keyDown, code, flags: flags))
+   keys.auditCapsDown(false)
+   _ = keys.handle(.keyUp, event(.keyUp, code))
+   check(Audit.messages.value == ["command n"], label + " reports the current focused item’s shortcut")
+   AXReplay.unload()
+  default: break
+  }
   if flags.contains(.maskAlternate) {
    let down = event(.keyDown, code, flags: flags)
    let up = event(.keyUp, code, flags: flags)
@@ -545,6 +794,67 @@ for style in ["jaws", "windows"] {
          keys.handle(.keyUp, up)?.takeUnretainedValue() === up && down.flags == flags,
          label + " leaves a plain Option chord untouched")
   }
+ }
+ if style == "jaws" {
+  func loadEditor(_ caret: Int, text: String = "header\\nred blue\\nfooter", focus: Int = 2, protected: Bool = false, secure: Bool = false) {
+   AXReplay.load(AXFixture(app:"Editor fixture",bundle:"audit",recorded:"",root:1,application:1,focus:focus,nodes:[
+    .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(focus)]),
+    .init(id:focus,attrs:["AXRole":.string("AXTextArea"),"AXSubrole":.string(secure ? "AXSecureTextField" : ""),
+                     "AXValue":.string(text),"AXContainsProtectedContent":.bool(protected),
+                     "AXNumberOfCharacters":.number(Double(text.utf16.count)),"AXSelectedTextRange":.range(caret,0)])]))
+  }
+  var partialTimestamp: UInt64 = 100_000_000
+  func partial(_ code: Int64, flags: CGEventFlags, message: String?, afterMs: UInt64 = 20) {
+   Audit.messages.value = []; Audit.targets.value = []; Audit.unavailable.value = 0
+   partialTimestamp += afterMs * 1_000_000
+   let down = event(.keyDown, code, flags: flags)
+   down.timestamp = partialTimestamp
+   keys.auditCapsDown(true)
+   check(keys.handle(.keyDown, down) == nil, "JAWS partial line owns the press")
+   _ = keys.handle(.keyDown, event(.keyDown, code, repeatKey: true, flags: flags))
+   keys.auditCapsDown(false)
+   check(keys.handle(.keyUp, event(.keyUp, code)) == nil, "JAWS partial line owns the release")
+   check(Audit.messages.value == (message.map { [$0] } ?? []) &&
+         Audit.unavailable.value == (message == nil ? 1 : 0) && Audit.targets.value.isEmpty &&
+         AXReplay.sets.isEmpty, "JAWS reports partial text or a cue once without moving the editor")
+  }
+  loadEditor(11)
+  partial(38, flags:.maskShift, message:"red ")
+  partial(37, flags:.maskShift, message:"blue")
+  partial(89, flags:.maskNumericPad, message:"red ")
+  partial(92, flags:.maskNumericPad, message:"blue")
+  loadEditor(7)
+  partial(38, flags:.maskShift, message:"blank")
+  loadEditor(11, protected:true)
+  partial(37, flags:.maskShift, message:nil)
+  loadEditor(11, secure:true)
+  partial(37, flags:.maskShift, message:nil)
+  let previousTimeout = config.keyboard.multiPressTimeoutMs
+  let previousSayCap = config.speech.sayCapForCapitals
+  config.keyboard.multiPressTimeoutMs = 50
+  config.speech.sayCapForCapitals = true
+  KeySettings.refresh()
+  loadEditor(3, text:"A, blue")
+  partial(38, flags:.maskShift, message:"A, ")
+  partial(38, flags:.maskShift, message:"cap a, comma, space")
+  partial(37, flags:.maskShift, message:"blue")
+  partial(37, flags:.maskShift, message:"b, l, u, e")
+  partial(89, flags:.maskNumericPad, message:"A, ")
+  partial(89, flags:.maskNumericPad, message:"cap a, comma, space")
+  partial(92, flags:.maskNumericPad, message:"blue")
+  partial(92, flags:.maskNumericPad, message:"b, l, u, e")
+  loadEditor(3, text:"A, blue", focus:3)
+  partial(92, flags:.maskNumericPad, message:"blue")
+  loadEditor(4, text:"A, blue", focus:3)
+  partial(92, flags:.maskNumericPad, message:"lue")
+  partial(92, flags:.maskNumericPad, message:"lue", afterMs:51)
+  _ = keys.handle(.keyDown, event(.keyDown, 0))
+  _ = keys.handle(.keyUp, event(.keyUp, 0))
+  partial(92, flags:.maskNumericPad, message:"lue")
+  config.keyboard.multiPressTimeoutMs = previousTimeout
+  config.speech.sayCapForCapitals = previousSayCap
+  KeySettings.refresh()
+  AXReplay.unload()
  }
  Audit.targets.value = []
  check(keys.handle(.keyDown, event(.keyDown, 15, flags: .maskAlternate)) == nil &&
@@ -557,7 +867,7 @@ for style in ["jaws", "windows"] {
   check(keys.handle(.flagsChanged, down)?.takeUnretainedValue() === down &&
         keys.handle(.flagsChanged, up)?.takeUnretainedValue() === up && down.flags == .maskShift && up.flags.isEmpty,
         "CoExist passes the physical Shift events unchanged")
-  check(Audit.targets.value.isEmpty, "CoExist lone Shift posts no synthetic key")
+  check(Audit.targets.value == [.init(code: 59, flags: [])], "CoExist lone Shift posts native VoiceOver pause or resume")
  }
  Audit.targets.value = []
  _ = keys.handle(.flagsChanged, event(.flagsChanged, 56, flags: .maskShift))
@@ -574,6 +884,264 @@ for style in ["jaws", "windows"] {
  _ = keys.handle(.flagsChanged, event(.flagsChanged, 56, flags: .maskShift))
  _ = keys.handle(.flagsChanged, event(.flagsChanged, 60))
  check(Audit.targets.value.isEmpty, "CoExist Shift chords do not pause speech")
+ keys.stop()
+}
+settings()
+config.general.keyboardStyle = "windows"
+config.general.turnOverKey = "caps"
+KeySettings.refresh()
+WindowsKeyLayer.buildStyleChords()
+let nvdaKeys = WindowsKeyLayer()
+nvdaKeys.auditPrepare()
+let nvdaVO: CGEventFlags = [.maskControl, .maskAlternate]
+let nvdaControl: CGEventFlags = .maskControl
+let nvdaShift: CGEventFlags = .maskShift
+let nvdaTable: CGEventFlags = [.maskControl, .maskCommand]
+Audit.appleScriptEnabled.value = true
+Audit.browseClock.value = Audit.browseClock.value.advanced(by: .seconds(2))
+func nvdaCheck(_ code: Int64, _ flags: CGEventFlags, _ target: Audit.Target? = nil,
+               named: String? = nil, mouse: String? = nil, unavailable: Bool = false, caps: Bool = true) {
+ let label = "CoExist NVDA \\(config.keyboard.layout) code \\(code) flags \\(flags.rawValue)"
+ Audit.targets.value = []
+ Audit.browseCommands.value = []
+ Audit.commands.value = []
+ Audit.unavailable.value = 0
+ nvdaKeys.auditCapsDown(caps)
+ check(nvdaKeys.handle(.keyDown, event(.keyDown, code, flags: flags)) == nil, label + " accepts the press")
+ nvdaKeys.auditCapsDown(false)
+ check(nvdaKeys.handle(.keyUp, event(.keyUp, code)) == nil, label + " owns the release")
+ check(Audit.targets.value == (target.map { [$0] } ?? []) &&
+       Audit.browseCommands.value == (named.map { [$0] } ?? []) &&
+       Audit.commands.value == (mouse.map { [$0] } ?? []) &&
+       Audit.unavailable.value == (unavailable ? 1 : 0), label + " runs only the matching command")
+}
+func keypadShortcutReport(_ keys: WindowsKeyLayer) {
+ let front = WindowsRemap.frontApp
+ WindowsRemap.frontApp = .init(bundle: "audit", pid: AXReplay.floor + 1, visit: front.visit + 1)
+ AXReplay.load(AXFixture(app:"Menu fixture",bundle:"audit",recorded:"",root:1,application:1,focus:2,nodes:[
+  .init(id:1,attrs:["AXFrontmost":.bool(true),"AXFocusedUIElement":.element(2)]),
+  .init(id:2,attrs:["AXRole":.string("AXMenuItem"),"AXMenuItemCmdChar":.string("N")])]))
+ Audit.messages.value = []; Audit.targets.value = []; Audit.unavailable.value = 0
+ check(keys.handle(.keyDown, event(.keyDown, 84, flags: nvdaShift)) == nil &&
+       keys.handle(.keyDown, event(.keyDown, 84, repeatKey: true, flags: nvdaShift)) == nil &&
+       keys.handle(.keyUp, event(.keyUp, 84)) == nil &&
+       Audit.messages.value == ["command n"] && Audit.targets.value.isEmpty && Audit.unavailable.value == 0,
+       "Shift with keypad 2 reports the focused shortcut once")
+ AXReplay.unload()
+ WindowsRemap.frontApp = front
+}
+let sharedNVDAChords: [(Int64, CGEventFlags, Audit.Target)] = [
+ (5, [], .init(code: 5, flags: nvdaVO)),
+ (5, nvdaShift, .init(code: 5, flags: nvdaVO.union(nvdaShift))),
+ (13, [], .init(code: 13, flags: nvdaVO)),
+ (35, nvdaShift, .init(code: 35, flags: nvdaVO)),
+ (14, [], .init(code: 14, flags: nvdaVO.union(.maskCommand))),
+ (14, nvdaShift, .init(code: 14, flags: nvdaVO.union([.maskCommand, .maskShift]))),
+ (44, [], .init(code: 4, flags: nvdaVO, times: 2)),
+ (44, nvdaShift, .init(code: 4, flags: nvdaVO, times: 2)),
+ (51, [], .init(code: 118, flags: nvdaVO.union(nvdaShift))),
+ (51, nvdaShift, .init(code: 118, flags: nvdaVO.union(.maskCommand))),
+ (117, [], .init(code: 118, flags: nvdaVO, times: 2)),
+ (117, nvdaShift, .init(code: 99, flags: nvdaVO.union(.maskCommand))),
+ (37, nvdaShift, .init(code: 118, flags: nvdaVO, times: 2)),
+ (33, nvdaShift, .init(code: 123, flags: nvdaVO)),
+ (30, nvdaShift, .init(code: 124, flags: nvdaVO)),
+ (115, nvdaControl, .init(code: 115, flags: nvdaVO)),
+ (119, nvdaControl, .init(code: 119, flags: nvdaVO)),
+ (124, nvdaTable, .init(code: 15, flags: nvdaVO, times: 2)),
+ (125, nvdaTable, .init(code: 8, flags: nvdaVO, times: 2)),
+]
+for layout in ["laptop", "desktop"] {
+ config.keyboard.layout = layout
+ KeySettings.refresh()
+ let desktop = layout == "desktop"
+ for (code, flags, target) in sharedNVDAChords { nvdaCheck(code, flags, target) }
+ nvdaCheck(46, [], named: "toggle voiceover cursor follows mouse on or off")
+ nvdaCheck(1, [], named: "mute speech toggle")
+ nvdaCheck(2, nvdaShift, named: "audio ducking toggle")
+ nvdaCheck(123, [], named: "read previous character")
+ nvdaCheck(124, [], named: "read next character")
+ nvdaCheck(33, [], mouse: "left click")
+ nvdaCheck(30, [], mouse: "right click")
+ nvdaCheck(33, nvdaControl, mouse: "left lock")
+ nvdaCheck(30, nvdaControl, mouse: "right lock")
+ for modifier: CGEventFlags in [.maskAlternate, .maskCommand] {
+  for code: Int64 in [38, 40, 37, 17, 115, 119] {
+   nvdaCheck(code, modifier, unavailable: true)
+  }
+ }
+ let initialFrontApp = WindowsRemap.frontApp
+ WindowsRemap.frontApp.bundle = "com.microsoft.Word"
+ nvdaCheck(4, [], .init(code: 4, flags: nvdaVO.union(.maskCommand)))
+ nvdaCheck(4, nvdaShift, .init(code: 4, flags: nvdaVO.union([.maskCommand, nvdaShift])))
+ WindowsRemap.frontApp.bundle = "com.apple.TextEdit"
+ nvdaCheck(4, [], unavailable: true)
+ nvdaCheck(4, nvdaShift, unavailable: true)
+ for office in ["com.microsoft.Word", "com.microsoft.Excel"] {
+  WindowsRemap.frontApp.bundle = office
+  nvdaCheck(8, .maskAlternate, unavailable: true)
+  nvdaCheck(8, .maskCommand, unavailable: true)
+ }
+ WindowsRemap.frontApp = initialFrontApp
+ for modifier: CGEventFlags in [.maskAlternate, .maskCommand] {
+  let code: Int64 = 38
+  let appDown = event(.keyDown, code, flags: modifier)
+  let appUp = event(.keyUp, code, flags: modifier)
+  check(nvdaKeys.handle(.keyDown, appDown)?.takeUnretainedValue() === appDown &&
+        nvdaKeys.handle(.keyUp, appUp)?.takeUnretainedValue() === appUp && appDown.flags == modifier,
+        "CoExist NVDA reserves braille chords only with the reader modifier held")
+ }
+ nvdaCheck(123, nvdaTable, unavailable: true)
+ nvdaCheck(126, nvdaTable, unavailable: true)
+ nvdaCheck(116, desktop ? [] : nvdaShift, named: "go up one page")
+ nvdaCheck(121, desktop ? [] : nvdaShift, named: "go down one page")
+ nvdaCheck(116, desktop ? nvdaShift : [], unavailable: true)
+ nvdaCheck(121, desktop ? nvdaShift : [], unavailable: true)
+ nvdaCheck(126, [], .init(code: desktop ? 37 : 126, flags: nvdaVO))
+ nvdaCheck(125, [], .init(code: desktop ? 0 : 125, flags: nvdaVO))
+ nvdaCheck(126, nvdaShift, .init(code: desktop ? 97 : 126, flags: desktop ? nvdaVO : nvdaVO.union(nvdaShift)))
+ nvdaCheck(6, nvdaShift, unavailable: true)
+ if desktop { nvdaCheck(1, nvdaShift, unavailable: true) }
+ else { nvdaCheck(1, nvdaShift, .init(code: 97, flags: nvdaVO)) }
+ let ringFlags = nvdaVO.union([.maskCommand, .maskShift])
+ for code in [Int64(123), 124, 126, 125] {
+  if desktop { nvdaCheck(code, nvdaControl, .init(code: code, flags: ringFlags)) }
+  else if code == 126 || code == 125 { nvdaCheck(code, nvdaControl, named: code == 126 ? "increase rate" : "decrease rate") }
+  else { nvdaCheck(code, nvdaControl, .init(code: code, flags: nvdaVO)) }
+ }
+ let nativeCommand = event(.keyDown, 124, flags: nvdaTable)
+ check(nvdaKeys.handle(.keyDown, nativeCommand)?.takeUnretainedValue() === nativeCommand &&
+       nativeCommand.flags == nvdaTable, "CoExist NVDA leaves the Mac Control+Command+Right chord native")
+ _ = nvdaKeys.handle(.keyUp, event(.keyUp, 124, flags: nvdaTable))
+}
+
+// 11 Dec 2026: a desktop layout opts in with Caps. Laptop and numbers modes must preserve ordinary digits.
+config.keyboard.layout = "laptop"
+KeySettings.refresh()
+let nvdaDigit = event(.keyDown, 91)
+check(nvdaKeys.handle(.keyDown, nvdaDigit)?.takeUnretainedValue() === nvdaDigit,
+      "CoExist NVDA laptop does not acquire a keypad digit")
+_ = nvdaKeys.handle(.keyUp, event(.keyUp, 91))
+config.keyboard.layout = "desktop"
+KeySettings.refresh()
+let nvdaKeypadChords: [(Int64, CGEventFlags, Bool, Audit.Target)] = [
+ (89, [], false, .init(code: 126, flags: nvdaVO)),
+ (91, [], false, .init(code: 37, flags: nvdaVO)),
+ (92, [], false, .init(code: 125, flags: nvdaVO)),
+ (86, [], false, .init(code: 123, flags: nvdaVO)),
+ (87, [], false, .init(code: 13, flags: nvdaVO)),
+ (88, [], false, .init(code: 124, flags: nvdaVO)),
+ (84, [], false, .init(code: 8, flags: nvdaVO)),
+ (69, [], false, .init(code: 0, flags: nvdaVO)),
+ (89, nvdaShift, false, .init(code: 115, flags: nvdaVO)),
+ (92, nvdaShift, false, .init(code: 119, flags: nvdaVO)),
+ (87, [], true, .init(code: 99, flags: nvdaVO)),
+ (91, [], true, .init(code: 126, flags: nvdaVO.union(nvdaShift))),
+ (86, [], true, .init(code: 123, flags: nvdaVO)),
+ (88, [], true, .init(code: 124, flags: nvdaVO)),
+ (92, [], true, .init(code: 123, flags: nvdaVO)),
+ (85, [], true, .init(code: 124, flags: nvdaVO)),
+ (84, [], true, .init(code: 125, flags: nvdaVO.union(nvdaShift))),
+ (78, [], true, .init(code: 118, flags: nvdaVO.union(nvdaShift))),
+ (76, [], true, .init(code: 49, flags: nvdaVO)),
+ (65, [], true, .init(code: 118, flags: nvdaVO, times: 2)),
+ (75, [], true, .init(code: 96, flags: nvdaVO.union(.maskCommand))),
+ (67, [], true, .init(code: 96, flags: nvdaVO.union(nvdaShift))),
+ (78, nvdaShift, true, .init(code: 118, flags: nvdaVO.union(.maskCommand))),
+ (65, nvdaShift, true, .init(code: 99, flags: nvdaVO.union(.maskCommand))),
+]
+for (code, flags, caps, target) in nvdaKeypadChords { nvdaCheck(code, flags, target, caps: caps) }
+nvdaCheck(83, [], named: "read previous character", caps: false)
+nvdaCheck(85, [], named: "read next character", caps: false)
+nvdaCheck(75, [], mouse: "left click", caps: false)
+nvdaCheck(67, [], mouse: "right click", caps: false)
+nvdaCheck(75, nvdaShift, mouse: "left lock", caps: false)
+nvdaCheck(67, nvdaShift, mouse: "right lock", caps: false)
+nvdaCheck(83, nvdaShift, unavailable: true, caps: false)
+nvdaCheck(85, nvdaShift, unavailable: true, caps: false)
+keypadShortcutReport(nvdaKeys)
+nvdaCheck(89, [], unavailable: true)
+nvdaCheck(83, [], unavailable: true)
+Audit.appleScriptEnabled.value = false
+Audit.browseClock.value = Audit.browseClock.value.advanced(by: .seconds(2))
+nvdaCheck(83, [], unavailable: true, caps: false)
+Audit.appleScriptEnabled.value = true
+Audit.browseClock.value = Audit.browseClock.value.advanced(by: .seconds(2))
+Audit.targets.value = []
+check(nvdaKeys.handle(.keyDown, event(.keyDown, 82)) == nil &&
+      nvdaKeys.handle(.keyDown, event(.keyDown, 87)) == nil &&
+      nvdaKeys.handle(.keyUp, event(.keyUp, 82)) == nil &&
+      nvdaKeys.handle(.keyDown, event(.keyDown, 87, repeatKey: true)) == nil &&
+      nvdaKeys.handle(.keyUp, event(.keyUp, 87)) == nil &&
+      Audit.targets.value == [.init(code: 99, flags: nvdaVO), .init(code: 99, flags: nvdaVO)],
+      "CoExist NVDA keypad zero modifies the command and its release retains ownership")
+nvdaKeys.auditCapsDown(true)
+for code in [Int64(91), 115] {
+ let nativeDown = event(.keyDown, code, flags: nvdaVO)
+ let nativeUp = event(.keyUp, code)
+ Audit.targets.value = []
+ check(nvdaKeys.handle(.keyDown, nativeDown)?.takeUnretainedValue() === nativeDown &&
+       nvdaKeys.handle(.keyUp, nativeUp)?.takeUnretainedValue() === nativeUp &&
+       nativeDown.flags == nvdaVO && nativeUp.getIntegerValueField(.keyboardEventKeycode) == code &&
+       Audit.targets.value.isEmpty, "CoExist NVDA preserves native VoiceOver down and up with Caps held")
+}
+nvdaKeys.auditCapsDown(false)
+check(nvdaKeys.handle(.keyDown, event(.keyDown, 71)) == nil &&
+      nvdaKeys.handle(.keyUp, event(.keyUp, 71)) == nil && !KeySettings.current.keypadCommands,
+      "CoExist NVDA desktop Clear switches to numbers without Insert configured")
+let nvdaNumber = event(.keyDown, 91)
+check(nvdaKeys.handle(.keyDown, nvdaNumber)?.takeUnretainedValue() === nvdaNumber,
+      "CoExist NVDA keypad numbers mode lets the app type digits")
+_ = nvdaKeys.handle(.keyUp, event(.keyUp, 91))
+nvdaKeys.stop()
+for style in ["windows", "jaws"] {
+ settings()
+ config.general.keyboardStyle = style
+ config.keyboard.layout = "laptop"
+ KeySettings.refresh()
+ let keys = WindowsKeyLayer(); keys.auditPrepare()
+ func pressClear() {
+  check(keys.handle(.keyDown, event(.keyDown, 71)) == nil &&
+        keys.handle(.keyDown, event(.keyDown, 71, repeatKey: true)) == nil &&
+        keys.handle(.keyUp, event(.keyUp, 71)) == nil,
+        "Laptop Clear with configured Insert owns one complete unmodified press")
+ }
+ func passesKeypad(_ code: Int64, _ flags: CGEventFlags = []) -> Bool {
+  let down = event(.keyDown, code, flags: flags)
+  let repeated = event(.keyDown, code, repeatKey: true, flags: flags)
+  let up = event(.keyUp, code)
+  return keys.handle(.keyDown, down)?.takeUnretainedValue() === down &&
+         keys.handle(.keyDown, repeated)?.takeUnretainedValue() === repeated &&
+         keys.handle(.keyUp, up)?.takeUnretainedValue() === up && down.flags == flags
+ }
+ check(KeySettings.current.keypadCommands && passesKeypad(91),
+       "Laptop keeps keypad digits before the user selects commands in CoExist")
+ pressClear()
+ check(!KeySettings.current.keypadCommands && passesKeypad(91) && passesKeypad(82),
+       "Laptop Clear still selects numbers and restores an ordinary zero")
+ pressClear()
+ keypadShortcutReport(keys)
+ Audit.targets.value = []
+ check(passesKeypad(91, nvdaVO) && passesKeypad(82, nvdaVO) && Audit.targets.value.isEmpty,
+       "Opted-in Laptop preserves native VoiceOver keypad presses, repeats and releases")
+ Audit.targets.value = []
+ check(keys.handle(.keyDown, event(.keyDown, 82)) == nil &&
+       keys.handle(.keyDown, event(.keyDown, 87)) == nil &&
+       keys.handle(.keyUp, event(.keyUp, 87)) == nil &&
+       keys.handle(.keyUp, event(.keyUp, 82)) == nil &&
+       Audit.targets.value == [.init(code: 99, flags: nvdaVO)],
+       "Opted-in Laptop keeps keypad zero as the configured Insert modifier")
+ Audit.targets.value = []
+ check(keys.handle(.keyDown, event(.keyDown, 91)) == nil &&
+       Audit.targets.value == [.init(code: 37, flags: nvdaVO)],
+       "Laptop command mode uses the NVDA review mapping for both styles")
+ pressClear()
+ check(keys.handle(.keyUp, event(.keyUp, 91)) == nil && passesKeypad(91),
+       "After leaving Laptop command mode, the held command retains its release and new digits pass")
+ pressClear()
+ keys.stop(); keys.auditFinishWorker(); keys.auditPrepare()
+ check(KeySettings.current.keypadCommands && passesKeypad(91),
+       "A new CoExist session requires fresh Laptop keypad opt-in")
  keys.stop()
 }
 for main in [false,true] {

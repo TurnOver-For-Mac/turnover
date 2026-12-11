@@ -493,7 +493,7 @@ for style in ["windows", "jaws"] {
    config.keyboard.layout = desktop ? "desktop" : "laptop"
    KeySettings.refresh()
    let w = WindowsKeyLayer(); w.auditPrepare()
-   let optedIn = insert || (style == "jaws" && desktop)
+   let optedIn = insert || desktop
    let down = w.handle(.keyDown, event(.keyDown,71))
    check((down == nil) == optedIn, "U5 optional Clear requires explicit keypad opt-in")
    config.general.turnOverKey = "both"; config.keyboard.layout = "laptop"; KeySettings.refresh()

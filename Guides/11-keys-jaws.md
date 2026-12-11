@@ -1,6 +1,6 @@
 # JAWS keys: every key
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 3 Nov 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 3 Nov 2026). The Windows keys and Finder entries were refreshed from the command tables on 11 Dec 2026. Don't edit it by hand.
 
 The JAWS keys style: JAWS's laptop layout. **TurnOver** in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the [NVDA keys page](keys-nvda.html) lists the rest. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
@@ -211,13 +211,29 @@ Switch styles with Command Control Comma, then K. TurnOver's own commands behind
 | Key | What it does |
 |---|---|
 | F10 | Opens the application's menus; closes them if open (Windows: Alt or F10). Also Command on its own |
+| Applications key | Opens the context menu, as Control+Return does (Windows: the Applications key, Shift+F10). Also right Option on its own |
 | Command F4 | Quits the application (Windows: Alt+F4) |
+| Control Escape | Moves to the Dock (Windows: the Windows key). Left Option on its own |
 | Control F4 | Closes the window or tab (Windows: Control+F4) |
+| Option A | Opens or closes Control Centre |
 | Option B | Status menus; lists the status menus at the right of the menu bar, TurnOver's own item last (Windows: Windows+B) |
 | Option D | Opens the Desktop folder in Finder, its items under the arrows (Windows: Windows+D) |
+| Option E | Opens the home folder in Finder |
+| Option I | Opens System Settings |
+| Option L | Locks the screen |
+| Option M | Minimises all windows in the current app |
+| Option N | Opens or closes Notification Centre |
+| Option Period | Opens the emoji picker |
+| Option R | Opens Spotlight |
+| Option S | Opens Spotlight |
+| Option T | Moves to the Dock (Windows: the Windows key). Left Option on its own |
 | Option Tab | Application chooser; lists every application with a window, system alerts too, to switch to (Windows: Windows+Tab, Task View) |
 | Shift F10 | Opens the context menu, as Control+Return does (Windows: the Applications key, Shift+F10). Also right Option on its own |
+| Control Command Backspace | Force quit, as Task Manager's key (Windows: Control+Shift+Escape) |
+| Control Command Delete | Force quit, as Task Manager's key (Windows: Control+Shift+Escape) |
 | Control Shift Escape | Force quit, as Task Manager's key (Windows: Control+Shift+Escape) |
+| Option Down arrow | Minimises the current window |
+| Option Shift S | Starts a selection for a screenshot |
 
 ## During say all
 
@@ -354,14 +370,20 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 
 | Key | What it does |
 |---|---|
+| Backspace | Goes to the enclosing folder (Windows: Backspace) |
 | Command Down arrow | Opens the selected item (Command Down); a folder is asked for again if Finder ignored it |
 | Command Up arrow | Goes to the enclosing folder (Command Up); asked for again if Finder ignored it |
+| Delete | Moves the selection to the Bin (Windows: Delete) |
+| Down arrow | With Quick Look open, an arrow says the file the selection moved to |
 | Enter | Opens the selected item, as in Windows Explorer (Windows style; on a Mac, Command Down) |
 | F2 | Renames the selected item: F2, as in Windows Explorer, or Shift Return (Windows style) |
+| Left arrow | With Quick Look open, an arrow says the file the selection moved to |
 | Numpad enter | Opens the selected item, as in Windows Explorer (Windows style; on a Mac, Command Down) |
+| Right arrow | With Quick Look open, an arrow says the file the selection moved to |
 | Shift Enter | Renames the selected item: F2, as in Windows Explorer, or Shift Return (Windows style) |
 | Shift Tab | To the sidebar; from the toolbar's first button, Shift Tab goes back to the sidebar |
 | Tab | From the files, Tab goes to the sidebar |
+| Up arrow | With Quick Look open, an arrow says the file the selection moved to |
 
 ## Freeform
 

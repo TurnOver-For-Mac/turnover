@@ -422,6 +422,22 @@ final class MenuAnywhere {
         stepIn(for: .list) { TurnOverMenu.shared.open() }
     }
 
+    // 11 Dec 2026: the Windows settings and profiles use TurnOver's list keys while VoiceOver is leading.
+    func openSettings(_ section: String? = nil) {
+        if TurnOverMenu.shared.isOpen { TurnOverMenu.shared.openSettings(section); return }
+        stepIn(for: .list) { TurnOverMenu.shared.openSettings(section) }
+    }
+
+    func openProfiles() {
+        if TurnOverMenu.shared.isOpen { SettingsProfiles.openChooser(); return }
+        stepIn(for: .list) { SettingsProfiles.openChooser() }
+    }
+
+    func openShortcuts() {
+        guard !TurnOverMenu.shared.isOpen else { return }
+        stepIn(for: .list) { GlobalCommands.openShortcutsList() }
+    }
+
     // 10 Dec 2026, the CoExist audit: a mute retry can finish after the menu has timed out.
     // Scope the handover, command and eventual hand-back to the same keyboard activation.
     private func stepIn(for kind: Kind, action: @escaping @MainActor () -> Void) {

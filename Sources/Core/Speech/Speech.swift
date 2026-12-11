@@ -346,15 +346,22 @@ public enum Speech {
         return Symbols.process(flat, level: symbolLevel ?? config.speech.symbolLevel)
     }
 
+    private nonisolated static let spellingLimit = 500
+
+    /// 11 Dec 2026: names are shared with CoExist, where the active reader controls pitch.
+    nonisolated package static func spellingText(_ text: String, sayCap: Bool) -> String {
+        text.prefix(spellingLimit).map { Symbols.name(of: $0, sayCap: sayCap) }.joined(separator: ", ")
+    }
+
     /// Spell text character by character (NVDA: speakSpelling).
     public static func speakSpelling(_ text: String) {
         guard !text.isEmpty else { enqueue(Phrases.blank); return }
         // With capitals raised, each character is its own utterance, so each capital can have its pitch.
         if config.speech.capitalPitch > 0, text.contains(where: \.isUppercase) {
-            for c in text.prefix(500) { enqueue(Symbols.name(of: c)) }
+            for c in text.prefix(spellingLimit) { enqueue(Symbols.name(of: c)) }
             return
         }
-        enqueue(Symbols.spelled(String(text.prefix(500))))
+        enqueue(spellingText(text, sayCap: config.speech.sayCapForCapitals))
     }
 
     // MARK: - Objects

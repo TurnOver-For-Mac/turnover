@@ -42,15 +42,21 @@ nonisolated public enum VoiceOverKeyPolicy {
 
     public enum Command: Equatable, Sendable {
         case settings, passNext, menu, unavailable
+        case quit, openLog, shortcuts
+        case clickAtPointer(right: Bool)
+        case partialLine(toCursor: Bool)
+        case clipboard, appVersion, appModule, time, timeWithSeconds, statusBar, focusedShortcut
+        case settingsSection(String), profiles, saveSettings, revertSettings, reloadPlugins, markLog
         case voiceOver(String, times: Int = 1)
     }
     public static let rotorKey = "vo+u"
 
     /// Resolve style-specific commands before the legacy NVDA special-key switch.
-    public static func command(style: KeyboardStyle, code: Int64, modifiers: Modifiers) -> Command? {
+    public static func command(style: KeyboardStyle, code: Int64, modifiers: Modifiers, desktop: Bool = false) -> Command? {
         guard style.family == .windows else { return nil }
         // 10 Dec 2026: an app's status bar is distinct from the system's status menus.
-        if code == 119, modifiers == [.turnover, .shift], style == .nvda || style == .jaws { return .unavailable }
+        if code == 119, style == .nvda || style == .jaws,
+           modifiers == [.turnover, .shift] || (desktop && modifiers == .turnover) { return .statusBar }
         // 10 Dec 2026: VO-U opens VoiceOver's rotor. Its list order is configurable and depends on context.
         if modifiers == .turnover, (style == .nvda && code == 98) || (style == .jaws && (96...98).contains(code)) {
             return .voiceOver(rotorKey)
@@ -69,15 +75,69 @@ nonisolated public enum VoiceOverKeyPolicy {
             case (103, .turnover): return .voiceOver("vo+m", times: 2) // Status menus
             case (8, [.turnover, .option, .shift]): return .voiceOver("vo+c")
             case (15, [.turnover, .option, .shift]): return .voiceOver("vo+r")
-            case (9, [.turnover, .option]), (7, [.turnover, .option]), (45, [.turnover, .shift]):
-                return .unavailable // Braille mode, clipboard, and app status bar
+            case (4, .turnover): return .voiceOver("vo+s")
+            case (34, [.turnover, .control]): return .voiceOver("vo+p")
+            case (32, [.turnover, .control]): return .voiceOver("vo+shift+pageUp")
+            case (31, [.turnover, .control]): return .voiceOver("vo+shift+pageDown")
+            case (41, .turnover): return .voiceOver("vo+shift+f4") // Reader cursor to keyboard focus
+            case (39, .turnover): return .voiceOver("vo+command+f4") // Keyboard focus to reader cursor
+            case (42, .turnover): return .voiceOver("vo+\\")
+            case (28, .turnover): return .clickAtPointer(right: false)
+            case (25, .turnover): return .clickAtPointer(right: true)
+            case (122, [.turnover, .shift]): return .voiceOver("vo+f3")
+            case (122, .turnover): return .voiceOver("vo+shift+h")
+            case (38, [.turnover, .control, .shift]): return .menu
+            case (118, .turnover): return .quit
+            case (122, [.turnover, .control]): return .openLog
+            case (4, [.turnover, .control, .shift]): return .shortcuts
+            case (7, [.turnover, .option]): return .clipboard
+            case (9, [.turnover, .control]): return .appVersion
+            case (12, .turnover): return .appModule
+            case (111, [.turnover, .control]): return .timeWithSeconds
+            case (45, [.turnover, .shift]): return .statusBar
+            case (43, [.turnover, .shift]): return .focusedShortcut
+            case (38, [.turnover, .shift]): return .partialLine(toCursor: true)
+            case (37, [.turnover, .shift]): return .partialLine(toCursor: false)
+            case (116, [.turnover, .shift]): return .voiceOver("vo+r", times: 2)
+            case (121, [.turnover, .shift]): return .voiceOver("vo+c", times: 2)
+            case (9, [.turnover, .option]): return .unavailable // Braille mode
             default: break
             }
         } else if modifiers == .turnover {
             if code == 120 { return .passNext }
             if code == 45 { return .menu }
+            if style == .nvda {
+                if code == 12 { return .quit }
+                if code == 122 { return .openLog }
+            }
         }
-        return nil
+        // 11 Dec 2026: both Windows styles inherit these built-in NVDA commands after explicit JAWS bindings.
+        guard style == .nvda || style == .jaws else { return nil }
+        if modifiers == .turnover {
+            if code == 8 { return .clipboard }
+            if code == 111 { return .time }
+        }
+        if modifiers == [.turnover, .control, .shift] {
+            if code == 122 { return .markLog }
+            if code == 47 { return .focusedShortcut }
+        }
+        guard modifiers == [.turnover, .control] else { return nil }
+        switch code {
+        case 5, 46: return .settings
+        case 9, 1: return .settingsSection("Speech")
+        case 0: return .settingsSection("Braille")
+        case 32: return .settingsSection("Sounds")
+        case 40: return .settingsSection("Keyboard")
+        case 31: return .settingsSection("Item details")
+        case 11: return .settingsSection("Web pages")
+        case 2: return .settingsSection("Documents")
+        case 35: return .profiles
+        case 122: return .appModule
+        case 8: return .saveSettings
+        case 15: return .revertSettings
+        case 99: return .reloadPlugins
+        default: return nil
+        }
     }
 
     public enum BrowseCommand: Equatable, Sendable {

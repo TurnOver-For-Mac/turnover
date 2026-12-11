@@ -16,6 +16,14 @@ nonisolated public enum Log {
     /// Lines below this level are dropped. `io` logs every gesture and event.
     nonisolated(unsafe) public static var level: Level = .io
 
+    @MainActor package static func openInTextEdit() -> Bool {
+        guard !path.isEmpty else { return false }
+        NSWorkspace.shared.open([URL(fileURLWithPath: path)],
+                                withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
+                                configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
+
     public static func open(name: String = "turnover") {
         let dir = AppPaths.file("logs")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -78,20 +86,20 @@ nonisolated public enum Log {
     /// NVDA+Control+Shift+F1: the first press marks where the log is; the second copies the log from there to the
     /// clipboard (NVDA's "copy part of the log").
     nonisolated(unsafe) private static var markedAt: UInt64?   // main thread only
-    @MainActor public static func markOrCopy() {
+    @MainActor public static func markOrCopy(announce: (String) -> Void = { Speech.speakMessage($0) }) {
         let size = ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber)?.uint64Value ?? 0
         guard let from = markedAt else {
             markedAt = size
-            Speech.speakMessage(String(localized: "log start marked; press again to copy from here", comment: "Spoken message"))
+            announce(String(localized: "log start marked; press again to copy from here", comment: "Spoken message"))
             return
         }
         markedAt = nil
-        guard let h = FileHandle(forReadingAtPath: path) else { Speech.speakMessage(String(localized: "the log can't be read", comment: "Spoken message")); return }
+        guard let h = FileHandle(forReadingAtPath: path) else { announce(String(localized: "the log can't be read", comment: "Spoken message")); return }
         defer { try? h.close() }
         try? h.seek(toOffset: min(from, size))
         let text = String(decoding: (try? h.readToEnd()) ?? Data(), as: UTF8.self)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        Speech.speakMessage(String(localized: "copied \(String(text.split(separator: "\n").count)) lines of the log", comment: "Part of the log copied: how many lines"))
+        announce(String(localized: "copied \(String(text.split(separator: "\n").count)) lines of the log", comment: "Part of the log copied: how many lines"))
     }
 }

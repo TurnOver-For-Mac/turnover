@@ -6,6 +6,32 @@ import AXFixtures
 import TurnOverAX
 
 func keyboardRoutingTests() {
+    test("CoExist JAWS partial lines: bound the selected caret and line ranges") {
+        let line = CFRange(location: 6, length: 10)
+        let selection = CFRange(location: 8, length: 3)
+        let left = WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 17, toCursor: true)
+        expect(left?.location, 6)
+        expect(left?.length, 5)
+        let right = WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 17, toCursor: false)
+        expect(right?.location, 11)
+        expect(right?.length, 5)
+        let end = CFRange(location: 16, length: 0)
+        expect(WindowsKeyReports.partialLineRange(selection: end, line: line, characterCount: 16, toCursor: false)?.length, 0)
+        expect(WindowsKeyReports.partialLineRange(selection: end, line: line, characterCount: 16, toCursor: true)?.length, 10)
+        expect(WindowsKeyReports.partialLineRange(selection: .init(location: 6, length: 0), line: line, characterCount: 17, toCursor: true)?.length, 0)
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: 2, length: Int.max), line: line, characterCount: 17, toCursor: false) == nil,
+              "rejects an overflowing selection")
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: -1, length: 0), line: line, characterCount: 17, toCursor: false) == nil,
+              "rejects a negative selection offset")
+        check(WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 12, toCursor: true) == nil,
+              "rejects a line ending past the editor’s text")
+        check(WindowsKeyReports.partialLineRange(selection: selection, line: .init(location: 12, length: 3), characterCount: 17, toCursor: true) == nil,
+              "rejects a line starting after the caret")
+        let longLine = CFRange(location: 0, length: 4097)
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: 0, length: 0), line: longLine, characterCount: 4097, toCursor: false) == nil,
+              "rejects a line part beyond the read limit")
+        expect(WindowsKeyReports.partialLineRange(selection: .init(location: 1, length: 0), line: longLine, characterCount: 4097, toCursor: false)?.length, 4096)
+    }
     test("CoExist browse keys: classify real AX focus, missing attributes and settable values") {
         let nodes: [AXFixture.Node] = [
             .init(id: 2, attrs: ["AXRole": .string("AXWebArea"), "AXEditableAncestor": .null,
@@ -79,11 +105,27 @@ func keyboardRoutingTests() {
         let jaws: [(String, Modifiers, VoiceOverKeyPolicy.Command)] = [
             (",", .turnover, .voiceOver("vo+c")), ("a", [.turnover, .shift], .voiceOver("vo+f6")),
             ("y", .turnover, .voiceOver("vo+command+pageUp")),
-            ("n", .turnover, .voiceOver("vo+command+pageDown")), ("n", [.turnover, .shift], .unavailable),
+            ("n", .turnover, .voiceOver("vo+command+pageDown")), ("n", [.turnover, .shift], .statusBar),
+            (",", [.turnover, .shift], .focusedShortcut),
+            ("j", [.turnover, .shift], .partialLine(toCursor: true)),
+            ("l", [.turnover, .shift], .partialLine(toCursor: false)),
+            ("pageUp", [.turnover, .shift], .voiceOver("vo+r", times: 2)),
+            ("pageDown", [.turnover, .shift], .voiceOver("vo+c", times: 2)),
+            ("h", .turnover, .voiceOver("vo+s")), ("i", [.turnover, .control], .voiceOver("vo+p")),
+            ("u", [.turnover, .control], .voiceOver("vo+shift+pageUp")),
+            ("o", [.turnover, .control], .voiceOver("vo+shift+pageDown")),
             ("f5", .turnover, .voiceOver("vo+u")), ("f6", .turnover, .voiceOver("vo+u")), ("f7", .turnover, .voiceOver("vo+u")),
             ("f10", .turnover, .voiceOver("vo+f1", times: 2)), ("f11", .turnover, .voiceOver("vo+m", times: 2)),
             ("c", [.turnover, .option, .shift], .voiceOver("vo+c")), ("r", [.turnover, .option, .shift], .voiceOver("vo+r")),
-            ("v", [.turnover, .option], .unavailable), ("x", [.turnover, .option], .unavailable),
+            ("v", [.turnover, .option], .unavailable), ("x", [.turnover, .option], .clipboard),
+            ("v", [.turnover, .control], .appVersion), ("q", .turnover, .appModule),
+            ("f12", [.turnover, .control], .timeWithSeconds),
+            (";", .turnover, .voiceOver("vo+shift+f4")), ("'", .turnover, .voiceOver("vo+command+f4")),
+            ("\\", .turnover, .voiceOver("vo+\\")), ("f1", .turnover, .voiceOver("vo+shift+h")),
+            ("f1", [.turnover, .shift], .voiceOver("vo+f3")),
+            ("f1", [.turnover, .control], .openLog), ("f4", .turnover, .quit),
+            ("j", [.turnover, .control, .shift], .menu), ("h", [.turnover, .control, .shift], .shortcuts),
+            ("8", .turnover, .clickAtPointer(right: false)), ("9", .turnover, .clickAtPointer(right: true)),
         ]
         for (key, modifiers, command) in jaws {
             let code = KeyNames.code(for: key)!
@@ -91,10 +133,15 @@ func keyboardRoutingTests() {
             expect(VoiceOverKeyPolicy.command(style: .jaws, code: code, modifiers: modifiers.subtracting(.turnover)), nil, key)
         }
         for style in [KeyboardStyle.nvda, .jaws] {
-            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: [.turnover, .shift]), .unavailable)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: [.turnover, .shift]), .statusBar)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .turnover, desktop: true), .statusBar)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .turnover), nil)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 47, modifiers: [.turnover, .control, .shift]), .focusedShortcut)
             expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .shift), nil)
         }
         expect(VoiceOverKeyPolicy.command(style: .nvda, code: 45, modifiers: .turnover), .menu)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 12, modifiers: .turnover), .quit)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 122, modifiers: .turnover), .openLog)
         expect(VoiceOverKeyPolicy.command(style: .nvda, code: 98, modifiers: .turnover), .voiceOver("vo+u"))
         expect(VoiceOverKeyPolicy.command(style: .nvda, code: 8, modifiers: [.turnover, .option, .shift]), nil)
         expect(JAWSKeypad.voiceOverKey(for: "run:jaws_saySelection"), "vo+f6")

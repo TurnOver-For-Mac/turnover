@@ -71,7 +71,7 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
         if mods.contains(.option) { flags.insert(.maskAlternate) }
         if mods.contains(.command) { flags.insert(.maskCommand) }
         if mods.contains(.shift) { flags.insert(.maskShift) }
-        if KeyNames.isSpecial(code), code >= 96 { flags.insert(.maskSecondaryFn) }
+        if KeyNames.isSpecial(code), code >= 96, key != "applications" { flags.insert(.maskSecondaryFn) }
         // The arrows, Home, End and the page keys carry the keypad flag too, as the keyboard's own do: without it Word
         // didn't move its caret for a VO-Left made from a name (it opened something instead, 17 Oct 2026).
         if [115, 116, 119, 121, 123, 124, 125, 126].contains(code) { flags.insert(.maskNumericPad) }
@@ -216,15 +216,16 @@ nonisolated public enum KeyNames {
         60: "rightShift", 61: "rightOption", 62: "rightControl", 63: "function", 64: "f17", 65: "numpadDecimal", 67: "numpadMultiply", 69: "numpadPlus", 71: "numpadClear",
         72: "volumeUp", 73: "volumeDown", 74: "mute", 75: "numpadDivide", 76: "numpadEnter", 78: "numpadMinus", 79: "f18", 80: "f19", 81: "numpadEquals",
         82: "numpad0", 83: "numpad1", 84: "numpad2", 85: "numpad3", 86: "numpad4", 87: "numpad5", 88: "numpad6", 89: "numpad7", 90: "f20", 91: "numpad8", 92: "numpad9",
-        96: "f5", 97: "f6", 98: "f7", 99: "f3", 100: "f8", 101: "f9", 103: "f11", 105: "f13", 106: "f16", 107: "f14", 109: "f10", 111: "f12", 113: "f15",
+        96: "f5", 97: "f6", 98: "f7", 99: "f3", 100: "f8", 101: "f9", 103: "f11", 105: "f13", 106: "f16", 107: "f14", 109: "f10", 110: "applications", 111: "f12", 113: "f15",
         114: "help", 115: "home", 116: "pageUp", 117: "delete", 118: "f4", 119: "end", 120: "f2", 121: "pageDown", 122: "f1", 123: "leftArrow", 124: "rightArrow", 125: "downArrow", 126: "upArrow",
     ]
     static let codes: [String: Int64] = { var d: [String: Int64] = [:]; for (k, v) in table { d[v.lowercased()] = k }; return d }()
-    static let special: Set<Int64> = [36, 48, 51, 52, 53, 63, 64, 71, 72, 73, 74, 76, 79, 80, 90, 96, 97, 98, 99, 100, 101, 103, 105, 106, 107, 109, 111, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]
+    static let special: Set<Int64> = [36, 48, 51, 52, 53, 63, 64, 71, 72, 73, 74, 76, 79, 80, 90, 96, 97, 98, 99, 100, 101, 103, 105, 106, 107, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]
     /// The slash key's name in the TurnOver layer's list.
     public static var slashName: String { String(localized: "Slash", comment: "The / key") }
     /// The keys as they are spoken, in the reader's language (as the Mac's own keyboard names them, in Turkish).
     static var spokenNames: [String: String] { [
+        "applications": String(localized: "key.applications", defaultValue: "Applications key", comment: "The Windows keyboard's context menu key"),
         "enter": String(localized: "key.enter", defaultValue: "enter", comment: "A key's name"),
         "tab": String(localized: "key.tab", defaultValue: "tab", comment: "A key's name"),
         "space": String(localized: "key.space", defaultValue: "space", comment: "A key's name"),

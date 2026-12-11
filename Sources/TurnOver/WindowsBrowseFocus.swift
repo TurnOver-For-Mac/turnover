@@ -10,7 +10,15 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         var visit: UInt64?
         var focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?
         var isOn = false
+        var singleLetters = true
+        var document: AXUIElement?
         var awaitingFocusRead = false
+        var finderFilesHaveFocus = false
+        var focusChange: UInt64 = 0
+
+        var isBrowsing: Bool {
+            visit == WindowsRemap.frontApp.visit && !awaitingFocusRead && isOn
+        }
     }
     private let snapshot = Locked(Snapshot())
     @MainActor private var front: WindowsRemap.FrontApp?
@@ -21,9 +29,45 @@ nonisolated final class WindowsBrowseFocus: Sendable {
 
     init() {}
 
+    var isBrowsing: Bool { snapshot.value.isBrowsing }
+    var focusRevision: UInt64 { snapshot.value.focusChange }
+
+    var finderFilesHaveFocus: Bool {
+        let current = snapshot.value
+        return current.visit == WindowsRemap.frontApp.visit && !current.awaitingFocusRead && current.finderFilesHaveFocus
+    }
+
     var takesLetters: Bool {
         let current = snapshot.value
-        return current.visit == WindowsRemap.frontApp.visit && !current.awaitingFocusRead && current.isOn
+        return current.isBrowsing && current.singleLetters
+    }
+
+    func toggleLetters() {
+        let enabled: Bool? = snapshot.lock.withLock {
+            guard snapshot.unsafeValue.isBrowsing else { return nil }
+            snapshot.unsafeValue.singleLetters.toggle()
+            return snapshot.unsafeValue.singleLetters
+        }
+        guard let enabled else {
+            WindowsKeyLayer.say(String(localized: "not in a document", comment: "Spoken message"))
+            return
+        }
+        WindowsKeyLayer.say(enabled ? String(localized: "single letter navigation on", comment: "Spoken message")
+                                    : String(localized: "single letter navigation off", comment: "Spoken message"))
+    }
+
+    @discardableResult
+    func returnToDocument(onlyFromFocusMode: Bool = false) -> Bool {
+        let found = snapshot.lock.withLock {
+            guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, !snapshot.unsafeValue.awaitingFocusRead,
+                  case .document = snapshot.unsafeValue.focus,
+                  !onlyFromFocusMode || !snapshot.unsafeValue.isOn else { return false }
+            snapshot.unsafeValue.isOn = true
+            return true
+        }
+        if found { announce(true) }
+        else if !onlyFromFocusMode { WindowsKeyLayer.say(String(localized: "not in a document", comment: "Spoken message")) }
+        return found
     }
 
     func toggle() {
@@ -86,7 +130,10 @@ nonisolated final class WindowsBrowseFocus: Sendable {
 
     @MainActor private func focusChanged() {
         focusChange &+= 1
-        snapshot.lock.withLock { snapshot.unsafeValue.awaitingFocusRead = true }
+        snapshot.lock.withLock {
+            snapshot.unsafeValue.awaitingFocusRead = true
+            snapshot.unsafeValue.focusChange = focusChange
+        }
         pendingRead?.cancel()
         scheduleRead(after: 0, attempt: 0)
     }
@@ -105,29 +152,43 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         let change = focusChange
         let app = AXUIElementCreateApplication(front.pid)
         if observer == nil { observe(app, pid: front.pid) }
-        let focus = TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: .now() + .milliseconds(35))
+        let deadline = DispatchTime.now() + .milliseconds(35)
+        let finder = front.bundle == "com.apple.finder"
+        let finderFiles = finder ? WindowsApplicationKeys.finderFileView(in: app, deadline: deadline) : nil
+        let focus: TurnOverCore.BrowseModeDocument.KeyboardFocus? = finder ? .other : TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline)
         guard change == focusChange, front.visit == self.front?.visit, front.visit == WindowsRemap.frontApp.visit else { return }
-        publish(focus, visit: front.visit)
+        publish(focus, visit: front.visit, finderFiles: finderFiles == true)
         // 10 Dec 2026, the CoExist audit review: a provider can time out or lack notifications for the whole visit.
         let retryDelays = [0.25, 0.5, 1.0]
-        if (focus == nil || !observesBoth), attempt < retryDelays.count {
+        if (focus == nil || (finder && finderFiles == nil) || !observesBoth), attempt < retryDelays.count {
             scheduleRead(after: retryDelays[attempt], attempt: attempt + 1)
         }
     }
 
-    @MainActor private func publish(_ focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?, visit: UInt64) {
+    @MainActor private func publish(_ focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?, visit: UInt64, finderFiles: Bool) {
         snapshot.lock.lock()
         defer { snapshot.lock.unlock() }
         var state = snapshot.unsafeValue
-        state.awaitingFocusRead = false
+        // 11 Dec 2026: a failed focus read can be a newly focused edit field. Pass typing through until focus is confirmed.
+        state.awaitingFocusRead = focus == nil
+        state.finderFilesHaveFocus = finderFiles
         defer { snapshot.unsafeValue = state }
         // 10 Dec 2026, the third audit review: an unreadable focus keeps the last state only within the same visit;
         // carried into another app's visit it turned typing there into VoiceOver commands.
         guard focus != nil || state.visit == visit else { return }
+        if state.visit != visit {
+            state.document = nil
+            state.singleLetters = true
+        }
         state.visit = visit
         guard let focus else { return }
         let previous = state.focus
         state.focus = focus
+        // 11 Dec 2026: a page's typing preference survives visiting its edit fields and expires on another document.
+        if case .document(let document) = focus {
+            if state.document.map({ !CFEqual($0, document) }) ?? true { state.singleLetters = true }
+            state.document = document
+        }
         switch (previous, focus) {
         case (.document?, .document), (.editable?, .editable), (.other?, .other): return
         default: break

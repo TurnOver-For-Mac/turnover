@@ -48,7 +48,7 @@ extension BrowseModeDocument {
         return nil
     }
 
-    nonisolated private static func beforeDeadline<T>(_ element: AXUIElement, _ deadline: DispatchTime, _ read: () -> T) -> T? {
+    nonisolated package static func beforeDeadline<T>(_ element: AXUIElement, _ deadline: DispatchTime, _ read: () -> T) -> T? {
         let now = DispatchTime.now()
         guard now < deadline else { return nil }
         let seconds = Float(deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000

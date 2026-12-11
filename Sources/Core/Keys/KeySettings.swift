@@ -17,6 +17,8 @@ nonisolated public struct KeySettings: Sendable {
     public var optionCommander = true
     public var numpadCommander = false
     public var keypadCommands = true
+    public var multiPressTimeoutMs = 500
+    public var sayCapForCapitals = true
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _current = KeySettings()   // under `lock`
@@ -35,7 +37,8 @@ nonisolated public struct KeySettings: Sendable {
         let s = KeySettings(capsIsTurnOver: config.general.capsIsTurnOver, controlOptionIsTurnOver: config.general.controlOptionIsTurnOver,
                             insertIsTurnOver: config.general.insertIsTurnOver, windowsKeys: config.general.windowsKeys, keyboardStyle: config.general.style, desktopLayout: config.keyboard.layout == "desktop", speakCommandKeys: config.keyboard.speakCommandKeys,
                             optionCommander: config.keyboard.optionCommander, numpadCommander: config.keyboard.numpadCommander,
-                            keypadCommands: config.keyboard.keypadCommands)
+                            keypadCommands: config.keyboard.keypadCommands, multiPressTimeoutMs: config.keyboard.multiPressTimeoutMs,
+                            sayCapForCapitals: config.speech.sayCapForCapitals)
         lock.lock(); _current = s; lock.unlock()
     }
 }
