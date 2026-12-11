@@ -346,23 +346,105 @@ func policyTests() {
         ]
         for (what, inputs, want) in table { expect(LeadPolicy.leads(inputs), want, what) }
     }
-    test("game put-back: Finder coming forward by itself under CoExist, as a table") {
-        typealias I = GamePutBack.Inputs
-        func i(finder: Bool = true, secs: TimeInterval = 0.65, key: Bool = false, coexist: Bool = true, vo: Bool = true, done: Int = 0) -> I {
-            I(newcomerIsFinder: finder, secondsSinceGame: secs, keySinceGame: key, coexistOn: coexist, voiceOverOn: vo, putBacksInWindow: done)
+    test("game put-back: automatic Finder and Steam switches under CoExist, as a table") {
+        func inputs(
+            _ target: GamePutBack.Target = .steamGame,
+            _ newcomer: GamePutBack.Newcomer = .finder,
+            seconds: TimeInterval = 0.65,
+            key: Bool = false,
+            coexist: Bool = true,
+            voiceOver: Bool = true,
+            putBacks: Int = 0,
+            requestAge: TimeInterval? = nil
+        ) -> GamePutBack.Inputs {
+            GamePutBack.Inputs(target: target, newcomer: newcomer, secondsSinceGame: seconds,
+                               keySinceGame: key, coexistOn: coexist, voiceOverOn: voiceOver,
+                               putBacksInWindow: putBacks, secondsSinceRequest: requestAge)
         }
-        let table: [(String, I, GamePutBack.Decision)] = [
-            ("Finder in time, no key: put back", i(), .putBack),
-            ("Finder at 1.5 s: put back", i(secs: 1.5), .putBack),
-            ("a key since the game came forward: left", i(key: true), .leave),
-            ("later than 1.5 s: left", i(secs: 1.6), .leave),
-            ("another app, not Finder: left", i(finder: false), .leave),
-            ("VoiceOver off: left", i(vo: false), .leave),
-            ("CoExist off: left", i(coexist: false), .leave),
-            ("the second put-back in 10 s: put back", i(done: 1), .putBack),
-            ("the third try in 10 s: let through", i(done: 2), .limitReached),
+        let table: [(String, GamePutBack.Inputs, GamePutBack.Decision)] = [
+            ("Finder takes over from a Steam game", inputs(), .putBack),
+            ("Finder takes over from Big Picture at 0.59 s", inputs(.bigPicture, seconds: 0.59), .putBack),
+            ("Finder takes over from Big Picture at 1.6 s", inputs(.bigPicture, seconds: 1.6), .putBack),
+            ("Finder takes over from another game at 2.5 s", inputs(.otherGame, seconds: 2.5), .putBack),
+            ("Finder takes over after 2.5 s", inputs(seconds: 2.51), .leave),
+            ("Finder's timestamp is earlier than the game's", inputs(seconds: -0.01), .leave),
+            ("Steam takes over from a Steam game at 2.5 s", inputs(.steamGame, .steam, seconds: 2.5), .putBack),
+            ("Steam Helper takes over from a Steam game at 0.359 s",
+             inputs(.steamGame, .steamHelper, seconds: 0.359), .putBack),
+            ("Steam follows 0.003 s after the Steam Helper put-back request",
+             inputs(.steamGame, .steam, seconds: 0.362, putBacks: 1, requestAge: 0.003), .waiting),
+            ("Steam Helper follows again 0.035 s after the put-back request",
+             inputs(.steamGame, .steamHelper, seconds: 0.394, putBacks: 1, requestAge: 0.035), .waiting),
+            ("Finder follows Steam Helper 1.601 s later",
+             inputs(seconds: 1.995, putBacks: 1, requestAge: 1.636), .putBack),
+            ("Steam takes over from another game", inputs(.otherGame, .steam), .leave),
+            ("Steam Helper takes over from another game", inputs(.otherGame, .steamHelper), .leave),
+            ("An unrelated app takes over from a Steam game", inputs(.steamGame, .other), .leave),
+            ("A key was pressed before Finder came forward", inputs(key: true), .leave),
+            ("A key was pressed before Steam came forward", inputs(.steamGame, .steam, key: true), .leave),
+            ("VoiceOver is off", inputs(voiceOver: false), .leave),
+            ("CoExist is off", inputs(coexist: false), .leave),
+            ("The second put-back in 10 s is allowed", inputs(putBacks: 1), .putBack),
+            ("The third put-back in 10 s reaches the limit", inputs(putBacks: 2), .limitReached),
+            ("Finder comes forward during a Steam game's put-back", inputs(putBacks: 1, requestAge: 0.2), .waiting),
+            ("Steam comes forward at the end of the 0.25 s wait",
+             inputs(.steamGame, .steam, putBacks: 1, requestAge: 0.25), .putBack),
+            ("An unrelated app comes forward during a Steam game's put-back",
+             inputs(.steamGame, .other, putBacks: 1, requestAge: 0.2), .leave),
+            ("A key takes priority over waiting", inputs(key: true, putBacks: 1, requestAge: 0.2), .leave),
+            ("Steam comes forward from Big Picture without a Finder put-back", inputs(.bigPicture, .steam), .leave),
+            ("Steam answers Big Picture's Finder put-back within 2 s",
+             inputs(.bigPicture, .steam, seconds: 2.5, putBacks: 1, requestAge: 1.9), .raiseBigPicture),
+            ("Steam answers Big Picture's Finder put-back after the game window",
+             inputs(.bigPicture, .steam, seconds: 2.51, putBacks: 1, requestAge: 1.9), .leave),
+            ("Steam answers Big Picture's Finder put-back at 2 s",
+             inputs(.bigPicture, .steam, seconds: 2.5, putBacks: 1, requestAge: 2), .leave),
+            ("Steam Helper is ineligible to answer Big Picture's Finder put-back",
+             inputs(.bigPicture, .steamHelper, putBacks: 1, requestAge: 0.1), .leave),
+            ("A key was pressed before Steam answered Big Picture's Finder put-back",
+             inputs(.bigPicture, .steam, key: true, putBacks: 1, requestAge: 0.1), .leave),
+            ("VoiceOver is off when Steam answers Big Picture's Finder put-back",
+             inputs(.bigPicture, .steam, voiceOver: false, putBacks: 1, requestAge: 0.1), .leave),
+            ("CoExist is off when Steam answers Big Picture's Finder put-back",
+             inputs(.bigPicture, .steam, coexist: false, putBacks: 1, requestAge: 0.1), .leave),
+            ("Raising Big Picture would be the third request in 10 s",
+             inputs(.bigPicture, .steam, putBacks: 2, requestAge: 0.1), .limitReached),
         ]
         for (what, inputs, want) in table { check(GamePutBack.decide(inputs) == want, what) }
+    }
+    test("game put-back: Steam ancestry checks the parents and stops after eight hops") {
+        let parents: [pid_t: pid_t] = [10: 20, 20: 30]
+        check(GamePutBack.hasSteamAncestor(10, clients: [30], parent: { parents[$0] }),
+              "Steam launched the game through an intermediate process")
+        check(!GamePutBack.hasSteamAncestor(10, clients: [10], parent: { parents[$0] }),
+              "The process itself does not count as an ancestor")
+        check(!GamePutBack.hasSteamAncestor(10, clients: [40], parent: { parents[$0] }),
+              "Steam is absent from the known parent chain")
+        check(!GamePutBack.hasSteamAncestor(10, clients: [30], parent: { _ in nil }),
+              "The first parent is unavailable")
+        check(GamePutBack.hasSteamAncestor(10, clients: [18], parent: { $0 + 1 }),
+              "The eighth parent counts")
+        check(!GamePutBack.hasSteamAncestor(10, clients: [19], parent: { $0 + 1 }),
+              "The ninth parent is beyond the search")
+    }
+    test("game put-back: Steam Play needs a fresh launch after Enter during the current Steam visit") {
+        let now = Date(timeIntervalSince1970: 100)
+        func matches(frontAge: TimeInterval? = 10, enterAge: TimeInterval? = 2, launchAge: TimeInterval? = 1) -> Bool {
+            GamePutBack.matchesPlayLaunch(steamFrontSince: frontAge.map { now.addingTimeInterval(-$0) },
+                                          enterAt: enterAge.map { now.addingTimeInterval(-$0) },
+                                          launchedAt: launchAge.map { now.addingTimeInterval(-$0) },
+                                          now: now)
+        }
+        check(matches(), "A fresh launch follows Enter during the current Steam visit")
+        check(!matches(frontAge: nil), "Steam had no active visit")
+        check(!matches(enterAge: nil), "There was no Enter keypress")
+        check(!matches(launchAge: nil), "The process has no known launch time")
+        check(!matches(frontAge: 1.5), "Enter was pressed before the current Steam visit")
+        check(matches(enterAge: 3), "Enter at the three-second boundary still counts")
+        check(!matches(enterAge: 3.1), "Enter is older than the three-second window")
+        check(!matches(launchAge: 2.5), "The process was already running before Enter")
+        check(!matches(enterAge: 5, launchAge: 4), "The process and Enter are both stale")
+        check(!matches(launchAge: -0.1), "The reported launch is in the future")
     }
     test("speech: a capital's pitch is used up by the next utterance even when nothing is said") {
         Speech.mode = .off

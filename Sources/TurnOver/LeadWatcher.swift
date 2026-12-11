@@ -16,6 +16,7 @@ import TurnOverCore
 
 final class LeadWatcher {
     private var token: NSObjectProtocol?
+    private var gameTerminationToken: NSObjectProtocol?
     private var pins: [String: Bool] = [:]
     private var warnedNoInput = false          // bundle → true means TurnOver leads
     private var ourChangeUntil = Date.distantPast
@@ -40,9 +41,18 @@ final class LeadWatcher {
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
                 self?.settleRetried = false   // a new switch: a failed hand-over may be tried once more again
-                self?.appActivated(app)
+                self?.appActivated(app, activationNotice: true)
             }
         }
+        gameTerminationToken = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.launchedGame == app { self.launchedGame = nil }
+                if self.gameVisit?.app == app { self.gameVisit = nil }
+            }
+        }
+        if let front = NSWorkspace.shared.frontmostApplication { _ = handleGameActivation(front) }
         // The app in front as TurnOver starts: started over Claude with VoiceOver off (after a crash), it left VoiceOver
         // off, as it only acted on a switch (4 Oct 2026). Look once, when the start-up has settled.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { [weak self] in
@@ -378,86 +388,176 @@ final class LeadWatcher {
                                       inVoiceOverList: config.applications.effectiveVoiceOverBundles.contains(bundle), inLeadList: config.applications.leadBundles.contains(bundle)))
     }
 
-    /// The game TurnOver leads that last came forward, and when. Under CoExist VoiceOver stays on, and Finder then
-    /// makes itself the front app by itself: measured 10 Dec 2026 (macOS 27.2.1, VoiceOver on and quiet, TurnOver
-    /// leading), Steam's Big Picture comes forward and 0.6 to 0.7 s later Finder takes the front with no key pressed
-    /// (five times out of five). Asking for Steam again once Finder had the front held it for the 11 s watched (twice);
-    /// asking before Finder arrived made no difference. The first try against this, in October (16-17 Oct 2026), was
-    /// turning VoiceOver off for the game, which is gone now. Here the game is put back, at most twice in 10 s.
-    private var lastGame: NSRunningApplication?
-    private var lastGameAt = Date.distantPast
-    private var putBackTimes: [Date] = []
-    private var loggedLetThrough = false
+    // 11 Dec 2026: Steam Helper came forward 0.36 s after a native game's first window,
+    // then Steam and Helper again. These arrivals belong to the same visit to the game.
+    private struct GameVisit {
+        let app: NSRunningApplication
+        let target: GamePutBack.Target
+        let arrived: Date
+        // Direct-app and VoiceOver keys can bypass InputManager. Snapshot the system counts
+        // before looking up the new app, so a key during that lookup is also respected.
+        struct Keyboard: Equatable {
+            let readerKey = InputManager.lastKeyDownAt
+            let keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+            let modifiers = CGEventSource.counterForEventType(.combinedSessionState, eventType: .flagsChanged)
+        }
+        let keyboard: Keyboard
+        var requested: Date?
 
-    private func bringGameForward(_ game: NSRunningApplication) {
-        // Opening Steam is what was measured to hold (`open -a Steam`, 10 Dec 2026); activate() is for any other game.
-        // Steam as LaunchServices knows it (/Applications/Steam.app), never the running process's bundle: that is the
-        // copy Steam updates inside ~/Library/Application Support/Steam, and macOS refused it as "corrupt", with a
-        // "may be damaged" alert in place of the game (trial 5, 10 Dec 2026).
-        let key = game.bundleIdentifier
-        if key == Games.steamBundle || key == Games.steamHelperBundle,
+        var keySinceArrival: Bool {
+            keyboard != Keyboard() ||
+                CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+        }
+    }
+
+    private var gameVisit: GameVisit?
+    private var launchedGame: NSRunningApplication?
+    private var steamFrontSince: Date?
+    private var putBackTimes: [Date] = []
+
+    private func gameTookFront(_ app: NSRunningApplication, afterSteamSince since: Date?, now: Date) -> Bool {
+        if launchedGame == app { return true }
+        guard app.activationPolicy == .regular else { return false }
+        let clients = NSRunningApplication.runningApplications(withBundleIdentifier: Games.steamBundle)
+        let steamPIDs = Set(clients.map(\.processIdentifier))
+        if GamePutBack.hasSteamAncestor(app.processIdentifier, clients: steamPIDs, parent: SpeechPortSender.parent(of:)) { return true }
+        guard !clients.isEmpty, InputManager.lastKeyIdentifier == "kb:enter" else { return false }
+        let enter = InputManager.lastKeyDownAt
+        // A later key can have gone straight to the game or to the system switcher.
+        guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) >= now.timeIntervalSince(enter) else { return false }
+        return GamePutBack.matchesPlayLaunch(steamFrontSince: since, enterAt: enter, launchedAt: app.launchDate, now: now)
+    }
+
+    /// Only a workspace activation opens a visit. Settling the reader or looking at the same
+    /// window again must not reset the clock or forget a key that has already gone down.
+    private func handleGameActivation(_ app: NSRunningApplication) -> Bool {
+        let now = Date()
+        let keyboard = GameVisit.Keyboard()
+        guard NSWorkspace.shared.frontmostApplication == app else { return false }
+        if launchedGame?.isTerminated == true { launchedGame = nil }
+        let newcomer: GamePutBack.Newcomer
+        switch app.bundleIdentifier {
+        case Games.steamBundle: newcomer = .steam
+        case Games.steamHelperBundle: newcomer = .steamHelper
+        case "com.apple.finder": newcomer = .finder
+        default: newcomer = .other
+        }
+        let fromSteam = steamFrontSince
+        let isSteam = newcomer == .steam || newcomer == .steamHelper
+        steamFrontSince = isSteam ? (fromSteam ?? now) : nil
+        guard Coexist.on, NSWorkspace.shared.isVoiceOverEnabled, !suspended, !locked else {
+            gameVisit = nil
+            return false
+        }
+        if let visit = gameVisit, visit.app == app {
+            // Confirmation or a duplicate notice must preserve even a key pressed during a return.
+            if visit.target != .bigPicture { gameVisit?.requested = nil }
+            return false
+        }
+        if let visit = gameVisit, !visit.app.isTerminated,
+           visit.target == .steamGame || launchedGame == nil {
+            putBackTimes.removeAll { now.timeIntervalSince($0) >= GamePutBack.window }
+            let decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
+                secondsSinceGame: now.timeIntervalSince(visit.arrived), keySinceGame: visit.keySinceArrival,
+                coexistOn: Coexist.on, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled,
+                putBacksInWindow: putBackTimes.count, secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) }))
+            switch decision {
+            case .putBack, .raiseBigPicture:
+                guard NSWorkspace.shared.frontmostApplication == app, !visit.keySinceArrival else { return false }
+                let raiseBigPicture = decision == .raiseBigPicture
+                // Only opening Steam for this very helper may trigger its Big Picture follow-up.
+                gameVisit?.requested = raiseBigPicture ? nil : now
+                putBackTimes.append(now)
+                Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself; putting \(visit.app.localizedName ?? "the game") back")
+                AXHandler.shared.holdForGame(pid: visit.app.processIdentifier, for: 1.0)
+                bringGameForward(visit, from: app, raiseBigPicture: raiseBigPicture)
+                // macOS can refuse a background activation. When the speech hold ends, also
+                // restore key routing and reader ownership for the app actually in front.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) { [weak self] in
+                    guard let self, self.gameVisit?.arrived == visit.arrived, self.putBackTimes.last == now,
+                          let front = NSWorkspace.shared.frontmostApplication,
+                          front != visit.app, KeyboardHandler.frontPid != front.processIdentifier else { return }
+                    self.appActivated(front)
+                }
+                return true
+            case .waiting:
+                return true
+            case .limitReached:
+                // Further Steam notifications in this burst cannot start a fresh request.
+                break
+            case .leave:
+                break
+            }
+        }
+
+        let target: GamePutBack.Target
+        if newcomer == .other, gameTookFront(app, afterSteamSince: fromSteam, now: now) {
+            launchedGame = app
+            target = .steamGame
+        } else if Games.leads(app.bundleIdentifier ?? "") {
+            target = newcomer == .steamHelper ? .bigPicture : .otherGame
+        } else {
+            gameVisit = nil
+            return false
+        }
+        // Steam can switch between its client and helper on the way out. Neither may forget
+        // the Command-Tab or Command-Q that started the switch and pull Steam over its destination.
+        let keys = isSteam && fromSteam != nil ? gameVisit?.keyboard ?? keyboard : keyboard
+        gameVisit = GameVisit(app: app, target: target, arrived: now, keyboard: keys)
+        return false
+    }
+
+    private func bringGameForward(_ visit: GameVisit, from newcomer: NSRunningApplication, raiseBigPicture: Bool) {
+        let game = visit.app
+        func stillWanted() -> Bool {
+            guard !game.isTerminated, !visit.keySinceArrival,
+                  Date().timeIntervalSince(visit.arrived) <= GamePutBack.maxSeconds else { return false }
+            let front = NSWorkspace.shared.frontmostApplication
+            return front == newcomer || front == game
+        }
+        guard stillWanted() else { return }
+        // Reopen Steam by its registered URL. The self-updated copy inside Library was refused
+        // as corrupt in trial 5 (10 Dec 2026). Games themselves are always activated directly.
+        if !raiseBigPicture, game.bundleIdentifier == Games.steamBundle || game.bundleIdentifier == Games.steamHelperBundle,
            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Games.steamBundle),
            !url.path.contains("/Library/Application Support/") {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
+            guard stillWanted() else { return }
             NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
                 if let error { Log.warning("coexist: could not bring Steam forward: \(error.localizedDescription)") }
             }
-        } else {
-            game.activate()
+            return
         }
-    }
 
-    /// Big Picture to the front through accessibility (the app's frontmost attribute, then its window raised), which a
-    /// background app can ask for where activate() may be refused; activate() if that fails. A short messaging limit,
-    /// on main: Steam can be slow to answer.
-    private func raiseBigPicture(_ helper: NSRunningApplication) {
-        let app = AXUIElementCreateApplication(helper.processIdentifier)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        let made = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        let ax = AXUIElementCreateApplication(game.processIdentifier)
+        AXUIElementSetMessagingTimeout(ax, 0.25)
+        guard stillWanted() else { return }
+        if raiseBigPicture {
+            if AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue) != .success,
+               stillWanted() { game.activate() }
+        } else if !game.activate(), stillWanted() {
+            AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        }
+        // The window lookup can take time. A key or an unrelated app arriving during it wins.
         var window: CFTypeRef?
-        if AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &window) == .success, let window,
-           CFGetTypeID(window) == AXUIElementGetTypeID() {
+        if stillWanted(), AXUIElementCopyAttributeValue(ax, kAXMainWindowAttribute as CFString, &window) == .success,
+           let window, CFGetTypeID(window) == AXUIElementGetTypeID(), stillWanted() {
             AXUIElementPerformAction(window as! AXUIElement, kAXRaiseAction as CFString)
         }
-        if made != .success { helper.activate() }
     }
 
     func look(at app: NSRunningApplication) { appActivated(app) }
-    private func appActivated(_ app: NSRunningApplication) {
-        let now = Date()
-        // Steam's own client can answer the put-back (opening Steam) with its empty main window, and Big Picture, which is
-        // Steam Helper's, stays behind: trial 8, 10 Dec 2026, "window" was said and the arrows said nothing, where in
-        // trial 7 the helper had come forward by itself. Big Picture is brought to the front here instead.
-        if app.bundleIdentifier == Games.steamBundle, let game = lastGame, !game.isTerminated,
-           game.bundleIdentifier == Games.steamHelperBundle,
-           let putBack = putBackTimes.last, now.timeIntervalSince(putBack) < 2 {
-            Log.info("coexist: Steam answered the put-back with its own window; Big Picture brought to the front")
-            AXHandler.shared.holdForGame(pid: game.processIdentifier, for: 1.0)
-            raiseBigPicture(game)
+    private func appActivated(_ app: NSRunningApplication, activationNotice: Bool = false) {
+        Log.info("lead watcher: front app changed to \(app.localizedName ?? "an app")")   // 10 Dec 2026, to time the hand-over
+        if activationNotice, handleGameActivation(app) { return }
+        if Coexist.on, let game = gameAtToggle, !game.isTerminated, Date().timeIntervalSince(gameToggleAt) < 6,
+           app.processIdentifier != game.processIdentifier, !Games.leads(app.bundleIdentifier ?? ""),
+           InputManager.lastKeyDownAt < gameToggleAt {
+            Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after VoiceOver's quit; back to \(game.localizedName ?? "the game")")
+            Speech.cancel()   // not Finder's window, read in the moment before the game is back
+            putGameBack(game)
             return
-        }
-        if Games.leads(app.bundleIdentifier ?? "") {
-            lastGame = app; lastGameAt = now
-        } else if let game = lastGame, !game.isTerminated {
-            putBackTimes.removeAll { now.timeIntervalSince($0) > GamePutBack.window }
-            switch GamePutBack.decide(.init(newcomerIsFinder: app.bundleIdentifier == "com.apple.finder",
-                                            secondsSinceGame: now.timeIntervalSince(lastGameAt),
-                                            keySinceGame: InputManager.lastKeyDownAt > lastGameAt,
-                                            coexistOn: Coexist.on, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled,
-                                            putBacksInWindow: putBackTimes.count)) {
-            case .putBack:
-                putBackTimes.append(now); loggedLetThrough = false
-                Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after \(game.localizedName ?? "the game"); back to the game")
-                // Finder's arrival and the game's return pass in silence; what the game was saying goes on (10 Dec 2026).
-                AXHandler.shared.holdForGame(pid: game.processIdentifier, for: 1.0)
-                bringGameForward(game)
-                return
-            case .limitReached:
-                if !loggedLetThrough { loggedLetThrough = true; Log.info("coexist: Finder let through after \(putBackTimes.count) put-backs in \(Int(GamePutBack.window)) s") }
-            case .leave:
-                break
-            }
         }
         // (Keys to the game's process alone, tried 16 Oct 2026: Command Tab went to Steam instead of the system, and
         // the person was stuck in Big Picture. Written when VoiceOver was off for the game; it now stays on there, 10 Dec 2026.)
@@ -610,6 +710,9 @@ final class LeadWatcher {
     /// the settling check and a hand-over's own waits alike, so none runs while the quit brings VoiceOver back (Codex's
     /// second review, 18 Nov 2026). Called on main by the app's shutDown, after HandOver.shutdown has begun.
     func stopForShutdown() {
+        if let token { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+        if let gameTerminationToken { NSWorkspace.shared.notificationCenter.removeObserver(gameTerminationToken) }
+        gameVisit = nil
         settler.stop()
         waitingGameHandover = nil
         handOverGeneration += 1   // a hand-over's waits find a newer generation and stop
