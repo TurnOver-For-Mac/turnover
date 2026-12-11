@@ -8,7 +8,7 @@
 
 ## Findings
 
-The module handles reply announcements and conversation reading. Use a public sample conversation to check a completed reply, older messages and movement into the composer.
+The module handles reply announcements and conversation reading. Since 11 December 2026, coming back from another app to a conversation left in browse mode keeps the reading place, though Claude puts the keyboard in its Prompt ([ClaudeReadingReturn](ClaudeReadingReturn.swift)); unit tests only, not yet tried live. Use a public sample conversation to check a completed reply, older messages and movement into the composer.
 
 ## Evidence
 
