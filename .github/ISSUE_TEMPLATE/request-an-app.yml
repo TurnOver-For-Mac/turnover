@@ -1,0 +1,42 @@
+name: Request an app
+description: Ask for TurnOver to read an app better than VoiceOver does today
+title: "App request: "
+labels: [app request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One request per app. Before you write one, search the open issues with the label "app request" for the app's name. If it's already there, add a thumbs up to the first post instead: the number of thumbs up is how we see which apps matter to the most people.
+        Every request is weighed against three questions, set out in MODULE-GUIDE.md: is the app hard to use with VoiceOver, can TurnOver do better through what the app reports, and is it used often enough to keep working. Not every request will be taken on. You can also build a module yourself: MODULE-GUIDE.md shows how, with or without an AI assistant.
+  - type: input
+    id: app
+    attributes:
+      label: Which app?
+      description: Its name, and where it comes from (the App Store, the developer's website).
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What's hard to do in it with VoiceOver?
+      description: Name a task, and what you hear. For example, "reading a message means going past every button in the toolbar first", not "it's not accessible".
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often do you use it?
+      options:
+        - Every day
+        - Every week
+        - Now and then
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Could you help?
+      options:
+        - No, just asking
+        - I could test it
+        - I could build the module, with the module guide
