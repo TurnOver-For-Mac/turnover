@@ -198,6 +198,36 @@ func policyTests() {
         let third = acks.send()
         check(!acks.isAcknowledged(third), "a spare answer before a request cannot release it")
     }
+    test("CoExist: a listed app's off toggle holds the mute through VoiceOver's quit, and only then") {
+        var hold = CoexistQuitHold()
+        check(!hold.begin(now: 10, flagOn: false, pid: 50, muted: true), "an off by hand, never armed, releases at once")
+        hold.arm(now: 10)
+        check(!hold.begin(now: 10.1, flagOn: true, pid: 50, muted: true), "VoiceOver still on: released at once")
+        check(!hold.begin(now: 10.2, flagOn: false, pid: 50, muted: true), "the arming is used up by the first release")
+        hold.arm(now: 20)
+        check(!hold.begin(now: 20 + CoexistQuitHold.armWindow + 0.1, flagOn: false, pid: 50, muted: true), "a stale arming does not hold")
+        hold.arm(now: 30)
+        check(!hold.begin(now: 30.1, flagOn: false, pid: 50, muted: false), "an unconfirmed mute is not held")
+        hold.arm(now: 30)
+        check(!hold.begin(now: 30.1, flagOn: false, pid: 0, muted: true), "VoiceOver already gone: nothing to hold")
+        hold.arm(now: 40)
+        check(hold.begin(now: 40.1, flagOn: false, pid: 50, muted: true) && hold.isHolding, "the listed app's off holds")
+        @MainActor func step(_ now: Double, flagOn: Bool = false, pid: Int32 = 50, coexist: Bool = true, helper: Bool = true) -> CoexistQuitHold.Step {
+            hold.step(now: now, flagOn: flagOn, pid: pid, coexistOn: coexist, helperRunning: helper)
+        }
+        check(step(40.5) == .keep, "held while the quitting process is there")
+        check(step(40.5, pid: 0) == .release("VoiceOver's process gone"), "released once VoiceOver's process goes")
+        check(step(40.5, pid: 51) == .release("VoiceOver's process gone"), "a new VoiceOver is never muted by the old hold")
+        check(step(40.5, flagOn: true) == .release("VoiceOver's flag back on"), "VoiceOver turned back on reads at once")
+        check(step(40.5, coexist: false) == .release("CoExist off"), "CoExist off lets go")
+        check(step(40.5, helper: false) == .release("the helper ended"), "a gone helper ends the hold")
+        check(step(40.1 + CoexistQuitHold.cap) == .release("cap reached"), "never past the cap")
+        check(CoexistQuitHold.cap < 3, "the cap is under the helper's own three-second lease")
+        check(hold.end(now: 40.6) != nil && !hold.isHolding && hold.end(now: 40.7) == nil, "ended once")
+        hold.arm(now: 50)
+        hold.disarm()
+        check(!hold.begin(now: 50.1, flagOn: false, pid: 50, muted: true), "disarmed by a new mute or a quit")
+    }
     test("CoExist: a failed preparation or mute leaves VoiceOver the keys") {
         for prepared in [false, true] {
             var lease = CoexistMuteLease(3)

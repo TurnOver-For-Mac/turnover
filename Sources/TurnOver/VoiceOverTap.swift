@@ -108,6 +108,7 @@ enum VoiceOverTap {
     static func prepare(mayMute: @escaping () -> Bool,
                         onMuted: @escaping () -> Void, onLost: @escaping (CoexistMuteLease.Loss, String?) -> Void) {
         guard lease == nil else { return }
+        endQuitHold("a new mute")
         // Several preparations can belong to one keyboard request. A reply or timeout from an
         // earlier attempt must never confirm or release its replacement.
         nextLease &+= 1
@@ -126,7 +127,8 @@ enum VoiceOverTap {
     }
 
     static func release() {
-        guard lease != nil else { return }
+        guard let held = lease else { return }
+        let wasMuted = muteIsCurrent
         lease = nil
         mayMute = nil
         onMuted = nil
@@ -134,6 +136,52 @@ enum VoiceOverTap {
         stillTimer?.invalidate()
         stillTimer = nil
         confirmation.reset()
+        guard let input, process != nil else { endQuitHold(sendingOff: false); return }
+        // 11 Dec 2026: a listed app's off toggle keeps VoiceOver's off announcement unheard (CoexistQuitHold). TurnOver
+        // lets go now as before; only the helper's tap on the quitting process stays, renewed once, until it goes.
+        if quitHold.begin(now: ProcessInfo.processInfo.systemUptime, flagOn: NSWorkspace.shared.isVoiceOverEnabled,
+                          pid: voiceOverPid, muted: wasMuted) {
+            Log.info("coexist mute: holding through VoiceOver's quit")
+            send("still \(held.generation)", to: input)
+            watchQuitHold()
+            return
+        }
+        sendOff()
+    }
+
+    /// Ends a hold through VoiceOver's quit now: a new mute, TurnOver quitting, or the helper gone.
+    static func endQuitHold(_ why: String = "ended", sendingOff: Bool = true) {
+        quitHold.disarm()
+        quitHoldTimer?.invalidate()
+        quitHoldTimer = nil
+        guard let ms = quitHold.end(now: ProcessInfo.processInfo.systemUptime).map({ Int($0 * 1000) }) else { return }
+        Log.info("coexist mute: held through VoiceOver's quit, \(ms) ms (\(why))")
+        if sendingOff { sendOff() }
+    }
+
+    /// The listed app's off toggle is posted: the next release, within a few seconds, may hold through the quit.
+    static func holdNextReleaseThroughQuit() {
+        guard quitHoldTimer == nil else { return }
+        quitHold.arm(now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private static var quitHold = CoexistQuitHold()
+    private static var quitHoldTimer: Timer?
+    private static var voiceOverPid: pid_t {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").first?.processIdentifier ?? 0
+    }
+
+    private static func watchQuitHold() {
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in MainActor.assumeIsolated {
+            let step = quitHold.step(now: ProcessInfo.processInfo.systemUptime, flagOn: NSWorkspace.shared.isVoiceOverEnabled,
+                                     pid: voiceOverPid, coexistOn: Coexist.on, helperRunning: process?.isRunning == true)
+            if case .release(let why) = step { endQuitHold(why) }
+        } }
+        quitHoldTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private static func sendOff() {
         guard let input, let helper = process else { return }
         // 10 Dec 2026, the CoExist audit: a helper held in Core Audio cannot run "off", and its tap would keep
         // VoiceOver muted. Past the deadline it is ended; its tap goes with it, so the deadline is not tied to that thread.
@@ -169,6 +217,7 @@ enum VoiceOverTap {
         process = nil
         helperPid.value = 0
         confirmation.reset()
+        endQuitHold("the helper ended", sendingOff: false)
         lost(detail: detail)
     }
 

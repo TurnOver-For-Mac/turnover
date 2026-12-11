@@ -914,6 +914,8 @@ final class LeadWatcher {
                     self.gameToggleAt = Date()
                     self.inputAtGameToggle = self.gameInput()
                     Log.info("coexist: \(front.localizedName ?? "an app") turns VoiceOver off")
+                    // 11 Dec 2026: the maintainer must not hear VoiceOver say it is turning off for a listed app.
+                    VoiceOverTap.holdNextReleaseThroughQuit()
                 }
                 HandOver.postToggle()
             }

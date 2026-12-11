@@ -711,6 +711,7 @@ final class TurnOverApp {
         inputActivation.cancel()
         KeyboardHandler.bypass = true
         Watchdog.shared.active = false
+        VoiceOverTap.endQuitHold("TurnOver quitting")   // 11 Dec 2026: nothing of VoiceOver's stays muted past the quit
         VoiceOverTap.release()
         keyboard.stop()
         Log.info("quit: the keyboard tap stopped")
