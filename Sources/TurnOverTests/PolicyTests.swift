@@ -496,10 +496,30 @@ func policyTests() {
         expect(trial.activations.visit?.app, "Steam Helper", "The return target is the chosen Big Picture")
         expect(trial.activations.launchedGame?.app, "Game", "Switching away keeps the confirmed launch")
     }
-    test("game put-back: an unchosen Big Picture cannot put itself back over a confirmed game") {
+    test("game put-back: old gameplay keys do not let Big Picture put itself back over a confirmed game") {
         var trial = GameActivationTrial()
         trial.activate("Game", at: 0)
-        // Steam takes the front after the game window and opens its helper without a key or click.
+        trial.input = GameInputSnapshot(keys: 120, secondsSinceKeyOrClick: 8)
+        expect(trial.activate("Steam Helper", at: 60), .leave, "Big Picture came forward without recent input")
+        expect(trial.activate("Finder", at: 60.6), .leave, "Keys pressed during the game never chose Big Picture")
+    }
+    test("game put-back: a click 0.3 seconds before Steam arrives chooses Big Picture through the bounce") {
+        for (left, right) in [(UInt32(1), UInt32(0)), (0, 1)] {
+            var trial = GameActivationTrial()
+            trial.activate("Game", at: 0)
+            trial.input = GameInputSnapshot(leftClicks: left, rightClicks: right, secondsSinceKeyOrClick: 0.3)
+            expect(trial.activate("Steam", at: 3), .leave, "The Dock click lets Steam take focus")
+            trial.input = GameInputSnapshot(leftClicks: left, rightClicks: right, secondsSinceKeyOrClick: 0.7)
+            trial.activate("Steam Helper", at: 3.4)
+            trial.input = GameInputSnapshot(leftClicks: left, rightClicks: right, secondsSinceKeyOrClick: 1.3)
+            expect(trial.activate("Finder", at: 4), .putBack, "The click still counts when Finder takes focus")
+            expect(trial.activations.visit?.app, "Steam Helper", "Restore Big Picture")
+        }
+    }
+    test("game put-back: keys two seconds before Steam arrives do not choose Big Picture") {
+        var trial = GameActivationTrial()
+        trial.activate("Game", at: 0)
+        trial.input = GameInputSnapshot(keys: 1, secondsSinceKeyOrClick: 2)
         trial.activate("Steam", at: 3)
         trial.activate("Steam Helper", at: 3.1)
         expect(trial.activate("Finder", at: 3.8), .leave, "The user never chose Steam")

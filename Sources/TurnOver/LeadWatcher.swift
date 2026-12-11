@@ -389,15 +389,22 @@ final class LeadWatcher {
     private var gameActivations = GameActivations<NSRunningApplication>()
 
     // 11 Dec 2026: direct-app and VoiceOver keys can bypass InputManager, and either mouse
-    // button can select another app in the Dock. Read the session counters here on main.
+    // button can select another app in the Dock. Read session counters and event ages here on main.
     private func gameInput() -> GameInputSnapshot {
         func count(_ type: CGEventType) -> UInt32 {
             CGEventSource.counterForEventType(.combinedSessionState, eventType: type)
         }
+        func secondsSince(_ type: CGEventType) -> TimeInterval {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type)
+        }
         return GameInputSnapshot(readerKey: InputManager.lastKeyDownAt, keys: count(.keyDown),
                                  modifiers: count(.flagsChanged), leftClicks: count(.leftMouseDown),
                                  rightClicks: count(.rightMouseDown),
-                                 commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand))
+                                 commandDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand),
+                                 // 11 Dec 2026: a held Command Tab ends with Command's release, which can come
+                                 // well after Tab itself, so a modifier change counts as the moment of choice too.
+                                 secondsSinceKeyOrClick: min(secondsSince(.keyDown), secondsSince(.flagsChanged),
+                                                             secondsSince(.leftMouseDown), secondsSince(.rightMouseDown)))
     }
 
     private func gameLaunchEvidence(_ app: NSRunningApplication, afterSteamSince since: Date?, now: Date) -> GamePutBack.LaunchEvidence {

@@ -5,16 +5,21 @@ package struct GameInputSnapshot {
     private let readerKey: Date
     private let keys, modifiers, leftClicks, rightClicks: UInt32
     private let commandDown: Bool
+    private let secondsSinceKeyOrClick: TimeInterval
 
     package init(readerKey: Date = .distantPast, keys: UInt32 = 0, modifiers: UInt32 = 0,
-                 leftClicks: UInt32 = 0, rightClicks: UInt32 = 0, commandDown: Bool = false) {
+                 leftClicks: UInt32 = 0, rightClicks: UInt32 = 0, commandDown: Bool = false,
+                 secondsSinceKeyOrClick: TimeInterval = .infinity) {
         self.readerKey = readerKey
         self.keys = keys
         self.modifiers = modifiers
         self.leftClicks = leftClicks
         self.rightClicks = rightClicks
         self.commandDown = commandDown
+        self.secondsSinceKeyOrClick = secondsSinceKeyOrClick
     }
+
+    fileprivate var choseSteam: Bool { commandDown || (0...0.5).contains(secondsSinceKeyOrClick) }
 
     package func acted(since arrival: Self) -> Bool {
         if commandDown || readerKey != arrival.readerKey || keys != arrival.keys ||
@@ -34,6 +39,7 @@ package struct GameActivations<App: Equatable> {
         package let target: GamePutBack.Target
         package let arrived: Date
         package let input: GameInputSnapshot
+        fileprivate let userChoseSteam: Bool?
         package fileprivate(set) var requested: Date?
     }
 
@@ -69,10 +75,11 @@ package struct GameActivations<App: Equatable> {
         }
 
         if let visit {
-            // 11 Dec 2026: never raise Big Picture over the game on Steam's own round trip.
-            // Command-Tab or a click since the game took the front makes Steam a user choice.
-            let userLeftGame = launchedGame.map { input.acted(since: $0.input) } ?? true
-            if visit.target == .steamGame || userLeftGame {
+            // 11 Dec 2026: while a game runs, Steam is protected only if its arrival was a user choice.
+            let canPutBack = launchedGame.map { game in
+                visit.userChoseSteam ?? input.acted(since: game.input)
+            } ?? true
+            if visit.target == .steamGame || canPutBack {
                 putBackTimes.removeAll { now.timeIntervalSince($0) >= GamePutBack.window }
                 let decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
                     secondsSinceGame: now.timeIntervalSince(visit.arrived), keySinceGame: input.acted(since: visit.input),
@@ -103,14 +110,16 @@ package struct GameActivations<App: Equatable> {
             target = newcomer == .steamHelper ? .bigPicture : .otherGame
         }
 
-        // 11 Dec 2026: keep the key or Dock click that began a switch out through Steam's
-        // client/helper bounce. A later Steam arrival starts with a fresh input record.
+        // 11 Dec 2026: the first arrival of a Steam bounce determines whether the user chose
+        // Steam. Keep that choice and the original input counts through the client/helper switch.
         var arrivalInput = input
+        var userChoseSteam = isSteam ? input.choseSteam : nil
         if isSteam, previousSteam != nil, let visit, visit.target != .steamGame,
            (0..<1).contains(now.timeIntervalSince(visit.arrived)) {
             arrivalInput = visit.input
+            userChoseSteam = visit.userChoseSteam
         }
-        visit = Visit(app: app, target: target, arrived: now, input: arrivalInput)
+        visit = Visit(app: app, target: target, arrived: now, input: arrivalInput, userChoseSteam: userChoseSteam)
         return .leave
     }
 
