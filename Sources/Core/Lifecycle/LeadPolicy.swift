@@ -46,18 +46,16 @@ nonisolated public enum GamePutBack {
         public var secondsSinceGame: TimeInterval
         public var keySinceGame: Bool
         public var coexistOn: Bool
-        public var voiceOverOn: Bool
         public var putBacksInWindow: Int
         public var secondsSinceRequest: TimeInterval?
 
         public init(target: Target, newcomer: Newcomer, secondsSinceGame: TimeInterval, keySinceGame: Bool,
-                    coexistOn: Bool, voiceOverOn: Bool, putBacksInWindow: Int, secondsSinceRequest: TimeInterval? = nil) {
+                    coexistOn: Bool, putBacksInWindow: Int, secondsSinceRequest: TimeInterval? = nil) {
             self.target = target
             self.newcomer = newcomer
             self.secondsSinceGame = secondsSinceGame
             self.keySinceGame = keySinceGame
             self.coexistOn = coexistOn
-            self.voiceOverOn = voiceOverOn
             self.putBacksInWindow = putBacksInWindow
             self.secondsSinceRequest = secondsSinceRequest
         }
@@ -80,7 +78,8 @@ nonisolated public enum GamePutBack {
 
     public static func decide(_ i: Inputs) -> Decision {
         let answeringForBigPicture = i.target == .bigPicture && i.newcomer == .steam
-        guard i.coexistOn, i.voiceOverOn, !i.keySinceGame,
+        // 11 Dec 2026: Finder took Big Picture's place while VoiceOver was off.
+        guard i.coexistOn, !i.keySinceGame,
               isWithinPutBackWindow(secondsSinceGame: i.secondsSinceGame,
                                     secondsSinceRequest: i.secondsSinceRequest,
                                     raiseBigPicture: answeringForBigPicture) else { return .leave }

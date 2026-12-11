@@ -74,6 +74,7 @@ package struct GameActivations<App: Equatable> {
             return .leave
         }
 
+        var decision: GamePutBack.Decision = .leave
         if let visit {
             // 11 Dec 2026: while a game runs, Steam is protected only if its arrival was a user choice.
             let canPutBack = launchedGame.map { game in
@@ -81,9 +82,9 @@ package struct GameActivations<App: Equatable> {
             } ?? true
             if visit.target == .steamGame || canPutBack {
                 putBackTimes.removeAll { now.timeIntervalSince($0) >= GamePutBack.window }
-                let decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
+                decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
                     secondsSinceGame: now.timeIntervalSince(visit.arrived), keySinceGame: input.acted(since: visit.input),
-                    coexistOn: true, voiceOverOn: true, putBacksInWindow: putBackTimes.count,
+                    coexistOn: true, putBacksInWindow: putBackTimes.count,
                     secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) }))
                 switch decision {
                 case .putBack, .raiseBigPicture, .waiting: return decision
@@ -106,7 +107,7 @@ package struct GameActivations<App: Equatable> {
         case .playFallback:
             target = .steamGame
         case .none:
-            guard gameLeads else { visit = nil; return .leave }
+            guard gameLeads else { visit = nil; return decision }
             target = newcomer == .steamHelper ? .bigPicture : .otherGame
         }
 
@@ -120,7 +121,7 @@ package struct GameActivations<App: Equatable> {
             userChoseSteam = visit.userChoseSteam
         }
         visit = Visit(app: app, target: target, arrived: now, input: arrivalInput, userChoseSteam: userChoseSteam)
-        return .leave
+        return decision
     }
 
     package mutating func didRequest(at now: Date, raiseBigPicture: Bool) {

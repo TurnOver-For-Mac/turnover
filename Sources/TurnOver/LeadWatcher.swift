@@ -451,14 +451,11 @@ final class LeadWatcher {
     private func handleGameActivation(_ app: NSRunningApplication) -> Bool {
         let now = Date()
         let input = gameInput()
-        guard NSWorkspace.shared.frontmostApplication == app else { return false }
-        guard Coexist.on, NSWorkspace.shared.isVoiceOverEnabled, !suspended, !locked else {
-            gameActivations.endVisit()
+        let isFrontmost = NSWorkspace.shared.frontmostApplication == app
+        guard Coexist.on else {
+            if isFrontmost { gameActivations.endVisit() }
             return false
         }
-        // The activation and termination notifications can arrive in either order.
-        if let game = gameActivations.launchedGame?.app, game.isTerminated { gameActivations.terminated(game) }
-        if let game = gameActivations.visit?.app, game.isTerminated { gameActivations.terminated(game) }
         let newcomer: GamePutBack.Newcomer
         switch app.bundleIdentifier {
         case Games.steamBundle: newcomer = .steam
@@ -466,8 +463,26 @@ final class LeadWatcher {
         case "com.apple.finder": newcomer = .finder
         default: newcomer = .other
         }
-        let decision = gameActivations.activate(app, newcomer: newcomer, at: now, input: input,
-                                                gameLeads: Games.leads(app.bundleIdentifier ?? "")) { since in
+        var previousVisit = gameActivations.visit
+        var decision: GamePutBack.Decision = .leave
+        defer {
+            let target = previousVisit.map { String(describing: $0.target) } ?? "none"
+            let seconds = previousVisit.map { now.timeIntervalSince($0.arrived) } ?? 0
+            let keySince = previousVisit.map { input.acted(since: $0.input) } ?? false
+            Log.io("games: \(newcomer) after \(target), \(String(format: "%.3f", seconds))s, key since \(keySince), decision \(decision)")
+        }
+        guard isFrontmost else { return false }
+        // 11 Dec 2026: Finder took Big Picture's place with VoiceOver already off.
+        guard !suspended, !locked else {
+            gameActivations.endVisit()
+            return false
+        }
+        // The activation and termination notifications can arrive in either order.
+        if let game = gameActivations.launchedGame?.app, game.isTerminated { gameActivations.terminated(game) }
+        if let game = gameActivations.visit?.app, game.isTerminated { gameActivations.terminated(game) }
+        previousVisit = gameActivations.visit
+        decision = gameActivations.activate(app, newcomer: newcomer, at: now, input: input,
+                                            gameLeads: Games.leads(app.bundleIdentifier ?? "")) { since in
             gameLaunchEvidence(app, afterSteamSince: since, now: now)
         }
         switch decision {
@@ -508,9 +523,9 @@ final class LeadWatcher {
             return front == newcomer || front == game
         }
         guard stillWanted() else { return }
-        // Reopen Steam by its registered URL. The self-updated copy inside Library was refused
-        // as corrupt in trial 5 (10 Dec 2026). Games themselves are always activated directly.
-        if !raiseBigPicture, game.bundleIdentifier == Games.steamBundle || game.bundleIdentifier == Games.steamHelperBundle,
+        // Reopen the Steam client by its registered URL. The self-updated copy inside Library was refused
+        // as corrupt in trial 5 (10 Dec 2026). Big Picture and games are activated directly.
+        if !raiseBigPicture, game.bundleIdentifier == Games.steamBundle,
            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Games.steamBundle),
            !url.path.contains("/Library/Application Support/") {
             let configuration = NSWorkspace.OpenConfiguration()
