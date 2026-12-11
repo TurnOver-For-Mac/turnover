@@ -172,7 +172,8 @@ enum VoiceOverTap {
     /// same CoexistQuitHold (its endings and 2.5 s cap). The toggle waits at most `limit` for the mute; unconfirmed by
     /// then, or with no helper, audio access or reading VoiceOver to tap, `post` runs straight away and VoiceOver is
     /// heard as before. Nothing here blocks main. `post` answers whether it posted the toggle.
-    static func muteForHandOver(within limit: Double = 0.3, post: @escaping @MainActor () -> Bool) {
+    // The caller says whether VoiceOver is reading: Tools/tests/mode-wiring-test.sh compiles this file without HandOver.
+    static func muteForHandOver(within limit: Double = 0.3, voiceOverReading: Bool, post: @escaping @MainActor () -> Bool) {
         let t0 = ProcessInfo.processInfo.systemUptime
         func ms() -> Int { Int((ProcessInfo.processInfo.systemUptime - t0) * 1000) }
         let pid = voiceOverPid
@@ -182,7 +183,7 @@ enum VoiceOverTap {
             : !UserDefaults.standard.bool(forKey: tapProvenKey) ? "audio access not yet confirmed on this Mac"
             : lease != nil || quitHold.isHolding ? "a mute already in use"
             : permissionPromptInFront ? "a permission prompt is in front"
-            : !HandOver.voiceOverReading || pid == 0 ? "VoiceOver isn't reading" : nil   // never a VoiceOver starting
+            : !voiceOverReading || pid == 0 ? "VoiceOver isn't reading" : nil   // never a VoiceOver starting
         if let unavailable {
             Log.info("hand-over: VoiceOver not muted (\(unavailable))")
             _ = post()

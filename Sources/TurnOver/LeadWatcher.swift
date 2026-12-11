@@ -921,7 +921,7 @@ final class LeadWatcher {
                 // the toggle waits up to 300 ms for the mute, then is posted whether or not it came. CoExist, and VoiceOver
                 // coming on, are unchanged.
                 guard !voiceOverOn, !Coexist.on else { HandOver.postToggle(); next(); return }
-                VoiceOverTap.muteForHandOver {
+                VoiceOverTap.muteForHandOver(voiceOverReading: HandOver.voiceOverReading) {
                     // Rechecked after the wait; `next` then finds a newer hand-over, a cancellation or VoiceOver already off.
                     guard generation == self.handOverGeneration, canToggle(), isOn() else { next(); return false }
                     self.ourChangeUntil = Date().addingTimeInterval(3)
