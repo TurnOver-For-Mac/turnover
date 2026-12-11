@@ -70,10 +70,13 @@ public enum Edition {
     /// Apps added on one Mac only, for trying out before testers get them (TextEdit, 6 Oct 2026): the
     /// "devApps" default, a list of bundle identifiers. Testers' Macs have none.
     public static var devApps: [(bundle: String, name: String)] {
-        (UserDefaults.standard.stringArray(forKey: "devApps") ?? []).map { b in
+        devAppBundles.map { b in
             (b, NSWorkspace.shared.urlForApplication(withBundleIdentifier: b).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? b)
         }
     }
+
+    // 11 Dec 2026: foreground checks need only membership. Resolve display names for the app list on demand.
+    private static var devAppBundles: [String] { UserDefaults.standard.stringArray(forKey: "devApps") ?? [] }
 
     /// Whether TurnOver may lead in an application: the supported ones, this Mac's own extras, and any unverified
     /// app the user has given to TurnOver in Apps, Other apps on this Mac.
@@ -85,7 +88,7 @@ public enum Edition {
     public static func isVerified(_ bundle: String) -> Bool {
         // Steam and Steam Helper (Big Picture's process) are TurnOver's own: the menu offered "make a plugin" for
         // "Steam Helper", and a tester went looking for one (a tester, AppleVis, 16 Oct 2026).
-        supportedApps.contains { $0.bundle == bundle } || devApps.contains { $0.bundle == bundle } || Games.leads(bundle)
+        supportedApps.contains { $0.bundle == bundle } || devAppBundles.contains(bundle) || Games.leads(bundle)
     }
 
     /// Plugins are on unless the "plugins" default turns them off (`defaults write com.turnover.reader plugins -bool false`).

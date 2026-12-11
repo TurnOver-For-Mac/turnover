@@ -114,7 +114,8 @@ final class Watchdog: Sendable {
         // Coexisting: VoiceOver's sound back first, since the tap silencing it would otherwise outlive a hang (18 Oct
         // 2026), and the warning in the system's own voice, the only one left.
         if coexist {
-            // VoiceOver off meanwhile (the game exception): brought back, or nobody reads (a review, 28 Oct 2026).
+            // VoiceOver off meanwhile (switched off by hand; until 10 Dec 2026 also the game exception): brought back, or
+            // nobody reads (a review, 28 Oct 2026).
             if !sleeping, !HandOver.voiceOverReading { HandOver.bringVoiceOverBack("watchdog") }
             if !sleeping { Self.sayOutside(String(localized: "TurnOver is not responding. If it doesn't recover, it restarts in twenty seconds.", comment: "Spoken message")) }
             return

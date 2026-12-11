@@ -107,3 +107,48 @@ package struct CoexistMuteLease {
         }
     }
 }
+
+/// 11 Dec 2026 (the maintainer: a listed app turning VoiceOver off must not let him hear VoiceOver say so). Measured that
+/// day: the flag flips in about 96 ms, VoiceOver's process goes about 521 ms after the toggle (once 2034 ms), and its off
+/// announcement plays in between; the mute was let go when the flag flipped. Armed only by a listed app's own off
+/// toggle, the next release keeps the confirmed tap on the quitting process until that process goes. Never longer than
+/// `cap`, which is under the helper's own three-second lease, so a stuck TurnOver still lets the tap go by itself; and
+/// never once VoiceOver's flag is back on, because then the same process may read again.
+package struct CoexistQuitHold {
+    package enum Step: Equatable { case keep, release(String) }
+    /// How long after the toggle a release may still become a hold.
+    package static let armWindow = 3.0
+    package static let cap = 2.5
+    private var armedUntil = -Double.infinity
+    private var held: (pid: Int32, since: Double)?
+    package init() {}
+    package var isHolding: Bool { held != nil }
+    package mutating func arm(now: Double) { armedUntil = now + Self.armWindow }
+    package mutating func disarm() { armedUntil = -.infinity }
+
+    /// A release: held only if armed, the mute is confirmed, the flag is off and the process is still there.
+    /// Any release uses up the arming, held or not.
+    package mutating func begin(now: Double, flagOn: Bool, pid: Int32, muted: Bool) -> Bool {
+        defer { armedUntil = -.infinity }
+        guard held == nil, now <= armedUntil, muted, !flagOn, pid != 0 else { return false }
+        held = (pid, now)
+        return true
+    }
+
+    package func step(now: Double, flagOn: Bool, pid: Int32, coexistOn: Bool, helperRunning: Bool) -> Step {
+        guard let held else { return .release("nothing held") }
+        if !helperRunning { return .release("the helper ended") }
+        if pid != held.pid { return .release("VoiceOver's process gone") }
+        if flagOn { return .release("VoiceOver's flag back on") }
+        if !coexistOn { return .release("CoExist off") }
+        if now - held.since >= Self.cap { return .release("cap reached") }
+        return .keep
+    }
+
+    /// Ends the hold; how long it lasted, or nil if nothing was held.
+    package mutating func end(now: Double) -> Double? {
+        guard let held else { return nil }
+        self.held = nil
+        return now - held.since
+    }
+}

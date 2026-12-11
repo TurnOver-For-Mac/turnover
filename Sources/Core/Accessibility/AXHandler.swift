@@ -20,6 +20,8 @@ public final class AXHandler {
     var observers: [pid_t: AXObserver] = [:]
     var workspaceTokens: [NSObjectProtocol] = []
     public var activePid: pid_t = 0   // (settable: the tests play an application)
+    /// The game being put back in front and until when other apps' arrivals pass in silence (holdForGame).
+    var heldForGame: (pid: pid_t, until: Date)?
     var focusWindow: AXUIElement?
     var lastForegroundTitle = ""
     var lastSelectionReport: (AXUIElement, Date)?

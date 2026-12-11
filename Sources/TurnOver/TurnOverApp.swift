@@ -381,6 +381,7 @@ final class TurnOverApp {
                 if Coexist.on, reading != self.voiceOverWasReading {
                     self.voiceOverWasReading = reading
                     QuickNavWatch.shared.voiceOverChanged(on: reading)
+                    if reading { self.lead.coexistVoiceOverBackOn() }
                     self.lead.initialTakeOverPending = true
                     if let front = NSWorkspace.shared.frontmostApplication { self.lead.look(at: front) }
                     self.reconcileVoiceOverMute()
@@ -444,13 +445,13 @@ final class TurnOverApp {
         if verdict == .ours, person == .unheard { Log.info("VoiceOver on: TurnOver had started it, but the keys were not heard long enough to tell it from your toggle; taken as yours") }
         if verdict == .stale { Log.info("VoiceOver on: TurnOver's own start was too long ago, or the clock went back; taken as a change by hand") }
         defer { refreshWindowsLayer() }
-        // Coexisting (experimental): VoiceOver off means TurnOver reads every app (LeadWatcher.shouldLead), on again
-        // means it goes back to its own; the app in front is looked at afresh either way (19 Oct 2026).
+        // Recheck the foreground reader after either a manual VoiceOver change or a listed app's hand-over.
         // The lock's own VoiceOver, noticed late (after the wake, before or after the unlock): no pin, no yielding.
         let byLock = on && lead.takeLockVoiceOverOn()
         if byLock { Log.info("VoiceOver on: the lock screen's own, noticed late") }
         if Coexist.on {
-            Log.info("coexist: VoiceOver \(on ? "on" : "off"); TurnOver reads \(on ? "its own apps" : "every app") now")
+            if on { lead.coexistVoiceOverBackOn() }
+            Log.info("coexist: VoiceOver is \(on ? "on" : "off"); checking the foreground reader")
             if !on { lead.yieldedToVoiceOverByHand = false }
             if let front = NSWorkspace.shared.frontmostApplication { lead.look(at: front) }
             reconcileVoiceOverMute()
@@ -748,6 +749,7 @@ final class TurnOverApp {
         inputActivation.cancel()
         KeyboardHandler.bypass = true
         Watchdog.shared.active = false
+        VoiceOverTap.endQuitHold("TurnOver quitting")   // 11 Dec 2026: nothing of VoiceOver's stays muted past the quit
         VoiceOverTap.release()
         keyboard.stop()
         Log.info("quit: the keyboard tap stopped")
