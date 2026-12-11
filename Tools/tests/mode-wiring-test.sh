@@ -5,7 +5,8 @@ cd "$(dirname "$0")/../.."
 # Compile the exact executable-owned extensions against the freshly built
 # production core. Never launch the TurnOver app or touch reader/settings state.
 BUILD="${1:?pass the build scratch directory}"
-BIN="$BUILD/release"
+# The configuration build.sh built: release, or debug for build.sh --fast.
+BIN="$BUILD/${2:-release}"
 # SwiftPM uses the checkout identity for package-scoped test hooks.
 PACKAGE_ID=$(python3 -c 'import pathlib, re; print(re.sub(r"[^a-z0-9_]", "_", pathlib.Path.cwd().name.lower()))')
 MODULEMAPS="$BUILD/out/Intermediates.noindex/GeneratedModuleMaps"

@@ -94,6 +94,7 @@ final class MenuAnywhere {
         "t": (String(localized: "switch reader", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.switchLead?(MenuAnywhere.shared.voiceOverWasReading) }),
         "d": (String(localized: "direct: this app's keys straight to it, TurnOver quiet", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.toggleDirect?() }),
         "a": (String(localized: "all apps: TurnOver in its apps, everywhere, or VoiceOver everywhere", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.cycleLeadMode?() }),
+        "w": (String(localized: "request this app", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { HelpImprove.requestFrontApp() }),
         "k": (String(localized: "keyboard style: VoiceOver, NVDA or JAWS keys", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("toggleKeyboardStyle") }),
         "j": (String(localized: "that was wrong", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("markProblem") }),
         "h": (String(localized: "guide", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { TurnOverGuide.open() }),
@@ -113,7 +114,7 @@ final class MenuAnywhere {
     /// The letters in the list's order, as said when the layer is pressed twice. Name first, then the key ("menu M"), as the
     /// list says each one (25 Nov 2026); a plugin command's title is said as its plugin wrote it.
     static var letterList: String {
-        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "s": String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "ask for this app A", comment: "A letter's command, as the TurnOver layer lists them"), "v": String(localized: "copy VoiceOver settings V", comment: "A letter's command, as the TurnOver layer lists them"), "k": String(localized: "keyboard style K", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "that was wrong J", comment: "A letter's command, as the TurnOver layer lists them"),
+        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "s": String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "all apps A", comment: "A letter's command, as the TurnOver layer lists them"), "w": String(localized: "request this app W", comment: "A letter's command, as the TurnOver layer lists them"), "v": String(localized: "copy VoiceOver settings V", comment: "A letter's command, as the TurnOver layer lists them"), "k": String(localized: "keyboard style K", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "that was wrong J", comment: "A letter's command, as the TurnOver layer lists them"),
                      "h": String(localized: "guide H", comment: "A letter's command, as the TurnOver layer lists them"), "i": String(localized: "describe image I", comment: "A letter's command, as the TurnOver layer lists them"), "c": String(localized: "copy last spoken C", comment: "A letter's command, as the TurnOver layer lists them"), "g": String(localized: "gesture control G", comment: "A letter's command, as the TurnOver layer lists them"), "r": String(localized: "recognition R", comment: "A letter's command, as the TurnOver layer lists them"), "e": String(localized: "screen interface E", comment: "A letter's command, as the TurnOver layer lists them"), "d": String(localized: "direct D", comment: "A letter's command, as the TurnOver layer lists them"), "/": String(localized: "shortcuts slash", comment: "A letter's command, as the TurnOver layer lists them")]
         let own = listOrder.filter { letters[$0] != nil }.compactMap { names[$0] } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { "\($0.title) \($0.letter.uppercased())" }
         return String(localized: "\(own.joined(separator: ", ")). Or Down Arrow for a list", comment: "The TurnOver layer's letters, then the list")
@@ -125,7 +126,7 @@ final class MenuAnywhere {
 
     /// The layer's commands as a list to arrow through, Return running one (15 Oct 2026: never read out in one
     /// go; Up and Down through them, hearing each, and Return on it).
-    static let listOrder = ["m", "s", "t", "d", "a", "v", "k", "j", "h", "i", "c", "g", "r", "e", "/"]
+    static let listOrder = ["m", "s", "t", "d", "a", "w", "v", "k", "j", "h", "i", "c", "g", "r", "e", "/"]
     func openLayerList() {
         let items = Self.listOrder.compactMap { k -> MenuItem? in
             guard let l = Self.letters[k] else { return nil }
@@ -163,8 +164,7 @@ final class MenuAnywhere {
         if Coexist.on {
             if turnOverActive() { listen(); return }
             Log.info("layer key where VoiceOver leads: the letters claimed for 3 s")
-            announceClaimedLayer()
-            claimLetters()
+            startClaimedLayer()
             return
         }
         if Core.active { listen(); return }
@@ -172,6 +172,17 @@ final class MenuAnywhere {
         // at once went to the app (Calculator, 12 Oct 2026). So the layer's letters are claimed for three seconds
         // straight away, as hot keys of their own; the chosen one steps in, runs and hands back.
         Log.info("layer key where VoiceOver leads: the letters claimed for 3 s")
+        startClaimedLayer()
+    }
+
+    /// Announces and claims, but only when there is a front app to claim for; otherwise says "cancelled" and nothing
+    /// else (10 Dec 2026: "TurnOver" was announced and then no letter could ever be taken).
+    private func startClaimedLayer() {
+        guard NSWorkspace.shared.frontmostApplication != nil else {
+            Log.io("layer: no front app, nothing to claim")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
         announceClaimedLayer()
         claimLetters()
     }
@@ -186,14 +197,18 @@ final class MenuAnywhere {
     /// The keys claimed while VoiceOver leads: the layer's letters, and Escape.
     private static let claimable: [(code: Int, key: String)] = [
         (kVK_ANSI_N, "n"), (kVK_ANSI_S, "s"), (kVK_ANSI_Slash, "/"), (kVK_ANSI_M, "m"), (kVK_ANSI_A, "a"), (kVK_ANSI_R, "r"), (kVK_ANSI_T, "t"), (kVK_ANSI_D, "d"),
-        (kVK_ANSI_K, "k"), (kVK_ANSI_J, "j"), (kVK_ANSI_H, "h"), (kVK_ANSI_I, "i"), (kVK_ANSI_C, "c"), (kVK_ANSI_V, "v"),
+        (kVK_ANSI_W, "w"), (kVK_ANSI_K, "k"), (kVK_ANSI_J, "j"), (kVK_ANSI_H, "h"), (kVK_ANSI_I, "i"), (kVK_ANSI_C, "c"), (kVK_ANSI_V, "v"),
         (kVK_ANSI_G, "g"), (kVK_DownArrow, "list"), (kVK_UpArrow, "list"), (kVK_Escape, "escape"),
-    ]
+    ] + (Edition.isDevBuild ? [(kVK_ANSI_E, "e")] : [])  // E (screen interface) exists only in a developer build (10 Dec 2026)
+    private var letterClaim: MenuLayerClaim?
     private var claimed: [EventHotKeyRef?] = []
     private var claimTimeout: DispatchWorkItem?
 
     private func claimLetters() {
         releaseLetters()
+        releaseVOList()
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        letterClaim = MenuLayerClaim(pid: pid, keys: Set(Self.claimable.map(\.key)))
         // At the head of the HID level, ahead of VoiceOver: with VoiceOver's Quick Nav on, the hot keys below lost the
         // letters to it, and T went to VoiceOver as "next table" (18 Oct 2026: "the keys were passing through
         // to voiceover"). The hot keys stay as the fallback where the tap can't be made.
@@ -204,7 +219,7 @@ final class MenuAnywhere {
             if RegisterEventHotKey(UInt32(k.code), 0, id, GetApplicationEventTarget(), 0, &ref) == noErr { claimed.append(ref) }
         }
         let w = DispatchWorkItem { [weak self] in
-            guard let self, !self.claimed.isEmpty else { return }
+            guard let self, self.letterClaim != nil else { return }
             self.releaseLetters()
             Log.io("layer: no letter in time (VoiceOver leads)")
             Self.say(String(localized: "cancelled", comment: "Spoken message"))
@@ -215,9 +230,15 @@ final class MenuAnywhere {
 
     private func releaseLetters() {
         claimTimeout?.cancel()
+        letterClaim = nil
         for r in claimed { if let r { UnregisterEventHotKey(r) } }
         claimed.removeAll()
         stopClaimTap()
+    }
+
+    func frontAppChanged(to pid: pid_t) {
+        if letterClaim?.isForApp(pid) == false { releaseLetters() }
+        if listClaim?.isForApp(pid) == false { releaseVOList() }
     }
 
     // MARK: The claim's own tap
@@ -254,30 +275,41 @@ final class MenuAnywhere {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap = claimTap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
         if type == .keyUp, swallowUp == code { swallowUp = nil; return true }
         guard type == .keyDown, flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty,
-              let i = Self.claimable.firstIndex(where: { Int64($0.code) == code }) else { return false }
+              let i = Self.claimable.firstIndex(where: { Int64($0.code) == code }),
+              let claim = letterClaim, claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else { return false }
         swallowUp = code
-        DispatchQueue.main.async { self.claimedLetter(i) }
+        DispatchQueue.main.async {
+            guard self.letterClaim == claim else { return }
+            self.claimedLetter(i)
+        }
         return true
     }
 
     func claimedLetter(_ i: Int) {
+        guard let claim = letterClaim else { return }
         releaseLetters()
+        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else {
+            Log.io("layer: cancelled (the front app changed)")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
         guard Self.claimable.indices.contains(i) else { return }
         let key = Self.claimable[i].key
         // Up or Down: the commands as a list VoiceOver reads, item by item (15 Oct 2026: VoiceOver stays on
         // and reads the layer; TurnOver steps in only for what's chosen).
-        if key == "list" { voiceOverList(); return }
+        if key == "list" { voiceOverList(for: claim); return }
         guard key != "escape", let l = Self.letters[key] else { Log.io("layer: cancelled (VoiceOver leads)"); Self.say(String(localized: "cancelled", comment: "Spoken message")); return }
         runClaimed(key, l)
     }
 
-    /// A letter chosen while VoiceOver leads: switch reader and the modes run as they are; the rest step TurnOver
-    /// in, run, and hand back.
+    /// A letter chosen while VoiceOver leads. Some commands can run without taking the lead.
     private func runClaimed(_ key: String, _ l: (spoken: String, kind: Kind, action: @MainActor () -> Void)) {
         // Switch reader where VoiceOver is reading: TurnOver takes this app, no stepping in and handing back (that
         // read the list, not who was talking, and gave the app to VoiceOver;).
         if key == "t" { Log.io("layer: t → switch reader (VoiceOver was reading: to TurnOver)"); switchLead?(true); return }
         if key == "a" { Log.io("layer: a → the next reading mode"); cycleLeadMode?(); return }
+        // 11 Dec 2026: a request only needs the app's name and the browser. Keep VoiceOver reading during the search.
+        if key == "w" { l.action(); return }
         // The keyboard style changes without stepping in: stepping in read the window first and buried the style's
         // name under it ("wasn't properly reading the switching", the owner, 28 Oct 2026). VoiceOver says the new style.
         if key == "k" {
@@ -292,6 +324,7 @@ final class MenuAnywhere {
 
     // MARK: The list VoiceOver reads (VoiceOver leads)
 
+    private var listClaim: MenuLayerClaim?
     private var voList: [String] = []
     private var voIndex = 0
     private var voKeys: [EventHotKeyRef?] = []
@@ -302,10 +335,14 @@ final class MenuAnywhere {
 
     /// The commands as a list read by VoiceOver: Up and Down move, Return runs, Escape cancels; the keys are claimed
     /// as hot keys for the list's life (20 s from the last key).
-    private func voiceOverList() {
-        voList = Self.listOrder.filter { Self.letters[$0] != nil }
-        voIndex = 0
+    private func voiceOverList(for claim: MenuLayerClaim) {
         releaseVOList()
+        // 10 Dec 2026: the spoken shortcut must be a letter the VoiceOver layer can take.
+        let letters = Self.letters
+        voList = claim.listedKeys(in: Self.listOrder).filter { letters[$0] != nil }
+        guard !voList.isEmpty else { return }
+        listClaim = claim
+        voIndex = 0
         for (i, code) in [kVK_UpArrow, kVK_DownArrow, kVK_Return, kVK_Escape].enumerated() {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x544F4D4E), id: UInt32(60 + i))
@@ -337,13 +374,20 @@ final class MenuAnywhere {
 
     private func releaseVOList() {
         voTimeout?.cancel()
+        listClaim = nil
         for r in voKeys { if let r { UnregisterEventHotKey(r) } }
         voKeys.removeAll()
         Self.listReturnRegistered.value = false
     }
 
     func voiceOverListKey(_ i: Int) {
-        guard !voKeys.isEmpty else { return }
+        guard let claim = listClaim, !voKeys.isEmpty else { return }
+        guard claim.isForApp(NSWorkspace.shared.frontmostApplication?.processIdentifier) else {
+            releaseVOList()
+            Log.io("layer: the list cancelled (the front app changed)")
+            Self.say(String(localized: "cancelled", comment: "Spoken message"))
+            return
+        }
         switch i {
         case 0: voIndex = max(0, voIndex - 1); Self.say(voItemText()); voTouch()
         case 1: voIndex = min(voList.count - 1, voIndex + 1); Self.say(voItemText()); voTouch()

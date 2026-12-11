@@ -39,6 +39,7 @@ final class LeadWatcher {
         token = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
+                MenuAnywhere.shared.frontAppChanged(to: app.processIdentifier)
                 self?.settleRetried = false   // a new switch: a failed hand-over may be tried once more again
                 self?.appActivated(app)
             }
@@ -320,7 +321,7 @@ final class LeadWatcher {
             // 10 Dec 2026, the CoExist audit review: the usual session poll can recover once secure input clears.
             Log.warning("lead watcher: \(why); secure input still on after 15 s")
             // Not when TurnOver is off by its own key (the third audit review, 10 Dec 2026).
-            if !suspended { Speech.speakMessageInTurnOverVoice(String(localized: "TurnOver waits: secure input is on", comment: "Spoken when secure input stays on for 15 seconds after unlocking")) }
+            if !suspended { Speech.speakUnlockWarning(String(localized: "TurnOver waits: secure input is on", comment: "Spoken when secure input stays on for 15 seconds after unlocking")) }
             return
         case .ready:
             finishUnlock()
@@ -437,7 +438,7 @@ final class LeadWatcher {
            InputManager.lastKeyDownAt < gameToggleAt {
             Log.info("coexist: \(app.localizedName ?? "an app") came forward by itself after VoiceOver's quit; back to \(game.localizedName ?? "the game")")
             Speech.cancel()   // not Finder's window, read in the moment before the game is back
-            game.activate()
+            putGameBack(game)
             return
         }
         // (Keys to the game's process alone, tried 16 Oct 2026: Command Tab went to Steam instead of the system, and
@@ -467,6 +468,22 @@ final class LeadWatcher {
         decideReader(for: app, own: own, direct: direct, directKey: directKey)
     }
 
+    /// 10 Dec 2026, the CoExist audit: the app that came forward skipped its own reader decision for the game's return.
+    /// A return macOS refuses, or that has not happened a moment later, left that app with the game's reader (VoiceOver
+    /// off). Then the put-back stands down and the app really in front gets its own reader.
+    private func putGameBack(_ game: NSRunningApplication) {
+        let armedAt = gameToggleAt
+        let refused = { [weak self] (why: String) in
+            guard let self, self.gameAtToggle === game, self.gameToggleAt == armedAt else { return }
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier != game.processIdentifier else { return }
+            self.gameAtToggle = nil
+            Log.warning("coexist: \(game.localizedName ?? "the game") did not come back (\(why)); the app in front gets its own reader")
+            self.settler.request("the game's return \(why)")
+        }
+        guard game.activate() else { refused("was refused"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { refused("did not happen within 1.5 s") }
+    }
+
     /// Which reader the app in front gets: from an activation, or from the settling check, which looks again without
     /// touching the key routing above (a waiting Quick Nav chord arrow is not dropped by it).
     private func decideReader(for app: NSRunningApplication, own: Bool, direct: Bool, directKey: String) {
@@ -482,7 +499,8 @@ final class LeadWatcher {
         let mayTurnVoiceOverOff = Coexist.on || config.applications.swapWithVoiceOver
         // And never while TurnOver is off by its own key (suspended): an app change then changes nothing.
         let firstTakeOver = !config.applications.perAppReaders && initialTakeOverPending && !suspended && !turnOverActive() && !yieldedToVoiceOverByHand && mayTurnVoiceOverOff
-        guard config.applications.switchesAsAppsChange || firstTakeOver, app.activationPolicy == .regular || own,
+        guard config.applications.switchesAsAppsChange || firstTakeOver,
+              Games.readerDecisionAdmits(regular: app.activationPolicy == .regular, own: own, gameKey: Games.leadKey(for: app)),
               let bundle = app.bundleIdentifier ?? Games.leadKey(for: app) ?? (direct ? directKey : nil), bundle != "com.apple.VoiceOver" else { return }
         // TurnOver in front with no window of its own showing: a moment's activation macOS reports as a window
         // changes hands (Finder's Command Up and Command Down), not the user moving. Handing over on it put

@@ -63,7 +63,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         pendingInstall = immediateInstallHandler
         Log.info("updates: \(item.displayVersionString) (build \(item.versionString)) downloaded; installs on quit")
-        Speech.speakMessage(String(localized: "A TurnOver update has downloaded. It installs when TurnOver next quits, or now from the TurnOver menu, About and updates, Updates.", comment: "Spoken message"))
+        Speech.speakMessage(String(localized: "A TurnOver update has downloaded. It installs when TurnOver next quits, or now from the TurnOver menu, Help, Updates.", comment: "Spoken message"))
         return true
     }
 
@@ -71,7 +71,10 @@ final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     /// TurnOver is a menu-bar app: Sparkle's window opens behind the app in front, where nobody finds it ("checking",
     /// then nothing, 5 Oct 2026). Bring TurnOver to the front by accessibility (macOS no longer lets an app activate
     /// itself over another), and its window with it; VoiceOver then has it, as TurnOver never leads in itself.
-    static func bringWindowForward() {
+    private static func bringWindowForwardIfLeading() {
+        // The update notice is enough while VoiceOver leads. Check here, after the window's delay, so a switch
+        // to a VoiceOver app keeps its focus (10 Dec 2026).
+        guard !Coexist.on || Core.turnOverReads else { return }
         // (An accessibility call into our own process waits on our own main thread: it only timed out, 8 Oct 2026.)
         NSRunningApplication.current.activate()
         for w in NSApp.windows where w.isVisible && w.level == .normal || w.isVisible && w.className.contains("SU") {
@@ -91,8 +94,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         controller.checkForUpdates(nil)
     }
 
-    // TurnOver is a menu-bar app: a scheduled check's window would open behind the front app, unseen. Say it, and
-    // bring the window forward.
+    // TurnOver is a menu-bar app: announce scheduled updates and bring the window forward when TurnOver leads.
     var supportsGentleScheduledUpdateReminders: Bool { true }
 
     func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool { true }
@@ -100,8 +102,14 @@ final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
         Log.info("updates: \(update.displayVersionString) (build \(update.versionString)) available")
         userCheck = false
-        Speech.speakMessage(String(localized: "A TurnOver update is available: build \(update.versionString). The update window is open.", comment: "An update found: %@ is its build"))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Self.bringWindowForward() }
+        if !Coexist.on || Core.turnOverReads {
+            Speech.speakMessage(String(localized: "A TurnOver update is available: build \(update.versionString). The update window is open.", comment: "An update found: %@ is its build"))
+        } else {
+            // The window doesn't come forward where VoiceOver leads (10 Dec 2026). The menu path is the real one:
+            // Help, then Updates, then Check for updates.
+            Speech.speakMessage(String(localized: "A TurnOver update is ready. Press Command Control M and choose Help, Updates, Check for updates to install it.", comment: "Spoken message: an update is waiting while VoiceOver leads"))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Self.bringWindowForwardIfLeading() }
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
@@ -110,7 +118,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         if userCheck {
             userCheck = false
             Speech.speakMessage(error.localizedDescription)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Self.bringWindowForward() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Self.bringWindowForwardIfLeading() }
         }
     }
 

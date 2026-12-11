@@ -108,11 +108,43 @@ public enum SettingsProfiles {
         }
     }
 
-    static func appCameToFront(_ bundle: String) {
+    /// A profile's name held for an app that VoiceOver still leads: said when TurnOver takes over, dropped if another
+    /// app comes to front first (10 Dec 2026).
+    nonisolated(unsafe) package static var pending: (bundle: String, words: String)?
+    package static var frontBundle: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+    /// Called once TurnOver leads: the held name is said, after the activation's own announcement has been queued.
+    package static func speakPending() {
+        guard let held = pending else { return }
+        DispatchQueue.main.async {
+            // Confirmed activation only: while taking over, VoiceOver may still be reading (10 Dec 2026, the CoExist audit).
+            guard let p = pending, p == held, Core.active, !Core.takingOver, frontBundle() == p.bundle else { return }
+            pending = nil
+            Speech.speakMessage(p.words)
+        }
+    }
+
+    package static func appCameToFront(_ bundle: String) {
         guard bundle != Bundle.main.bundleIdentifier else { return }   // TurnOver's own menu doesn't change profiles
+        pending = nil   // another app came to front: a name held for the last one is stale (10 Dec 2026)
         if activeName != nil, !activeByApp { return }   // chosen by hand: stays
         if let p = all().first(where: { $0.apps.contains(bundle) }) {
-            if activeName != p.name { if activeName != nil { deactivate() }; activate(p.name, byApp: true); Speech.speakMessage(String(localized: "\(p.name) profile", comment: "A settings profile switched on for an app: its name")) }
+            guard activeName != p.name else { return }
+            if activeName != nil { deactivate() }
+            activate(p.name, byApp: true)
+            let name = p.name
+            let words = String(localized: "\(name) profile", comment: "A settings profile switched on for an app: its name")
+            if Coexist.on {
+                // Apply the profile immediately. Let the app switch's reader decision run before announcing it
+                // (10 Dec 2026: the profile observer can run before TurnOver steps back).
+                DispatchQueue.main.async {
+                    guard activeName == name, activeByApp, frontBundle() == bundle else { return }
+                    if Core.active, !Core.takingOver { Speech.speakMessage(words) }   // not mid-takeover (10 Dec 2026, the CoExist audit)
+                    else { pending = (bundle, words) }   // VoiceOver leads now; said once TurnOver does (10 Dec 2026)
+                }
+            } else {
+                Speech.speakMessage(words)
+            }
         } else if activeName != nil {
             deactivate()
         }

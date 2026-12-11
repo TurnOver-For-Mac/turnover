@@ -4,6 +4,21 @@ import Foundation
 
 func quickNavChordTests() {
     let t0 = Date(timeIntervalSince1970: 1000)
+    test("quick nav: VoiceOver restart replaces the mirrored state with the saved state") {
+        let savedOn = ArrowQuickNav.on, savedVoiceOverOn = ArrowQuickNav.voiceOverOn
+        defer { ArrowQuickNav.restoreForTest(on: savedOn, voiceOverOn: savedVoiceOverOn) }
+        ArrowQuickNav.refreshFromVoiceOver(savedState: false)
+        ArrowQuickNav.voiceOverToggled()
+        check(ArrowQuickNav.on, "TurnOver had mirrored an earlier VoiceOver toggle")
+
+        ArrowQuickNav.refreshFromVoiceOver(savedState: false)
+        expect(ArrowQuickNav.voiceOverOn, false, "the restarted reader's saved state replaces the old belief")
+        check(!ArrowQuickNav.on && !ArrowQuickNav.voiceOverMayBeOn.value, "both readers are back in step")
+
+        ArrowQuickNav.refreshFromVoiceOver(savedState: nil)
+        expect(ArrowQuickNav.voiceOverOn, nil, "an unreadable setting clears the old belief")
+        check(ArrowQuickNav.voiceOverMayBeOn.value, "arrows still use the conservative fallback")
+    }
     test("quick nav chord: Left then Right 40 ms apart fires") {
         var chord = QuickNavChord()
         check(chord.down(code: 123, at: t0) == .first, "the first arrow waits")

@@ -41,7 +41,7 @@ func voiceOverGoneSpeechTests() {
         expect(said.last, "still gone", "VoiceOver back: TurnOver quiet again")
         let warning = "TurnOver waits: secure input is on"
         let previousCount = said.count
-        Speech.speakMessageInTurnOverVoice(warning)
+        Speech.speakUnlockWarning(warning)
         Speech.speakMessage("still over VoiceOver")
         expect(Array(said.dropFirst(previousCount)), [warning], "only the explicit warning passes the VoiceOver gate")
         expect(watch.looks, 0)

@@ -66,9 +66,9 @@ public final class TurnOverMenu {
     /// About and updates). Set by the app (TurnOverApp).
     public var handOverItem: MenuItem?
     public var aboutItems: [MenuItem] = []
-    /// Whether TurnOver reads an app (the lead watcher's answer), and switching the app in front to the other reader.
+    /// Whether TurnOver reads an app (the lead watcher's answer), and the reader to give the app in front to.
     public var readsApp: ((String) -> Bool)?
-    public var switchReader: (() -> Void)?
+    public var switchReader: ((Bool) -> Void)?
     /// Quitting, the app's way (coexisting: VoiceOver gets its apps back first).
     public var quit: (() -> Void)?
     /// The coexist option: VoiceOver stays on and is silenced in the apps of the list, instead of being turned off
@@ -498,6 +498,14 @@ public final class TurnOverMenu {
         announce()
     }
 
+    package func thisAppReaderItem(name: String, bundle: String) -> MenuItem {
+        let turnOver = readsApp?(bundle) ?? config.applications.listedForTurnOver(bundle)
+        let reader = turnOver ? "TurnOver" : "VoiceOver", other = turnOver ? "VoiceOver" : "TurnOver"
+        // 10 Dec 2026: a temporary menu takeover can differ from the reader this row names.
+        return MenuItem("\(name) is read by \(reader)", .action { self.switchReader?(!turnOver) },
+                        hint: "Return gives it to \(other), and remembers")
+    }
+
     private func thisAppItem() -> MenuItem? {
         guard let pid = API.focusPid, let app = NSRunningApplication(processIdentifier: pid), let bundle = app.bundleIdentifier,
               bundle != Bundle.main.bundleIdentifier else { return nil }
@@ -506,11 +514,7 @@ public final class TurnOverMenu {
         let experimental = Edition.experimentalApps.contains(bundle)
         let own = module.menuItems()
         return MenuItem(experimental ? "This app: \(name), experimental support" : "This app: \(name)", .submenu {
-            var items: [MenuItem] = []
-            let turnOver = self.readsApp?(bundle) ?? config.applications.listedForTurnOver(bundle)
-            let reader = turnOver ? "TurnOver" : "VoiceOver", other = turnOver ? "VoiceOver" : "TurnOver"
-            items.append(MenuItem("\(name) is read by \(reader)", .action { self.switchReader?() },
-                                  hint: "Return gives it to \(other), and remembers"))
+            var items = [self.thisAppReaderItem(name: name, bundle: bundle)]
             items += own
             items.append(self.readingOrderItem(bundle: bundle, name: name))
             items.append(MenuItem("Describe the image at the cursor", .action { GlobalCommands.shared.script(named: "describeImage")?.handler(KeyboardGesture(keyCode: 0, modifiers: [], characters: "", timestamp: 0, isRepeat: false, flags: [])) },
@@ -718,7 +722,7 @@ public final class TurnOverMenu {
             let turnOver = readsApp?(bundle) ?? config.applications.listedForTurnOver(bundle)
             let reader = turnOver ? "TurnOver" : "VoiceOver", other = turnOver ? "VoiceOver" : "TurnOver"
             let front = app.localizedName ?? String(localized: "The app in front", comment: "The application in front, when it has no name")
-            items.append(MenuItem("\(front), the app in front: read by \(reader)", .action { self.switchReader?() },
+            items.append(MenuItem("\(front), the app in front: read by \(reader)", .action { self.switchReader?(!turnOver) },
                                   hint: "Return gives it to \(other)"))
         }
         items.append(MenuItem("Switch between TurnOver and VoiceOver as I change apps", .toggle(get: { config.applications.automaticHandOver }, set: { config.applications.automaticHandOver = $0 })))

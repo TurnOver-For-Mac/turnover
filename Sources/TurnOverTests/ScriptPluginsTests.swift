@@ -807,7 +807,7 @@ func scriptPluginsTests() {
 
     test("script plugins: a letter the layer keeps for itself never reaches a plugin, and the first command with a letter keeps it") {
         let mac = Mac()
-        let commands = "[{ \"id\": \"a\", \"description\": \"Take R\", \"letter\": \"r\" }, { \"id\": \"b\", \"description\": \"First B\", \"letter\": \"b\" }, { \"id\": \"c\", \"description\": \"Second B\", \"letter\": \"B\" }]"
+        let commands = "[{ \"id\": \"a\", \"description\": \"Take W\", \"letter\": \"w\" }, { \"id\": \"b\", \"description\": \"First B\", \"letter\": \"b\" }, { \"id\": \"c\", \"description\": \"Second B\", \"letter\": \"B\" }]"
         let plugin = makePlugin(script: "turnover.command('a', function () {}); turnover.command('b', function () {}); turnover.command('c', function () {});", commands: commands)
         let trust = store()
         try? trust.approve(plugin, origin: .file)
@@ -816,9 +816,9 @@ func scriptPluginsTests() {
         defer { plugins.terminate() }
         let list = plugins.commandList(for: "com.example.app")
         expect(list.count, 3, "all three are the plugin's")
-        check(PluginCommands.command(letter: "r", in: list) == nil, "R is the layer's screen recognition")
+        check(PluginCommands.command(letter: "w", in: list) == nil, "W is the layer's app request")
         expect(PluginCommands.command(letter: "b", in: list)?.title, "First B", "the first command with a letter has it")
-        expect(PluginCommands.layerCommands(in: list).map(\.letter), ["b"], "the list has B once and no R")
+        expect(PluginCommands.layerCommands(in: list).map(\.letter), ["b"], "the list has B once and no W")
     }
 
     test("script plugins: the approval question carries the approval lines, answers Not now and Approve, and a script is heard by no one while it is open") {

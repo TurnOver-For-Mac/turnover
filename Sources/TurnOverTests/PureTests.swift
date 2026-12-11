@@ -860,6 +860,21 @@ func pureTests() {
         expect(q["template"], "building-block.yml"); expect(q["app"], "Example")
         expect((q["tried"]?.count ?? 0) < 1700, true)
     }
+    test("Help improve this app: app request form fills only the template, title and app fields") {
+        let name = "Café & C++"
+        for fromAppStore in [false, true] {
+            guard let url = HelpImprove.appRequestFormURL(name: name, fromAppStore: fromAppStore),
+                  let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return Harness.fail("no app request form") }
+            expect(url.host, "github.com")
+            expect(url.path, "/TurnOver-For-Mac/turnover/issues/new")
+            expect(Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") }), [
+                "template": "request-an-app.yml",
+                "title": "App request: \(name)",
+                "app": fromAppStore ? "\(name) (from the App Store)" : name,
+            ])
+            check(url.absoluteString.contains("C%2B%2B"), "the form must receive both literal plus signs")
+        }
+    }
     test("VoiceOver export: the default voice, rate, volume, verbosity and typing echo are read; activities are ignored") {
         let plist: [String: Any] = ["ArchiveType": 1, "ArchiveVersionVO": 4, "export": [
             "allProfiles": [["profileInfo": ["profileName": "Safari"], "VoiceOverDefaultVoiceSelections": ["en", ["voiceId": "wrong.voice", "rate": 0.9]]]],

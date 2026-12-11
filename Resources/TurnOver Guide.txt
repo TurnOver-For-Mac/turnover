@@ -122,6 +122,7 @@ The letters
   T: Switches the app in front between TurnOver and VoiceOver, and remembers it (also straight away: Command Control Shift T)
   D: Direct: every key goes straight to the app in front and neither TurnOver nor VoiceOver says anything there, for a game or app that speaks for itself. Command shortcuts (Command Tab, Command Q) still work. D again to leave; remembered
   A: Who reads: TurnOver in its apps, TurnOver everywhere, or VoiceOver everywhere
+  W: Requests TurnOver support for the app in front
   V: Copies your VoiceOver settings: voice, speed, pitch, verbosity
   K: Goes round the keyboard styles: VoiceOver keys, NVDA keys, JAWS keys
   J: "That was wrong": marks this moment for your next feedback report
@@ -2855,9 +2856,11 @@ Build it myself opens the same description of the app, and the guide to writing 
 
 Request an app
 
-If an app is hard to use with VoiceOver and TurnOver doesn't read it yet, ask for it with the Request an app form
-on GitHub. Search for the app first: if someone has
-already asked, add a thumbs up to their request instead. The thumbs up show which apps matter to the most people.
+If an app is hard to use with VoiceOver and TurnOver doesn't read it yet, press Command Control Comma, then W
+while you're in it. The Request an app form opens in your browser with the app's name filled in. Say what's
+hard to do with VoiceOver and submit the form. If someone has already asked for the app, the maintainer adds yours to
+theirs. To check first, search the requests on GitHub
+and give one a thumbs up if it's there. The thumbs up show which apps matter to the most people.
 
 Each request is weighed against three questions: is the app hard to use with VoiceOver, can TurnOver do better with
 what the app reports, and is it used often enough to keep working. Not every app will be taken on, and you can

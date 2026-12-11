@@ -928,7 +928,10 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if settings.keyboardStyle == .nvda || settings.keyboardStyle == .jaws,
                performNVDAReaderCommand(c, desktop: settings.desktopLayout, isRepeat: isRepeat) { return nil }
             if let target = Self.chords[c] { post(target, source: source); return nil }
-            if !isRepeat { Self.unavailable() }
+            if let code = source.codeForLog {
+                Log.io("NVDA keys where VoiceOver reads: key \(code) has no VoiceOver twin")
+            }
+            if !isRepeat { onMain { Tones.unmappedReaderChord() } }
             return nil
         }
         // 11 Dec 2026: Escape restores a manually suspended document. An editor or sheet still needs its own Escape.

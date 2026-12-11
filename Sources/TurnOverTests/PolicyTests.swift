@@ -159,6 +159,207 @@ func policyTests() {
         request("mode blocked")
         check(spoken == ["mode ready"], "speech off still blocks coordinator output")
     }
+    func withSpeechRoutes(_ body: (_ turnOver: () -> [String], _ voiceOver: () -> [String]) -> Void) {
+        let oldMode = Speech.mode
+        let oldVoiceOver = Speech.voiceOverEnabledForOutput
+        let oldCoexist = Speech.coexistingForOutput
+        let oldGone = Speech.voiceOverGoneForOutput
+        let oldEnqueue = Speech.enqueueTestDriver
+        let oldOutput = Speech.outputTestDriver
+        let oldVoiceOverOutput = VoiceOverSpeak.outputTestDriver
+        defer {
+            Speech.mode = oldMode
+            Speech.voiceOverEnabledForOutput = oldVoiceOver
+            Speech.coexistingForOutput = oldCoexist
+            Speech.voiceOverGoneForOutput = oldGone
+            Speech.enqueueTestDriver = oldEnqueue
+            Speech.outputTestDriver = oldOutput
+            VoiceOverSpeak.outputTestDriver = oldVoiceOverOutput
+        }
+        var turnOver: [String] = []
+        var voiceOver: [String] = []
+        Speech.mode = .talk
+        Speech.voiceOverEnabledForOutput = { true }
+        Speech.coexistingForOutput = { true }
+        Speech.voiceOverGoneForOutput = false
+        Speech.enqueueTestDriver = nil
+        Speech.outputTestDriver = { text, _, completion in turnOver.append(text); completion?(true) }
+        VoiceOverSpeak.outputTestDriver = { text, route in
+            if case .appleScript = route { voiceOver.append(text) }
+        }
+        body({ turnOver }, { voiceOver })
+    }
+    test("CoExist speech: VoiceOver gets messages and TurnOver drops reading while stepped back") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Core.withActiveForTesting(false) {
+                Speech.speakMessage("An update")
+                Speech.speakMessage("Copied", remember: false)
+                Speech.speakText("Screen text")
+                Speech.asPrivate { Speech.speakMessage("Clipboard echo", remember: false) }
+            }
+            expect(turnOver(), [])
+            expect(voiceOver(), ["An update", "Copied"])
+        }
+    }
+    test("CoExist speech: TurnOver leads for messages and reading, including VoiceOverSpeak handover words") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Core.withActiveForTesting(true) {
+                Speech.speakMessage("An update")
+                Speech.speakText("Screen text")
+                VoiceOverSpeak.say("TurnOver leads here")
+            }
+            expect(turnOver(), ["An update", "Screen text", "TurnOver leads here"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: VoiceOver's fallback and explicit TurnOver messages work while stepped back") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.say("VoiceOver leads here")
+                Speech.speakMessageInTurnOverVoice("TurnOver menu")
+                Speech.speakMessageInTurnOverVoice("VoiceOver stopped; starting it again.")
+                Speech.voiceOverEnabledForOutput = { false }
+                VoiceOverSpeak.say("Fallback while VoiceOver is off")
+            }
+            expect(turnOver(), ["TurnOver menu", "VoiceOver stopped; starting it again.", "Fallback while VoiceOver is off"])
+            expect(voiceOver(), ["VoiceOver leads here"])
+        }
+    }
+    test("CoExist speech: with CoExist off the existing VoiceOver output rule still applies") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Speech.coexistingForOutput = { false }
+            Core.withActiveForTesting(false) {
+                Speech.speakMessage("VoiceOver is on")
+                Speech.speakText("Screen text")
+                Speech.speakMessageInTurnOverVoice("TurnOver menu")
+                Speech.voiceOverEnabledForOutput = { false }
+                Speech.speakMessage("VoiceOver is off")
+                Speech.speakText("Screen text")
+            }
+            expect(turnOver(), ["VoiceOver is off", "Screen text"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist hints: deactivation cancels a waiting hint even when TurnOver takes over again before it fires") {
+        withSpeechRoutes { turnOver, voiceOver in
+            let delay = Hints.delay
+            let speakHints = config.presentation.speakHints
+            defer {
+                Hints.cancel()
+                Hints.delay = delay
+                config.presentation.speakHints = speakHints
+            }
+            Hints.delay = 0.01
+            config.presentation.speakHints = true
+            Core.withActiveForTesting(true) { Hints.schedule("Old hint") }
+            Core.withActiveForTesting(false) { Core.deactivate() }
+            Core.withActiveForTesting(true) {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                expect(turnOver(), [], "the old hint was canceled")
+                Hints.schedule("Fresh hint")
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                expect(turnOver(), ["Fresh hint"], "the new hint can speak")
+            }
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: while TurnOver is taking over, messages are said in its voice") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Core.withActiveForTesting(false) {
+                Core.withTakingOverForTesting(true) {
+                    Speech.speakMessage("TurnOver leads in Mail")
+                    VoiceOverSpeak.say("Command Control Period")
+                }
+            }
+            expect(turnOver(), ["TurnOver leads in Mail", "Command Control Period"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: a gone VoiceOver gets nothing; TurnOver says the message") {
+        withSpeechRoutes { turnOver, voiceOver in
+            Speech.voiceOverGoneForOutput = true
+            Core.withActiveForTesting(false) {
+                Speech.speakMessage("An update")
+                VoiceOverSpeak.say("Another")
+            }
+            expect(turnOver(), ["An update", "Another"])
+            expect(voiceOver(), [])
+        }
+    }
+    test("CoExist speech: with VoiceOver's AppleScript off the message is said in TurnOver's voice") {
+        withSpeechRoutes { turnOver, voiceOver in
+            let old = VoiceOverSpeak.appleScriptAllowedForOutput
+            defer { VoiceOverSpeak.appleScriptAllowedForOutput = old }
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.appleScriptAllowedForOutput = { false }
+                Speech.speakMessage("Off")
+                VoiceOverSpeak.appleScriptAllowedForOutput = { nil }
+                Speech.speakMessage("Unknown")
+            }
+            expect(turnOver(), ["Off"])
+            expect(voiceOver(), ["Unknown"])
+        }
+    }
+    test("CoExist profiles: a held name is said when TurnOver takes over, and dropped when another app comes first") {
+        withSpeechRoutes { turnOver, _ in
+            let oldFront = SettingsProfiles.frontBundle
+            defer { SettingsProfiles.frontBundle = oldFront; SettingsProfiles.pending = nil }
+            SettingsProfiles.frontBundle = { "test.app" }
+            SettingsProfiles.pending = ("test.app", "Writing profile")
+            Core.withActiveForTesting(true) {
+                SettingsProfiles.speakPending()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+            expect(turnOver(), ["Writing profile"])
+            SettingsProfiles.pending = ("test.app", "Stale profile")
+            SettingsProfiles.appCameToFront("other.app")
+            Core.withActiveForTesting(true) {
+                SettingsProfiles.speakPending()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+            expect(turnOver(), ["Writing profile"], "dropped by the app switch")
+        }
+    }
+    test("CoExist profiles: a held name stays held while taking over, and withdrawal drops it (the CoExist audit)") {
+        withSpeechRoutes { turnOver, _ in
+            let oldFront = SettingsProfiles.frontBundle
+            defer { SettingsProfiles.frontBundle = oldFront; SettingsProfiles.pending = nil }
+            SettingsProfiles.frontBundle = { "test.app" }
+            SettingsProfiles.pending = ("test.app", "Writing profile")
+            Core.withActiveForTesting(true) {
+                Core.withTakingOverForTesting(true) {
+                    SettingsProfiles.speakPending()
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                }
+            }
+            expect(turnOver(), [], "not said before activation is confirmed")
+            check(SettingsProfiles.pending != nil, "still held")
+            let activation = KeyboardActivation()
+            activation.begin(1)
+            activation.cancel()
+            check(SettingsProfiles.pending == nil, "withdrawal drops the held name")
+            check(!Core.takingOver, "and the takeover is over")
+        }
+    }
+    test("CoExist speech: a refused hint is dropped if the app or reader changed (the CoExist audit)") {
+        withSpeechRoutes { turnOver, _ in
+            let oldPid = VoiceOverSpeak.frontPid
+            defer { VoiceOverSpeak.frontPid = oldPid }
+            VoiceOverSpeak.frontPid = { 200 }
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.fallBackToTurnOver("Old hint", voPid: 0, askedPid: 100)
+            }
+            expect(turnOver(), [], "another app is in front")
+            Core.withActiveForTesting(true) {
+                VoiceOverSpeak.fallBackToTurnOver("Old hint", voPid: 0, askedPid: 200)
+            }
+            expect(turnOver(), [], "TurnOver reads there now")
+            Core.withActiveForTesting(false) {
+                VoiceOverSpeak.fallBackToTurnOver("Current hint", voPid: 0, askedPid: 200)
+            }
+            expect(turnOver(), ["Current hint"], "same app, VoiceOver still leads")
+        }
+    }
     test("mode speech: requested silence and a stale VoiceOver flag are not readiness") {
         check(!ModeSpeechPolicy.canAnnounce(reader: .voiceOver, generation: 1, currentGeneration: 1,
                                            coexisting: true, turnOverActive: false, voiceOverEnabled: true,
@@ -190,6 +391,21 @@ func policyTests() {
         check(running.renew(at: start + .seconds(1)), "a live reader may renew")
         check(!running.isCurrent(at: start + .seconds(4)), "a stalled core cannot take keys on its return")
         check(!running.renew(at: start + .seconds(4)), "a late heartbeat cannot renew")
+    }
+    test("CoExist: a release counts only the helper's own answer to off, in order") {
+        var acks = CoexistReleaseAcks()
+        let first = acks.send(), second = acks.send()
+        check(!acks.isAcknowledged(first), "a sent off is not a release")
+        acks.receive("off 7")
+        acks.receive("status 123 off a")
+        check(!acks.isAcknowledged(first), "a lease expiry or status reply is not an answer to off")
+        acks.receive("off")
+        check(acks.isAcknowledged(first) && !acks.isAcknowledged(second), "one answer releases only the earlier request")
+        acks.receive("off")
+        acks.receive("off")
+        check(acks.isAcknowledged(second), "the second answer releases the second request")
+        let third = acks.send()
+        check(!acks.isAcknowledged(third), "a spare answer before a request cannot release it")
     }
     test("CoExist: a failed preparation or mute leaves VoiceOver the keys") {
         for prepared in [false, true] {
@@ -232,8 +448,10 @@ func policyTests() {
         check(app.contains("MenuAnywhere.shared.cycleLeadMode =") && app.contains("self?.lead.cycleMode()"), "the actual layer callback reaches the mode change")
         check(menu.contains("cycleLeadMode?(); return"), "the claimed layer A key invokes its callback")
         check(app.contains("lead.announceTakeoverMode(words)"), "activation delivers the pending mode name")
-        expect(menu.components(separatedBy: "announceClaimedLayer()").count - 1, 3,
-               "both normal and Coexist layer paths call the cue owner")
+        expect(menu.components(separatedBy: "startClaimedLayer()").count - 1, 3,
+               "both normal and Coexist layer paths call the one starter (its definition and two calls)")
+        expect(menu.components(separatedBy: "announceClaimedLayer()").count - 1, 2,
+               "the starter calls the cue owner (its definition and one call)")
         check(menu.contains("NSSound.beep()"), "the claimed layer retains its audible cue")
     }
     test("CoExist: only the current suspension releases the reader before restoring VoiceOver") {

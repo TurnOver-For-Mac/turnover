@@ -12,9 +12,12 @@ final class QuickNavWatch {
     var turnOverActive: () -> Bool = { false }
     private var tap: CFMachPort?
     private var chord = VoiceOverArrowRouting.Chord()
+    private var voiceOverPID: pid_t?
 
     func start() {
         guard Coexist.on, tap == nil else { return }
+        voiceOverPID = Self.runningVoiceOverPID
+        ArrowQuickNav.refreshFromVoiceOver(savedState: VoiceOverSettings.arrowQuickNav())
         let mask = CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
         guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask,
                                         callback: { _, type, event, _ in
@@ -24,6 +27,20 @@ final class QuickNavWatch {
         tap = t
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
         CGEvent.tapEnable(tap: t, enable: true)
+    }
+
+    private static var runningVoiceOverPID: pid_t? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").first?.processIdentifier
+    }
+
+    func voiceOverChanged(on: Bool, pid: pid_t? = nil) {
+        guard Coexist.on else { return }
+        // 10 Dec 2026: a process restart can leave the enabled flag on, and several observers can see one start.
+        let currentPID = on ? (pid ?? Self.runningVoiceOverPID) : nil
+        guard currentPID != voiceOverPID else { return }
+        voiceOverPID = currentPID
+        chord = VoiceOverArrowRouting.Chord()
+        if currentPID != nil { ArrowQuickNav.refreshFromVoiceOver(savedState: VoiceOverSettings.arrowQuickNav()) }
     }
 
     private func saw(_ type: CGEventType, _ event: CGEvent) {

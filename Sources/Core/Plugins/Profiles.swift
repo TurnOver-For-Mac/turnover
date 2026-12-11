@@ -947,7 +947,7 @@ public enum PluginCommands {
     /// The letters the TurnOver layer's own commands use (MenuAnywhere.letters, N and E included). A plugin's letter is tried only
     /// when the layer has none of its own for it, so one of these never reaches the plugin; the checks say so. Keep in step with
     /// MenuAnywhere.letters (a test in TurnOverTests lists them).
-    nonisolated public static let reservedLetters: Set<String> = ["m", "n", "s", "/", "r", "t", "d", "a", "k", "j", "h", "i", "c", "g", "v", "e"]
+    nonisolated public static let reservedLetters: Set<String> = ["m", "n", "s", "/", "r", "t", "d", "a", "w", "k", "j", "h", "i", "c", "g", "v", "e"]
 
     /// The plugin command a letter chosen in the layer runs, in the app with this bundle identifier: the first command whose
     /// declared letter it is. Nil for a letter the layer keeps for itself, and for no match. (15 Nov 2026: the plugin layer

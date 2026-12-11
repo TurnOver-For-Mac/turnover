@@ -99,15 +99,21 @@ public enum Speech {
     /// Put before a capital letter said on its own, so that it is said at a raised pitch (NVDA's capital pitch change).
     public static let capitalMark = "\u{F8F2}"
 
-    static func enqueue(_ text: String, language: String? = nil, inTurnOverVoice: Bool = false,
+    enum OutputRoute { case reading, message, turnOverMessage, unlockWarning }
+
+    static func enqueue(_ text: String, language: String? = nil, route: OutputRoute = .reading,
                         onStart: (@Sendable () -> Void)? = nil, completion: (@Sendable (Bool) -> Void)? = nil) {
+        let coexisting = coexistingForOutput()
+        // Gone VoiceOver has no voice to take the message, and a TurnOver that is taking over is about to mute it (10 Dec 2026).
+        let voiceOverLeads = coexisting && !Core.turnOverReads && !voiceOverGoneForOutput
+            && (route == .reading || route == .message)
         if text.contains(capitalMark) {
             // Raised only when the capital is the whole utterance; inside longer speech ("word A") the mark just goes.
             let plain = text.replacingOccurrences(of: capitalMark, with: "")
             if text.hasPrefix(capitalMark), !plain.contains(capitalMark), cleaned(plain).count <= 6 {
                 pitchNext = capitalPitch(pending: pitchNext, percent: config.speech.capitalPitch)
             }
-            return enqueue(plain, language: language, inTurnOverVoice: inTurnOverVoice, onStart: onStart, completion: completion)
+            return enqueue(plain, language: language, route: route, onStart: onStart, completion: completion)
         }
         if text.contains("\u{F8F0}") {
             // In another language's voice: TurnOver's words in the reader's voice, the text in the language's.
@@ -123,26 +129,27 @@ public enum Speech {
                 }
                 if !cur.trimmingCharacters(in: .whitespaces).isEmpty { parts.append((cur, inUI)) }
                 for (i, (t, isUI)) in parts.enumerated() {
-                    enqueue(t, language: isUI ? nil : language, inTurnOverVoice: inTurnOverVoice,
+                    enqueue(t, language: isUI ? nil : language, route: route,
                             onStart: i == 0 ? onStart : nil, completion: i == parts.count - 1 ? completion : nil)
                 }
                 if parts.isEmpty { completion?(true) }
                 return
             }
             return enqueue(text.replacingOccurrences(of: "\u{F8F0}", with: "").replacingOccurrences(of: "\u{F8F1}", with: ""),
-                           language: language, inTurnOverVoice: inTurnOverVoice, onStart: onStart, completion: completion)
+                           language: language, route: route, onStart: onStart, completion: completion)
         }
         // Unmarked text with no language given (a Word table cell, an object's name, a chat row): a piece in another
         // script goes to that language's voice, the rest stays in the reader's. Arabic cells in Word were silent
         // under an English voice (a tester, 12 Oct 2026). Only where letters beyond Latin appear.
-        if language == nil || Languages.voice(for: language) == nil, !splittingLanguages, config.speech.autoLanguageSwitching,
+        // VoiceOver takes a whole message in one submission (10 Dec 2026).
+        if !voiceOverLeads, language == nil || Languages.voice(for: language) == nil, !splittingLanguages, config.speech.autoLanguageSwitching,
            text.unicodeScalars.contains(where: { $0.value > 0x024F && CharacterSet.letters.contains($0) }) {
             let pieces = Languages.splitByLanguage(text)
             if pieces.contains(where: { $0.language != nil }) {
                 splittingLanguages = true
                 defer { splittingLanguages = false }
                 for (i, piece) in pieces.enumerated() {
-                    enqueue(piece.text, language: piece.language ?? language, inTurnOverVoice: inTurnOverVoice,
+                    enqueue(piece.text, language: piece.language ?? language, route: route,
                             onStart: i == 0 ? onStart : nil, completion: i == pieces.count - 1 ? completion : nil)
                 }
                 return
@@ -151,10 +158,11 @@ public enum Speech {
         // Taken here, before the mode, VoiceOver and empty-text returns: a capital spelt while VoiceOver was talking
         // raised the pitch of the next real utterance instead (code review, 16 Oct 2026).
         let pitch = pitchNext; pitchNext = nil
-        sink?(cleaned(text))
+        let s = cleaned(text)
+        sink?(s)
         // Private speech (a password field's text) never reaches a plugin script's observer (review, 20 Nov 2026).
-        if attributedDepth == 0, !privateNext, let observer { observer(cleaned(text)) }
-        if let enqueueTestDriver { enqueueTestDriver(cleaned(text), onStart, completion); return }
+        if attributedDepth == 0, !privateNext, let observer { observer(s) }
+        if let enqueueTestDriver { enqueueTestDriver(s, onStart, completion); return }
         switch mode {
         case .talk: break
         case .onDemand where Date() < demandedUntil: break
@@ -163,10 +171,18 @@ public enum Speech {
             completion?(false); return
         default: completion?(false); return
         }
-        // While VoiceOver is on it does the talking: TurnOver speaking too (its own menu-bar menu, read item by
-        // item over VoiceOver, 3 Oct 2026) is two voices at once.
-        if !inTurnOverVoice, voiceOverEnabledForOutput(), !voiceOverGoneForOutput, !coexistingForOutput() { completion?(false); return }   // (coexisting, VoiceOver is on and silent in TurnOver's apps)
-        let s = cleaned(text)
+        // When VoiceOver leads in CoExist, it handles one-off messages. Reading belongs to the active reader
+        // (10 Dec 2026: delayed hints and background notices were coming through in TurnOver's voice).
+        if voiceOverLeads {
+            // Clipboard echo can use speakMessage too. Keep private text out of the VoiceOver AppleScript (10 Dec 2026).
+            if route == .message, !privateNext, !s.isEmpty { VoiceOverSpeak.say(s) }
+            completion?(false)
+            return
+        }
+        if route != .unlockWarning, !coexisting, voiceOverEnabledForOutput(), !voiceOverGoneForOutput {
+            completion?(false)
+            return
+        }
         // Nothing left to say (zero-width marks, a bidi mark): it still "starts", or say all's count of queued
         // chunks never came down and three such lines stopped it for good (a code review, 14 Oct 2026).
         guard !s.isEmpty else { onStart?(); completion?(true); return }
@@ -277,17 +293,23 @@ public enum Speech {
     }
 
     package static func speakMessage(_ text: String, completion: (@Sendable (Bool) -> Void)?) {
-        speakMessage(text, inTurnOverVoice: false, completion: completion)
+        speakMessage(text, route: .message, completion: completion)
     }
 
+    /// For announcements that need TurnOver's voice even when it has stepped back (10 Dec 2026).
     package static func speakMessageInTurnOverVoice(_ text: String) {
-        speakMessage(text, inTurnOverVoice: true, completion: nil)
+        speakMessage(text, route: .turnOverMessage, completion: nil)
     }
 
-    private static func speakMessage(_ text: String, inTurnOverVoice: Bool, completion: (@Sendable (Bool) -> Void)?) {
+    /// The secure-input timeout after unlock is also announced when VoiceOver leads outside CoExist.
+    package static func speakUnlockWarning(_ text: String) {
+        speakMessage(text, route: .unlockWarning, completion: nil)
+    }
+
+    private static func speakMessage(_ text: String, route: OutputRoute, completion: (@Sendable (Bool) -> Void)?) {
         let text = unmarked(text)
         lastRaw = text; rawPending = true
-        enqueue(text, inTurnOverVoice: inTurnOverVoice, completion: completion)
+        enqueue(text, route: route, completion: completion)
         if Thread.isMainThread { Braille.message(text) } else { DispatchQueue.main.async { Braille.message(text) } }
     }
 
@@ -310,7 +332,7 @@ public enum Speech {
     /// TurnOver's own confirmations ("copied"): spoken, but not remembered as the last thing said.
     public static func speakMessage(_ text: String, remember: Bool) {
         let keepRaw = lastRaw, keepSpoken = lastSpoken
-        enqueue(text)
+        enqueue(text, route: .message)
         if !remember { lastRaw = keepRaw; lastSpoken = keepSpoken }
     }
 
