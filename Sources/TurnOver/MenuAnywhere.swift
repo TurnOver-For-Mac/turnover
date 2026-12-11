@@ -13,7 +13,9 @@ final class MenuAnywhere {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
     /// Steps the lead over and back (set by TurnOverApp: its LeadWatcher).
-    var handOver: ((Bool) -> Void)?
+    var handOver: ((Bool, @escaping () -> Bool) -> Void)?
+    var activation: () -> UInt64? = { nil }
+    var cancelTakeover: ((_ generation: UInt64, _ origin: pid_t) -> Void)?
     var shouldLead: ((String) -> Bool)?
     /// Gives the app in front to the other reader, for good (set by TurnOverApp: its LeadWatcher).
     var switchLead: ((Bool?) -> Void)?
@@ -132,7 +134,7 @@ final class MenuAnywhere {
         } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { c in
             MenuItem(verbatim: Phrases.commandAndKey(c.title, key: c.letter.uppercased()), .action { DispatchQueue.main.async { c.run() } })
         }
-        if steppedIn { TurnOverMenu.shared.onClose = { [weak self] in self?.handBack() } }
+        if steppedIn, let takeover { handBackOnClose(takeover) }
         TurnOverMenu.shared.openList("TurnOver commands", items: items)
     }
 
@@ -142,7 +144,11 @@ final class MenuAnywhere {
     }
 
     private var layerTimeout: DispatchWorkItem?
-    private(set) var steppedIn = false
+    private var takeover: MenuTakeover?
+    private var steppedIn: Bool {
+        guard let takeover else { return false }
+        return takeover.owns(activation())
+    }
     /// Who reads at this moment, as the layer key found it: VoiceOver, unless TurnOver was already leading (switch
     /// reader goes the other way; every path asks this, the code review, 13 Oct 2026).
     var turnOverActive: () -> Bool = { false }
@@ -156,12 +162,12 @@ final class MenuAnywhere {
         // letter (18 Oct 2026: "it's going straight to the menu"); where VoiceOver leads, the letters are claimed
         // for 3 s.
         if Coexist.on {
-            if turnOverActive() { steppedIn = false; listen(); return }
+            if turnOverActive() { listen(); return }
             Log.info("layer key where VoiceOver leads: the letters claimed for 3 s")
             startClaimedLayer()
             return
         }
-        if Core.active { steppedIn = false; listen(); return }
+        if Core.active { listen(); return }
         // Where VoiceOver leads, TurnOver's keys aren't listening yet, and stepping in takes a moment: a letter pressed
         // at once went to the app (Calculator, 12 Oct 2026). So the layer's letters are claimed for three seconds
         // straight away, as hot keys of their own; the chosen one steps in, runs and hands back.
@@ -313,25 +319,7 @@ final class MenuAnywhere {
             return
         }
         Log.io("layer: \(key) → \(l.spoken) (VoiceOver leads: stepping in)")
-        steppedIn = true
-        handOver?(false)
-        let start = Date()
-        func wait() {
-            if Core.active {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    if l.kind == .list {
-                        TurnOverMenu.shared.onClose = { self.handBack() }   // the shared layer: lives as long as TurnOver
-                        ScreenRecognition.shared.onClose = { self.handBack() }
-                    }
-                    l.action()
-                    if l.kind == .run { self.handBack(after: 3) }
-                }
-                return
-            }
-            guard Date().timeIntervalSince(start) < 5 else { Log.warning("layer key: VoiceOver did not hand over"); return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { wait() }
-        }
-        wait()
+        stepIn(for: l.kind, action: l.action)
     }
 
     // MARK: The list VoiceOver reads (VoiceOver leads)
@@ -341,6 +329,9 @@ final class MenuAnywhere {
     private var voIndex = 0
     private var voKeys: [EventHotKeyRef?] = []
     private var voTimeout: DispatchWorkItem?
+    // 10 Dec 2026, the CoExist audit: Finder's Windows Return translation runs before Carbon hot keys.
+    nonisolated private static let listReturnRegistered = Locked(false)
+    nonisolated static var hasListReturn: Bool { listReturnRegistered.value }
 
     /// The commands as a list read by VoiceOver: Up and Down move, Return runs, Escape cancels; the keys are claimed
     /// as hot keys for the list's life (20 s from the last key).
@@ -355,7 +346,10 @@ final class MenuAnywhere {
         for (i, code) in [kVK_UpArrow, kVK_DownArrow, kVK_Return, kVK_Escape].enumerated() {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x544F4D4E), id: UInt32(60 + i))
-            if RegisterEventHotKey(UInt32(code), 0, id, GetApplicationEventTarget(), 0, &ref) == noErr { voKeys.append(ref) }
+            if RegisterEventHotKey(UInt32(code), 0, id, GetApplicationEventTarget(), 0, &ref) == noErr {
+                voKeys.append(ref)
+                if code == kVK_Return { Self.listReturnRegistered.value = true }
+            }
         }
         Log.io("layer: the commands as a list VoiceOver reads")
         Self.say(String(localized: "TurnOver commands, \(String(voList.count)).", comment: "The TurnOver layer as a list: how many") + " " + voItemText())
@@ -383,6 +377,7 @@ final class MenuAnywhere {
         listClaim = nil
         for r in voKeys { if let r { UnregisterEventHotKey(r) } }
         voKeys.removeAll()
+        Self.listReturnRegistered.value = false
     }
 
     func voiceOverListKey(_ i: Int) {
@@ -446,10 +441,7 @@ final class MenuAnywhere {
         Log.io("layer: \(key) → \(l.spoken)")
         if key == "t", !steppedIn, Core.active { switchLead?(false); return }   // TurnOver was reading: to VoiceOver
         if key == "a", !steppedIn { cycleLeadMode?(); return }
-        if steppedIn, l.kind == .list {
-            TurnOverMenu.shared.onClose = { [weak self] in self?.handBack() }
-            ScreenRecognition.shared.onClose = { [weak self] in self?.handBack() }
-        }
+        if steppedIn, l.kind == .list, let takeover { handBackOnClose(takeover) }
         l.action()
         if steppedIn, l.kind == .run { handBack() }
     }
@@ -459,54 +451,119 @@ final class MenuAnywhere {
     func recognize() { recognize(interface: false) }
     func recognizeInterface() { recognize(interface: true) }
     private func recognize(interface: Bool) {
-        let run = { interface ? ScreenRecognition.shared.recognizeInterface() : ScreenRecognition.shared.recognize() }
+        let run: @MainActor () -> Void = { interface ? ScreenRecognition.shared.recognizeInterface() : ScreenRecognition.shared.recognize() }
         if ScreenRecognition.shared.isOpen { run(); return }
-        if Core.active { run(); return }
+        if turnOverActive(), takeover?.commandStarted != false { run(); return }
         Log.info("screen recognition asked for where VoiceOver leads: stepping in for it")
-        handOver?(false)
-        let start = Date()
-        func waitForTurnOver() {
-            if Core.active {
-                ScreenRecognition.shared.onClose = { [weak self] in self?.handBack() }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { run() }
-                return
-            }
-            guard Date().timeIntervalSince(start) < 5 else { Log.warning("screen recognition: VoiceOver did not hand over"); return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { waitForTurnOver() }
-        }
-        waitForTurnOver()
+        stepIn(for: .list, action: run)
     }
 
     func open() {
         guard !TurnOverMenu.shared.isOpen else { return }
-        if Core.active { TurnOverMenu.shared.open(); return }
+        if turnOverActive(), takeover?.commandStarted != false { TurnOverMenu.shared.open(); return }
         // VoiceOver leads here: TurnOver steps in for the menu.
         Log.info("TurnOver menu asked for where VoiceOver leads: stepping in for it")
-        handOver?(false)
-        let start = Date()
-        func waitForTurnOver() {
-            if Core.active {
-                TurnOverMenu.shared.onClose = { [weak self] in self?.handBack() }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { TurnOverMenu.shared.open() }
-                return
-            }
-            guard Date().timeIntervalSince(start) < 5 else { Log.warning("TurnOver menu: VoiceOver did not hand over"); return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { waitForTurnOver() }
-        }
-        waitForTurnOver()
+        stepIn(for: .list) { TurnOverMenu.shared.open() }
     }
 
-    /// The menu closed: back to VoiceOver, unless TurnOver leads in the app now in front (the menu may have changed
-    /// that, or switched app). A moment's wait lets the chosen item speak first.
-    private func handBack(after delay: Double = 1.5) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self else { return }
-            // Another list opened from the menu (the shortcuts, a chooser): hand back when that one closes instead
-            // (the hook was spent on the first close and TurnOver stayed in; a code review on 17 Oct 2026).
-            if TurnOverMenu.shared.isOpen || ScreenRecognition.shared.isOpen { TurnOverMenu.shared.onClose = { [weak self] in self?.handBack() }; return }
-            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-            if !(self.shouldLead?(front) ?? false) { self.handOver?(true) }
-            self.steppedIn = false
+    // 11 Dec 2026: the Windows settings and profiles use TurnOver's list keys while VoiceOver is leading.
+    func openSettings(_ section: String? = nil) {
+        if TurnOverMenu.shared.isOpen { TurnOverMenu.shared.openSettings(section); return }
+        stepIn(for: .list) { TurnOverMenu.shared.openSettings(section) }
+    }
+
+    func openProfiles() {
+        if TurnOverMenu.shared.isOpen { SettingsProfiles.openChooser(); return }
+        stepIn(for: .list) { SettingsProfiles.openChooser() }
+    }
+
+    func openShortcuts() {
+        guard !TurnOverMenu.shared.isOpen else { return }
+        stepIn(for: .list) { GlobalCommands.openShortcutsList() }
+    }
+
+    // 10 Dec 2026, the CoExist audit: a mute retry can finish after the menu has timed out.
+    // Scope the handover, command and eventual hand-back to the same keyboard activation.
+    private func stepIn(for kind: Kind, action: @escaping @MainActor () -> Void) {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        let generation = activation()
+        let request = MenuTakeover(origin: pid, now: ProcessInfo.processInfo.systemUptime,
+                                   existingActivation: generation,
+                                   inheriting: takeover?.owns(generation) == true)
+        takeover = request
+        let allowed = {
+            self.takeover === request && request.allows(front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                                                        activation: self.activation(), now: ProcessInfo.processInfo.systemUptime)
         }
+        if generation == nil {
+            handOver?(false, allowed)
+            if Coexist.on, activation() == nil {
+                takeover = nil
+                return
+            }
+        }
+        onMain(after: MenuTakeover.timeout) {
+            if self.takeover === request, !request.commandStarted { self.end(request, cancelled: true) }
+        }
+        func wait(settled: Bool = false) {
+            guard self.takeover === request else { return }
+            guard allowed() else {
+                self.end(request, cancelled: true)
+                return
+            }
+            guard self.turnOverActive() else {
+                onMain(after: 0.1) { wait() }
+                return
+            }
+            guard settled else {
+                onMain(after: 0.3) { wait(settled: true) }
+                return
+            }
+            request.commandStarted = true
+            if kind == .list { self.handBackOnClose(request) }
+            action()
+            if kind == .run { self.handBack(after: 3, request: request) }
+        }
+        wait()
+    }
+
+    func activationBegan(_ generation: UInt64) {
+        takeover?.bind(generation)
+    }
+
+    func allowsActivation(_ generation: UInt64?) -> Bool {
+        guard let takeover, takeover.owns(generation), !takeover.commandStarted else { return true }
+        return takeover.allows(front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                               activation: generation, now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func handBackOnClose(_ request: MenuTakeover) {
+        let close = { self.handBack(request: request) }
+        TurnOverMenu.shared.onClose = close
+        ScreenRecognition.shared.onClose = close
+    }
+
+    /// The menu can change the reader choice or open another list before it hands back.
+    private func handBack(after delay: Double = 1.5, request: MenuTakeover? = nil) {
+        guard let request = request ?? takeover else { return }
+        onMain(after: delay) {
+            guard self.takeover === request else { return }
+            if TurnOverMenu.shared.isOpen || ScreenRecognition.shared.isOpen {
+                self.handBackOnClose(request)
+            } else {
+                self.end(request, cancelled: false)
+            }
+        }
+    }
+
+    private func end(_ request: MenuTakeover, cancelled: Bool) {
+        takeover = nil
+        if cancelled {
+            Log.io("menu: temporary takeover expired or its app or activation changed")
+            if let generation = request.ownedGeneration { cancelTakeover?(generation, request.origin) }
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        if request.owns(activation()), shouldLead?(front) != true { handOver?(true, { true }) }
     }
 }

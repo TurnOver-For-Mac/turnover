@@ -12,27 +12,17 @@ import AppKit
 import TurnOverCore
 import TurnOverSpeech
 
-// The watchdog thread must check main's heartbeat even when main is stuck. All state it shares
-// with the main-run-loop timer, from setup through recovery, is protected by `lock`.
-final class Watchdog: @unchecked Sendable {
+final class Watchdog: Sendable {
     nonisolated static let shared = Watchdog()
     nonisolated private init() {}
-    private let lock = NSLock()
-    // All under `lock`: written by the main thread's beat, read on the watch thread.
-    nonisolated(unsafe) private var lastBeat = Date()
-    nonisolated(unsafe) private var _active = false
-    nonisolated(unsafe) private var trippedAt: Date?
-    /// The trip came while the Mac slept or had just woken, so VoiceOver was left as it was: brought back if the hang
-    /// outlasts the grace (a code review, 25 Oct 2026).
-    nonisolated(unsafe) private var voiceOverHeldBack = false
-    nonisolated(unsafe) private var _lastTrip: Date?
+    private let heartbeat = WatchdogHeartbeat()
 
     /// When the watchdog last turned VoiceOver on: that change is not the user's (the lead watcher took it as Mail
     /// "pinned to VoiceOver by hand", 3 Oct 2026). VoiceOver then keeps the app until the user next switches apps.
     /// How long since the main thread last beat (any thread).
-    nonisolated var secondsSinceBeat: TimeInterval { lock.lock(); defer { lock.unlock() }; return Date().timeIntervalSince(lastBeat) }
+    nonisolated var secondsSinceBeat: TimeInterval { heartbeat.secondsSinceBeat }
 
-    nonisolated var lastTrip: Date? { lock.lock(); defer { lock.unlock() }; return _lastTrip }
+    nonisolated var lastTrip: Date? { heartbeat.lastTrip }
 
     /// TurnOver is reading (VoiceOver off): set by the app, read by the watch.
     /// No fresh player and no relaunch while the Mac is asleep or locked, nor for 30 s after it wakes: the audio
@@ -40,12 +30,9 @@ final class Watchdog: @unchecked Sendable {
     /// of TurnOver (a tester, 20 Oct 2026: "many instances", speech as an echo, VoiceOver unstartable). Since 14 Nov
     /// 2026 a queue that got stuck later than 3 s after the wake, with the lock screen gone, gets its fresh player
     /// within the 30 s (graceCovers); the relaunch still waits out the whole grace.
-    nonisolated(unsafe) private var graceUntil = Date.distantPast
-    /// When the Mac last woke or was unlocked (nil while it is asleep or locked). Under `lock`.
-    nonisolated(unsafe) private var awakeAt: Date?
-    nonisolated func noteAsleepOrLocked() { lock.lock(); graceUntil = .distantFuture; awakeAt = nil; lock.unlock() }
-    nonisolated func noteAwake() { lock.lock(); graceUntil = Date().addingTimeInterval(30); awakeAt = Date(); lock.unlock() }
-    nonisolated var inGrace: Bool { lock.lock(); defer { lock.unlock() }; return Date() < graceUntil }
+    nonisolated func noteAsleepOrLocked() { heartbeat.noteAsleepOrLocked() }
+    nonisolated func noteAwake() { heartbeat.noteAwake() }
+    nonisolated var inGrace: Bool { heartbeat.inGrace }
     /// Whether the grace covers a speech queue stuck since `began`. It is for what the sleep or the wake left stuck. A
     /// queue that got stuck later, with the Mac awake and unlocked, is not the wake's: the sound moved to AirPods Max 17 s
     /// after the unlock, the queue stuck in starting playback, and with the fresh player held back for the grace there
@@ -55,10 +42,7 @@ final class Watchdog: @unchecked Sendable {
         // The lock screen itself, asked of the session, whatever the notices said: "session active" can come while it is
         // still up (Codex's review, 14 Nov 2026), and the lock screen keeps the whole grace.
         if Self.sessionLocked { return true }
-        lock.lock(); defer { lock.unlock() }
-        guard Date() < graceUntil else { return false }
-        guard let awakeAt else { return true }   // asleep or locked
-        return began.timeIntervalSince(awakeAt) < 3
+        return heartbeat.graceCovers(stallBegan: began)
     }
     /// The session says its screen is locked (any thread; the same question as LeadWatcher.screenIsLocked).
     nonisolated static var sessionLocked: Bool {
@@ -67,8 +51,8 @@ final class Watchdog: @unchecked Sendable {
     }
 
     nonisolated var active: Bool {
-        get { lock.lock(); defer { lock.unlock() }; return _active }
-        set { lock.lock(); _active = newValue; lock.unlock() }
+        get { heartbeat.active }
+        set { heartbeat.active = newValue }
     }
 
     // TurnOverApp installs this on main. Only the heartbeat on RunLoop.main invokes it.
@@ -80,13 +64,10 @@ final class Watchdog: @unchecked Sendable {
         // mode, and a default-mode heartbeat stopped while main was perfectly well (E6 audit, 4 Oct 2026).
         let beat = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-            lock.lock(); lastBeat = Date(); let wasTripped = trippedAt != nil; trippedAt = nil; voiceOverHeldBack = false; lock.unlock()
-            if wasTripped {
+            heartbeat.beat(at: Date(), recoveryBypass: {
                 Log.error("watchdog: the main thread is back")
-                // 10 Dec 2026: a trip revokes the helper. A late beat must not retake
-                // the keys from VoiceOver after the original activation has gone away.
-                MainActor.assumeIsolated { KeyboardHandler.bypass = Coexist.on && !self.mayResumeKeys() }
-            }
+                return MainActor.assumeIsolated { Coexist.on && !self.mayResumeKeys() }
+            }, setBypass: { KeyboardHandler.bypass = $0 })
         }
         RunLoop.main.add(beat, forMode: .common)
         let t = Thread { [weak self] in
@@ -101,45 +82,38 @@ final class Watchdog: @unchecked Sendable {
     }
 
     nonisolated private func check() {
-        lock.lock()
-        let stuck = Date().timeIntervalSince(lastBeat)
-        let tripped = trippedAt
-        let isActive = _active
-        let heldBack = voiceOverHeldBack
-        lock.unlock()
-        if let tripped {
-            // Still stuck once the Mac is properly awake: VoiceOver first, then the relaunch, so a replacement that
-            // never comes up still leaves speech behind.
-            if heldBack, !inGrace {
-                // Claimed under the lock, and only for this trip: the main thread may have come back since the snapshot,
-                // and must not find VoiceOver started after it recovered (a code review, 25 Oct 2026).
-                lock.lock()
-                let stillThisTrip = trippedAt == tripped && voiceOverHeldBack && _active
-                if stillThisTrip { voiceOverHeldBack = false; _lastTrip = Date() }   // the lead watcher: not the user's change
-                lock.unlock()
-                if stillThisTrip { HandOver.bringVoiceOverBack("watchdog: still stuck after the wake") }
-            }
-            if Date().timeIntervalSince(tripped) > 20 {
-                if inGrace { Log.error("watchdog: still stuck, but the Mac is asleep, locked or just awake; no relaunch yet") } else { relaunch(stuckFor: stuck) }
-            }
-            return
+        let coexist = Coexist.on
+        var endedHelper = false
+        let action = heartbeat.claim(coexist: coexist) {
+            KeyboardHandler.bypass = true
+            if coexist { endedHelper = VoiceOverTap.emergencyOff() }
         }
-        // Coexisting, a hang matters whether or not TurnOver is active: VoiceOver is kept quiet in TurnOver's apps, so
-        // a TurnOver that hangs in Finder is found out only in Mail, where nobody speaks (a code review, 17 Oct 2026).
-        guard isActive || Coexist.on, stuck > 4 else { return }
-        let sleeping = inGrace
-        lock.lock(); trippedAt = Date(); _lastTrip = trippedAt; voiceOverHeldBack = sleeping; lock.unlock()
+        guard let action else { return }
+        switch action {
+        case .restoreVoiceOver:
+            HandOver.bringVoiceOverBack("watchdog: still stuck after the wake")
+            return
+        case .waitForWake:
+            Log.error("watchdog: still stuck, but the Mac is asleep, locked or just awake; no relaunch yet")
+            return
+        case .relaunch(let stuck):
+            relaunch(stuckFor: stuck)
+        case .trip(let stuck, let sleeping):
+            if endedHelper { Log.error("VoiceOver quiet: helper ended by the watchdog (TurnOver stuck); VoiceOver heard") }
+            reportTrip(stuck: stuck, sleeping: sleeping, coexist: coexist)
+        }
+    }
+
+    nonisolated private func reportTrip(stuck: TimeInterval, sleeping: Bool, coexist: Bool) {
         // The Mac asleep, locked or just awake: the beat stopped because the Mac did, not TurnOver. Keys through, but
         // VoiceOver left as it is and nothing announced. Each wake said "TurnOver is not responding" in the
         // system's voice, several copies over each other (22 Oct 2026), while TurnOver was simply waking.
         Log.error("watchdog: the main thread has not run for \(Int(stuck)) s\(sleeping ? " (the Mac asleep, locked or just awake)" : ""); letting keys through\(sleeping ? "" : " and turning VoiceOver back on")")
         // What it was in (17 Nov 2026: two 6 s stalls on 16 Nov left no trace of their cause).
         Log.error("watchdog: the main thread last began \(Core.mainWorkDescription())")
-        KeyboardHandler.bypass = true
         // Coexisting: VoiceOver's sound back first, since the tap silencing it would otherwise outlive a hang (18 Oct
         // 2026), and the warning in the system's own voice, the only one left.
-        if Coexist.on {
-            VoiceOverTap.emergencyOff()
+        if coexist {
             // VoiceOver off meanwhile (the game exception): brought back, or nobody reads (a review, 28 Oct 2026).
             if !sleeping, !HandOver.voiceOverReading { HandOver.bringVoiceOverBack("watchdog") }
             if !sleeping { Self.sayOutside(String(localized: "TurnOver is not responding. If it doesn't recover, it restarts in twenty seconds.", comment: "Spoken message")) }

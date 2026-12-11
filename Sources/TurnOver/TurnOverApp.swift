@@ -41,16 +41,16 @@ final class TurnOverApp {
         // A start that never finishes (17 Oct 2026: five silent hours) ends itself; the Key helper starts TurnOver again.
         let startDeadline = Thread {
             Thread.sleep(forTimeInterval: 20)
-            if !Core.started {
-                Log.error("start: stalled for 20 s at \(Core.startStep); ending so the Key helper can start TurnOver again")
+            if let step = Core.stalledStartupStep {
+                Log.error("start: stalled for 20 s at \(step); ending so the Key helper can start TurnOver again")
                 // Three stalled starts in five minutes is a fault that will not clear by itself: say so with the
                 // system's voice and stop restarting (a code review on 17 Oct 2026: a silent restart loop).
                 let url = AppPaths.file("start-stalls.txt")
-                var stalls = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { Double($0) }.filter { Date().timeIntervalSince1970 - $0 < 300 }
-                stalls.append(Date().timeIntervalSince1970)
+                let history = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+                let stalls = StartupProgress.recordStall(in: history, at: Date().timeIntervalSince1970)
                 try? stalls.map { String($0) }.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
                 if stalls.count >= 3 {
-                    Watchdog.sayOutside(String(localized: "TurnOver cannot start: it stops at \(String(describing: Core.startStep)) every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver.", comment: "TurnOver failed to start: %@ is where it stopped (in English)"))
+                    Watchdog.sayOutside(String(localized: "TurnOver cannot start: it stops at \(String(describing: step)) every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver.", comment: "TurnOver failed to start: %@ is where it stopped (in English)"))
                     Thread.sleep(forTimeInterval: 12)
                     exit(4)
                 }
@@ -189,7 +189,17 @@ final class TurnOverApp {
         }
         QuickNavWatch.shared.turnOverActive = { [weak self] in self?.active ?? false }
         QuickNavWatch.shared.start()
-        MenuAnywhere.shared.handOver = { [weak self] on in self?.lead.handOver(voiceOverOn: on) }
+        MenuAnywhere.shared.activation = { [weak self] in self?.activation }
+        MenuAnywhere.shared.handOver = { [weak self] on, allowed in self?.lead.handOver(voiceOverOn: on, whileAllowed: allowed) }
+        MenuAnywhere.shared.cancelTakeover = { [weak self] generation, origin in
+            guard let self, self.activation == nil || self.activation == generation else { return }
+            if Coexist.on, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != origin {
+                if self.activation == generation { self.deactivate() }
+                self.lead.look(at: front)
+            } else if self.activation == generation {
+                self.lead.handOver(voiceOverOn: true)
+            }
+        }
         MenuAnywhere.shared.shouldLead = { [weak self] b in self?.lead.shouldLead(b) ?? false }
         MenuAnywhere.shared.switchLead = { [weak self] to in self?.inputActivation.readerSelected(); self?.lead.switchCurrent(toTurnOver: to) }
         MenuAnywhere.shared.toggleDirect = { [weak self] in self?.lead.toggleDirect() }
@@ -557,6 +567,7 @@ final class TurnOverApp {
 
     func canTakeOver() -> Bool {
         !HandOver.shutdown.begun && !lead.suspended && !lead.locked && (!Coexist.on || lead.sessionAvailable)
+            && MenuAnywhere.shared.allowsActivation(activation)
     }
 
     private func activate() {
@@ -572,6 +583,7 @@ final class TurnOverApp {
         }
         let generation = keyboard.start()
         inputActivation.begin(generation)
+        MenuAnywhere.shared.activationBegan(generation)
         // Caps Lock needs the physical HID watch. The event tap alone can work for Control+Option, but must
         // not swallow Caps Lock while its input permission is absent. A granted permission is accepted even
         // with Karabiner's existing exclusive-open result; that result alone does not prove missing reports.
@@ -655,24 +667,41 @@ final class TurnOverApp {
 
     // MARK: Coexisting with VoiceOver: on and off while running
 
+    /// The system's keyboard focus is a password field (asked briefly: a busy app is taken as no).
+    private static func systemFocusIsPasswordField() -> Bool {
+        // The front app's own element, with its own short timeout (the system-wide element's would set every call's).
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return false }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let f = app.element(kAXFocusedUIElementAttribute) else { return false }
+        return f.string(kAXSubroleAttribute) == "AXSecureTextField"
+    }
+
+    private var secureTimer: Timer?
+    private let coexistSuspension = CoexistSuspension()
     private func startCoexist() {
         // The Key helper asks, instead of quitting TurnOver: Command Control Period is on and off (16 Oct 2026). Through
         // the control channel: only TurnOver Key (signed by the same developer) can turn TurnOver off.
-        ControlServer.shared.handlers["toggle"] = { [weak self] _, reply in
-            reply(["op": "ack"])
+        SettingsBridge.startForCoexist { [weak self] in
             self?.toggleCoexist()
         }
     }
     private func toggleCoexist() {
         inputActivation.readerSelected()
-        if lead.suspended || yieldedAfterMuteFailure {
+        let manualUnlockTakeover = lead.allowManualTakeoverAfterUnlockTimeout()
+        if lead.suspended || yieldedAfterMuteFailure || manualUnlockTakeover {
             lead.suspended = false
+            // 10 Dec 2026, the CoExist audit review: resume retires a queued handback, and keeps VoiceOver off for direct apps and games.
+            coexistSuspension.resume(foreground: lead.coexistRestoreForeground(NSWorkspace.shared.frontmostApplication),
+                                     retireRestore: { HandOver.newChoice() })
             lead.initialTakeOverPending = true
             lead.yieldedToVoiceOverByHand = false   // turned on by its own key: it takes the app in front again
             if !yieldedAfterMuteFailure {
                 Speech.speakMessage(String(localized: "TurnOver on", comment: "Spoken message"))
             }
-            if !Coexist.on, !config.applications.swapWithVoiceOver {
+            if manualUnlockTakeover {
+                lead.handOver(voiceOverOn: false)
+            } else if !Coexist.on, !config.applications.swapWithVoiceOver {
                 activate()   // on by its key, whatever VoiceOver is doing: the swap is off
             } else if let front = NSWorkspace.shared.frontmostApplication {
                 if yieldedAfterMuteFailure, front.activationPolicy == .regular,
@@ -686,14 +715,20 @@ final class TurnOverApp {
             refreshWindowsLayer()
         } else {
             lead.suspended = true
+            let suspension = coexistSuspension.begin()
             // Said before TurnOver steps back, with its own voice: VoiceOver's is silent here (the code review, 17 Oct 2026).
             Speech.speakMessage(String(localized: "TurnOver off", comment: "Spoken message"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
-                // Turned on again within the pause: nothing to hand back (off then on in two seconds left VoiceOver
-                // unmuted under TurnOver, the hand-back landing after the take: 18 Oct 2026).
-                guard let self, self.lead.suspended else { Log.info("coexist: on again before the hand-back; it's dropped"); return }
-                self.deactivate()
-                self.refreshWindowsLayer()
+                guard let self, !HandOver.shutdown.begun else { return }
+                self.coexistSuspension.finish(suspension, release: { self.deactivate() }, restore: {
+                    HandOver.bringVoiceOverBack("TurnOver was suspended", mayFallback: { [weak self] in
+                        guard let self, !HandOver.shutdown.begun else { return false }
+                        return self.coexistSuspension.mayRestore(
+                            suspension, foreground: self.lead.coexistRestoreForeground(NSWorkspace.shared.frontmostApplication),
+                            suspended: self.lead.suspended)
+                    })
+                    self.refreshWindowsLayer()
+                })
             }
         }
     }

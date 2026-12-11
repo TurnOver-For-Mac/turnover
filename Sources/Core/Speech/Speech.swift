@@ -99,13 +99,14 @@ public enum Speech {
     /// Put before a capital letter said on its own, so that it is said at a raised pitch (NVDA's capital pitch change).
     public static let capitalMark = "\u{F8F2}"
 
-    enum OutputRoute { case reading, message, turnOverMessage }
+    enum OutputRoute { case reading, message, turnOverMessage, unlockWarning }
 
     static func enqueue(_ text: String, language: String? = nil, route: OutputRoute = .reading,
                         onStart: (@Sendable () -> Void)? = nil, completion: (@Sendable (Bool) -> Void)? = nil) {
         let coexisting = coexistingForOutput()
         // Gone VoiceOver has no voice to take the message, and a TurnOver that is taking over is about to mute it (10 Dec 2026).
-        let voiceOverLeads = coexisting && !Core.turnOverReads && !voiceOverGoneForOutput && route != .turnOverMessage
+        let voiceOverLeads = coexisting && !Core.turnOverReads && !voiceOverGoneForOutput
+            && (route == .reading || route == .message)
         if text.contains(capitalMark) {
             // Raised only when the capital is the whole utterance; inside longer speech ("word A") the mark just goes.
             let plain = text.replacingOccurrences(of: capitalMark, with: "")
@@ -178,7 +179,10 @@ public enum Speech {
             completion?(false)
             return
         }
-        if !coexisting, voiceOverEnabledForOutput(), !voiceOverGoneForOutput { completion?(false); return }
+        if route != .unlockWarning, !coexisting, voiceOverEnabledForOutput(), !voiceOverGoneForOutput {
+            completion?(false)
+            return
+        }
         // Nothing left to say (zero-width marks, a bidi mark): it still "starts", or say all's count of queued
         // chunks never came down and three such lines stopped it for good (a code review, 14 Oct 2026).
         guard !s.isEmpty else { onStart?(); completion?(true); return }
@@ -297,6 +301,11 @@ public enum Speech {
         speakMessage(text, route: .turnOverMessage, completion: nil)
     }
 
+    /// The secure-input timeout after unlock is also announced when VoiceOver leads outside CoExist.
+    package static func speakUnlockWarning(_ text: String) {
+        speakMessage(text, route: .unlockWarning, completion: nil)
+    }
+
     private static func speakMessage(_ text: String, route: OutputRoute, completion: (@Sendable (Bool) -> Void)?) {
         let text = unmarked(text)
         lastRaw = text; rawPending = true
@@ -359,15 +368,22 @@ public enum Speech {
         return Symbols.process(flat, level: symbolLevel ?? config.speech.symbolLevel)
     }
 
+    private nonisolated static let spellingLimit = 500
+
+    /// 11 Dec 2026: names are shared with CoExist, where the active reader controls pitch.
+    nonisolated package static func spellingText(_ text: String, sayCap: Bool) -> String {
+        text.prefix(spellingLimit).map { Symbols.name(of: $0, sayCap: sayCap) }.joined(separator: ", ")
+    }
+
     /// Spell text character by character (NVDA: speakSpelling).
     public static func speakSpelling(_ text: String) {
         guard !text.isEmpty else { enqueue(Phrases.blank); return }
         // With capitals raised, each character is its own utterance, so each capital can have its pitch.
         if config.speech.capitalPitch > 0, text.contains(where: \.isUppercase) {
-            for c in text.prefix(500) { enqueue(Symbols.name(of: c)) }
+            for c in text.prefix(spellingLimit) { enqueue(Symbols.name(of: c)) }
             return
         }
-        enqueue(Symbols.spelled(String(text.prefix(500))))
+        enqueue(spellingText(text, sayCap: config.speech.sayCapForCapitals))
     }
 
     // MARK: - Objects

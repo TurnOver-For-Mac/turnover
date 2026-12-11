@@ -86,9 +86,10 @@ extension GlobalCommands {
             Speech.speakMessage(String(localized: "pass next key through", comment: "Spoken message"))
         }
         add("reportClipboard", String(localized: "Reports the text on the clipboard (NVDA+C)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+c"]) { _ in
-            guard let t = NSPasteboard.general.string(forType: .string), !t.isEmpty else { Speech.speakMessage(String(localized: "There is no text on the clipboard", comment: "Spoken message")); return }
-            if t.count > 1024 { Speech.speakMessage(String(localized: "The clipboard contains a large amount of text. It is \(String(t.count)) characters long", comment: "NVDA+C on a long clipboard")) }
-            else { Speech.speakPrivate(t) }
+            let text = NSPasteboard.general.string(forType: .string)
+            let report = WindowsKeyReports.clipboard(text)
+            if let text, !text.isEmpty && text.count <= 1024 { Speech.speakPrivate(report) }
+            else { Speech.speakMessage(report) }
         }
         add("readWindow", String(localized: "Reads everything in the window in front (NVDA+B)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+b"]) { _ in ObjectNavigator.shared.readWindow() }
         add("statusBar", String(localized: "Reports the status bar, if the window has one (NVDA+Shift+End)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+end", "kb(desktop):turnover+end"]) { _ in
@@ -330,10 +331,7 @@ extension GlobalCommands {
             config.save(); Speech.speakMessage(String(localized: "Configuration saved", comment: "Spoken message"))
         }
         add("revertConfiguration", String(localized: "Goes back to the settings last saved (NVDA+Control+R)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+control+r"]) { _ in
-            config = Config.load()
-            Speech.player.rate = config.speech.rate
-            Speech.player.volume = Float(config.speech.volume) / 100
-            Speech.player.voiceIdentifier = config.speech.voice
+            WindowsKeyReports.revertSettings()
             Speech.speakMessage(String(localized: "Configuration applied", comment: "Spoken message"))
         }
         add("logViewer", String(localized: "Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+f1"]) { _ in
@@ -341,14 +339,10 @@ extension GlobalCommands {
                 let o = ObjectFactory.make(e)
                 Log.info("developer info: role \(e.role), subrole \(e.string(kAXSubroleAttribute) ?? "-"), kind \(o.role), states \(o.states), pid \(e.pid), app module \(String(describing: type(of: AppModuleHandler.shared.appModule(for: e.pid))))")
             }
-            guard !Log.path.isEmpty else { Speech.speakMessage(String(localized: "no log", comment: "Spoken message")); return }
-            NSWorkspace.shared.open([URL(fileURLWithPath: Log.path)], withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"), configuration: NSWorkspace.OpenConfiguration())
+            if !Log.openInTextEdit() { Speech.speakMessage(String(localized: "no log", comment: "Spoken message")) }
         }
         add("reportAppModule", String(localized: "Application and module; reports the application module and the application's name and version (NVDA+Control+F1)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+control+f1"]) { _ in
-            guard let pid = API.focusPid, let app = NSRunningApplication(processIdentifier: pid) else { Speech.speakMessage(String(localized: "no application", comment: "Spoken message")); return }
-            let module = String(describing: type(of: AppModuleHandler.shared.appModule(for: pid)))
-            let version = app.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary?["CFBundleShortVersionString"] as? String } ?? "unknown"
-            Speech.speakMessage(String(localized: "\(module) module, loaded for \(app.localizedName ?? String(localized: "this application", comment: "An application with no name")), \(app.bundleIdentifier ?? ""), version \(String(describing: version))", comment: "NVDA+Control+F1: the module, the app, its identifier and version"))
+            Speech.speakMessage(WindowsKeyReports.module(for: API.focusPid))
         }
         add("reloadPlugins", String(localized: "Reloads the plugins (NVDA+Control+F3)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+control+f3"]) { _ in
             _ = ProfileStore.shared.reload(force: true, quiet: false)
@@ -440,27 +434,28 @@ enum NVDATables {
 
 // MARK: - The mouse
 
-enum NVDAMouse {
-    nonisolated(unsafe) static var held: Set<Bool> = []   // true: the right button
+package enum NVDAMouse {
+    private static var held: Set<Bool> = []   // true: the right button
 
     static func post(_ type: CGEventType, right: Bool) {
         let p = VoiceOverKeysPlugin.mouseLocation()
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: right ? .right : .left)?.post(tap: .cghidEventTap)
     }
 
-    static func click(right: Bool) {
-        Speech.speakMessage(right ? String(localized: "right click", comment: "Spoken message") : String(localized: "left click", comment: "Spoken message"))
+    package static func click(right: Bool, announce: (String) -> Void = { Speech.speakMessage($0) }) {
+        announce(right ? String(localized: "right click", comment: "Spoken message") : String(localized: "left click", comment: "Spoken message"))
         post(right ? .rightMouseDown : .leftMouseDown, right: right)
         post(right ? .rightMouseUp : .leftMouseUp, right: right)
     }
 
-    static func lock(right: Bool) {
+    // 11 Dec 2026: both readers share the held buttons across a handover.
+    package static func lock(right: Bool, announce: (String) -> Void = { Speech.speakMessage($0) }) {
         if held.contains(right) {
             post(right ? .rightMouseUp : .leftMouseUp, right: right); held.remove(right)
-            Speech.speakMessage(right ? String(localized: "right mouse button unlocked", comment: "Spoken message") : String(localized: "left mouse button unlocked", comment: "Spoken message"))
+            announce(right ? String(localized: "right mouse button unlocked", comment: "Spoken message") : String(localized: "left mouse button unlocked", comment: "Spoken message"))
         } else {
             post(right ? .rightMouseDown : .leftMouseDown, right: right); held.insert(right)
-            Speech.speakMessage(right ? String(localized: "right mouse button locked", comment: "Spoken message") : String(localized: "left mouse button locked", comment: "Spoken message"))
+            announce(right ? String(localized: "right mouse button locked", comment: "Spoken message") : String(localized: "left mouse button locked", comment: "Spoken message"))
         }
     }
 }

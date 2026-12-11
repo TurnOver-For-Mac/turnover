@@ -62,6 +62,8 @@ final class LeadWatcher {
     private var sleepTokens: [NSObjectProtocol] = []
     private var sessionLock = SessionLockObservation()
     private var wakeAwaitingSessionState = false
+    private var unlockWaitStartedAt: TimeInterval?
+    private var warnedSecureInputAfterUnlock = false
 
     private func watchSleepAndLock() {
         let ws = NSWorkspace.shared.notificationCenter
@@ -138,7 +140,11 @@ final class LeadWatcher {
         }
         let checkingWake = wakeAwaitingSessionState
         wakeAwaitingSessionState = false
-        if session.locked { SystemPrompts.shared.screenDidLock() }
+        if session.locked {
+            unlockWaitStartedAt = nil
+            warnedSecureInputAfterUnlock = false
+            SystemPrompts.shared.screenDidLock()
+        }
         switch sessionLock.observe(session.locked, watcherLocked: locked) {
         case .lock: goingAway("lock detected by session")
         case .unlock: back("unlock detected by session")
@@ -244,6 +250,8 @@ final class LeadWatcher {
 
     private func goingAway(_ why: String) {
         wakeAwaitingSessionState = false
+        unlockWaitStartedAt = nil
+        warnedSecureInputAfterUnlock = false
         // Find's prompt does not wait behind the lock for letters typed after it (18 Nov 2026).
         FindPrompt.shared.close(because: why)
         // Sleep's second notice, while the first one's request for VoiceOver is under way: toggled again, VoiceOver went
@@ -275,13 +283,81 @@ final class LeadWatcher {
     /// The Mac was unlocked and secure input is off: the app checks that a reader is on (TurnOverApp).
     var onUnlockedAndFree: (() -> Void)?
 
+    func allowManualTakeoverAfterUnlockTimeout() -> Bool {
+        guard locked, warnedSecureInputAfterUnlock, sessionAvailable else { return false }
+        finishUnlock()
+        return true
+    }
+
     private func back(_ why: String) {
         guard !Coexist.on || sessionAvailable else {
             wakeAwaitingSessionState = true
             return
         }
+        guard locked else { Watchdog.shared.noteAwake(); return }
+        let sessionLocked = Self.currentSession?.locked
+        let now = ProcessInfo.processInfo.systemUptime
+        if sessionLocked == false, unlockWaitStartedAt == nil {
+            unlockWaitStartedAt = now
+            let cycle = lockCycle
+            for delay in [SessionLockObservation.unlockSettleDelay, SessionLockObservation.secureInputWaitLimit] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.lockCycle == cycle, self.unlockWaitStartedAt == now else { return }
+                    self.back(why)
+                }
+            }
+        }
+        let readiness = SessionLockObservation.unlockReadiness(sessionLocked: sessionLocked,
+                                                                secureInput: IsSecureEventInputEnabled(),
+                                                                elapsed: now - (unlockWaitStartedAt ?? now))
+        switch readiness {
+        case .awaitingSession, .settling, .awaitingKeyboard:
+            wakeAwaitingSessionState = true
+            return
+        case .timedOut:
+            wakeAwaitingSessionState = true
+            guard !warnedSecureInputAfterUnlock else { return }
+            warnedSecureInputAfterUnlock = true
+            // 10 Dec 2026, the CoExist audit review: the usual session poll can recover once secure input clears.
+            Log.warning("lead watcher: \(why); secure input still on after 15 s")
+            // Not when TurnOver is off by its own key (the third audit review, 10 Dec 2026).
+            if !suspended { Speech.speakUnlockWarning(String(localized: "TurnOver waits: secure input is on", comment: "Spoken when secure input stays on for 15 seconds after unlocking")) }
+            return
+        case .ready:
+            finishUnlock()
+        }
+        Log.info("lead watcher: \(why); secure input is off")
+        if wakeRestoration.pending, !Coexist.on, !config.applications.switchesAsAppsChange {
+            watchWakeRestoration()
+            return
+        }
+        cancelWakeRestoration()   // automatic app switching owns the remaining path
+        let cycle = lockCycle
+        onUnlockedAndFree?()
+        // The app in front decides; while it is still the login window or another agent (no ordinary app has come
+        // to the front yet), looked at again every half second for ten seconds, since no app switch may follow.
+        // A newer lock, or secure input back on (a second lock screen): this wait stands down; the next unlock
+        // starts its own (a code review, 26 Oct 2026).
+        let looking = Date()
+        func decide() {
+            guard cycle == self.lockCycle, !self.locked, !IsSecureEventInputEnabled() else { return }
+            let front = NSWorkspace.shared.frontmostApplication
+            guard let front, front.activationPolicy == .regular else {
+                if Date().timeIntervalSince(looking) < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decide() }
+                }
+                return   // a deadline is never evidence that an ordinary app is ready
+            }
+            self.appActivated(front)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decide() }
+    }
+
+    private func finishUnlock() {
+        unlockWaitStartedAt = nil
+        warnedSecureInputAfterUnlock = false
+        wakeAwaitingSessionState = false
         Watchdog.shared.noteAwake()
-        guard locked else { return }
         locked = false
         initialTakeOverPending = true   // the lock gave VoiceOver the Mac; the app in front is taken again once (22 Oct 2026)
         // The lock's own VoiceOver was no yielding by hand. Its "VoiceOver is on" notice came only after the wake, a
@@ -289,46 +365,6 @@ final class LeadWatcher {
         // came back after the unlock until it was quit and started (25 and 26 Oct 2026, three mornings running).
         // The flag itself stays until the notice comes (it can come after this unlock, too).
         if lockTurnedVoiceOverOn { yieldedToVoiceOverByHand = false }
-        Log.info("lead watcher: \(why); the app in front decides again once secure input is off")
-        if wakeRestoration.pending, !Coexist.on, !config.applications.switchesAsAppsChange {
-            watchWakeRestoration()
-            return
-        }
-        cancelWakeRestoration()   // automatic app switching owns the remaining path
-        let cycle = lockCycle
-        // The lock screen's password field turns on secure input, and it stays on for a few seconds after the unlock.
-        // While it is on, TurnOver's key tap gets only the modifiers, never a key: handed over at once, TurnOver said
-        // "Claude" and then heard none of the user's keys for six seconds (10 Oct 2026). VoiceOver, privileged, still
-        // hears them, so it keeps the Mac until secure input is off (up to 15 s), then the app in front decides.
-        let started = Date()
-        func decideWhenFree() {
-            guard cycle == self.lockCycle, !self.locked else { return }
-            let secure = IsSecureEventInputEnabled()
-            if secure, Date().timeIntervalSince(started) < 15 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { decideWhenFree() }
-                return
-            }
-            Log.info("lead watcher: secure input \(secure ? "still on after 15 s" : "off") \(Int(Date().timeIntervalSince(started) * 1000)) ms after \(why)")
-            self.onUnlockedAndFree?()
-            // The app in front decides; while it is still the login window or another agent (no ordinary app has come
-            // to the front yet), looked at again every half second for ten seconds, since no app switch may follow.
-            // A newer lock, or secure input back on (a second lock screen): this wait stands down; the next unlock
-            // starts its own (a code review, 26 Oct 2026).
-            let looking = Date()
-            func decide() {
-                guard cycle == self.lockCycle, !self.locked, !IsSecureEventInputEnabled() else { return }
-                let front = NSWorkspace.shared.frontmostApplication
-                guard let front, front.activationPolicy == .regular else {
-                    if Date().timeIntervalSince(looking) < 10 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decide() }
-                    }
-                    return   // a deadline is never evidence that an ordinary app is ready
-                }
-                self.appActivated(front)
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decide() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { decideWhenFree() }
     }
 
     /// Input Monitoring has just been granted: look at the application in front again.
@@ -351,6 +387,16 @@ final class LeadWatcher {
     /// Without readers per app, TurnOver takes the app in front once: at launch, and again once Input Monitoring is
     /// granted. After that an app change changes nothing; a hand-over to VoiceOver by its command stands.
     var initialTakeOverPending = true
+
+    // 10 Dec 2026, the CoExist audit review: a delayed VoiceOver start must respect the app being driven now.
+    func coexistRestoreForeground(_ app: NSRunningApplication?) -> CoexistSuspension.Foreground {
+        guard let app, !suspended, !locked, sessionAvailable, InputAccess.granted else { return .ordinary }
+        let directKey = InputManager.directKey(bundle: app.bundleIdentifier, name: app.localizedName)
+        if app.activationPolicy == .regular, config.applications.directApps.contains(directKey) { return .direct }
+        if let game = Games.leadKey(for: app), shouldLead(game) { return .game }
+        return .ordinary
+    }
+
     func shouldLead(_ bundle: String) -> Bool {
         if suspended { return false }
         // A direct app: TurnOver's key tap sends its keys, so TurnOver leads (and says nothing there).

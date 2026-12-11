@@ -23,7 +23,7 @@ nonisolated public struct KeypadEventRouter: Sendable {
     public mutating func route(_ type: CGEventType, code: Int64, flags: CGEventFlags,
                                isRepeat: Bool, settings: KeySettings, modifierHeld: Bool,
                                passNext: Bool = false, asleep: Bool = false, capturing: Bool = false,
-                               modeOnly: Bool = false) -> Decision {
+                               modeOnly: Bool = false, preserveVoiceOverModifier: Bool = false) -> Decision {
         guard Keypad.codes.contains(code), type == .keyDown || type == .keyUp else { return .unhandled }
         if type == .keyUp {
             if code == Keypad.zero { zeroHeld = false }
@@ -51,7 +51,9 @@ nonisolated public struct KeypadEventRouter: Sendable {
         // not acquire fresh keypad presses without explicit keypad opt-in.
         let optedIn = !modeOnly || settings.insertIsTurnOver
             || (settings.keyboardStyle == .jaws && settings.desktopLayout)
-        if !optedIn || isRepeat || passNext || asleep || capturing {
+        // 11 Dec 2026: in CoExist, physical Control+Option belongs to VoiceOver even in keypad command mode.
+        let voiceOverChord = preserveVoiceOverModifier && flags.contains([.maskControl, .maskAlternate])
+        if !optedIn || isRepeat || passNext || asleep || capturing || voiceOverChord {
             decision = .unhandled
         } else if settings.windowsKeys, code == Keypad.clear, !modifierHeld,
                   flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift]).isEmpty {

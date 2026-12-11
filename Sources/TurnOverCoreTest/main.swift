@@ -17,12 +17,22 @@ let args = CommandLine.arguments
 func opt(_ name: String) -> String? { args.firstIndex(of: name).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
 let bundle = opt("--bundle") ?? "com.microsoft.Word"
 let allowMoves = args.contains("--move")
+let keyReferenceDirectory = opt("--keys-reference")
+if args.contains("--keys-reference"), keyReferenceDirectory == nil {
+    print("usage: --keys-reference <output directory>")
+    exit(2)
+}
 
-Log.level = .debug
-do { try Core.start() } catch { print("core failed: \(error)"); exit(1) }
+if keyReferenceDirectory != nil {
+    Core.registerBuiltInCommandPlugins()
+    Recipes.load(plugins: [])
+} else {
+    Log.level = .debug
+    do { try Core.start() } catch { print("core failed: \(error)"); exit(1) }
+    Speech.mode = .off
+    Speech.sink = { print("   SPEECH: \($0)") }
+}
 BuiltInModules.register()   // the same app modules as TurnOver (they live in TurnOverCore since 8 Oct 2026)
-Speech.mode = .off
-Speech.sink = { print("   SPEECH: \($0)") }
 
 if args.contains("--record") {
     // A window's accessibility tree to a JSON fixture for turnover-tests: --record <bundle id> <out.json> [--limit N]
@@ -468,7 +478,7 @@ if args.contains("--explain") {
     for l in KeyExplainer.explain(g, pid: pid) { print(l) }
     exit(0)
 }
-if let dir = opt("--keys-reference") {
+if let dir = keyReferenceDirectory {
     // The key reference for the guides (Guides/09 to 11), one page per keyboard style, from the code itself: every
     // bound key in the global commands, the global plugins and the style's own table, resolved as a key press would be
     // (no focus: no app, no browse mode), then each built-in app module's keys that nothing global takes first.
@@ -505,10 +515,26 @@ if let dir = opt("--keys-reference") {
         .jaws: "The JAWS keys style: JAWS's laptop layout. **TurnOver** in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the [NVDA keys page](keys-nvda.html) lists the rest.",
     ]
     let df = DateFormatter(); df.dateFormat = "d MMM yyyy"; df.locale = Locale(identifier: "en_GB")
+    // 11 Dec 2026: use the app index's source records for public names even when the apps are not installed.
+    let appRecords = URL(fileURLWithPath: "Sources/Apps", isDirectory: true)
+    let appDirectories = (try? FileManager.default.contentsOfDirectory(at: appRecords, includingPropertiesForKeys: nil)) ?? []
+    var recordedNames: [String: String] = [:]
+    let bundleField = "- Bundle id: "
+    for directory in appDirectories {
+        guard let record = try? String(contentsOf: directory.appendingPathComponent("STATUS.md"), encoding: .utf8) else { continue }
+        let lines = record.split(whereSeparator: \.isNewline)
+        guard let title = lines.first, title.hasPrefix("# "),
+              let field = lines.first(where: { $0.hasPrefix(bundleField) }) else { continue }
+        let identifier = field.dropFirst(bundleField.count).trimmingCharacters(in: CharacterSet(charactersIn: "` ")).lowercased()
+        guard identifier.contains(".") else { continue }
+        recordedNames[identifier] = String(title.dropFirst(2))
+    }
     let modules = AppModuleHandler.shared.registeredBundleIdentifiers.sorted().compactMap { b -> AppModule? in
         guard let t = AppModuleHandler.shared.moduleType(for: b) else { return nil }
-        let name = (NSWorkspace.shared.urlForApplication(withBundleIdentifier: b).flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "CFBundleName") as? String }) ?? b.split(separator: ".").last.map(String.init) ?? b
-        return t.init(pid: 0, bundleIdentifier: b, appName: cap(name))
+        let identifier = b.lowercased().replacingOccurrences(of: "com.apple.iwork.", with: "com.apple.", options: .anchored)
+        let installedName = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b).flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "CFBundleName") as? String }
+        let name = recordedNames[identifier] ?? Recipes.recipe(for: b)?.name ?? cap(installedName ?? b.split(separator: ".").last.map(String.init) ?? b)
+        return t.init(pid: 0, bundleIdentifier: b, appName: name)
     }
     for (style, file, title) in pages {
         config.general.keyboardStyle = style.rawValue
@@ -520,7 +546,11 @@ if let dir = opt("--keys-reference") {
         var sections: [String: [(String, String)]] = [:]
         let own = StyleKeymap.keys(for: style)
         for id in ids {
-            guard let g = KeyboardGesture(identifier: id), let s = ScriptHandler.findScript(for: g) else { continue }
+            guard let g = KeyboardGesture(identifier: id) else { continue }
+            // 11 Dec 2026: document the built-in Option typing chords without a live editor or browse focus.
+            let optionTypingChord = config.general.windowsKeys && WindowsSystemKeys.isOptionTypingChord(code: g.keyCode, flags: g.flags)
+            let resolved = ScriptHandler.findScript(for: g, frontmostBundle: { nil })
+            guard let s = resolved ?? (optionTypingChord ? GlobalCommands.shared.script(for: g) : nil) else { continue }
             // A key from the style's own table is listed under the style's name, whatever command it reaches.
             let category = own[normalizeGestureIdentifier(id)] != nil ? style.spokenName : s.category == ScriptableObject.defaultCategory ? "TurnOver" : s.category
             sections[category, default: []].append((display(id), s.description))
@@ -529,6 +559,9 @@ if let dir = opt("--keys-reference") {
         md += "This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, \(df.string(from: Date()))), so it matches the build it came with. Don't edit it by hand.\n\n"
         md += intro[style]! + " Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.\n\n"
         md += "Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see [The TurnOver layer](the-turnover-layer.html).\n"
+        if style.family == .windows {
+            md += "\nOption-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.\n"
+        }
         for category in sections.keys.sorted(by: { (rank($0), $0) < (rank($1), $1) }) {
             md += "\n## \(category)\n\n| Key | What it does |\n|---|---|\n"
             for (k, d) in sections[category]!.sorted(by: { ($0.0.count(where: { $0 == " " }), $0.0) < ($1.0.count(where: { $0 == " " }), $1.0) }) { md += "| \(cell(k)) | \(cell(d)) |\n" }
@@ -553,7 +586,11 @@ if let dir = opt("--keys-reference") {
                 rows.append((display(p), s.description))
             }
             print("  \(m.appName): \(declared.count) keys bound, \(rows.count) listed")
-            if !rows.isEmpty { appRows.append((m.appName, rows.sorted { $0.0 < $1.0 })) }
+            rows.sort { $0 < $1 }
+            // Legacy bundle identifiers can declare the same app's keys.
+            if !rows.isEmpty, !appRows.contains(where: { $0.0 == m.appName && $0.1.elementsEqual(rows, by: ==) }) {
+                appRows.append((m.appName, rows))
+            }
         }
         if !appRows.isEmpty {
             md += "\n# In the apps\n\nKeys an app's own support adds at the app level, in that app only; the keys above work there too. Some commands apply only in the relevant control or window. Keys that belong to a document inside an app (Word's headings, comments and tables, a web page's quick keys) are in [The apps](the-apps.html) and [Reading and say all](reading-and-say-all.html).\n"

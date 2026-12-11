@@ -103,10 +103,11 @@ extension KeyboardHandler {
               SwitcherCloseWatcher.isWatching.value || ScriptHandler.hasDeferredInput.value else { return nil }
         return { gesture in
             let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-            guard ScriptHandler.findScript(for: gesture) == nil,
+            guard !InputManager.passNextKey,
+                  let target = WindowsRemap.delivery(code: gesture.keyCode, flags: gesture.flags, frontApp: front),
+                  ScriptHandler.findScript(for: gesture) == nil,
                   let key = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(gesture.keyCode), keyDown: true) else { return gesture }
-            key.flags = gesture.flags
-            guard WindowsRemap.apply(.keyDown, key, frontApp: front) else { return gesture }
+            target.apply(to: key)
             return Self.remappedGesture(gesture, event: key)
         }
     }
@@ -118,8 +119,8 @@ extension KeyboardHandler {
         if event.flags.contains(.maskControl) { modifiers.insert(.control) }
         if event.flags.contains(.maskAlternate) { modifiers.insert(.option) }
         if event.flags.contains(.maskCommand) { modifiers.insert(.command) }
-        return KeyboardGesture(keyCode: code, modifiers: modifiers, characters: characters(of: event),
-                               timestamp: gesture.timestamp, isRepeat: gesture.isRepeat, flags: event.flags)
+        return gesture.remappedForApplication(keyCode: code, modifiers: modifiers, characters: characters(of: event),
+                                             flags: event.flags)
     }
 
 
