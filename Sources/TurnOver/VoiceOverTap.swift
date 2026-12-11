@@ -24,6 +24,8 @@ enum VoiceOverTap {
     // 14 Nov 2026: a mute request is not confirmation. A short-lived helper status is
     // tied to VoiceOver's actual pid; a restart, pipe loss or changed request invalidates it.
     private static var confirmation = VoiceOverMuteConfirmation()
+    /// The current helper's answers to "off" (10 Dec 2026, the CoExist audit); a new helper starts a new count.
+    private static var releaseAcks = CoexistReleaseAcks()
     private static var lastProbe = -Double.infinity
     private static var probeSequence = 0
     // Only the isolated executable-source harness installs this boundary driver. The
@@ -132,7 +134,16 @@ enum VoiceOverTap {
         stillTimer?.invalidate()
         stillTimer = nil
         confirmation.reset()
-        if let input { send("off", to: input) }
+        guard let input, let helper = process else { return }
+        // 10 Dec 2026, the CoExist audit: a helper held in Core Audio cannot run "off", and its tap would keep
+        // VoiceOver muted. Past the deadline it is ended; its tap goes with it, so the deadline is not tied to that thread.
+        let ticket = releaseAcks.send()
+        send("off", to: input)
+        onMain(after: 2) {
+            guard process === helper, !releaseAcks.isAcknowledged(ticket) else { return }
+            Log.warning("VoiceOver quiet: the helper did not confirm off within 2 s; ending it so VoiceOver is heard")
+            helperEnded()
+        }
     }
 
     private static func lost(_ reason: CoexistMuteLease.Loss = .unavailable, detail: String? = nil) {
@@ -189,6 +200,7 @@ enum VoiceOverTap {
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard process === p else { return }
                 for text in confirmation.consume(data, now: ProcessInfo.processInfo.systemUptime) {
+                    releaseAcks.receive(text)
                     handleReply(text)
                 }
             } }
@@ -202,6 +214,7 @@ enum VoiceOverTap {
         catch { lost(detail: "couldn't start the helper: \(error.localizedDescription)"); return nil }
         confirmation.reset()
         process = p; input = toHelper.fileHandleForWriting; helperPid.value = p.processIdentifier
+        releaseAcks = CoexistReleaseAcks()
         return input
     }
 

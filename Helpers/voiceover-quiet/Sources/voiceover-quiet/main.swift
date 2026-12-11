@@ -10,7 +10,8 @@
 // "prepare <generation>", waits for "prepared <generation>" after the first audio callback, then sends
 // "on <generation>" to commit the mute. The helper reads back the live tap's mute behavior before acknowledging it.
 // TurnOver sends "still <generation>" every second to renew the three-second lease. Expiry or a change in VoiceOver's
-// process discards the tap. "off", "quit" and pipe closure also discard the tap.
+// process discards the tap. "off", "quit" and pipe closure also discard the tap. A bare "off" reply acknowledges
+// "off"; TurnOver ends a helper that does not acknowledge in time (10 Dec 2026, the CoExist audit).
 //
 // voiceover-quiet --self-test checks it can find its way round Core Audio, without silencing anything.
 //
@@ -254,7 +255,13 @@ Thread.detachNewThread {
         }
     }
     // TurnOver has gone (its end of the pipe closed): VoiceOver heard, and the helper ends.
-    DispatchQueue.main.async { quiet.stop(); exit(0) }
+    // 10 Dec 2026, the CoExist audit: the main thread may be held inside a Core Audio call (the mute readback), and
+    // then a cleanup queued behind it never runs. Give it two seconds, then end the process from here: the tap
+    // and its private device belong to this process and go with it.
+    let stopped = DispatchSemaphore(value: 0)
+    DispatchQueue.main.async { quiet.stop(); stopped.signal() }
+    if stopped.wait(timeout: .now() + 2) == .timedOut { _exit(0) }
+    exit(0)
 }
 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in quiet.checkLease() }
 RunLoop.main.run()
