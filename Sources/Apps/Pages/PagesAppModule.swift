@@ -404,7 +404,9 @@ final class PagesAppModule: AppModule {
         let words = (Self.text(text, h.start, min(300, total - h.start)) ?? "").components(separatedBy: "\n").first ?? ""
         let kind = h.level == 0 ? String(localized: "title", comment: "A Pages paragraph style: the title") : h.level.map { String(localized: "heading \(String($0))", comment: "A Pages heading style: heading 2") } ?? Role.heading.displayString
         Speech.cancel()
-        Speech.speakMessage("\(words.trimmingCharacters(in: .whitespaces)), \(kind)")
+        // A jump: in VoiceOver's order the words, then what the paragraph is, as Word and browse mode say it (the owner,
+        // 9 Dec 2026).
+        Speech.speakMessage(Phrases.landing(kind: kind, words: words.trimmingCharacters(in: .whitespaces)))
     }
 }
 

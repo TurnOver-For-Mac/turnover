@@ -250,6 +250,9 @@ open class TextInfo {
     /// NVDA's control fields: what to say before the text (heading level, link, list) and,
     /// optionally, the text with inline markers ("link" before link runs). Documents override.
     open func controlFieldSpeech() -> (prefix: [String], text: String?) { ([], nil) }
+    /// How many of the first words of controlFieldSpeech's prefix are said before the text in VoiceOver's order too:
+    /// browse mode's headings, lists and other containers, so where the reading is is known at once (8 Dec 2026).
+    open var leadingFieldCount: Int { 0 }
     /// Sounds to play before the text (element kinds set to "tone"), collected by the last controlFieldSpeech.
     public var pendingTones: [() -> Void] = []
 

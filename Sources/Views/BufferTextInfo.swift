@@ -127,9 +127,20 @@ public final class BufferTextInfo: TextInfo {
     /// The quote level last said, so it is said only when it changes.
     static var lastQuoteLevel = 0
 
+    /// A quick-navigation landing (Phrases.landing): in VoiceOver's order its words come first, then what it is, a
+    /// link's role included; read by line, word or character, what it is comes first, a form control's role excepted.
+    public var isLanding = false
+
     public override func controlFieldSpeech() -> (prefix: [String], text: String?) {
-        buffer.withSnapshot { controlFieldSpeechInSnapshot() }
+        let fields = buffer.withSnapshot { controlFieldSpeechInSnapshot() }
+        leadingFields = isLanding ? 0 : fields.prefix.count
+        return fields
     }
+    /// In VoiceOver's order, what a line is inside (a heading, a list, a table, a landmark) is still said before its
+    /// words, so where the reading is is known at once; only a control's role and a link follow the words, as in
+    /// VoiceOver (the owner, 8 Dec 2026). Those are not in the prefix in that order: they go with the words.
+    private var leadingFields = 0
+    public override var leadingFieldCount: Int { leadingFields }
     private func controlFieldSpeechInSnapshot() -> (prefix: [String], text: String?) {
         pendingTones.removeAll()
         guard let i = buffer.lineIndex(at: start) else { return ([], nil) }
@@ -197,7 +208,9 @@ public final class BufferTextInfo: TextInfo {
             // said on its first word, not again on each (a tester, 7 Oct 2026). A line that starts part way through a
             // link still says it.
             let insideEarlierLink = s.start < start && start > line.start
-            let after = config.documentFormatting.rolesAfterText
+            // Reading, a link says itself before its words in every order (the owner, 9 Dec 2026); a landing in
+            // VoiceOver's order says it after them.
+            let after = config.documentFormatting.rolesAfterText && isLanding
             if s.isLink, !insideEarlierLink, lastLink.map({ !$0.isSame(s.element) }) ?? true {
                 switch linkMode {
                 case .speech: if !after { pieces.append(" " + Speech.ui(Role.link.displayString) + " ") }
