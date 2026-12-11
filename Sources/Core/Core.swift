@@ -20,13 +20,24 @@ public enum Core {
     /// The apps "is not responding" has been said of, until each answers again, and whether it was said of the page
     /// alone: said once a stall, and "responding again" only after it.
     static var saidNotResponding: [pid_t: Bool] = [:]
-    /// Written once, on the main thread, as the start ends; read by the start watchdog's own thread (a single flag).
-    nonisolated(unsafe) public private(set) static var started = false
+    nonisolated private static let startup = StartupProgress()
+    nonisolated package static var stalledStartupStep: String? { startup.stalledStep }
+    nonisolated public private(set) static var started: Bool {
+        get { startup.started }
+        set { startup.started = newValue }
+    }
     public private(set) static var active = false
+    /// TurnOver is becoming the reader: an activation has begun and is not yet confirmed (10 Dec 2026). `active` is
+    /// false in that gap, but messages must still be said in TurnOver's voice, not sent to a VoiceOver about to be muted.
+    /// Set by `KeyboardActivation`, the one owner of the activation's life.
+    public internal(set) static var takingOver = false
+    /// TurnOver is, or is becoming, the reader.
+    public static var turnOverReads: Bool { active || takingOver }
 
-    /// The step the start is at, for the startup watchdog (the app): a start that hung in the audio engine or the
-    /// voices left TurnOver silent for five hours on 17 Oct 2026 (the log stopped at "recipes loaded").
-    nonisolated(unsafe) public static var startStep = "not started"
+    nonisolated public static var startStep: String {
+        get { startup.step }
+        set { startup.step = newValue }
+    }
 
     /// What the main thread last began, and when, for the watchdog's trip line (17 Nov 2026): twice on 16 Nov the main
     /// thread stopped 6 s and the log could not say in what (it was Mail's selection questions). Set at each notification
@@ -85,7 +96,8 @@ public enum Core {
                         }
                     }
                 }
-                guard Date().timeIntervalSince(Core.lastWaitSpoken) > 10 else { return }
+                // VoiceOver handles its own apps in CoExist, including a wait for accessibility (10 Dec 2026).
+                guard !Coexist.on || Core.active, Date().timeIntervalSince(Core.lastWaitSpoken) > 10 else { return }
                 // A direct app speaks for itself: TurnOver says nothing there, "please wait" included.
                 guard InputManager.directPid != pid else { return }
                 Core.lastWaitSpoken = Date()
@@ -200,12 +212,17 @@ public enum Core {
         _ = GlobalCommands.shared
         if Edition.includesPlugins { GlobalPluginHandler.shared.register(ProfilesPlugin.self) }   // first: the user's own fixes
         if Edition.includesPluginScripts { GlobalPluginHandler.shared.register(ScriptPlugins.self) }   // after ProfilesPlugin: it chains onto its reloads
+        registerBuiltInCommandPlugins()
+        started = true
+    }
+
+    /// 11 Dec 2026: the key reference uses the built-in command tables without starting a reader.
+    package static func registerBuiltInCommandPlugins() {
         GlobalPluginHandler.shared.register(MenuNavigationPlugin.self)
         GlobalPluginHandler.shared.register(VoiceOverKeysPlugin.self)
         GlobalPluginHandler.shared.register(HeldListPlugin.self)
         GlobalPluginHandler.shared.register(SettingsPanePlugin.self)
         GlobalPluginHandler.shared.register(FilePanelPlugin.self)   // the Open and Save panels, read the light way (17 Nov 2026)
-        started = true
     }
 
     /// The reader is reading: watch the applications and speak.
@@ -226,11 +243,14 @@ public enum Core {
         InputSourceAnnouncer.start()   // the keyboard input source said as it changes ()
         MouseTracking.refresh()   // the pointer read as it moves, where the Mouse tracking setting is on
         SettingsProfiles.start()   // VO-X Activities / NVDA's configuration profiles, by app
+        SettingsProfiles.speakPending()   // a profile's name held back while VoiceOver still led (10 Dec 2026)
         PluginLibrary.startDailyChecks()   // the withdrawn line acted on (once per run, however often TurnOver activates)
     }
 
     /// The reader is quiet (VoiceOver has the keyboard).
     public static func deactivate() {
+        // Retire waiting hints even if TurnOver takes another app before their delay ends (10 Dec 2026).
+        Hints.cancel()
         // VoiceOver has the keyboard: Find's prompt closes, and keys already queued for it do nothing (Codex's review).
         FindPrompt.shared.close(because: "the reader stopped")
         FormattingFeedback.shared.cancel()
@@ -245,6 +265,21 @@ public enum Core {
         BrailleDisplays.shared.stop()   // VoiceOver drives the display again
         Speech.cancel()
         Ducking.stop()   // VoiceOver reads now: other apps' sound goes back to them, unmuted
+    }
+
+    package static func withTakingOverForTesting(_ value: Bool, _ body: () -> Void) {
+        let previous = takingOver
+        takingOver = value
+        defer { takingOver = previous }
+        body()
+    }
+
+    /// Exercise reader ownership in tests without starting the Mac's accessibility and audio services (10 Dec 2026).
+    package static func withActiveForTesting(_ value: Bool, _ body: () -> Void) {
+        let previous = active
+        active = value
+        defer { active = previous }
+        body()
     }
 
     public static func stop() {

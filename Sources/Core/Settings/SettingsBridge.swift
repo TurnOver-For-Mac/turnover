@@ -53,6 +53,17 @@ public enum SettingsBridge {
     private static var frontApp: (bundle: String, name: String)?
     private static var frontObserver: NSObjectProtocol?
 
+    // 10 Dec 2026, the CoExist audit review: TurnOver Key can send its first toggle before TurnOver leads any app.
+    package static func startForCoexist(server: ControlServer = .shared,
+                                        startListener: @MainActor () -> Void = { SettingsBridge.start() },
+                                        toggle: @escaping @MainActor () -> Void) {
+        server.handlers["toggle"] = { _, reply in
+            reply(["op": "ack"])
+            toggle()
+        }
+        startListener()
+    }
+
     public static func start() {
         guard !started else { return }
         started = true
@@ -136,6 +147,15 @@ public enum SettingsBridge {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if g == previewGeneration { Speech.speakMessage(text) } }
     }
 
+    /// The CoExist switch changes the replacement policy alone (the CoExist audit review, 10 Dec 2026).
+    package static func applyCoexistPreference(_ on: Bool, defaults: UserDefaults = .standard,
+                                              supported: Bool = CoexistAvailability.isSupported) -> Bool {
+        let current = (defaults.object(forKey: "coexist") as? Bool) ?? false
+        guard supported, on != current else { return false }
+        defaults.set(on, forKey: "coexist")
+        return true
+    }
+
     static func apply(_ json: String) {
         guard let data = json.data(using: .utf8), let patch = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         // Outside the file.
@@ -167,8 +187,7 @@ public enum SettingsBridge {
             sendState()
         }
         if let a = patch["_speechPortAllowed"] as? [String: Any], let id = a["id"] as? String, let on = a["allowed"] as? Bool { SpeechPort.shared.setAllowed(id, on) }
-        if let on = patch["_coexist"] as? Bool, on != Coexist.wouldBeOn {
-            UserDefaults.standard.set(on, forKey: "coexist")
+        if let on = patch["_coexist"] as? Bool, applyCoexistPreference(on) {
             Speech.speakMessage(on ? String(localized: "CoExist on. TurnOver restarts.", comment: "Spoken message") : String(localized: "CoExist off. TurnOver restarts.", comment: "Spoken message"))
             Log.info("settings app: CoExist \(on ? "on" : "off"); restarting")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { (restart ?? TurnOverMenu.shared.relaunch)?() }

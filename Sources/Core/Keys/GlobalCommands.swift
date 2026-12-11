@@ -61,9 +61,7 @@ public final class GlobalCommands: ScriptableObject {
             PluginMaker.open()
         }.isAvailable = { Edition.includesPlugins }
         script("dateTime", String(localized: "Reports the time. Pressed twice, reports the date", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+f12"], category: sys) { _ in   // NVDA+F12; TurnOver Shift T (a tester's preference) removed, 12 Oct 2026
-            let f = DateFormatter()
-            if ScriptHandler.lastScriptRepeatCount > 0 { f.dateStyle = .full; f.timeStyle = .none } else { f.dateStyle = .none; f.timeStyle = .short }
-            Speech.speakMessage(f.string(from: Date()))
+            Speech.speakMessage(WindowsKeyReports.time(seconds: false, repeated: ScriptHandler.lastScriptRepeatCount > 0))
         }
         script("describeImage", String(localized: "Describes the picture under TurnOver's cursor: what it shows and any text in it; anywhere else, what the window looks like", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
             ImageDescriber.describeCurrent()
@@ -92,13 +90,13 @@ public final class GlobalCommands: ScriptableObject {
         // because the system's Control-F8 moved nothing when measured.
         let win = "Windows keys"
         let windowsOn: () -> Bool = { config.general.windowsKeys }
-        script("contextMenu", String(localized: "Opens the context menu, as Control+Return does (Windows: the Applications key, Shift+F10). Also right Option on its own", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:shift+f10"], category: win) { _ in
+        script("contextMenu", String(localized: "Opens the context menu, as Control+Return does (Windows: the Applications key, Shift+F10). Also right Option on its own", comment: "A command, as the key list and keyboard help say it"), gestures: [WindowsSystemKeys.applications, WindowsSystemKeys.contextMenu], category: win) { _ in
             if GlobalCommands.openContextMenu() { return }
             if SpellingCorrections.offer() { return }
             if GlobalCommands.contextMenuAtCaret() { return }
             _ = GlobalCommands.contextMenuForItem()
         }.isAvailable = windowsOn
-        script("focusDock", String(localized: "Moves to the Dock (Windows: the Windows key). Left Option on its own", comment: "A command, as the key list and keyboard help say it"), category: win) { _ in
+        script("focusDock", String(localized: "Moves to the Dock (Windows: the Windows key). Left Option on its own", comment: "A command, as the key list and keyboard help say it"), gestures: WindowsSystemKeys.dock, category: win) { _ in
             KeyboardGesture(identifier: "kb:control+f3")?.send()
             // Control F3 is macOS's "Move focus to the Dock", a shortcut the person can have turned off, and on a
             // MacBook it needs the Fn flag (sent above). A reader on AppleVis heard nothing at all (26 Oct 2026):
@@ -124,13 +122,35 @@ public final class GlobalCommands: ScriptableObject {
         // Option+D is Windows+D, the desktop: Finder's Desktop folder in a window, its items under the arrow keys (an
         // AppleVis reader asked how to reach the desktop in the NVDA style, 25 Oct 2026). F11 only clears the screen.
         script("showDesktop", String(localized: "Opens the Desktop folder in Finder, its items under the arrows (Windows: Windows+D)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:option+d"], category: win) { _ in
-            // Off the main thread: the open is TurnOver's own first touch of Desktop, a folder macOS protects, and macOS
-            // asks for the Desktop folder permission while the call waits. On the main thread that held TurnOver silent
-            // until the watchdog gave speech back to VoiceOver and then relaunched it (27 Oct 2026, macOS 27.0.1: the
-            // prompt a second after Option D, the relaunch 24 s later). Off it, TurnOver goes on and reads the prompt.
-            let desktop = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop")
-            DispatchQueue.global(qos: .userInitiated).async { NSWorkspace.shared.open(desktop) }
+            Self.openDesktopFolder()
         }.isAvailable = windowsOn
+        script("windows_openFinder", String(localized: "Opens the home folder in Finder", comment: "A keyboard command"), gestures: ["kb:option+e"], category: win) { _ in
+            Self.openHomeFolder()
+        }.isAvailable = windowsOn
+        script("windows_openSettings", String(localized: "Opens System Settings", comment: "A keyboard command"), gestures: ["kb:option+i"], category: win) { _ in
+            Self.openSystemSettings()
+        }.isAvailable = windowsOn
+        script("windows_controlCentre", String(localized: "Opens or closes Control Centre", comment: "A keyboard command"), gestures: ["kb:option+a"], category: win) { g in
+            guard !g.isRepeat else { return }
+            _ = VoiceOverKeysPlugin.pressMenuExtra("com.apple.menuextra.controlcenter", String(localized: "Control Centre", comment: "The Mac's Control Centre"))
+        }.isAvailable = windowsOn
+        script("windows_notificationCentre", String(localized: "Opens or closes Notification Centre", comment: "A keyboard command"), gestures: ["kb:option+n"], category: win) { g in
+            guard !g.isRepeat else { return }
+            NotificationCentrePanel.toggle()
+        }.isAvailable = windowsOn
+        let systemShortcuts = [
+            ("spotlight", String(localized: "Opens Spotlight", comment: "A keyboard command"), WindowsSystemKeys.spotlight),
+            ("emoji", String(localized: "Opens the emoji picker", comment: "A keyboard command"), WindowsSystemKeys.emoji),
+            ("screenshot", String(localized: "Starts a selection for a screenshot", comment: "A keyboard command"), WindowsSystemKeys.screenshot),
+            ("minimise", String(localized: "Minimises the current window", comment: "A keyboard command"), WindowsSystemKeys.minimise),
+            ("minimiseAll", String(localized: "Minimises all windows in the current app", comment: "A keyboard command"), WindowsSystemKeys.minimiseAll),
+        ]
+        for (name, title, shortcut) in systemShortcuts {
+            script("windows_\(name)", title, gestures: shortcut.keys, category: win) { g in
+                guard !g.isRepeat else { return }
+                shortcut.target.send()
+            }.isAvailable = windowsOn
+        }
         script("focusStatusMenus", String(localized: "Status menus; lists the status menus at the right of the menu bar, TurnOver's own item last (Windows: Windows+B)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:option+b"], category: win) { _ in
             StatusMenus.openList()
         }.isAvailable = windowsOn
@@ -141,16 +161,20 @@ public final class GlobalCommands: ScriptableObject {
         // Mac's default) F4 arrives as Spotlight (key 177; Launchpad, 131, on older keyboards), never as F4; and with Fn,
         // the Command Q sent was heard and Safari stayed open. Both are now Alt F4, and the app is asked to quit
         // directly, as the Dock's Quit does (unsaved work still asks first); the key is the fallback.
-        script("quitApplication", String(localized: "Quits the application (Windows: Alt+F4)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+f4"] + GlobalCommands.f4MediaKeys.map { "kb:command+\($0)" }, category: win) { _ in
-            DispatchQueue.main.async { GlobalCommands.quitFrontApp() }
+        script("quitApplication", String(localized: "Quits the application (Windows: Alt+F4)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+f4"] + GlobalCommands.f4MediaKeys.map { "kb:command+\($0)" }, category: win) { g in
+            guard !g.isRepeat else { return }
+            let app = NSWorkspace.shared.frontmostApplication
+            DispatchQueue.main.async { GlobalCommands.quitApp(app, announce: { Speech.speakMessage($0) }) }
         }.isAvailable = windowsOn
         script("forceQuit", String(localized: "Force quit an application; lists the running applications to force quit one, with a confirmation (the Mac's Force Quit window, spoken)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+option+escape"]) { _ in
             DispatchQueue.main.async { ForceQuit.open() }
         }
-        script("forceQuitWindows", String(localized: "Force quit, as Task Manager's key (Windows: Control+Shift+Escape)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:control+shift+escape"], category: win) { _ in
+        script("forceQuitWindows", String(localized: "Force quit, as Task Manager's key (Windows: Control+Shift+Escape)", comment: "A command, as the key list and keyboard help say it"), gestures: WindowsSystemKeys.forceQuit, category: win) { g in
+            guard !g.isRepeat else { return }
             DispatchQueue.main.async { ForceQuit.open() }
         }.isAvailable = windowsOn
-        script("closeWindow", String(localized: "Closes the window or tab (Windows: Control+F4)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:control+f4"] + GlobalCommands.f4MediaKeys.map { "kb:control+\($0)" }, category: win) { _ in
+        script("closeWindow", String(localized: "Closes the window or tab (Windows: Control+F4)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:control+f4"] + GlobalCommands.f4MediaKeys.map { "kb:control+\($0)" }, category: win) { g in
+            guard !g.isRepeat else { return }
             KeyboardGesture(identifier: "kb:command+w")?.send()
         }.isAvailable = windowsOn
         // NVDA+R: the front window's text, read from the screen, as a result to move through and click in.
@@ -266,22 +290,10 @@ public final class GlobalCommands: ScriptableObject {
                 : String(localized: "selected \(Speech.processed(t))", comment: "Selected text, read: %@ is the text"))
         }
         script("jaws_timeWithSeconds", String(localized: "Reports the time with seconds. Pressed twice, the week of the year (JAWS: Control+Insert+F12)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
-            if ScriptHandler.lastScriptRepeatCount > 0 {
-                Speech.speakMessage(String(localized: "week \(String(Calendar(identifier: .iso8601).component(.weekOfYear, from: Date())))", comment: "The week of the year: week 43"))
-            } else {
-                let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .medium
-                Speech.speakMessage(f.string(from: Date()))
-            }
+            Speech.speakMessage(WindowsKeyReports.time(seconds: true, repeated: ScriptHandler.lastScriptRepeatCount > 0))
         }
         script("jaws_appVersion", String(localized: "Reports the name and version of the app in front (JAWS: Insert+Control+V)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
-            guard let app = NSWorkspace.shared.frontmostApplication else { Speech.speakMessage(String(localized: "no app", comment: "No application in front")); return }
-            let b = app.bundleURL.flatMap { Bundle(url: $0) }
-            let v = b?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-            let n = b?.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-            let words = [app.localizedName ?? String(localized: "this app", comment: "An application with no name"),
-                         v.isEmpty ? String(localized: "version unknown", comment: "An application's version") : String(localized: "version \(v)", comment: "An application's version: %@ is the version"),
-                         n.isEmpty || n == v ? "" : String(localized: "build \(n)", comment: "An application's build number: %@ is the build")]
-            Speech.speakMessage(words.filter { !$0.isEmpty }.joined(separator: ", "))
+            Speech.speakMessage(WindowsKeyReports.version(of: NSWorkspace.shared.frontmostApplication))
         }
         script("jaws_speechHistory", String(localized: "Lists what TurnOver said lately, newest first; Return says one again (JAWS: Insert+Space, H)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
             let recent = Speech.history.value.suffix(100).reversed().map(\.text).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -722,15 +734,29 @@ public final class GlobalCommands: ScriptableObject {
     /// The F4 key's names when the top row sends its media keys: Spotlight (177) and Launchpad (131).
     nonisolated static let f4MediaKeys = ["key177", "key131"]
 
+    package static func openDesktopFolder() {
+        // 11 Dec 2026: macOS can wait for Desktop permission here. The main thread needs to read the prompt.
+        let desktop = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop")
+        DispatchQueue.global(qos: .userInitiated).async { NSWorkspace.shared.open(desktop) }
+    }
+
+    package static func openHomeFolder() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
+    }
+
+    package static func openSystemSettings() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+    }
+
     /// Alt F4: the app in front asked to quit, as the Dock's Quit asks; Command Q if it says no. Finder, which never
     /// quits, and TurnOver itself are left alone.
-    @MainActor static func quitFrontApp() {
-        guard let app = NSWorkspace.shared.frontmostApplication else {
-            Speech.speakMessage(String(localized: "no app", comment: "No application in front")); return
+    @MainActor package static func quitApp(_ app: NSRunningApplication?, announce: (String) -> Void) {
+        guard let app else {
+            announce(String(localized: "no app", comment: "No application in front")); return
         }
         let name = app.localizedName ?? ""
         if app.bundleIdentifier == "com.apple.finder" || app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
-            Speech.speakMessage(String(localized: "\(name) doesn't quit", comment: "Spoken message: Alt F4 in Finder, which can't be quit; the app's name"))
+            announce(String(localized: "\(name) doesn't quit", comment: "Spoken message: Alt F4 in Finder, which can't be quit; the app's name"))
             return
         }
         // The app's own Quit item first, pressed as a hand would choose it: Safari ignored both the quit request and
@@ -741,12 +767,14 @@ public final class GlobalCommands: ScriptableObject {
         case .pressed: Log.io("quit: pressed \(app.bundleIdentifier ?? name)'s Quit item"); return
         case .dimmed:
             Log.io("quit: \(app.bundleIdentifier ?? name)'s Quit item is dimmed")
-            Speech.speakMessage(String(localized: "\(name) can't quit right now. A window may be waiting for an answer.", comment: "Spoken message: Alt F4 when the app's Quit is unavailable; the app's name"))
+            announce(String(localized: "\(name) can't quit right now. A window may be waiting for an answer.", comment: "Spoken message: Alt F4 when the app's Quit is unavailable; the app's name"))
             return
         case .none: break
         }
         Log.io("quit: no Quit item to press; asking \(app.bundleIdentifier ?? name) to quit")
-        if !app.terminate() { KeyboardGesture(identifier: "kb:command+q")?.send() }
+        if !app.terminate(), NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
+            KeyboardGesture(identifier: "kb:command+q")?.send()
+        }
     }
 
     enum QuitItem { case pressed, dimmed, none }

@@ -9,7 +9,7 @@ import Foundation
 import AVFoundation
 
 public enum VoiceOverSettings {
-    static let container = FileManager.default.homeDirectoryForCurrentUser
+    nonisolated static let container = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Group Containers/group.com.apple.VoiceOver/Library/Preferences")
 
     /// Whether VoiceOver is muted for `bundle`, read from its own settings: the mute is kept per Activity
@@ -32,10 +32,27 @@ public enum VoiceOverSettings {
 
     /// VoiceOver's arrow-key Quick Nav in its default profile; nil where it can't be read.
     public static func arrowQuickNav() -> Bool? {
+        (defaultProfile()?["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
+    }
+
+    // 10 Dec 2026, the CoExist audit review: VoiceOver gates commander Apple events on this General setting.
+    nonisolated public static func appleScriptEnabled() -> Bool? {
+        guard let profile = defaultProfile() else { return nil }
+        return (profile["SCREnableAppleScript"] as? NSNumber)?.boolValue ?? false
+    }
+
+    nonisolated private static func defaultProfile() -> [String: Any]? {
+        let url = container.appendingPathComponent("com.apple.VoiceOver4/default.plist")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
+    }
+
+    /// Whether "Allow VoiceOver to be controlled with AppleScript" is on; nil where it can't be read.
+    public static func appleScriptAllowed() -> Bool? {
         let url = container.appendingPathComponent("com.apple.VoiceOver4/default.plist")
         guard let data = try? Data(contentsOf: url),
               let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
-        return (plist["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
+        return (plist["SCREnableAppleScript"] as? NSNumber)?.boolValue
     }
 
     public static func probeIfAsked() {
@@ -574,18 +591,56 @@ extension VoiceOverSettings {
 /// Words for the person while VoiceOver leads: VoiceOver says them itself (its AppleScript `output`, which works
 /// when "Allow VoiceOver to be controlled with AppleScript" is on), else an accessibility announcement, which
 /// VoiceOver may or may not read (it didn't, for the layer, 15 Oct 2026). A tone first, so there's always something.
+///
+/// When VoiceOver refuses the words, TurnOver says them in its own voice. Seen 10 Dec 2026 (macOS 27.2.1, VoiceOver 10):
+/// `output` failed with "doesn't understand the output message" (-1708) and even `get properties` failed, while
+/// "Allow VoiceOver to be controlled with AppleScript" was on; the layer key then sounded dead ("the shortcut to open
+/// the turnover menu isn't working"), though its letters still worked. Some days in November it spoke, so the refusal
+/// is remembered per VoiceOver process, and a new VoiceOver is tried again.
 public enum VoiceOverSpeak {
-    public static func say(_ text: String, tone: Bool = false) {
-        guard NSWorkspace.shared.isVoiceOverEnabled else { Speech.speakMessage(text); return }
-        // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
-        if Core.active, Coexist.on { Speech.speakMessage(text); return }
-        if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
-        sayToVoiceOver(text, current: { true })
+    /// The VoiceOver process that last refused, read and written on main only.
+    private static var refusingPid: pid_t = 0
+    private static func voiceOverPid() -> pid_t {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").first?.processIdentifier ?? 0
     }
 
-    /// The selected-reader route never falls back to TurnOver. Revalidate on the main actor
+    /// The front app, replaceable in tests.
+    package static var frontPid: () -> pid_t = { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0 }
+
+    public static func say(_ text: String, tone: Bool = false) {
+        // When VoiceOver is off, select TurnOver explicitly so the CoExist gate does not send the fallback back here
+        // (10 Dec 2026).
+        guard Speech.voiceOverEnabledForOutput() else { Speech.speakMessageInTurnOverVoice(text); return }
+        // Coexisting, VoiceOver is silent wherever TurnOver reads: TurnOver says it there (the code review, 17 Oct 2026).
+        if Speech.coexistingForOutput(), Core.turnOverReads || Speech.voiceOverGoneForOutput { Speech.speakMessage(text); return }
+        // VoiceOver refused its words once: TurnOver's own voice, never speakMessage, which would route back here
+        // while VoiceOver leads (10 Dec 2026).
+        let voPid = voiceOverPid()
+        if voPid != 0, voPid == refusingPid { Speech.speakMessageInTurnOverVoice(text); return }
+        // Without "Allow VoiceOver to be controlled with AppleScript" only the announcement is left, which VoiceOver
+        // ignored once (15 Oct 2026): say it in TurnOver's voice so it is never lost (10 Dec 2026).
+        if appleScriptAllowedForOutput() == false { Speech.speakMessageInTurnOverVoice(text); return }
+        if tone, Tones.invented("say_tone") { Tones.beep(880, 50, volume: 0.2) }
+        let askedPid = frontPid()
+        sayToVoiceOver(text, current: { true }, onRefused: { fallBackToTurnOver(text, voPid: voPid, askedPid: askedPid) })
+    }
+
+    /// VoiceOver refused, some time after the request. Drop the words if another app came forward or TurnOver now reads,
+    /// so an old hint never interrupts the next app (10 Dec 2026, the CoExist audit).
+    package static func fallBackToTurnOver(_ text: String, voPid: pid_t, askedPid: pid_t) {
+        guard frontPid() == askedPid, !Core.turnOverReads else {
+            Log.info("VoiceOver refused, but the app or reader changed since; the words are dropped: \(Log.words(String(text.prefix(40))))")
+            return
+        }
+        refusingPid = voPid
+        Log.info("VoiceOver refused; TurnOver says it: \(Log.words(String(text.prefix(40))))")
+        Speech.speakMessageInTurnOverVoice(text)
+    }
+
+    /// The selected-reader route never falls back to TurnOver (it passes no `onRefused`). Revalidate on the main actor
     /// immediately before each submission; a script already submitted to VoiceOver cannot be recalled.
-    public static func sayToVoiceOver(_ text: String, current: @escaping @MainActor () -> Bool) {
+    public static func sayToVoiceOver(_ text: String, current: @escaping @MainActor () -> Bool,
+                                      onRefused: (@MainActor () -> Void)? = nil) {
         guard current() else { return }
         if let outputTestDriver { outputTestDriver(text, .announcement) }
         else {
@@ -603,14 +658,20 @@ public enum VoiceOverSpeak {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() }
-        catch { Log.info("VoiceOver couldn't take the words to say: \(error.localizedDescription)"); return }
+        catch { Log.info("VoiceOver couldn't take the words to say: \(error.localizedDescription)"); onRefused?(); return }
         DispatchQueue.global(qos: .userInitiated).async {
             process.waitUntilExit()
             if process.terminationStatus != 0 {
                 Log.info("VoiceOver didn't take the words to say (status \(process.terminationStatus)): \(Log.words(String(text.prefix(40))))")
+                if let onRefused { onMain { onRefused() } }
             }
         }
     }
+
+    /// VoiceOver's own setting, `SCREnableAppleScript` in its default profile; nil where it can't be read (no Full
+    /// Disk Access, or the key is absent), when the words are still sent. Seen true on 10 Dec 2026; the false value
+    /// is assumed, not yet seen.
+    package static var appleScriptAllowedForOutput: () -> Bool? = { VoiceOverSettings.appleScriptAllowed() }
 
     public enum Submission { case announcement, appleScript }
     /// Observes the actual submission boundaries without posting AX or launching AppleScript.

@@ -645,11 +645,19 @@ struct ReadersView: View {
             }
             // A plain section, not a disclosure group: the triangle took the focus but neither Return nor VO Space
             // opened it (28 Oct 2026: "I can't get into the experimental part").
-            Section(header: Text("Experimental: readers per app, CoExist")) {
-                Toggle("CoExist: VoiceOver stays running alongside TurnOver", isOn: coexist)
-                Text("VoiceOver is kept quiet by an audio tap where TurnOver reads and keeps passwords and macOS's own prompts. Removed on 24 Oct 2026 and back as an experiment: it can leave a Mac silent if macOS asks for audio permission while VoiceOver is muted. Changing it restarts TurnOver.").font(.caption)
+            Section {
+                if CoexistAvailability.isSupported {
+                    Toggle("CoExist: VoiceOver stays running alongside TurnOver", isOn: coexist)
+                    Text("VoiceOver is kept quiet by an audio tap where TurnOver reads and keeps passwords and macOS's own prompts. Removed on 24 Oct 2026 and back as an experiment: it can leave a Mac silent if macOS asks for audio permission while VoiceOver is muted. Changing it restarts TurnOver.").font(.caption)
+                }
                 Toggle("Readers per app", isOn: model.bool("applications", "perAppReaders"))
                 Text("A list of apps for each reader, a mode (TurnOver in its apps, everywhere, or VoiceOver everywhere), and switching between the readers as you change apps. The list is under Tools in the TurnOver menu while this is on. Off, TurnOver reads everywhere while it is on.").font(.caption)
+            } header: {
+                if CoexistAvailability.isSupported {
+                    Text("Experimental: readers per app, CoExist")
+                } else {
+                    Text("Readers per app")
+                }
             }
         }.formStyle(.grouped).navigationTitle("Screen reader behaviour")
     }

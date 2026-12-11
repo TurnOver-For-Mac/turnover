@@ -4,6 +4,7 @@
 // the script it resolved to, and everything it says.
 import Foundation
 import AppKit
+import Carbon.HIToolbox
 
 nonisolated public enum Log {
     public enum Level: Int, Comparable { case debug = 0, io, info, warning, error
@@ -15,6 +16,14 @@ nonisolated public enum Log {
     nonisolated(unsafe) public private(set) static var path = ""
     /// Lines below this level are dropped. `io` logs every gesture and event.
     nonisolated(unsafe) public static var level: Level = .io
+
+    @MainActor package static func openInTextEdit() -> Bool {
+        guard !path.isEmpty else { return false }
+        NSWorkspace.shared.open([URL(fileURLWithPath: path)],
+                                withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
+                                configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
 
     public static func open(name: String = "turnover") {
         let dir = AppPaths.file("logs")
@@ -75,23 +84,77 @@ nonisolated public enum Log {
     public static func warning(_ t: String) { line(t, level: .warning) }
     public static func error(_ t: String) { line(t, level: .error) }
 
+    private struct NVDAClassification: Equatable {
+        let bundle: String
+        let result: String
+        let stale: Bool
+    }
+
+    private struct NVDADispatch: Hashable {
+        let physicalCode: Int64
+        let route: String
+        let destination: String
+    }
+
+    @MainActor private static var lastClassification: (key: NVDAClassification, next: ContinuousClock.Instant)?
+    private static let nvdaDispatches = Locked([NVDADispatch: ContinuousClock.Instant]())
+    private static let nvdaLogQueue = DispatchQueue(label: "turnover.log.nvda")
+
+    @MainActor package static func nvdaBrowseClassification(bundle: String, result: String, elapsedMilliseconds: Int,
+                                                            attempt: Int, stale: Bool) {
+        guard level <= .io else { return }
+        let key = NVDAClassification(bundle: bundle, result: result, stale: stale)
+        let now = ContinuousClock.now
+        if let lastClassification, lastClassification.key == key, now < lastClassification.next { return }
+        // 11 Dec 2026: a provider without notifications can give the same result on successive retries.
+        lastClassification = (key, now.advanced(by: attempt < 4 ? .seconds(1) : .seconds(10)))
+        nvdaLogQueue.async {
+            io("NVDA browse: \(bundle) \(result) \(elapsedMilliseconds)ms attempt=\(attempt)\(stale ? " stale" : "")")
+        }
+    }
+
+    package static func nvdaBrowseMode(bundle: String, mode: String, reason: String) {
+        nvdaLogQueue.async { info("NVDA browse mode: \(bundle) \(mode) \(reason)") }
+    }
+
+    package static func nvdaVoiceOverDispatch(physicalCode: Int64?, route: String, destination: String, isRepeat: Bool) {
+        guard level <= .io, let physicalCode, !IsSecureEventInputEnabled() else { return }
+        let key = NVDADispatch(physicalCode: physicalCode, route: route, destination: destination)
+        let permitted = nvdaDispatches.lock.withLock {
+            let now = ContinuousClock.now
+            let previous = nvdaDispatches.unsafeValue[key]
+            if isRepeat, let previous, now - previous < .seconds(1) { return false }
+            if previous == nil, nvdaDispatches.unsafeValue.count >= 64,
+               let oldest = nvdaDispatches.unsafeValue.min(by: { $0.value < $1.value })?.key {
+                nvdaDispatches.unsafeValue.removeValue(forKey: oldest)
+            }
+            nvdaDispatches.unsafeValue[key] = now
+            return true
+        }
+        guard permitted else { return }
+        nvdaLogQueue.async {
+            guard !IsSecureEventInputEnabled() else { return }
+            io("NVDA VoiceOver dispatch: physicalCode=\(physicalCode) \(route)=\(destination)")
+        }
+    }
+
     /// NVDA+Control+Shift+F1: the first press marks where the log is; the second copies the log from there to the
     /// clipboard (NVDA's "copy part of the log").
     nonisolated(unsafe) private static var markedAt: UInt64?   // main thread only
-    @MainActor public static func markOrCopy() {
+    @MainActor public static func markOrCopy(announce: (String) -> Void = { Speech.speakMessage($0) }) {
         let size = ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber)?.uint64Value ?? 0
         guard let from = markedAt else {
             markedAt = size
-            Speech.speakMessage(String(localized: "log start marked; press again to copy from here", comment: "Spoken message"))
+            announce(String(localized: "log start marked; press again to copy from here", comment: "Spoken message"))
             return
         }
         markedAt = nil
-        guard let h = FileHandle(forReadingAtPath: path) else { Speech.speakMessage(String(localized: "the log can't be read", comment: "Spoken message")); return }
+        guard let h = FileHandle(forReadingAtPath: path) else { announce(String(localized: "the log can't be read", comment: "Spoken message")); return }
         defer { try? h.close() }
         try? h.seek(toOffset: min(from, size))
         let text = String(decoding: (try? h.readToEnd()) ?? Data(), as: UTF8.self)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        Speech.speakMessage(String(localized: "copied \(String(text.split(separator: "\n").count)) lines of the log", comment: "Part of the log copied: how many lines"))
+        announce(String(localized: "copied \(String(text.split(separator: "\n").count)) lines of the log", comment: "Part of the log copied: how many lines"))
     }
 }

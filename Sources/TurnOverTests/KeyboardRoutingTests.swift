@@ -2,8 +2,281 @@
 import Foundation
 import CoreGraphics
 import TurnOverCore
+import AXFixtures
+import TurnOverAX
 
 func keyboardRoutingTests() {
+    test("Windows keys: Option typing chords require current non-editable TurnOver focus") {
+        guard AXReplay.isAvailable else { return }
+        let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+        AXReplay.load(.init(app: "Fixture", bundle: "org.example.fixture", recorded: "synthetic", root: 1,
+                            application: 1, focus: 2, nodes: [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(2)]),
+            .init(id: 2, attrs: ["AXRole": .string("AXButton"), "AXEditable": .bool(false), "AXEditableAncestor": .null]),
+            .init(id: 3, attrs: ["AXRole": .string("AXButton")]),
+            .init(id: 4, attrs: ["AXRole": .string("AXTextField")]),
+            .init(id: 5, attrs: ["AXRole": .string("AXButton"), "AXProtectedContent": .bool(true)]),
+            .init(id: 6, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(5)]),
+        ]))
+        defer {
+            API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+            AXReplay.unload()
+        }
+        let button = TurnOverObject(element: AXReplay.element(2))
+        let staleButton = TurnOverObject(element: AXReplay.element(3))
+        let field = TurnOverObject(element: AXReplay.element(4))
+        let protectedControl = TurnOverObject(element: AXReplay.element(5))
+        @MainActor func allowed(front: pid_t?, secure: Bool = false, application: Int = 1) -> Bool {
+            WindowsSystemKeys.optionTypingFocusIsCurrent(frontPid: front, secureInput: secure) { _ in AXReplay.element(application) }
+        }
+        API.setFocusObject(button, ancestors: [])
+        check(allowed(front: button.pid), "a known button with the real keyboard focus")
+        check(!allowed(front: button.pid, secure: true), "secure input blocks the shortcut even when a button is reported")
+        check(!allowed(front: button.pid + 1), "focus belongs to the previous app")
+        check(!allowed(front: nil), "the front application is unknown")
+        API.setFocusObject(staleButton, ancestors: [])
+        check(!allowed(front: staleButton.pid), "the current AX focus differs from TurnOver's cached object")
+        API.setFocusObject(button, ancestors: [field])
+        check(!allowed(front: button.pid), "a focus inside an editable control is treated as typing")
+        API.setFocusObject(protectedControl, ancestors: [])
+        check(!allowed(front: protectedControl.pid, application: 6),
+              "a custom protected control is treated as typing even with a non-text role")
+        API.setFocusObject(nil, ancestors: [])
+        check(!allowed(front: button.pid), "TurnOver has no focus")
+        check(WindowsSystemKeys.nativeTarget(for: "kb:option+l") == nil, "the shared table no longer locks")
+        check(ScriptHandler.findScript(named: "windows_lock") == nil, "the Lock script is gone")
+    }
+
+    test("Windows keys: translated Control Down cannot minimise a list, table or outline window") {
+        guard AXReplay.isAvailable else { return }
+        let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+        let savedStyle = config.general.keyboardStyle
+        defer {
+            API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+            config.general.keyboardStyle = savedStyle
+            KeySettings.refresh()
+            AXReplay.unload()
+        }
+        config.general.keyboardStyle = "windows"
+        KeySettings.refresh()
+        let original = KeyboardGesture(identifier: "kb:control+downArrow")!
+        let optionDown = KeyboardGesture(identifier: "kb:option+downArrow")!
+        let translated = original.remappedForApplication(keyCode: optionDown.keyCode, modifiers: optionDown.modifiers,
+                                                         characters: optionDown.characters, flags: optionDown.flags)
+        for role in ["AXList", "AXTable", "AXOutline"] {
+            AXReplay.load(.init(app: "Fixture", bundle: "org.example.fixture", recorded: "synthetic", root: 1,
+                                application: 1, focus: 2, nodes: [
+                .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(2)]),
+                .init(id: 2, attrs: ["AXRole": .string(role), "AXParent": .element(1)]),
+            ]))
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(2)), ancestors: [])
+            check(ScriptHandler.findScript(for: original)?.name != "windows_minimise", "\(role): Control Down does not minimise")
+            check(ScriptHandler.findScript(for: translated)?.name != "windows_minimise", "\(role): lookup keeps translation out of the global shortcuts")
+            check(ScriptHandler.findScript(for: translated, styleTable: false)?.name != "windows_minimise",
+                  "\(role): lookup without the style table also excludes the global binding")
+            expect(GlobalCommands.shared.script(for: optionDown)?.name, "windows_minimise", "physical Option Down remains bound")
+        }
+    }
+
+    test("CoExist JAWS partial lines: bound the selected caret and line ranges") {
+        let line = CFRange(location: 6, length: 10)
+        let selection = CFRange(location: 8, length: 3)
+        let left = WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 17, toCursor: true)
+        expect(left?.location, 6)
+        expect(left?.length, 5)
+        let right = WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 17, toCursor: false)
+        expect(right?.location, 11)
+        expect(right?.length, 5)
+        let end = CFRange(location: 16, length: 0)
+        expect(WindowsKeyReports.partialLineRange(selection: end, line: line, characterCount: 16, toCursor: false)?.length, 0)
+        expect(WindowsKeyReports.partialLineRange(selection: end, line: line, characterCount: 16, toCursor: true)?.length, 10)
+        expect(WindowsKeyReports.partialLineRange(selection: .init(location: 6, length: 0), line: line, characterCount: 17, toCursor: true)?.length, 0)
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: 2, length: Int.max), line: line, characterCount: 17, toCursor: false) == nil,
+              "rejects an overflowing selection")
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: -1, length: 0), line: line, characterCount: 17, toCursor: false) == nil,
+              "rejects a negative selection offset")
+        check(WindowsKeyReports.partialLineRange(selection: selection, line: line, characterCount: 12, toCursor: true) == nil,
+              "rejects a line ending past the editor’s text")
+        check(WindowsKeyReports.partialLineRange(selection: selection, line: .init(location: 12, length: 3), characterCount: 17, toCursor: true) == nil,
+              "rejects a line starting after the caret")
+        let longLine = CFRange(location: 0, length: 4097)
+        check(WindowsKeyReports.partialLineRange(selection: .init(location: 0, length: 0), line: longLine, characterCount: 4097, toCursor: false) == nil,
+              "rejects a line part beyond the read limit")
+        expect(WindowsKeyReports.partialLineRange(selection: .init(location: 1, length: 0), line: longLine, characterCount: 4097, toCursor: false)?.length, 4096)
+    }
+    test("CoExist browse keys: classify real AX focus, missing attributes and settable values") {
+        let nodes: [AXFixture.Node] = [
+            .init(id: 2, attrs: ["AXRole": .string("AXWebArea"), "AXEditableAncestor": .null,
+                                 "AXParent": .null, "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXLink"), "AXEditable": .null,
+                                 "AXParent": .element(2), "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 4, attrs: ["AXRole": .string("AXTextField"), "AXParent": .element(2)]),
+            .init(id: 5, attrs: ["AXRole": .string("AXGroup"), "AXValue": .string("editable"), "AXParent": .element(2)]),
+            .init(id: 6, attrs: ["AXRole": .string("AXStaticText"), "AXEditableAncestor": .element(5),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 7, attrs: ["AXRole": .string("AXWindow")]),
+            .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXParent": .element(4),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+            .init(id: 9, attrs: ["AXRole": .string("AXButton"), "AXParent": .element(7),
+                                 "AXReplayReadOnlyAttributes": .strings(["AXValue"])]),
+        ]
+        for (focus, expected) in [(2, "document 2"), (3, "document 2"), (4, "editable"), (5, "editable"),
+                                   (6, "editable"), (7, "unknown"), (8, "editable"), (9, "other"), (10, "unknown")] {
+            let app = AXFixture.Node(id: 1, attrs: ["AXFocusedUIElement": .element(focus), "AXFrontmost": .bool(true)])
+            AXReplay.load(AXFixture(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1,
+                                    focus: focus, nodes: [app] + nodes))
+            defer { AXReplay.unload() }
+            if focus == 2 {
+                let reply = AXReplay.element(focus).attributesResult(["AXEditableAncestor", "AXEditable",
+                                                                     "AXContainsProtectedContent", "AXProtectedContent"])
+                expect(reply.attributes["AXEditableAncestor"]?.status, .batchNull)
+                expect(reply.attributes["AXEditable"]?.error, .noValue)
+                expect(reply.attributes["AXContainsProtectedContent"]?.error, .noValue)
+                expect(reply.attributes["AXProtectedContent"]?.error, .noValue)
+            }
+            let result = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+            let actual: String
+            switch result {
+            case .document(let element): actual = "document \(AXReplay.id(of: element) ?? -1)"
+            case .editable: actual = "editable"
+            case .other: actual = "other"
+            case nil: actual = "unknown"
+            }
+            expect(actual, expected, "fixture focus \(focus)")
+            check(BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now()) == nil,
+                  "an expired deadline supplies no replacement focus")
+        }
+    }
+    test("CoExist browse keys: find a single document in the focused window when keyboard focus is missing") {
+        let path = ["AXWindow", "AXSplitGroup", "AXTabGroup", "AXGroup", "AXGroup", "AXScrollArea"]
+        let ancestors = path.dropLast().enumerated().map { index, role in
+            AXFixture.Node(id: index + 2, attrs: ["AXRole": .string(role),
+                                                  "AXChildren": .elements(index == 0 ? [3, 10, 11] : [index + 3])])
+        }
+        let cases: [(String, AXFixture.Value?, [Int], Int?)] = [
+            ("noValue with one web area", nil, [8], 8),
+            ("noValue with no web areas", nil, [], nil),
+            ("noValue with two web areas", nil, [8, 9], nil),
+            ("batch null with one web area", .null, [8], 8),
+        ]
+        for (label, focus, pages, expected) in cases {
+            var app: [String: AXFixture.Value] = ["AXFrontmost": .bool(true), "AXFocusedWindow": .element(2)]
+            app["AXFocusedUIElement"] = focus
+            AXReplay.load(.init(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1,
+                                focus: nil, nodes: ancestors + [
+                .init(id: 1, attrs: app),
+                .init(id: 7, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements(pages)]),
+                .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXFocused": .bool(false)]),
+                .init(id: 9, attrs: ["AXRole": .string("AXWebArea")]),
+                .init(id: 10, attrs: ["AXRole": .string("AXToolbar"), "AXChildren": .elements([12])]),
+                .init(id: 11, attrs: ["AXRole": .string("AXUnknown"), "AXChildren": .elements([12])]),
+                .init(id: 12, attrs: ["AXRole": .string("AXWebArea")]),
+            ]))
+            AXReplay.reads = []
+            defer { AXReplay.reads = nil; AXReplay.unload() }
+            let focusResult = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+            if let expected, case .document(let document) = focusResult {
+                expect(AXReplay.id(of: document), expected, label)
+            } else {
+                check(expected == nil && focusResult == nil, label)
+            }
+            check(AXReplay.reads?.contains { $0.id == 12 } == false, "toolbar and unknown subtrees are skipped")
+        }
+    }
+    test("CoExist browse keys: cannotComplete does not search the focused window") {
+        AXReplay.load(.init(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1, focus: nil, nodes: [
+            .init(id: 1, attrs: ["AXFrontmost": .bool(true), "AXFocusedWindow": .element(2)]),
+            .init(id: 2, attrs: ["AXRole": .string("AXWindow"), "AXChildren": .elements([3])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXWebArea")]),
+        ]), attributeErrors: [1: ["AXFocusedUIElement": .cannotComplete]])
+        AXReplay.reads = []
+        defer { AXReplay.reads = nil; AXReplay.unload() }
+        let focus = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+        check(focus == nil, "cannotComplete leaves focus unreadable")
+        check(AXReplay.reads?.contains { $0.attribute == "AXFocusedWindow" } == false, "no focused window query was made")
+    }
+    test("CoExist native VoiceOver toggle: release passes even after the modifier lifts") {
+        var toggle = VoiceOverKeyPolicy.NativeToggle()
+        check(toggle.passes(.keyDown, isToggle: true, isRepeat: false), "the configured chord goes straight to macOS")
+        check(toggle.passes(.keyDown, isToggle: false, isRepeat: true), "a repeat remains native")
+        check(toggle.passes(.keyUp, isToggle: false, isRepeat: false), "the matching release remains native")
+        check(!toggle.passes(.keyDown, isToggle: false, isRepeat: false), "a different chord with the same key uses normal routing")
+        check(!toggle.passes(.keyDown, isToggle: true, isRepeat: true), "adding the modifier during a press cannot seize its repeat")
+        check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "adding the modifier during a press cannot seize its release")
+        var unknownPress = VoiceOverKeyPolicy.NativeToggle()
+        check(!unknownPress.passes(.keyUp, isToggle: true, isRepeat: false), "a release without a known press uses normal routing")
+    }
+    test("CoExist Windows keys: use the specific VoiceOver Quick Nav commands in each direction") {
+        let items = [("1", "heading level 1"), ("2", "heading level 2"), ("3", "heading level 3"),
+                     ("4", "heading level 4"), ("5", "heading level 5"), ("6", "heading level 6"),
+                     ("e", "text field"), ("b", "button"), ("x", "checkbox"), ("r", "radio group")]
+        for (key, item) in items {
+            let code = KeyNames.code(for: key)!
+            let fallback = KeyNames.code(for: key.first?.isNumber == true ? "h" : "j")!
+            expect(VoiceOverKeyPolicy.browseCommand(code: code, backwards: false),
+                   .search(commandName: "find next \(item)", fallbackKey: fallback))
+            expect(VoiceOverKeyPolicy.browseCommand(code: code, backwards: true),
+                   .search(commandName: "find previous \(item)", fallbackKey: fallback))
+        }
+        for backwards in [false, true] {
+            expect(VoiceOverKeyPolicy.browseCommand(code: 2, backwards: backwards), .landmark)
+            expect(VoiceOverKeyPolicy.browseCommand(code: 8, backwards: backwards), .search(commandName: nil, fallbackKey: 38))
+            expect(VoiceOverKeyPolicy.browseCommand(code: 9, backwards: backwards), nil, "V uses the existing visited-link mapping")
+        }
+    }
+    test("CoExist Windows keys: route JAWS chords before NVDA defaults and keep ordinary Option keys") {
+        let jaws: [(String, Modifiers, VoiceOverKeyPolicy.Command)] = [
+            (",", .turnover, .voiceOver("vo+c")), ("a", [.turnover, .shift], .voiceOver("vo+f6")),
+            ("y", .turnover, .voiceOver("vo+command+pageUp")),
+            ("n", .turnover, .voiceOver("vo+command+pageDown")), ("n", [.turnover, .shift], .statusBar),
+            (",", [.turnover, .shift], .focusedShortcut),
+            ("j", [.turnover, .shift], .partialLine(toCursor: true)),
+            ("l", [.turnover, .shift], .partialLine(toCursor: false)),
+            ("pageUp", [.turnover, .shift], .voiceOver("vo+r", times: 2)),
+            ("pageDown", [.turnover, .shift], .voiceOver("vo+c", times: 2)),
+            ("h", .turnover, .voiceOver("vo+s")), ("i", [.turnover, .control], .voiceOver("vo+p")),
+            ("u", [.turnover, .control], .voiceOver("vo+shift+pageUp")),
+            ("o", [.turnover, .control], .voiceOver("vo+shift+pageDown")),
+            ("f5", .turnover, .voiceOver("vo+u")), ("f6", .turnover, .voiceOver("vo+u")), ("f7", .turnover, .voiceOver("vo+u")),
+            ("f10", .turnover, .voiceOver("vo+f1", times: 2)), ("f11", .turnover, .voiceOver("vo+m", times: 2)),
+            ("c", [.turnover, .option, .shift], .voiceOver("vo+c")), ("r", [.turnover, .option, .shift], .voiceOver("vo+r")),
+            ("v", [.turnover, .option], .unavailable), ("x", [.turnover, .option], .clipboard),
+            ("v", [.turnover, .control], .appVersion), ("q", .turnover, .appModule),
+            ("f12", [.turnover, .control], .timeWithSeconds),
+            (";", .turnover, .voiceOver("vo+shift+f4")), ("'", .turnover, .voiceOver("vo+command+f4")),
+            ("\\", .turnover, .voiceOver("vo+\\")), ("f1", .turnover, .voiceOver("vo+shift+h")),
+            ("f1", [.turnover, .shift], .voiceOver("vo+f3")),
+            ("f1", [.turnover, .control], .openLog), ("f4", .turnover, .quit),
+            ("j", [.turnover, .control, .shift], .menu), ("h", [.turnover, .control, .shift], .shortcuts),
+            ("8", .turnover, .clickAtPointer(right: false)), ("9", .turnover, .clickAtPointer(right: true)),
+        ]
+        for (key, modifiers, command) in jaws {
+            let code = KeyNames.code(for: key)!
+            expect(VoiceOverKeyPolicy.command(style: .jaws, code: code, modifiers: modifiers), command, key)
+            expect(VoiceOverKeyPolicy.command(style: .jaws, code: code, modifiers: modifiers.subtracting(.turnover)), nil, key)
+        }
+        for style in [KeyboardStyle.nvda, .jaws] {
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: [.turnover, .shift]), .statusBar)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .turnover, desktop: true), .statusBar)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .turnover), nil)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 47, modifiers: [.turnover, .control, .shift]), .focusedShortcut)
+            expect(VoiceOverKeyPolicy.command(style: style, code: 119, modifiers: .shift), nil)
+        }
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 45, modifiers: .turnover), .menu)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 12, modifiers: .turnover), .quit)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 122, modifiers: .turnover), .openLog)
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 98, modifiers: .turnover), .voiceOver("vo+u"))
+        expect(VoiceOverKeyPolicy.command(style: .nvda, code: 8, modifiers: [.turnover, .option, .shift]), nil)
+        expect(JAWSKeypad.voiceOverKey(for: "run:jaws_saySelection"), "vo+f6")
+    }
+    test("CoExist command list: native Return selects once and releases after the list closes") {
+        var key = VoiceOverKeyPolicy.ListReturn()
+        expect(key.route(.keyDown, isRepeat: false, canSelect: false), .normal, "Finder keeps normal Windows Return outside the list")
+        expect(key.route(.keyDown, isRepeat: false, canSelect: true), .unchanged, "the open list gets unmodified Return")
+        expect(key.route(.keyDown, isRepeat: true, canSelect: false), .consume, "holding Return cannot open a Finder item after selection")
+        expect(key.route(.keyUp, isRepeat: false, canSelect: false), .unchanged, "the matching release bypasses translations")
+        expect(key.route(.keyDown, isRepeat: false, canSelect: false), .normal, "Finder sees the next fresh Return")
+    }
     test("keyboard routing: VoiceOver layer leaves Clear alone without keypad opt-in") {
         var s = routingSettings(); s.windowsKeys = true; s.keyboardStyle = .nvda
         s.insertIsTurnOver = false; s.desktopLayout = false

@@ -21,13 +21,15 @@ public struct AXFixture: Codable {
     /// An attribute's value, as JSON: {"s": "text"}, {"n": 3}, {"b": true}, {"e": 12}, {"es": [1, 2]},
     /// {"ss": ["a"]}, {"pt": [x, y]}, {"sz": [w, h]}, {"rg": [location, length]}, {"rc": [x, y, w, h]}, {"u": "url"}.
     public enum Value: Codable, Equatable {
+        case null
         case string(String), number(Double), bool(Bool), element(Int), elements([Int]), strings([String])
         case point(Double, Double), size(Double, Double), range(Int, Int), rect(Double, Double, Double, Double), url(String)
 
-        enum K: String, CodingKey { case s, n, b, e, es, ss, pt, sz, rg, rc, u }
+        enum K: String, CodingKey { case s, n, b, e, es, ss, pt, sz, rg, rc, u, null }
         public init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
-            if let v = try c.decodeIfPresent(String.self, forKey: .s) { self = .string(v) }
+            if c.contains(.null), try c.decodeNil(forKey: .null) { self = .null }
+            else if let v = try c.decodeIfPresent(String.self, forKey: .s) { self = .string(v) }
             else if let v = try c.decodeIfPresent(Double.self, forKey: .n) { self = .number(v) }
             else if let v = try c.decodeIfPresent(Bool.self, forKey: .b) { self = .bool(v) }
             else if let v = try c.decodeIfPresent(Int.self, forKey: .e) { self = .element(v) }
@@ -43,6 +45,7 @@ public struct AXFixture: Codable {
         public func encode(to e: Encoder) throws {
             var c = e.container(keyedBy: K.self)
             switch self {
+            case .null: try c.encodeNil(forKey: .null)
             case .string(let v): try c.encode(v, forKey: .s)
             case .number(let v): try c.encode(v, forKey: .n)
             case .bool(let v): try c.encode(v, forKey: .b)
@@ -243,12 +246,12 @@ public enum AXReplay {
     // thread, so all of this state is behind one lock; each callback copies what it needs and lets go.
     private static let stateLock = NSLock()
     private static func locked<T>(_ body: () -> T) -> T { stateLock.lock(); defer { stateLock.unlock() }; return body() }
-    nonisolated(unsafe) private static var _fixture: AXFixture?
+    nonisolated(unsafe) private static var _fixture: (tree: AXFixture, attributeErrors: [Int: [String: AXError]])?
     nonisolated(unsafe) private static var _byId: [Int: AXFixture.Node] = [:]
     nonisolated(unsafe) private static var _actions: [(id: Int, action: String)] = []
     nonisolated(unsafe) private static var _sets: [(id: Int, attribute: String, value: AXFixture.Value?)] = []
     nonisolated(unsafe) private static var _reads: [(id: Int, attribute: String)]?
-    private static var fixture: AXFixture? { locked { _fixture } }
+    private static var fixture: AXFixture? { locked { _fixture?.tree } }
     private static func node(_ i: Int) -> AXFixture.Node? { locked { _byId[i] } }
     /// Actions performed and attributes set during the test, in order.
     public private(set) static var actions: [(id: Int, action: String)] {
@@ -286,9 +289,9 @@ public enum AXReplay {
         URL(fileURLWithPath: executable).deletingLastPathComponent().appendingPathComponent("libAXReplayShim.dylib").path
     }
 
-    public static func load(_ f: AXFixture) {
+    public static func load(_ f: AXFixture, attributeErrors: [Int: [String: AXError]] = [:]) {
         let table = Dictionary(uniqueKeysWithValues: f.nodes.map { ($0.id, $0) })
-        locked { _fixture = f; _byId = table; _actions = []; _sets = [] }
+        locked { _fixture = (f, attributeErrors); _byId = table; _actions = []; _sets = [] }
         installFn?(floor, attrFn, attrNamesFn, paramNamesFn, actionNamesFn, paramFn, actionFn, setFn)
     }
     public static func unload() { locked { _fixture = nil; _byId = [:] }; installFn?(0, nil, nil, nil, nil, nil, nil, nil) }
@@ -308,6 +311,7 @@ public enum AXReplay {
 
     static func cf(_ v: AXFixture.Value) -> CFTypeRef {
         switch v {
+        case .null: return kCFNull
         case .string(let s): return s as CFString
         case .number(let n): return (n == n.rounded() && abs(n) < 1e15 ? NSNumber(value: Int(n)) : NSNumber(value: n)) as CFNumber
         case .bool(let b): return b ? kCFBooleanTrue : kCFBooleanFalse
@@ -325,12 +329,18 @@ public enum AXReplay {
     private static let attrFn: AttrFn = { e, a, out in
         guard let i = id(of: e), let a else { return .invalidUIElement }
         let name = a as String
-        let found: AXFixture.Node? = locked {
-            guard var n = _byId[i] else { return nil }
+        let (found, error): (AXFixture.Node?, AXError?) = locked {
+            guard var n = _byId[i] else { return (nil, nil) }
             _reads?.append((i, name))
-            if n.attrs[name] == nil, Self.applicationAttributes.contains(name), let app = _fixture?.application, let an = _byId[app] { n = an }
-            return n
+            if let error = _fixture?.attributeErrors[i]?[name] { return (nil, error) }
+            if n.attrs[name] == nil, Self.applicationAttributes.contains(name),
+               let app = _fixture?.tree.application, let an = _byId[app] {
+                if let error = _fixture?.attributeErrors[app]?[name] { return (nil, error) }
+                n = an
+            }
+            return (n, nil)
         }
+        if let error { return error }
         guard let n = found else { return .invalidUIElement }
         // Every replayed element has a pid of its own, so "the application of this pid" is the element itself:
         // the application's questions (its focused window, its focus) are answered by the recorded application.

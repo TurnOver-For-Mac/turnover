@@ -612,7 +612,7 @@ extension VoiceOverKeysPlugin {
 /// On a web page it works in browse mode too (Left and Right by item, Up and Down by the rotor's kind), as VoiceOver
 /// users use it most there; not while typing in a field.
 public enum ArrowQuickNav {
-    nonisolated(unsafe) static var on = false   // main thread only
+    package private(set) static var on = false
     /// Read by the keyboard thread: whether the arrows are Quick Nav's at this moment (refreshed on the main thread).
     nonisolated public static let applies = Locked(false)
     private static var timer: Timer?
@@ -635,18 +635,21 @@ public enum ArrowQuickNav {
     /// So the two are kept in step: one Quick Nav, on or off in every app. The keyboard thread reads this to send the
     /// arrows it passes to the app alone while VoiceOver's may be on (KeyboardHandler).
     nonisolated public static let voiceOverMayBeOn = Locked(true)
-    nonisolated(unsafe) static var voiceOverOn: Bool? { didSet { voiceOverMayBeOn.value = voiceOverOn ?? true } }   // main thread only
+    package private(set) static var voiceOverOn: Bool? { didSet { voiceOverMayBeOn.value = voiceOverOn ?? true } }
 
-    /// The Quick Nav setting VoiceOver keeps (its own default profile), read at start where TurnOver may read
-    /// VoiceOver's settings (Full Disk Access): TurnOver's starts the same. Elsewhere VoiceOver's is taken to be TurnOver's.
-    public static func startInStep() {
-        guard Coexist.on else { return }
-        if let vo = VoiceOverSettings.arrowQuickNav() {
-            voiceOverOn = vo
+    /// Tests only: puts both beliefs back exactly as they were, with no sound, log or chord.
+    package static func restoreForTest(on savedOn: Bool, voiceOverOn savedVoiceOverOn: Bool?) {
+        on = savedOn
+        voiceOverOn = savedVoiceOverOn
+    }
+
+    /// The saved default-profile setting at startup and when VoiceOver restarts (10 Dec 2026).
+    package static func refreshFromVoiceOver(savedState: Bool?) {
+        voiceOverOn = savedState
+        if let vo = savedState {
             Log.info("Quick Nav: VoiceOver's is \(vo ? "on" : "off"); TurnOver's the same")
-            if vo != on { set(vo, sound: false, reason: "start, in step with VoiceOver") }
+            if vo != on { set(vo, sound: false, reason: "VoiceOver's saved setting") }
         } else {
-            voiceOverOn = nil
             Log.info("Quick Nav: VoiceOver's setting can't be read; the arrows TurnOver passes go to the app alone")
         }
     }

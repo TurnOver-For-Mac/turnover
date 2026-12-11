@@ -381,7 +381,8 @@ open class TurnOverObject: ScriptableObject {
 
     /// "command N" from a menu item's command character and modifiers.
     open var keyboardShortcut: String? { _shortcut }
-    private lazy var _shortcut: String? = {
+    private lazy var _shortcut: String? = TurnOverObject.keyboardShortcut(for: element)
+    nonisolated static func keyboardShortcut(for element: AXUIElement) -> String? {
         guard let ch = element.string("AXMenuItemCmdChar"), !ch.isEmpty else { return nil }
         let mods = element.int("AXMenuItemCmdModifiers") ?? 0
         var parts: [String] = []
@@ -391,7 +392,7 @@ open class TurnOverObject: ScriptableObject {
         if mods & 8 == 0 { parts.append("command") }
         parts.append(ch.count == 1 && ch.first!.isLetter ? ch.lowercased() : ch)
         return parts.joined(separator: " ")
-    }()
+    }
 
     public struct PositionInfo { public var index: Int?; public var count: Int?; public var level: Int? }
     open var positionInfo: PositionInfo? { _positionInfo }

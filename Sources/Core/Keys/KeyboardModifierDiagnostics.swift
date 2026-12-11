@@ -27,8 +27,10 @@ public enum KeyboardModifierDiagnostics {
     public static func record(_ gesture: KeyboardGesture) {
         // Open only while Command is held (22 Nov 2026, issue 351): the list can stay the focus after the switcher closes.
         let switcherOpen = API.focusObject is AppSwitcherList && SwitcherCloseWatcher.commandHeld
-        let keyboardFlags = CGEventSource.flagsState(.hidSystemState)
         let controlOptionIsTurnOver = KeySettings.current.controlOptionIsTurnOver
+        // 11 Dec 2026: neither diagnostic needs the physical keyboard when both conditions are off.
+        guard switcherOpen || controlOptionIsTurnOver else { return }
+        let keyboardFlags = CGEventSource.flagsState(.hidSystemState)
         if let line = line(for: gesture, keyboardFlags: keyboardFlags, controlOptionIsTurnOver: controlOptionIsTurnOver,
                            switcherOpen: switcherOpen) {
             Log.io(line)

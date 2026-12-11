@@ -14,6 +14,13 @@ nonisolated public enum JAWSKeypad {
         "turnover:numpad7": "run:jaws_sayLineToCursor", "turnover:numpad9": "run:jaws_sayCursorToLineEnd",
         "turnover+shift:numpad2": "run:jaws_saySelection",
     ]
+    public static func partialLineDirection(for action: String) -> Bool? {
+        switch action {
+        case "run:jaws_sayLineToCursor": return true
+        case "run:jaws_sayCursorToLineEnd": return false
+        default: return nil
+        }
+    }
     /// Available equivalents when VoiceOver owns reading. Unsupported commands are not replaced by NVDA actions.
     public static func voiceOverKey(for action: String) -> String? {
         ["run:reportCurrentLine": "vo+l", "run:sayAll": "vo+a", "run:reportCurrentWord": "vo+w",

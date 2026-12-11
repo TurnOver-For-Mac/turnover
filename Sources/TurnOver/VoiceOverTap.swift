@@ -373,11 +373,9 @@ enum VoiceOverTap {
     }
 
     /// From the watchdog's thread while TurnOver's main thread is stuck: the helper ended, so VoiceOver is heard.
-    nonisolated static func emergencyOff() {
+    nonisolated static func emergencyOff() -> Bool {
         helperPid.lock.lock(); defer { helperPid.lock.unlock() }
         let pid = helperPid.unsafeValue
-        guard pid != 0 else { return }
-        kill(pid, SIGTERM)
-        Log.error("VoiceOver quiet: helper ended by the watchdog (TurnOver stuck); VoiceOver heard")
+        return pid != 0 && kill(pid, SIGTERM) == 0
     }
 }
