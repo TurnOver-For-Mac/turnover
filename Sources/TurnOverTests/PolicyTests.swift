@@ -346,6 +346,66 @@ func policyTests() {
         ]
         for (what, inputs, want) in table { expect(LeadPolicy.leads(inputs), want, what) }
     }
+    test("CoExist: only Steam, Steam Helper, and game keys can switch VoiceOver off") {
+        for bundle in ["com.valvesoftware.steam", "com.valvesoftware.steam.helper", "com.notproton.launcher.12345", "game:12345"] {
+            check(LeadPolicy.turnsVoiceOverOff(bundle: bundle), "\(bundle) can switch VoiceOver off")
+        }
+        for bundle in ["com.apple.finder", "com.example.other"] {
+            check(!LeadPolicy.turnsVoiceOverOff(bundle: bundle), "\(bundle) keeps ordinary CoExist behavior")
+        }
+    }
+    test("CoExist: Steam, Steam Helper, and a game share one VoiceOver-off period") {
+        let visits: [(bundle: String, turnOverLeads: Bool, toggle: Bool?)] = [
+            ("com.valvesoftware.steam", true, false),
+            ("com.valvesoftware.steam.helper", true, nil),
+            ("game:12345", true, nil),
+            ("com.apple.finder", false, true),
+        ]
+        var voiceOverEnabled = true
+        var offForApp = false
+        for visit in visits {
+            let toggle = LeadPolicy.coexistToggle(bundle: visit.bundle, turnOverLeads: visit.turnOverLeads,
+                                                  voiceOverEnabled: voiceOverEnabled, offForApp: offForApp)
+            expect(toggle, visit.toggle, "\(visit.bundle) requests the expected VoiceOver switch")
+            if let toggle {
+                voiceOverEnabled = toggle
+                offForApp = !toggle
+            }
+        }
+    }
+    test("CoExist: native VoiceOver switching respects the lead and preserves manual off") {
+        let cases: [(String, String, Bool, Bool)] = [
+            ("VoiceOver leads in Steam", "com.valvesoftware.steam", false, true),
+            ("TurnOver leads in Finder with VoiceOver enabled", "com.apple.finder", true, true),
+            ("VoiceOver is manually off when entering Steam", "com.valvesoftware.steam", true, false),
+            ("VoiceOver stays manually off on returning to Finder", "com.apple.finder", false, false),
+        ]
+        for (description, bundle, turnOverLeads, voiceOverEnabled) in cases {
+            expect(LeadPolicy.coexistToggle(bundle: bundle, turnOverLeads: turnOverLeads,
+                                            voiceOverEnabled: voiceOverEnabled, offForApp: false), nil, description)
+        }
+        expect(LeadPolicy.coexistToggle(bundle: Games.steamHelperBundle, turnOverLeads: false,
+                                        voiceOverEnabled: false, offForApp: true), true,
+               "a listed app assigned to VoiceOver gets it back")
+        expect(LeadPolicy.coexistToggle(bundle: "com.apple.finder", turnOverLeads: true,
+                                        voiceOverEnabled: false, offForApp: true), true,
+               "an ordinary TurnOver app returns to muted CoExist after a game")
+    }
+    test("game put-back: VoiceOver quitting allows one return within six seconds unless the user acted") {
+        let initial = GameInputSnapshot(keys: 7)
+        var armed: GameInputSnapshot? = initial
+        let posted = GameInputSnapshot(readerKey: Date(), keys: 7)
+        check(GamePutBack.takeAfterVoiceOverQuit(inputAtToggle: &armed, secondsSinceToggle: 5.99, input: posted),
+              "a posted shortcut does not count as a hardware key")
+        check(!GamePutBack.takeAfterVoiceOverQuit(inputAtToggle: &armed, secondsSinceToggle: 5.99, input: posted),
+              "a second activation cannot use the same quit")
+        for (seconds, input) in [(6.0, initial), (0.6, GameInputSnapshot(keys: 8)),
+                                 (0.6, GameInputSnapshot(keys: 7, leftClicks: 1))] {
+            armed = initial
+            check(!GamePutBack.takeAfterVoiceOverQuit(inputAtToggle: &armed, secondsSinceToggle: seconds, input: input),
+                  "expiry, a hardware key or a click lets the foreground change stand")
+        }
+    }
     test("game put-back: automatic Finder and Steam switches under CoExist, as a table") {
         func inputs(
             _ target: GamePutBack.Target = .steamGame,

@@ -30,6 +30,24 @@ nonisolated public enum LeadPolicy {
         if let pin = i.pin { return pin }
         return i.inLeadList
     }
+
+    // 11 Dec 2026, macOS 27.2: Finder repeatedly took the front from Big Picture with VoiceOver muted.
+    // Steam and its helper need VoiceOver fully off, as do the games TurnOver leads.
+    @MainActor private static let voiceOverOffApps: Set<String> = [Games.steamBundle, Games.steamHelperBundle]
+
+    @MainActor package static func turnsVoiceOverOff(bundle: String) -> Bool {
+        voiceOverOffApps.contains(bundle) || Games.leads(bundle)
+    }
+
+    /// The native change CoExist needs, independently of which reader already has the keys.
+    /// An off chosen by the person stays theirs when they leave the game.
+    @MainActor package static func coexistToggle(bundle: String, turnOverLeads: Bool,
+                                                voiceOverEnabled: Bool, offForApp: Bool) -> Bool? {
+        if turnOverLeads && turnsVoiceOverOff(bundle: bundle) {
+            return voiceOverEnabled ? false : nil
+        }
+        return offForApp && !voiceOverEnabled ? true : nil
+    }
 }
 
 /// 11 Dec 2026, macOS 27.2.1: after Play, Steam Helper and Steam took the front from a native
@@ -66,6 +84,14 @@ nonisolated public enum GamePutBack {
     public static let maxSeconds: TimeInterval = 2.5
     public static let maxPutBacks = 2
     public static let window: TimeInterval = 10
+
+    /// An unexpected foreground app gets at most one correction per VoiceOver quit, even if activation is refused.
+    @MainActor package static func takeAfterVoiceOverQuit(inputAtToggle: inout GameInputSnapshot?,
+                                                          secondsSinceToggle: TimeInterval, input: GameInputSnapshot) -> Bool {
+        guard let original = inputAtToggle else { return false }
+        inputAtToggle = nil
+        return (0..<6).contains(secondsSinceToggle) && input.actedBecause(since: original, hardwareOnly: true) == nil
+    }
 
     package static func isWithinPutBackWindow(secondsSinceGame: TimeInterval,
                                              secondsSinceRequest: TimeInterval?,
