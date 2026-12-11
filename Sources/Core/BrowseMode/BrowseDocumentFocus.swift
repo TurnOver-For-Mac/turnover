@@ -4,7 +4,9 @@ import ApplicationServices
 import TurnOverAX
 
 extension BrowseModeDocument {
-    nonisolated public enum KeyboardFocus {
+    // 11 Dec 2026: the worker finishes all AX reads and restores each handle's timeout before returning.
+    // The receiving snapshot only retains the document for identity comparison using TurnOverAX's Sendable handle.
+    nonisolated public enum KeyboardFocus: Sendable {
         case document(AXUIElement)
         case editable
         case other
@@ -52,7 +54,8 @@ extension BrowseModeDocument {
         let now = DispatchTime.now()
         guard now < deadline else { return nil }
         let seconds = Float(deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000
-        guard AXUIElementSetMessagingTimeout(element, seconds) == .success else { return nil }
+        // 11 Dec 2026: allow a slow Safari ancestry walk, but one missing reply must not spend its entire budget.
+        guard AXUIElementSetMessagingTimeout(element, min(0.25, seconds)) == .success else { return nil }
         defer { AXUIElementSetMessagingTimeout(element, 0) }
         let result = read()
         return DispatchTime.now() < deadline ? result : nil

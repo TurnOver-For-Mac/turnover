@@ -304,6 +304,11 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     struct Chord: Hashable { let code: Int64; let shift: Bool; let control: Bool }
     struct Target { let code: Int64; let flags: CGEventFlags; var times: Int = 1 }
+
+    private struct VoiceOverDispatch: Sendable {
+        let code: Int64
+        let isRepeat: Bool
+    }
     static let vo: CGEventFlags = [.maskControl, .maskAlternate]
 
     static let keyCodes: [String: Int64] = [
@@ -404,6 +409,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     /// 11 Dec 2026: these layout bindings come before their ordinary NVDA counterparts.
     private func performNVDAReaderCommand(_ chord: Chord, desktop: Bool, isRepeat: Bool) -> Bool {
+        let source = VoiceOverDispatch(code: chord.code, isRepeat: isRepeat)
         let key: String
         switch (chord.code, chord.shift, chord.control) {
         case (4, let shift, false) where WindowsRemap.front == "com.microsoft.Word":
@@ -421,23 +427,23 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if !isRepeat { Self.unavailable() }
             return true
         case (126, false, true), (125, false, true):
-            performNamedCommand(chord.code == 126 ? "increase rate" : "decrease rate")
+            performNamedCommand(chord.code == 126 ? "increase rate" : "decrease rate", source: source)
             return true
         case (116, let shift, false) where shift != desktop, (121, let shift, false) where shift != desktop:
-            performNamedCommand(chord.code == 116 ? "go up one page" : "go down one page")
+            performNamedCommand(chord.code == 116 ? "go up one page" : "go down one page", source: source)
             return true
         case (123, false, false), (124, false, false):
-            performNamedCommand(chord.code == 123 ? "read previous character" : "read next character")
+            performNamedCommand(chord.code == 123 ? "read previous character" : "read next character", source: source)
             return true
         case (46, false, false):
             // 11 Dec 2026: the VoiceOver toggle follows its own cursor and mouse preference.
-            if !isRepeat { performNamedCommand("toggle voiceover cursor follows mouse on or off") }
+            if !isRepeat { performNamedCommand("toggle voiceover cursor follows mouse on or off", source: source) }
             return true
         case (1, false, false):
-            if !isRepeat { performNamedCommand("mute speech toggle") }
+            if !isRepeat { performNamedCommand("mute speech toggle", source: source) }
             return true
         case (2, true, false):
-            if !isRepeat { performNamedCommand("audio ducking toggle") }
+            if !isRepeat { performNamedCommand("audio ducking toggle", source: source) }
             return true
         case (33, false, false), (30, false, false):
             let right = chord.code == 30
@@ -449,11 +455,12 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             return true
         default: return false
         }
-        if let target = Self.target(key) { Self.post(target) }
+        if let target = Self.target(key) { Self.post(target, source: source) }
         return true
     }
 
-    private func performNVDAKeypadCommand(_ action: String, isRepeat: Bool, generation: UInt64) {
+    private func performNVDAKeypadCommand(_ action: String, source: VoiceOverDispatch, generation: UInt64) {
+        let isRepeat = source.isRepeat
         let key: String
         switch action {
         case "run:nvda_reviewPreviousLine": key = "vo+up"
@@ -462,9 +469,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         case "run:nvda_reviewPreviousWord": key = "vo+left"
         case "run:nvda_reviewCurrentWord": key = "vo+w"
         case "run:nvda_reviewNextWord": key = "vo+right"
-        case "run:keypad_reviewPreviousCharacter": performNamedCommand("read previous character"); return
+        case "run:keypad_reviewPreviousCharacter": performNamedCommand("read previous character", source: source); return
         case "run:nvda_reviewCurrentCharacter": key = "vo+c"
-        case "run:keypad_reviewNextCharacter": performNamedCommand("read next character"); return
+        case "run:keypad_reviewNextCharacter": performNamedCommand("read next character", source: source); return
         case "run:nvda_reviewSayAll": key = "vo+a"
         case "run:nvda_reviewTop": key = "vo+home"
         case "run:nvda_reviewBottom": key = "vo+end"
@@ -488,7 +495,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         case "run:reviewToFocus": key = "vo+shift+f4"
         case "run:reviewActivate": key = "vo+space"
         case "run:reportCaretLocation":
-            if let target = Self.target("vo+f4", times: 2) { Self.post(target) }
+            if let target = Self.target("vo+f4", times: 2) { Self.post(target, source: source) }
             return
         case "run:nvda_mouseToNavigator": key = "vo+command+f5"
         case "run:nvda_navigatorToMouse": key = "vo+shift+f5"
@@ -498,7 +505,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if !isRepeat { Self.unavailable() }
             return
         }
-        if let target = Self.target(key) { Self.post(target) }
+        if let target = Self.target(key) { Self.post(target, source: source) }
     }
 
     /// Browse keys with VO-Command equivalents. Shift goes backwards.
@@ -587,6 +594,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        let source = VoiceOverDispatch(code: code, isRepeat: isRepeat)
         if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
             cancelLoneModifiers()
             delivery.apply(to: event)
@@ -631,12 +639,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 }
                 return nil
             case .command(let gesture, let action):
+                let source = VoiceOverDispatch(code: code, isRepeat: gesture.isRepeat)
                 if let key = JAWSKeypad.voiceOverKey(for: action),
-                   let target = Self.target(key) { Self.post(target) }
+                   let target = Self.target(key) { Self.post(target, source: source) }
                 else if let toCursor = JAWSKeypad.partialLineDirection(for: action) {
                     if !gesture.isRepeat { readPartialLine(toCursor: toCursor, event: event, settings: settings, generation: generation) }
                 }
-                else { performNVDAKeypadCommand(action, isRepeat: gesture.isRepeat, generation: generation) }
+                else { performNVDAKeypadCommand(action, source: source, generation: generation) }
                 return nil
             }
         }
@@ -659,7 +668,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                         && !readerModifierDown
                     loneCommand.down(alone: commandAlone, secureInput: secure)
                 }
-                else if loneCommand.up(secureInput: secure) { Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo)) }
+                else if loneCommand.up(secureInput: secure) { Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo), source: source) }
                 else if loneCommand.setAsideForSecureInput { Log.io("NVDA keys where VoiceOver reads: command released alone with secure input on: not taken") }
             } else { loneCommand.cancel() }
             let optionKey = code == 58
@@ -673,7 +682,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                     optionCode = code
                 } else {
                     if loneOption.up(secureInput: secure) {
-                        Self.post(optionCode == 61 ? Target(code: 46, flags: Self.vo.union(.maskShift)) : Target(code: Int64(kVK_ANSI_D), flags: Self.vo))
+                        Self.post(optionCode == 61 ? Target(code: 46, flags: Self.vo.union(.maskShift)) : Target(code: Int64(kVK_ANSI_D), flags: Self.vo), source: source)
                     } else if loneOption.setAsideForSecureInput {
                         Log.io("NVDA keys where VoiceOver reads: option \(optionCode == 61 ? "right" : "left") released alone with secure input on: not taken")
                     }
@@ -693,7 +702,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                     }
                 } else {
                     if shiftCode == code, loneShift.up(secureInput: secure) {
-                        Self.post(Target(code: Int64(kVK_Control), flags: []))
+                        Self.post(Target(code: Int64(kVK_Control), flags: []), source: source)
                     }
                     shiftCode = nil
                 }
@@ -726,8 +735,8 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             guard !isRepeat else { return swallowedUps.contains(code) ? nil : Unmanaged.passUnretained(event) }
             oneShotKeys.insert(code)
             switch code {
-            case WindowsRemap.right: Self.post(Target(code: 15, flags: Self.vo, times: 2))
-            case WindowsRemap.down: Self.post(Target(code: 8, flags: Self.vo, times: 2))
+            case WindowsRemap.right: Self.post(Target(code: 15, flags: Self.vo, times: 2), source: source)
+            case WindowsRemap.down: Self.post(Target(code: 8, flags: Self.vo, times: 2), source: source)
             default: Self.unavailable() // No native command starts at the beginning of the whole row or column.
             }
             return nil
@@ -800,7 +809,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 case .clickAtPointer(let right): onMain { NVDAMouse.click(right: right, announce: Self.say) }
                 case .unavailable: Self.unavailable()
                 case .voiceOver(let key, let times):
-                    if let target = Self.target(key, times: times) { Self.post(target) }
+                    if let target = Self.target(key, times: times) { Self.post(target, source: source) }
                 }
                 return nil
             }
@@ -848,7 +857,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             let c = Chord(code: code, shift: shift, control: control)
             if let command = Self.styleChords.value[c] {
                 switch command {
-                case .target(let target): Self.post(target)
+                case .target(let target): Self.post(target, source: source)
                 case .unavailable:
                     if !isRepeat { oneShotKeys.insert(code); Self.unavailable() }
                 }
@@ -856,7 +865,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             if settings.keyboardStyle == .nvda || settings.keyboardStyle == .jaws,
                performNVDAReaderCommand(c, desktop: settings.desktopLayout, isRepeat: isRepeat) { return nil }
-            if let target = Self.chords[c] { Self.post(target); return nil }
+            if let target = Self.chords[c] { Self.post(target, source: source); return nil }
             if !isRepeat { Self.unavailable() }
             return nil
         }
@@ -880,9 +889,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 swallowedUps.insert(code)
                 if code == 116 || code == 121 {
                     performNamedCommand(code == 116 ? "go up one page" : "go down one page",
-                                        fallback: Target(code: code, flags: []), requiresBrowse: true)
+                                        source: source, fallback: Target(code: code, flags: []), requiresBrowse: true)
                 } else {
-                    performNamedCommand(code == 123 ? "read previous character" : "read next character", requiresBrowse: true)
+                    performNamedCommand(code == 123 ? "read previous character" : "read next character", source: source, requiresBrowse: true)
                 }
                 return nil
             default: break
@@ -890,7 +899,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if let target {
                 guard !isRepeat || swallowedUps.contains(code) else { return Unmanaged.passUnretained(event) }
                 swallowedUps.insert(code)
-                Self.post(target)
+                Self.post(target, source: source)
                 return nil
             }
         }
@@ -904,24 +913,24 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 switch command {
                 case .landmark:
                     swallowedUps.insert(code)
-                    Self.post(Target(code: 45, flags: navFlags))
+                    Self.post(Target(code: 45, flags: navFlags), source: source)
                 case .search(let name, let fallbackKey):
                     if isRepeat { return nil }
                     oneShotKeys.insert(code)
-                    performNamedCommand(name, fallback: Target(code: fallbackKey, flags: navFlags), requiresBrowse: true, requiresLetters: true)
+                    performNamedCommand(name, source: source, fallback: Target(code: fallbackKey, flags: navFlags), requiresBrowse: true, requiresLetters: true)
                 }
                 return nil
             }
             if let target = Self.letters[code] {
                 if isRepeat, !swallowedUps.contains(code) { return Unmanaged.passUnretained(event) }
                 swallowedUps.insert(code)
-                Self.post(Target(code: target, flags: navFlags))
+                Self.post(Target(code: target, flags: navFlags), source: source)
                 return nil
             }
             if code == 35 {
                 guard !isRepeat || swallowedUps.contains(code) else { return Unmanaged.passUnretained(event) }
                 swallowedUps.insert(code)
-                Self.post(Target(code: shift ? 116 : 121, flags: Self.vo.union(.maskShift)))
+                Self.post(Target(code: shift ? 116 : 121, flags: Self.vo.union(.maskShift)), source: source)
                 return nil
             }
             // 11 Dec 2026: these are browse commands, but VoiceOver has no search for their exact target.
@@ -960,6 +969,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     private func performWindowsSystemKey(code: Int64, flags: CGEventFlags, generation: UInt64) -> Bool {
         let identifier = WindowsSystemKeys.identifier(code: code, flags: flags)
+        let source = VoiceOverDispatch(code: code, isRepeat: false)
         if let target = WindowsSystemKeys.nativeTarget(for: identifier) {
             Self.post(Target(code: target.keyCode, flags: target.flags))
             return true
@@ -971,7 +981,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         if WindowsSystemKeys.dock.contains(identifier) {
             // 11 Dec 2026: this preserves VoiceOver's right-Option commander for date and time.
             if identifier == "kb:option+t", optionCode == Int64(kVK_RightOption) { return false }
-            Self.post(Target(code: Int64(kVK_ANSI_D), flags: Self.vo))
+            Self.post(Target(code: Int64(kVK_ANSI_D), flags: Self.vo), source: source)
             return true
         }
         if WindowsRemap.isF4(code) {
@@ -994,13 +1004,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         case "kb:option+e": onMain { GlobalCommands.openHomeFolder() }
         case "kb:option+d": onMain { GlobalCommands.openDesktopFolder() }
         case "kb:option+i": onMain { GlobalCommands.openSystemSettings() }
-        case "kb:option+tab": Self.post(Target(code: Int64(kVK_F1), flags: Self.vo, times: 2))
-        case "kb:option+b": Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo, times: 2))
-        case "kb:option+a": Self.post(Target(code: Int64(kVK_ANSI_O), flags: Self.vo.union(.maskShift)))
-        case "kb:option+n": Self.post(Target(code: Int64(kVK_ANSI_O), flags: Self.vo))
-        case "kb:f10": Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo))
+        case "kb:option+tab": Self.post(Target(code: Int64(kVK_F1), flags: Self.vo, times: 2), source: source)
+        case "kb:option+b": Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo, times: 2), source: source)
+        case "kb:option+a": Self.post(Target(code: Int64(kVK_ANSI_O), flags: Self.vo.union(.maskShift)), source: source)
+        case "kb:option+n": Self.post(Target(code: Int64(kVK_ANSI_O), flags: Self.vo), source: source)
+        case "kb:f10": Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo), source: source)
         case WindowsSystemKeys.contextMenu, WindowsSystemKeys.applications:
-            Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo.union(.maskShift)))
+            Self.post(Target(code: Int64(kVK_ANSI_M), flags: Self.vo.union(.maskShift)), source: source)
         default: return false
         }
         return true
@@ -1105,7 +1115,8 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
 
     // 10 Dec 2026, the CoExist audit review: AppleScript control gates VoiceOver's commander events.
     // Submit without a reply so VoiceOver cannot delay later chords on the posting queue.
-    private func performNamedCommand(_ name: String?, fallback: Target? = nil, requiresBrowse: Bool = false, requiresLetters: Bool = false) {
+    private func performNamedCommand(_ name: String?, source: VoiceOverDispatch, fallback: Target? = nil,
+                                     requiresBrowse: Bool = false, requiresLetters: Bool = false) {
         guard let generation = layer?.generation else { return }
         let front = WindowsRemap.frontApp
         Self.posting.async { [self] in
@@ -1115,13 +1126,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             guard isRequested(generation), (!requiresBrowse || browseFocus.isBrowsing), (!requiresLetters || browseFocus.takesLetters),
                   WindowsRemap.frontApp.visit == front.visit, HandOver.voiceOverReading else { return }
-            if appleScriptPreference?.enabled == true, let name { Self.submitBrowseCommand(name) }
-            else if appleScriptPreference?.enabled != true, let fallback { Self.postChord(fallback) }
+            if appleScriptPreference?.enabled == true, let name { Self.submitBrowseCommand(name, source: source) }
+            else if appleScriptPreference?.enabled != true, let fallback { Self.postChord(fallback, source: source, fallback: true) }
             else { Self.unavailable() }
         }
     }
 
-    private static func submitBrowseCommand(_ name: String) {
+    private static func submitBrowseCommand(_ name: String, source: VoiceOverDispatch) {
         let receiver = NSAppleEventDescriptor.record()
         receiver.setDescriptor(.init(typeCode: OSType(cProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
         receiver.setDescriptor(.init(enumCode: OSType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
@@ -1137,27 +1148,43 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                                            transactionID: AETransactionID(kAnyTransactionID))
         event.setAttribute(commander, forKeyword: AEKeyword(keySubjectAttr))
         event.setParam(.init(string: name), forKeyword: AEKeyword(keyDirectObject))
-        do { _ = try event.sendEvent(options: [.noReply, .neverInteract, .dontRecord], timeout: 1) }
-        catch { unavailable() }
+        do {
+            _ = try event.sendEvent(options: [.noReply, .neverInteract, .dontRecord], timeout: 1)
+            Log.nvdaVoiceOverDispatch(physicalCode: source.code, route: "command", destination: name, isRepeat: source.isRepeat)
+        } catch { unavailable() }
     }
 
-    static func post(_ t: Target) {
-        posting.async { postChord(t) }
+    private static func post(_ t: Target, source: VoiceOverDispatch? = nil) {
+        posting.async { postChord(t, source: source) }
     }
 
     /// Posted as a hand presses it: each modifier down as its own event, the key, then the modifiers up. VoiceOver
     /// follows the modifier keys themselves; a key carrying the flags alone was not a chord to it (Windy, 17 Oct 2026).
-    private static func postChord(_ t: Target) {
+    private static func postChord(_ t: Target, source: VoiceOverDispatch?, fallback: Bool = false) {
         let src = CGEventSource(stateID: .hidSystemState)
         let fKeys: Set<Int64> = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111]
         let mods: [(CGEventFlags, Int64)] = [(.maskControl, 59), (.maskAlternate, 58), (.maskShift, 56), (.maskCommand, 55)]
         let held = mods.filter { t.flags.contains($0.0) }
         var flags: CGEventFlags = [.maskNonCoalesced]
-        func send(_ code: Int64, _ down: Bool, _ f: CGEventFlags) {
-            guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: down) else { return }
+        @discardableResult func send(_ code: Int64, _ down: Bool, _ f: CGEventFlags) -> Bool {
+            guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: down) else { return false }
             e.flags = f
             e.setIntegerValueField(.eventSourceUserData, value: KeyboardHandler.marker)
             e.post(tap: .cghidEventTap)
+            return true
+        }
+        func logDispatch() {
+            guard let source else { return }
+            let modifiers: [(CGEventFlags, String)] = [(vo, "vo"), (.maskCommand, "command"), (.maskShift, "shift")]
+            var names = modifiers.compactMap { t.flags.contains($0.0) ? $0.1 : nil }
+            if !t.flags.contains(vo) {
+                if t.flags.contains(.maskControl) { names.append("control") }
+                if t.flags.contains(.maskAlternate) { names.append("option") }
+            }
+            names.append(KeyNames.name(for: t.code))
+            let chord = names.joined(separator: "+") + (t.times > 1 ? " x\(t.times)" : "")
+            Log.nvdaVoiceOverDispatch(physicalCode: source.code, route: fallback ? "fallback" : "chord",
+                                      destination: chord, isRepeat: source.isRepeat)
         }
         if t.code == Int64(kVK_Control), t.flags.isEmpty {
             // 11 Dec 2026: a Windows Shift tap mirrors VoiceOver's native Control pause/resume gesture.
@@ -1168,6 +1195,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 event.flags = down ? [.maskControl, .maskNonCoalesced] : .maskNonCoalesced
                 event.setIntegerValueField(.eventSourceUserData, value: KeyboardHandler.marker)
                 event.post(tap: .cghidEventTap)
+                if down { logDispatch() }
                 usleep(8_000)
             }
             return
@@ -1176,9 +1204,12 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         var keyFlags = flags
         if fKeys.contains(t.code) { keyFlags.insert(.maskSecondaryFn) }
         if [123, 124, 125, 126, 115, 119, 116, 121].contains(t.code) { keyFlags.insert([.maskSecondaryFn, .maskNumericPad]) }
+        var postedKey = false
         for _ in 0..<max(1, t.times) {
-            send(t.code, true, keyFlags); usleep(8_000); send(t.code, false, keyFlags); usleep(30_000)
+            if send(t.code, true, keyFlags) { postedKey = true }
+            usleep(8_000); send(t.code, false, keyFlags); usleep(30_000)
         }
         for (flag, code) in held.reversed() { flags.remove(flag); send(code, false, flags); usleep(8_000) }
+        if postedKey { logDispatch() }
     }
 }

@@ -83,6 +83,57 @@ nonisolated public enum Log {
     public static func warning(_ t: String) { line(t, level: .warning) }
     public static func error(_ t: String) { line(t, level: .error) }
 
+    private struct NVDAClassification: Equatable {
+        let bundle: String
+        let result: String
+        let stale: Bool
+    }
+
+    private struct NVDADispatch: Hashable {
+        let physicalCode: Int64
+        let route: String
+        let destination: String
+    }
+
+    @MainActor private static var lastClassification: (key: NVDAClassification, next: ContinuousClock.Instant)?
+    private static let nvdaDispatches = Locked([NVDADispatch: ContinuousClock.Instant]())
+    private static let nvdaLogQueue = DispatchQueue(label: "turnover.log.nvda")
+
+    @MainActor package static func nvdaBrowseClassification(bundle: String, result: String, elapsedMilliseconds: Int,
+                                                            attempt: Int, stale: Bool) {
+        guard level <= .io else { return }
+        let key = NVDAClassification(bundle: bundle, result: result, stale: stale)
+        let now = ContinuousClock.now
+        if let lastClassification, lastClassification.key == key, now < lastClassification.next { return }
+        // 11 Dec 2026: a provider without notifications can be polled throughout the visit.
+        lastClassification = (key, now.advanced(by: attempt < 4 ? .seconds(1) : .seconds(10)))
+        nvdaLogQueue.async {
+            io("NVDA browse: \(bundle) \(result) \(elapsedMilliseconds)ms attempt=\(attempt)\(stale ? " stale" : "")")
+        }
+    }
+
+    package static func nvdaBrowseMode(bundle: String, mode: String, reason: String) {
+        nvdaLogQueue.async { info("NVDA browse mode: \(bundle) \(mode) \(reason)") }
+    }
+
+    package static func nvdaVoiceOverDispatch(physicalCode: Int64, route: String, destination: String, isRepeat: Bool) {
+        guard level <= .io else { return }
+        let key = NVDADispatch(physicalCode: physicalCode, route: route, destination: destination)
+        let permitted = nvdaDispatches.lock.withLock {
+            let now = ContinuousClock.now
+            let previous = nvdaDispatches.unsafeValue[key]
+            if isRepeat, let previous, now - previous < .seconds(1) { return false }
+            if previous == nil, nvdaDispatches.unsafeValue.count >= 64,
+               let oldest = nvdaDispatches.unsafeValue.min(by: { $0.value < $1.value })?.key {
+                nvdaDispatches.unsafeValue.removeValue(forKey: oldest)
+            }
+            nvdaDispatches.unsafeValue[key] = now
+            return true
+        }
+        guard permitted else { return }
+        nvdaLogQueue.async { io("NVDA VoiceOver dispatch: physicalCode=\(physicalCode) \(route)=\(destination)") }
+    }
+
     /// NVDA+Control+Shift+F1: the first press marks where the log is; the second copies the log from there to the
     /// clipboard (NVDA's "copy part of the log").
     nonisolated(unsafe) private static var markedAt: UInt64?   // main thread only

@@ -2,13 +2,16 @@
 import Foundation
 import ApplicationServices
 import TurnOverCore
+import TurnOverAX
 
-// 10 Dec 2026, the CoExist audit review: main owns the observer and bounded AX reads.
-// The keyboard thread reads the snapshot and can toggle the mode for the last observed kind of focus.
+// 11 Dec 2026: Safari can take 30–38 ms for a single AX reply. Main watches for changes while a serial
+// worker walks the focus. The key tap only consults the last publication or changes its mode.
 nonisolated final class WindowsBrowseFocus: Sendable {
-    private struct Snapshot {
+    private typealias Focus = TurnOverCore.BrowseModeDocument.KeyboardFocus
+
+    private struct Snapshot: Sendable {
         var visit: UInt64?
-        var focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?
+        var focus: Focus?
         var isOn = false
         var singleLetters = true
         var document: AXUIElement?
@@ -21,6 +24,7 @@ nonisolated final class WindowsBrowseFocus: Sendable {
         }
     }
     private let snapshot = Locked(Snapshot())
+    private let reads = DispatchQueue(label: "turnover.windowskeys.browse-focus", qos: .utility)
     @MainActor private var front: WindowsRemap.FrontApp?
     @MainActor private var observer: AXObserver?
     @MainActor private var pendingRead: DispatchWorkItem?
@@ -58,24 +62,37 @@ nonisolated final class WindowsBrowseFocus: Sendable {
 
     @discardableResult
     func returnToDocument(onlyFromFocusMode: Bool = false) -> Bool {
-        let found = snapshot.lock.withLock {
+        let changed: Bool? = snapshot.lock.withLock {
             guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, !snapshot.unsafeValue.awaitingFocusRead,
                   case .document = snapshot.unsafeValue.focus,
-                  !onlyFromFocusMode || !snapshot.unsafeValue.isOn else { return false }
+                  !onlyFromFocusMode || !snapshot.unsafeValue.isOn else { return nil }
+            let changed = !snapshot.unsafeValue.isOn
             snapshot.unsafeValue.isOn = true
-            return true
+            return changed
         }
-        if found { announce(true) }
-        else if !onlyFromFocusMode { WindowsKeyLayer.say(String(localized: "not in a document", comment: "Spoken message")) }
-        return found
+        guard let changed else {
+            if !onlyFromFocusMode { WindowsKeyLayer.say(String(localized: "not in a document", comment: "Spoken message")) }
+            return false
+        }
+        if changed { logMode(true, reason: "restore") }
+        announce(true)
+        return true
     }
 
     func toggle() {
-        snapshot.lock.lock()
-        defer { snapshot.lock.unlock() }
-        guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, !snapshot.unsafeValue.awaitingFocusRead else { return }
-        snapshot.unsafeValue.isOn.toggle()
-        announce(snapshot.unsafeValue.isOn)
+        let browse: Bool? = snapshot.lock.withLock {
+            guard snapshot.unsafeValue.visit == WindowsRemap.frontApp.visit, !snapshot.unsafeValue.awaitingFocusRead else { return nil }
+            snapshot.unsafeValue.isOn.toggle()
+            return snapshot.unsafeValue.isOn
+        }
+        if let browse {
+            logMode(browse, reason: "toggle")
+            announce(browse)
+        }
+    }
+
+    private func logMode(_ browse: Bool, reason: String) {
+        Log.nvdaBrowseMode(bundle: WindowsRemap.front, mode: browse ? "browse" : "focus", reason: reason)
     }
 
     private func announce(_ browse: Bool) {
@@ -91,9 +108,13 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     }
 
     @MainActor func end() {
+        let previous = snapshot.value
+        if let front, previous.visit == front.visit, previous.isOn {
+            Log.nvdaBrowseMode(bundle: front.bundle, mode: "off", reason: "end")
+        }
         detach()
         front = nil
-        snapshot.value = Snapshot()
+        snapshot.value = Snapshot(focusChange: focusChange)
     }
 
     @MainActor private func detach() {
@@ -130,12 +151,16 @@ nonisolated final class WindowsBrowseFocus: Sendable {
 
     @MainActor private func focusChanged() {
         focusChange &+= 1
+        markPending()
+        pendingRead?.cancel()
+        scheduleRead(after: 0, attempt: 0)
+    }
+
+    @MainActor private func markPending() {
         snapshot.lock.withLock {
             snapshot.unsafeValue.awaitingFocusRead = true
             snapshot.unsafeValue.focusChange = focusChange
         }
-        pendingRead?.cancel()
-        scheduleRead(after: 0, attempt: 0)
     }
 
     @MainActor private func scheduleRead(after delay: TimeInterval, attempt: Int) {
@@ -150,38 +175,69 @@ nonisolated final class WindowsBrowseFocus: Sendable {
     @MainActor private func refresh(attempt: Int) {
         guard let front, front.pid > 0, front.visit == WindowsRemap.frontApp.visit else { return }
         let change = focusChange
-        let app = AXUIElementCreateApplication(front.pid)
-        if observer == nil { observe(app, pid: front.pid) }
-        let deadline = DispatchTime.now() + .milliseconds(35)
-        let finder = front.bundle == "com.apple.finder"
-        let finderFiles = finder ? WindowsApplicationKeys.finderFileView(in: app, deadline: deadline) : nil
-        let focus: TurnOverCore.BrowseModeDocument.KeyboardFocus? = finder ? .other : TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline)
-        guard change == focusChange, front.visit == self.front?.visit, front.visit == WindowsRemap.frontApp.visit else { return }
-        publish(focus, visit: front.visit, finderFiles: finderFiles == true)
-        // 10 Dec 2026, the CoExist audit review: a provider can time out or lack notifications for the whole visit.
-        let retryDelays = [0.25, 0.5, 1.0]
-        if (focus == nil || (finder && finderFiles == nil) || !observesBoth), attempt < retryDelays.count {
-            scheduleRead(after: retryDelays[attempt], attempt: attempt + 1)
+        markPending()
+        if observer == nil { observe(AXUIElementCreateApplication(front.pid), pid: front.pid) }
+        reads.async { [self] in
+            let current = { [self] in focusRevision == change && WindowsRemap.frontApp.visit == front.visit }
+            guard current() else { return }
+            let start = DispatchTime.now()
+            let deadline = start + .milliseconds(1500)
+            // 11 Dec 2026: each worker creates its own handles so setting the IPC timeout never borrows the observer's.
+            let app = AXUIElementCreateApplication(front.pid)
+            let (focus, files): (Focus?, Bool) = AXReadScope.with(while: current) {
+                if front.bundle == "com.apple.finder" {
+                    let files = WindowsApplicationKeys.finderFileView(in: app, deadline: deadline)
+                    return (files == nil ? nil : .other, files == true)
+                }
+                return (TurnOverCore.BrowseModeDocument.focusedBrowseDocument(in: app, deadline: deadline), false)
+            }
+            let elapsed = Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000)
+            DispatchQueue.main.async { [self] in
+                finish(focus, finderFiles: files, app: front, change: change, elapsed: elapsed, attempt: attempt)
+            }
         }
     }
 
-    @MainActor private func publish(_ focus: TurnOverCore.BrowseModeDocument.KeyboardFocus?, visit: UInt64, finderFiles: Bool) {
-        snapshot.lock.lock()
-        defer { snapshot.lock.unlock() }
-        var state = snapshot.unsafeValue
+    @MainActor private func finish(_ focus: Focus?, finderFiles: Bool, app: WindowsRemap.FrontApp, change: UInt64,
+                                   elapsed: Int, attempt: Int) {
+        let current = change == focusChange && app.visit == front?.visit && app.visit == WindowsRemap.frontApp.visit
+        let result = switch focus {
+        case .document: "document"
+        case .editable: "editable"
+        case .other: "other"
+        case nil: "unreadable"
+        }
+        Log.nvdaBrowseClassification(bundle: app.bundle, result: result, elapsedMilliseconds: elapsed,
+                                     attempt: attempt + 1, stale: !current)
+        guard current else { return }
+        let changed: Bool? = snapshot.lock.withLock {
+            update(&snapshot.unsafeValue, focus: focus, visit: app.visit, finderFiles: finderFiles)
+        }
+        if let changed {
+            logMode(changed, reason: "classification")
+            announce(changed)
+        }
+        // 11 Dec 2026: a missed notification can last the whole visit. Keep one timed retry until AX recovers.
+        if focus == nil || !observesBoth {
+            let delays = [0.25, 0.5, 1.0, 2.0]
+            scheduleRead(after: delays[min(attempt, delays.count - 1)], attempt: attempt + 1)
+        }
+    }
+
+    @MainActor private func update(_ state: inout Snapshot, focus: Focus?,
+                                   visit: UInt64, finderFiles: Bool) -> Bool? {
         // 11 Dec 2026: a failed focus read can be a newly focused edit field. Pass typing through until focus is confirmed.
         state.awaitingFocusRead = focus == nil
         state.finderFilesHaveFocus = finderFiles
-        defer { snapshot.unsafeValue = state }
         // 10 Dec 2026, the third audit review: an unreadable focus keeps the last state only within the same visit;
         // carried into another app's visit it turned typing there into VoiceOver commands.
-        guard focus != nil || state.visit == visit else { return }
+        guard focus != nil || state.visit == visit else { return nil }
         if state.visit != visit {
             state.document = nil
             state.singleLetters = true
         }
         state.visit = visit
-        guard let focus else { return }
+        guard let focus else { return nil }
         let previous = state.focus
         state.focus = focus
         // 11 Dec 2026: a page's typing preference survives visiting its edit fields and expires on another document.
@@ -190,14 +246,13 @@ nonisolated final class WindowsBrowseFocus: Sendable {
             state.document = document
         }
         switch (previous, focus) {
-        case (.document?, .document), (.editable?, .editable), (.other?, .other): return
+        case (.document?, .document), (.editable?, .editable), (.other?, .other): return nil
         default: break
         }
         let browse: Bool
         if case .document = focus { browse = true } else { browse = false }
-        if state.isOn != browse {
-            state.isOn = browse
-            announce(browse)
-        }
+        guard state.isOn != browse else { return nil }
+        state.isOn = browse
+        return browse
     }
 }

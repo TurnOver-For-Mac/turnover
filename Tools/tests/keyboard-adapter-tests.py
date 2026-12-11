@@ -12,7 +12,12 @@ def body(s, marker, replacement):
     a=s.index('{',s.index(marker)); i=a+1; depth=1
     while depth:
         depth+=(s[i]=='{')-(s[i]=='}'); i+=1
+    if callable(replacement):
+        replacement=replacement(s[a+1:i-1])
     return s[:a]+'{\n'+replacement+'\n}'+s[i:]
+def instrument_focus_worker(worker):
+    captures, work = worker.split(' in\n', 1)
+    return f'{captures} in\nAudit.withFocusQueries {{\n{work}\n}}'
 def use_fixture_clock(source):
     for method in ('quartzNanoseconds', 'quartzTicks'):
         call = f'KeyboardEventTime.{method}(event.timestamp)'
@@ -25,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='probe-', dir=probe_build) as tmp:
     windows=body(windows,'private static func postChord(_ t:', '''Audit.posts.value.append(t.code)
 Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))''')
     windows=body(windows,'private static func submitBrowseCommand(_ name:', 'Audit.browseCommands.value.append(name)')
-    windows=windows.replace('posting.async { postChord(t) }', 'postChord(t)')
+    windows=windows.replace('posting.async { postChord(t, source: source) }', 'postChord(t, source: source)')
     windows=windows.replace('Self.posting.async { [self] in', 'do {')
     windows=windows.replace('Self.reportReads.async {', 'do {')
     windows=windows.replace('NSPasteboard.general.string(forType: .string)', 'Audit.clipboard.value')
@@ -60,12 +65,16 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     }
     func auditPassNext() { passNext = true }
     func auditCapsDown(_ down: Bool) { capsDown = down }
-    @MainActor func auditWatchFocus() {
+    @MainActor func auditStartWatchFocus() {
         if let layer { lifecycle.lock.withLock { _ = lifecycle.unsafeValue.session.report(layer.generation, ready: true) } }
         foregroundChanged()
     }
+    @MainActor func auditWatchFocus() { auditStartWatchFocus(); auditFinishFocusRead() }
     @MainActor func auditNotifyFocus() { browseFocus.focusChanged() }
-    @MainActor func auditReadFocus() { browseFocus.pendingRead?.perform() }
+    @MainActor func auditStartFocusRead() { browseFocus.pendingRead?.perform() }
+    @MainActor func auditWaitForFocusRead() { browseFocus.reads.sync {} }
+    @MainActor func auditFinishFocusRead() { auditWaitForFocusRead(); Audit.deliverFocusReply() }
+    @MainActor func auditReadFocus() { auditStartFocusRead(); auditFinishFocusRead() }
     @MainActor func auditBrowseFocusChanged() { auditNotifyFocus(); auditReadFocus() }
 ''')
     windows=windows.replace('static var frontApp: FrontApp { foreground.value }', 'static var frontApp: FrontApp { get { foreground.value } set { foreground.value = newValue } }')
@@ -73,9 +82,12 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=windows.replace('DispatchQueue.global(qos: .userInitiated).async { [self] in', 'Audit.pendingAvailability.value.append { [self] in')
     p.joinpath('WindowsKeys.swift').write_text(use_fixture_clock(windows))
     browse_focus=(repo/'Sources/TurnOver/WindowsBrowseFocus.swift').read_text()
-    # 10 Dec 2026, the CoExist audit review: replay pids have no kernel notification source.
-    # Deliver the notification here. The observer's bounded AX query and the tap's snapshot are production code.
-    browse_focus=body(browse_focus,'private func observe(', 'observesBoth = true')
+    # Replay pids have no kernel notification source. Deliver notifications, timer work, and completed
+    # replies explicitly so the main actor can see them in any order. Run the real AX walk on its worker.
+    browse_focus=body(browse_focus,'private func observe(', 'observesBoth = Audit.focusObservesBoth.value')
+    browse_focus=body(browse_focus,'reads.async { [self] in', instrument_focus_worker)
+    browse_focus=browse_focus.replace('private let reads =', 'let reads =')
+    browse_focus=browse_focus.replace('DispatchQueue.main.async { [self] in', 'Audit.enqueueFocusReply { [self] in')
     browse_focus=browse_focus.replace('private func focusChanged()', 'func focusChanged()')
     browse_focus=browse_focus.replace('private var pendingRead:', 'var pendingRead:')
     browse_focus=browse_focus.replace('DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)', 'Audit.focusDelays.value.append(delay)')
@@ -143,6 +155,7 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
 import AppKit
 import CoreGraphics
 import TurnOverCore
+import TurnOverAX
 nonisolated enum Audit {
  struct Delivery: Sendable { var code: Int64; var type: CGEventType; var pid: Int32 }
  struct Target: Equatable, Sendable { var code: Int64; var flags: CGEventFlags; var times: Int = 1 }
@@ -164,6 +177,38 @@ nonisolated enum Audit {
  static let unavailable = Locked(0)
  static let messages = Locked<[String]>([])
  static let focusDelays = Locked<[TimeInterval]>([])
+ static let focusObservesBoth = Locked(true)
+ static let focusReplies = Locked<[@MainActor @Sendable () -> Void]>([])
+ static let focusQueryDelay = Locked<TimeInterval>(0)
+ static let focusQueryWasOnMain = Locked<[Bool]>([])
+ struct FocusQueryGate: Sendable {
+  let entered = DispatchSemaphore(value: 0)
+  let proceed = DispatchSemaphore(value: 0)
+ }
+ static let focusQueryGate = Locked<FocusQueryGate?>(nil)
+ static func withFocusQueries(_ work: () -> Void) {
+  if let gate = focusQueryGate.value {
+   gate.entered.signal()
+   _ = gate.proceed.wait(timeout: .now() + .seconds(2))
+  }
+  let delay = focusQueryDelay.value
+  guard delay > 0 else { work(); return }
+  AXReadScope.with(while: { true }, onQuery: {
+   focusQueryWasOnMain.value.append(Thread.isMainThread)
+   Thread.sleep(forTimeInterval: delay)
+   return true
+  }, work)
+ }
+ static func enqueueFocusReply(_ reply: @escaping @MainActor @Sendable () -> Void) {
+  focusReplies.lock.withLock { focusReplies.unsafeValue.append(reply) }
+ }
+ @MainActor static func deliverFocusReply() {
+  let reply = focusReplies.lock.withLock {
+   focusReplies.unsafeValue.isEmpty ? nil : focusReplies.unsafeValue.removeFirst()
+  }
+  check(reply != nil, "CoExist focus worker supplies a reply")
+  reply?()
+ }
  static let asleep = Locked(false)
  static let hardwareDown = Locked<Set<Int64>>([82,114])
  static let voiceOverReading = Locked(true)
@@ -552,8 +597,8 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
  Audit.focusDelays.value = []
  focus(99); keys.auditBrowseFocusChanged(); heading(false)
- for _ in 0..<4 { keys.auditReadFocus(); heading(false) }
- check(Audit.focusDelays.value == [0, 0.25, 0.5, 1.0], "CoExist retries unknown focus three times with backoff and stops")
+ for _ in 0..<5 { keys.auditReadFocus(); heading(false) }
+ check(Audit.focusDelays.value == [0, 0.25, 0.5, 1, 2, 2, 2], "CoExist keeps retrying unknown focus at the capped interval")
  WindowsRemap.frontApp = WindowsRemap.FrontApp(bundle:"test.browser",pid:AXReplay.floor + 1,visit:2)
  heading(false); keys.auditWatchFocus(); heading(false)
  focus(5); keys.auditBrowseFocusChanged(); heading(true)
@@ -574,6 +619,63 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
  focus(7); keys.auditBrowseFocusChanged(); heading(false)
  check(Audit.messages.value == ["browse mode", "focus mode", "browse mode", "focus mode", "browse mode", "focus mode", "browse mode", "focus mode"],
        "CoExist automatic and manual mode changes are announced exactly once in order")
+ if style == "windows" && modifierCode == 0 {
+  // Hold a completed document reply while a notification invalidates it.
+  focus(2); keys.auditNotifyFocus(); keys.auditStartFocusRead(); keys.auditWaitForFocusRead()
+  focus(3); keys.auditNotifyFocus()
+  let beforeStale = Audit.messages.value
+  Audit.deliverFocusReply()
+  heading(false)
+  check(Audit.messages.value == beforeStale, "CoExist drops a completed reply invalidated by a newer focus notification")
+  keys.auditReadFocus(); heading(false)
+
+  // 11 Dec 2026: the foreground visit can advance before watch() adopts it, even for the same PID.
+  focus(2); keys.auditNotifyFocus(); keys.auditStartFocusRead(); keys.auditWaitForFocusRead()
+  WindowsRemap.frontApp = .init(bundle: "test.browser", pid: AXReplay.floor + 1, visit: 4)
+  Audit.deliverFocusReply()
+  heading(false)
+  check(Audit.messages.value == beforeStale, "CoExist drops a completed reply from a previous visit to the same PID")
+  focus(3); keys.auditWatchFocus(); heading(false)
+
+  let gate = Audit.FocusQueryGate()
+  Audit.focusQueryGate.value = gate
+  focus(2); keys.auditNotifyFocus(); keys.auditStartFocusRead()
+  check(gate.entered.wait(timeout: .now() + .seconds(1)) == .success, "CoExist starts the focus read on its worker")
+  heading(false); toggle()
+  check(Audit.messages.value == beforeStale, "CoExist passes input through and stays silent during a worker read")
+  Audit.focusQueryGate.value = nil
+  gate.proceed.signal()
+  keys.auditFinishFocusRead(); heading(true)
+
+  focus(3); keys.auditBrowseFocusChanged(); heading(false)
+  Audit.focusQueryWasOnMain.value = []
+  // 11 Dec 2026: a busy Safari page took 30–38 ms for each individual AX reply.
+  Audit.focusQueryDelay.value = 0.035
+  focus(4); keys.auditBrowseFocusChanged()
+  Audit.focusQueryDelay.value = 0
+  let slowQueries = Audit.focusQueryWasOnMain.value
+  check(slowQueries.count >= 4 && !slowQueries.contains(true), "CoExist completes a multi-query AX walk over 35 ms off main")
+  heading(true)
+
+  Audit.focusDelays.value = []
+  focus(99); keys.auditBrowseFocusChanged()
+  for _ in 0..<5 { keys.auditReadFocus(); heading(false) }
+  let failedDelays = Audit.focusDelays.value
+  focus(2); keys.auditReadFocus(); heading(true)
+  check(Audit.focusDelays.value == failedDelays, "CoExist recovers at the capped retry interval and resumes notification-driven reads")
+
+  Audit.focusObservesBoth.value = false
+  Audit.focusDelays.value = []
+  WindowsRemap.frontApp = .init(bundle: "test.browser", pid: AXReplay.floor + 1, visit: 5)
+  keys.auditWatchFocus(); heading(true)
+  for _ in 0..<5 { keys.auditReadFocus(); heading(true) }
+  check(Audit.focusDelays.value == [0.25, 0.5, 1, 2, 2, 2], "CoExist keeps polling at the capped interval when AX notifications are missing")
+  focus(3); keys.auditStartFocusRead(); keys.auditWaitForFocusRead()
+  heading(false) // The poll started from a confirmed document, and the editor sent no notification.
+  Audit.deliverFocusReply(); heading(false)
+  focus(2); keys.auditReadFocus(); heading(true)
+  Audit.focusObservesBoth.value = true
+ }
  if style != "narrator" {
   config.keyboard.keypadCommands = false; KeySettings.refresh()
   focus(2); keys.auditBrowseFocusChanged()
