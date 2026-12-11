@@ -246,12 +246,12 @@ public enum AXReplay {
     // thread, so all of this state is behind one lock; each callback copies what it needs and lets go.
     private static let stateLock = NSLock()
     private static func locked<T>(_ body: () -> T) -> T { stateLock.lock(); defer { stateLock.unlock() }; return body() }
-    nonisolated(unsafe) private static var _fixture: AXFixture?
+    nonisolated(unsafe) private static var _fixture: (tree: AXFixture, attributeErrors: [Int: [String: AXError]])?
     nonisolated(unsafe) private static var _byId: [Int: AXFixture.Node] = [:]
     nonisolated(unsafe) private static var _actions: [(id: Int, action: String)] = []
     nonisolated(unsafe) private static var _sets: [(id: Int, attribute: String, value: AXFixture.Value?)] = []
     nonisolated(unsafe) private static var _reads: [(id: Int, attribute: String)]?
-    private static var fixture: AXFixture? { locked { _fixture } }
+    private static var fixture: AXFixture? { locked { _fixture?.tree } }
     private static func node(_ i: Int) -> AXFixture.Node? { locked { _byId[i] } }
     /// Actions performed and attributes set during the test, in order.
     public private(set) static var actions: [(id: Int, action: String)] {
@@ -289,9 +289,9 @@ public enum AXReplay {
         URL(fileURLWithPath: executable).deletingLastPathComponent().appendingPathComponent("libAXReplayShim.dylib").path
     }
 
-    public static func load(_ f: AXFixture) {
+    public static func load(_ f: AXFixture, attributeErrors: [Int: [String: AXError]] = [:]) {
         let table = Dictionary(uniqueKeysWithValues: f.nodes.map { ($0.id, $0) })
-        locked { _fixture = f; _byId = table; _actions = []; _sets = [] }
+        locked { _fixture = (f, attributeErrors); _byId = table; _actions = []; _sets = [] }
         installFn?(floor, attrFn, attrNamesFn, paramNamesFn, actionNamesFn, paramFn, actionFn, setFn)
     }
     public static func unload() { locked { _fixture = nil; _byId = [:] }; installFn?(0, nil, nil, nil, nil, nil, nil, nil) }
@@ -329,12 +329,18 @@ public enum AXReplay {
     private static let attrFn: AttrFn = { e, a, out in
         guard let i = id(of: e), let a else { return .invalidUIElement }
         let name = a as String
-        let found: AXFixture.Node? = locked {
-            guard var n = _byId[i] else { return nil }
+        let (found, error): (AXFixture.Node?, AXError?) = locked {
+            guard var n = _byId[i] else { return (nil, nil) }
             _reads?.append((i, name))
-            if n.attrs[name] == nil, Self.applicationAttributes.contains(name), let app = _fixture?.application, let an = _byId[app] { n = an }
-            return n
+            if let error = _fixture?.attributeErrors[i]?[name] { return (nil, error) }
+            if n.attrs[name] == nil, Self.applicationAttributes.contains(name),
+               let app = _fixture?.tree.application, let an = _byId[app] {
+                if let error = _fixture?.attributeErrors[app]?[name] { return (nil, error) }
+                n = an
+            }
+            return (n, nil)
         }
+        if let error { return error }
         guard let n = found else { return .invalidUIElement }
         // Every replayed element has a pid of its own, so "the application of this pid" is the element itself:
         // the application's questions (its focused window, its focus) are answered by the recorded application.

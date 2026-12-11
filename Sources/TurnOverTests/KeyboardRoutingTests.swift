@@ -147,6 +147,54 @@ func keyboardRoutingTests() {
                   "an expired deadline supplies no replacement focus")
         }
     }
+    test("CoExist browse keys: find a single document in the focused window when keyboard focus is missing") {
+        let path = ["AXWindow", "AXSplitGroup", "AXTabGroup", "AXGroup", "AXGroup", "AXScrollArea"]
+        let ancestors = path.dropLast().enumerated().map { index, role in
+            AXFixture.Node(id: index + 2, attrs: ["AXRole": .string(role),
+                                                  "AXChildren": .elements(index == 0 ? [3, 10, 11] : [index + 3])])
+        }
+        let cases: [(String, AXFixture.Value?, [Int], Int?)] = [
+            ("noValue with one web area", nil, [8], 8),
+            ("noValue with no web areas", nil, [], nil),
+            ("noValue with two web areas", nil, [8, 9], nil),
+            ("batch null with one web area", .null, [8], 8),
+        ]
+        for (label, focus, pages, expected) in cases {
+            var app: [String: AXFixture.Value] = ["AXFrontmost": .bool(true), "AXFocusedWindow": .element(2)]
+            app["AXFocusedUIElement"] = focus
+            AXReplay.load(.init(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1,
+                                focus: nil, nodes: ancestors + [
+                .init(id: 1, attrs: app),
+                .init(id: 7, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements(pages)]),
+                .init(id: 8, attrs: ["AXRole": .string("AXWebArea"), "AXFocused": .bool(false)]),
+                .init(id: 9, attrs: ["AXRole": .string("AXWebArea")]),
+                .init(id: 10, attrs: ["AXRole": .string("AXToolbar"), "AXChildren": .elements([12])]),
+                .init(id: 11, attrs: ["AXRole": .string("AXUnknown"), "AXChildren": .elements([12])]),
+                .init(id: 12, attrs: ["AXRole": .string("AXWebArea")]),
+            ]))
+            AXReplay.reads = []
+            defer { AXReplay.reads = nil; AXReplay.unload() }
+            let focusResult = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+            if let expected, case .document(let document) = focusResult {
+                expect(AXReplay.id(of: document), expected, label)
+            } else {
+                check(expected == nil && focusResult == nil, label)
+            }
+            check(AXReplay.reads?.contains { $0.id == 12 } == false, "toolbar and unknown subtrees are skipped")
+        }
+    }
+    test("CoExist browse keys: cannotComplete does not search the focused window") {
+        AXReplay.load(.init(app: "Browser", bundle: "test.browser", recorded: "", root: 2, application: 1, focus: nil, nodes: [
+            .init(id: 1, attrs: ["AXFrontmost": .bool(true), "AXFocusedWindow": .element(2)]),
+            .init(id: 2, attrs: ["AXRole": .string("AXWindow"), "AXChildren": .elements([3])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXWebArea")]),
+        ]), attributeErrors: [1: ["AXFocusedUIElement": .cannotComplete]])
+        AXReplay.reads = []
+        defer { AXReplay.reads = nil; AXReplay.unload() }
+        let focus = BrowseModeDocument.focusedBrowseDocument(in: AXReplay.element(1), deadline: .now() + .seconds(1))
+        check(focus == nil, "cannotComplete leaves focus unreadable")
+        check(AXReplay.reads?.contains { $0.attribute == "AXFocusedWindow" } == false, "no focused window query was made")
+    }
     test("CoExist native VoiceOver toggle: release passes even after the modifier lifts") {
         var toggle = VoiceOverKeyPolicy.NativeToggle()
         check(toggle.passes(.keyDown, isToggle: true, isRepeat: false), "the configured chord goes straight to macOS")
