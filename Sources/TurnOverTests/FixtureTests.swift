@@ -1023,8 +1023,9 @@ func focusRuleTests() {
     /// The replayed application (the tree above, or another) is the one in front.
     func playing(_ fixture: AXFixture? = nil, _ body: () -> Void) {
         AXReplay.load(fixture ?? tree()); AXHandler.shared.activePid = 900_009
-        defer { AXReplay.unload(); AXHandler.shared.activePid = 0; API.setFocusObject(nil, ancestors: []) }
+        defer { AXReplay.unload(); AXHandler.shared.activePid = 0; API.setFocusObject(nil, ancestors: []); AXHandler.shared.lastGainFocus = nil }
         API.setFocusObject(nil, ancestors: [])
+        AXHandler.shared.lastGainFocus = nil   // a focus from the test before is not this one reported twice
         body()
     }
 
@@ -1032,6 +1033,20 @@ func focusRuleTests() {
         playing {
             AXHandler.shared.focusChanged(AXReplay.element(1), pid: 900_009)
             check(focusIs(1), "the field is the focus")
+        }
+    }
+    test("focus rules: a caret move in a focused control takes the focus from the bare window, and only from it") {
+        playing {
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(0)), ancestors: [])
+            check(!AXHandler.shared.takeFocusFromCaret(AXReplay.element(3), pid: 900_009), "a page that doesn't say it is focused")
+            check(focusIs(0), "the window stays the focus")
+            check(AXHandler.shared.takeFocusFromCaret(AXReplay.element(1), pid: 900_009), "the field says it is focused")
+            check(focusIs(1), "the field is the focus")
+            AXHandler.shared.focusChanged(AXReplay.element(6), pid: 900_009)
+            check(!AXHandler.shared.takeFocusFromCaret(AXReplay.element(1), pid: 900_009), "the focus is a page, not the window")
+            check(focusIs(6), "the page stays the focus")
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(0)), ancestors: [])
+            check(!AXHandler.shared.takeFocusFromCaret(AXReplay.element(1), pid: 900_008), "another application's caret")
         }
     }
     test("focus rules: a blank frame inside a page is ignored") {

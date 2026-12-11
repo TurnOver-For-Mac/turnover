@@ -90,6 +90,21 @@ extension AXHandler {
         present(target, pid: pid)
     }
 
+    /// A caret move in a control that says it is focused, while TurnOver's focus is only the window around it: the
+    /// control is taken as the focus. Safari 27.2 in front answers no focused element at all (kAXErrorNoValue, from the
+    /// application, its window and the system) while a Google Docs editor has the caret; the editor still says
+    /// AXFocused, and Safari reports its caret as the app comes to the front. TurnOver's focus stayed on the window, and
+    /// typing was silent until Command L and Tab back (macOS 27.2, 11 Dec 2026).
+    /// Returns whether the control was taken as the focus.
+    package func takeFocusFromCaret(_ element: AXUIElement, pid: pid_t) -> Bool {
+        guard pid == activePid, let f = API.focusObject, f.role == .window,
+              element.element(kAXWindowAttribute).map({ $0.isSame(f.element) }) ?? false,
+              (element.attr(kAXFocusedAttribute) as? Bool) == true else { return false }
+        Log.io("focus: only the window, and a caret moved in the \(element.role) that says it is focused; taken as the focus")
+        focusChanged(element, pid: pid)
+        return true
+    }
+
     // MARK: The rules
 
     /// The system's text-input cursor service (com.apple.TextInputUI.xpc.CursorUIViewService) reports its own
