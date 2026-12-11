@@ -23,6 +23,18 @@ import AppKit
 
 let voiceOverID = "com.apple.VoiceOver"
 
+private func aggregateSettings(tapUID: String) -> [String: Any] {
+    [
+        kAudioAggregateDeviceNameKey: "TurnOver: VoiceOver quiet",
+        kAudioAggregateDeviceUIDKey: "com.turnover.voiceover-quiet." + UUID().uuidString,
+        kAudioAggregateDeviceIsPrivateKey: true,
+        // With true, an idle tapped process gave no callbacks in four seconds on macOS 27.2.1
+        // (11 Dec 2026, #511). Start the device clock even while VoiceOver is silent.
+        kAudioAggregateDeviceTapAutoStartKey: false,
+        kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: tapUID, kAudioSubTapDriftCompensationKey: true]],
+    ]
+}
+
 final class Quiet {
     private enum Phase {
         case waiting(DispatchSourceUserDataOr)
@@ -154,15 +166,8 @@ final class Quiet {
         var size = UInt32(MemoryLayout<CFString>.size)
         status = withUnsafeMutablePointer(to: &uid) { AudioObjectGetPropertyData(tap, &uidAddress, 0, nil, &size, $0) }
         guard status == noErr else { return captureFailure(generation, "tap UID", status) }
-        let settings: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "TurnOver: VoiceOver quiet",
-            kAudioAggregateDeviceUIDKey: "com.turnover.voiceover-quiet." + UUID().uuidString,
-            kAudioAggregateDeviceIsPrivateKey: true,
-            kAudioAggregateDeviceTapAutoStartKey: true,
-            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: uid as String, kAudioSubTapDriftCompensationKey: true]],
-        ]
         var device = AudioObjectID(kAudioObjectUnknown)
-        status = AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device)
+        status = AudioHardwareCreateAggregateDevice(aggregateSettings(tapUID: uid as String) as CFDictionary, &device)
         defer { if session == nil, device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device) } }
         guard status == noErr else { return captureFailure(generation, "device", status) }
         guard device != kAudioObjectUnknown else { return "failed \(generation) device ID missing" }
@@ -223,6 +228,12 @@ final class Quiet {
 func say(_ s: String) { try? FileHandle.standardOutput.write(contentsOf: Data((s + "\n").utf8)) }   // never the raising write: TurnOver may have gone
 
 if CommandLine.arguments.contains("--self-test") {
+    // Check the production settings without starting recording or asking for audio permission.
+    let settings = aggregateSettings(tapUID: "self-test")
+    guard settings[kAudioAggregateDeviceTapAutoStartKey] as? Bool == false else {
+        print("voiceover-quiet self-test: the aggregate must start while VoiceOver is silent")
+        exit(1)
+    }
     // Core Audio answers, and a process lookup works (this helper's own), without silencing anything.
     var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     var p = getpid(); var object = AudioObjectID(kAudioObjectUnknown); var size = UInt32(MemoryLayout<AudioObjectID>.size)
