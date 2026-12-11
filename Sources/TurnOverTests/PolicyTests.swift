@@ -331,6 +331,65 @@ func policyTests() {
         ]
         for (what, inputs, want) in table { expect(LeadPolicy.leads(inputs), want, what) }
     }
+    test("Dock: Option alone in the Dock takes the focus back out, and that is no sign of the shortcut being off") {
+        // A second Option in the Dock (6 Nov 2026): Control F3 took the focus back to the application, half a second
+        // on no Dock item was selected, and TurnOver said to turn on Move focus to the Dock, which was on.
+        let table: [(String, Bool, Bool, Bool)] = [
+            ("from an application, and the Dock took the focus", false, true, false),
+            ("from an application, and the Dock never took it: the shortcut is off", false, false, true),
+            ("from the Dock, and the focus went back to the application", true, false, false),
+            ("from the Dock, and the Dock kept it", true, true, false),
+        ]
+        for (what, fromDock, selectedNow, want) in table {
+            expect(GlobalCommands.dockShortcutSeemsOff(fromDock: fromDock, selectedNow: selectedNow), want, what)
+        }
+    }
+    test("Dock: whether the Dock has the keys is asked of its lists' selected children, each given its timeout first") {
+        // Asked on the key's own path, before Control F3 is sent (a code review, 8 Nov 2026): the old way asked each of
+        // the Dock's items too, and any question may wait 2 s. The Dock as it is on macOS 27.2 (20 Nov 2026): the
+        // application, one list, 26 items; the list's selected children are the item the arrows are on. While Command
+        // Tab's switcher is up it is the application's second list (AXProcessSwitcherList), its highlighted application
+        // a selected child but not selected: the keys are with the switcher, not the Dock.
+        let items = Array(2...27)
+        let buttons = Array(31...34)
+        func dock(selected: [Int], switcher: Bool) -> AXFixture {
+            var f = AXFixture(app: "Dock", bundle: "com.apple.dock", recorded: "", root: 0, application: nil, focus: nil, nodes: [])
+            f.nodes = [
+                AXFixture.Node(id: 0, attrs: ["AXRole": .string("AXApplication"), "AXChildren": .elements(switcher ? [1, 30] : [1])]),
+                AXFixture.Node(id: 1, attrs: ["AXRole": .string("AXList"), "AXChildren": .elements(items), "AXSelectedChildren": .elements(selected), "AXParent": .element(0)]),
+            ] + items.map { AXFixture.Node(id: $0, attrs: ["AXRole": .string("AXDockItem"), "AXSelected": .bool(selected.contains($0)), "AXParent": .element(1)]) }
+            if switcher {
+                f.nodes.append(AXFixture.Node(id: 30, attrs: ["AXRole": .string("AXList"), "AXSubrole": .string("AXProcessSwitcherList"), "AXChildren": .elements(buttons), "AXSelectedChildren": .elements([32]), "AXParent": .element(0)]))
+                f.nodes += buttons.map { AXFixture.Node(id: $0, attrs: ["AXRole": .string("AXButton"), "AXParent": .element(30)]) }
+            }
+            return f
+        }
+        let rows: [(String, [Int], Bool, Bool)] = [
+            ("an item selected: the Dock has the keys", [5], false, true),
+            ("nothing selected: the keys are with the application", [], false, false),
+            ("Command Tab's switcher up, nothing selected in the Dock: the keys are with the switcher", [], true, false),
+        ]
+        for (what, selected, switcher, want) in rows {
+            AXReplay.load(dock(selected: selected, switcher: switcher))
+            AXReplay.reads = []
+            defer { AXReplay.reads = nil; AXReplay.unload() }
+            // Each timeout set is written among the questions asked, so their order can be read back.
+            let got = GlobalCommands.dockItemSelected(in: AXReplay.element(0), setTimeout: { element in
+                AXReplay.reads?.append((AXReplay.id(of: element) ?? -1, "timeout"))
+            })
+            let steps = AXReplay.reads ?? []
+            var timed: Set<Int> = []
+            var untimed = 0
+            for step in steps {
+                if step.attribute == "timeout" { timed.insert(step.id) } else if !timed.contains(step.id) { untimed += 1 }
+            }
+            let chosen = selected + (switcher ? [32] : [])
+            expect(got, want, what)
+            expect(untimed, 0, "\(what): each element is given its timeout before it is asked")
+            expect(steps.filter { (items + buttons).contains($0.id) && !chosen.contains($0.id) }.count, 0,
+                   "\(what): of the lists' items, only their selected children are asked")
+        }
+    }
     test("speech: a capital's pitch is used up by the next utterance even when nothing is said") {
         Speech.mode = .off
         Speech.speakMessage(Speech.capitalMark + "A")
