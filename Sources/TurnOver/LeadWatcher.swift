@@ -403,6 +403,8 @@ final class LeadWatcher {
                                  modifiers: count(.flagsChanged), leftClicks: count(.leftMouseDown),
                                  rightClicks: count(.rightMouseDown),
                                  commandDown: CGEventSource.flagsState(.hidSystemState).contains(.maskCommand),
+                                 modifierDown: !CGEventSource.flagsState(.hidSystemState)
+                                     .intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty,
                                  // 11 Dec 2026: a held Command Tab ends with Command's release, which can come
                                  // well after Tab itself, so a modifier change counts as the moment of choice too.
                                  secondsSinceKeyOrClick: min(secondsSince(.keyDown), secondsSince(.flagsChanged),

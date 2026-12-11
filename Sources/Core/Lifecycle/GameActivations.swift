@@ -5,11 +5,13 @@ package struct GameInputSnapshot {
     private let readerKey: Date
     private let keys, modifiers, leftClicks, rightClicks: UInt32
     private let commandDown: Bool
+    private let modifierDown: Bool
     private let secondsSinceKeyOrClick: TimeInterval
 
     package init(readerKey: Date = .distantPast, keys: UInt32 = 0, modifiers: UInt32 = 0,
                  leftClicks: UInt32 = 0, rightClicks: UInt32 = 0, commandDown: Bool = false,
-                 secondsSinceKeyOrClick: TimeInterval = .infinity) {
+                 modifierDown: Bool? = nil, secondsSinceKeyOrClick: TimeInterval = .infinity) {
+        self.modifierDown = modifierDown ?? commandDown
         self.readerKey = readerKey
         self.keys = keys
         self.modifiers = modifiers
@@ -32,7 +34,9 @@ package struct GameInputSnapshot {
         // 11 Dec 2026: Steam may arrive while Command is still down in the app switcher.
         // Releasing that same Command completes the choice. Any further modifier change wins.
         let finishedSwitch = arrival.commandDown && modifiers == (arrival.modifiers &+ 1)
-        return modifiers != arrival.modifiers && !finishedSwitch ? "modifier \(modifiers &- arrival.modifiers)" : nil
+        // 11 Dec 2026: Steam's arrival can be seen before Command Tab's Command release is counted ("modifier 1" logged
+        // with no other input, twice). Modifiers that change and all come back up, with no key, are not a choice.
+        return modifiers != arrival.modifiers && !finishedSwitch && modifierDown ? "modifier \(modifiers &- arrival.modifiers)" : nil
     }
 }
 
