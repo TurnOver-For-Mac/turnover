@@ -17,7 +17,8 @@ public enum Hints {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             // Never over reading (a say all), and only for where the focus still is: a hint for the message list was
             // said as a message window came up (7 Oct 2026).
-            guard g == generation, config.presentation.speakHints, !SayAll.isRunning else { return }
+            // VoiceOver supplies its own hints while it leads in CoExist (10 Dec 2026).
+            guard g == generation, !Coexist.on || Core.active, config.presentation.speakHints, !SayAll.isRunning else { return }
             if let a = focusAt, let b = API.focusObject?.element, !CFEqual(a, b) { return }
             Speech.speakText(text)
         }
@@ -82,6 +83,6 @@ public enum Hints {
         return nil
     }
 
-    /// A key was pressed: the hint waiting is not wanted.
-    public static func cancel() { DispatchQueue.main.async { generation += 1 } }
+    /// A key or handover invalidates the waiting hint immediately on the main actor (10 Dec 2026).
+    public static func cancel() { generation += 1 }
 }

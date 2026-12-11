@@ -53,6 +53,7 @@ let coreSources: [String] = [
     "Apps/Claude/ClaudeBrowserReturn.swift",
     "Apps/Claude/ClaudeConversationSwitch.swift",
     "Apps/Claude/ClaudePromptText.swift",
+    "Apps/Claude/ClaudeReadingReturn.swift",
     "Apps/Claude/ClaudeSessionDeletion.swift",
     "Apps/Claude/ClaudeTranscript.swift",
     "Apps/Codex/CodexAppModule.swift",
