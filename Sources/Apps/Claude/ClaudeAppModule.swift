@@ -26,6 +26,7 @@ package final class ClaudeAppModule: AppModule {
     private var watching = false
     private let sessionDeletion = ClaudeSessionDeletion()
     private lazy var browserReturn = ClaudeBrowserReturn(pid: pid)
+    private lazy var readingReturn = ClaudeReadingReturn(pid: pid)
     private var readReplies: Bool { config.appSetting(ClaudeTranscript.bundleID, "readReplies", default: "on") == "on" }
 
     /// The Prompt reads its line after Up or Down at its edge recall a message (ClaudePromptText, 16 Nov 2026).
@@ -79,7 +80,7 @@ package final class ClaudeAppModule: AppModule {
     }
 
     package override func script(for gesture: KeyboardGesture) -> Script? {
-        browserReturn.script(for: gesture, owner: self) ?? super.script(for: gesture)
+        browserReturn.script(for: gesture, owner: self) ?? readingReturn.script(for: gesture, owner: self) ?? super.script(for: gesture)
     }
 
     package override var handlesGroupMenus: Bool { true }
@@ -673,6 +674,10 @@ package final class ClaudeAppModule: AppModule {
         return name == appName || name == API.foregroundObject?.name
     }
 
+    // Called directly as the front app changes (AXHandlerApplications), not through handleEvent.
+    package override func event_appModuleLoseFocus() { readingReturn.departed() }
+    package override func event_appModuleGainFocus() { readingReturn.arrived() }
+
     package override func handleEvent(_ event: Event, next: () -> Void) {
         browserReturn.handleEvent(event)
         sessionDeletion.observe(event)
@@ -680,6 +685,10 @@ package final class ClaudeAppModule: AppModule {
             Log.io("claude: the group named as the window is not said")
             return
         }
+        // Back from another app onto the conversation left in browse mode: the Prompt's own focus keeps the reading
+        // place (ClaudeReadingReturn, 11 Dec 2026). Asked before the page sees the focus, or it enters focus mode.
+        readingReturn.observe(event)
+        if API.focusTreeInterceptor?.navigationWaiting != true, !isSwitchPromptFocus(event), readingReturn.keepsPlace(on: event) { return }
         if event.kind == .gainFocus,
            API.focusTreeInterceptor?.navigationWaiting == true {
             // Not said while the page is on its way; the field still has the keyboard (EditableText.tookTheFocus).
