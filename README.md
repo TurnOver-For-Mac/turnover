@@ -88,10 +88,16 @@ app without speaking; TESTING.md has the rest.
 
 ## Where TurnOver stands
 
-TurnOver is a **full replacement for VoiceOver**, from the first launch: one reader speaks at a time, as on every other
-platform. It began as a reader that ran alongside VoiceOver (CoExist), and that went on 24 October 2026: it was
-clever, but it confused things (discussion 46). You are still never without speech: VoiceOver comes back when TurnOver
-quits, and if TurnOver hangs. Switching between the two is one key, and how often you do it is up to you.
+From build 26, TurnOver runs **alongside VoiceOver** (CoExist): VoiceOver reads most of the Mac, and TurnOver reads
+the apps where it does better. A new install starts with eleven: Mail, Safari, Word, Messages, WhatsApp, Music, Podcasts,
+TV, App Store, Steam and Terminal. To have VoiceOver read one of them instead, press Command Control Shift T while you
+are in it. Someone updating from an earlier build sees one page after the update and chooses; nothing changes until
+they do. TurnOver can still be the only reader, as it was from 24 October 2026 to build 26: in Settings, Screen reader
+behaviour, turn CoExist off. Either way you are never without speech: VoiceOver comes back when TurnOver quits, and if
+TurnOver hangs.
+
+Why: TurnOver is made by one person and a machine. VoiceOver already reads much of the Mac well, so TurnOver's work goes
+where it does better rather than into doing everything again (docs/coexist-review-2026-12-10.md).
 
 TurnOver has its own settings (the Settings window, Command Control Comma then S). "Copy VoiceOver settings" is a
 one-time import of your voice, rate, pitch, verbosity and typing echo, so a new user starts where they were; it is not
