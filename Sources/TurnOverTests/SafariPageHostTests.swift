@@ -75,6 +75,51 @@ func safariPageHostTests() {
         AXHandler.isSafariPageHostBetweenPages(AXReplay.element(id), pid: pid, now: now)
     }
 
+    for settledFocus in [41, 40] {
+        test("Safari typing: a page focus report waits for confirmation (settled on \(settledFocus == 41 ? "field" : "page"))") {
+            let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
+            let savedBundle = ProfileStore.shared.replayBundle
+            let savedKey = InputManager.lastKeyGesture, savedKeyAt = InputManager.lastKeyDownAt
+            let savedPid = AXHandler.shared.activePid, savedReads = AXReplay.reads
+            AXReplay.load(.init(app: "Public Safari typing sample", bundle: "test.safari-typing", recorded: "synthetic",
+                                root: 40, application: 42, focus: settledFocus, nodes: [
+                .init(id: 40, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/edit"), "AXChildren": .elements([41])]),
+                .init(id: 41, attrs: ["AXRole": .string("AXTextArea"), "AXTitle": .string("Message"), "AXValue": .string("Sample"),
+                                      "AXParent": .element(40), "AXFocused": .bool(false)]),
+                .init(id: 42, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(settledFocus)]),
+            ]))
+            defer {
+                API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+                ProfileStore.shared.replayBundle = savedBundle
+                InputManager.lastKeyGesture = savedKey
+                InputManager.lastKeyDownAt = savedKeyAt
+                AXHandler.shared.activePid = savedPid
+                AXReplay.reads = savedReads
+                AXReplay.unload()
+            }
+            let root = AXReplay.element(40)
+            let handler = AXHandler.shared
+            handler.activePid = root.pid
+            ProfileStore.shared.replayBundle = "com.apple.Safari"
+            let field = ObjectFactory.make(AXReplay.element(41))
+            let page = BrowseModeDocument(webArea: root)
+            waitForBuffer(page.buffer)
+            API.setFocusObject(field, ancestors: [], interceptor: page)
+            page.passThrough = true
+            InputManager.lastKeyDownAt = Date()
+            InputManager.lastKeyGesture = KeyboardGesture(identifier: "kb:tab")
+            check(!handler.settleSafariFocusWhileTyping(root, pid: root.pid), "Tab does not defer a focus move")
+            InputManager.lastKeyGesture = KeyboardGesture(identifier: "kb:a")
+            AXReplay.reads = []
+            check(handler.settleSafariFocusWhileTyping(root, pid: root.pid), "the root report during typing is held")
+            check(API.focusObject === field && page.passThrough, "typing can continue in the current field")
+            waitUntil { AXReplay.reads?.contains(where: { $0.attribute == "AXFocusedUIElement" }) == true }
+            check(AXReplay.reads?.contains(where: { $0.attribute == "AXFocusedUIElement" }) == true, "Safari is asked where focus settled")
+            expect(AXReplay.id(of: API.focusObject?.element), settledFocus, "a real focus move is followed and a bounce keeps the editor")
+            if settledFocus == 41 { check(API.focusObject === field && page.passThrough, "the editor never gains focus a second time") }
+        }
+    }
+
     test("Safari's page host is set aside only just after VO Space or Return on a link, in that window, outside pages and sheets") {
         withSafari(appFocus: 2) { pid in
             check(isHost(2, pid), "after VO Space on a link, the nameless group outside the page is the page host")

@@ -60,6 +60,7 @@ extension AXHandler {
                 if Date().timeIntervalSince(lastWebAreaFocus) < 0.2 { webAreaFocusSkipped += 1; return }
                 if webAreaFocusSkipped > 0 { Log.io("skipped \(webAreaFocusSkipped) web area focus events in a burst"); webAreaFocusSkipped = 0 }
                 lastWebAreaFocus = Date()
+                if settleSafariFocusWhileTyping(element, pid: pid) { return }
             }
             focusChanged(element, pid: pid)
         case kAXFocusedWindowChangedNotification:
