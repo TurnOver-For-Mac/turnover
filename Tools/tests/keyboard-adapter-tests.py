@@ -51,6 +51,8 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=windows.replace('Log.markOrCopy(announce: Self.say)', 'Audit.commands.value.append("mark log")')
     windows=windows.replace('let now = ContinuousClock.now', 'let now = Audit.browseClock.value')
     windows=windows.replace('VoiceOverSettings.appleScriptEnabled()', 'Audit.readAppleScriptPreference()')
+    # 12 Dec 2026: a chord with no VoiceOver equivalent plays a tone, distinct from WrapBoundary.
+    windows=windows.replace('Tones.unmappedReaderChord()', 'Audit.unmapped.value += 1')
     windows=body(windows,'private static func unavailable()', 'Audit.unavailable.value += 1')
     windows=body(windows,'static func say(_ text:', 'Audit.messages.value.append(text)')
     windows=windows.replace('Log.openInTextEdit()', 'Audit.openLog()')
@@ -192,6 +194,7 @@ nonisolated enum Audit {
   return appleScriptEnabled.value
  }
  static let unavailable = Locked(0)
+ static let unmapped = Locked(0)
  static let messages = Locked<[String]>([])
  static let focusDelays = Locked<[TimeInterval]>([])
  static let focusObservesBoth = Locked(true)
@@ -1287,12 +1290,13 @@ let nvdaTable: CGEventFlags = [.maskControl, .maskCommand]
 Audit.appleScriptEnabled.value = true
 Audit.browseClock.value = Audit.browseClock.value.advanced(by: .seconds(2))
 func nvdaCheck(_ code: Int64, _ flags: CGEventFlags, _ target: Audit.Target? = nil,
-               named: String? = nil, mouse: String? = nil, unavailable: Bool = false, caps: Bool = true) {
+               named: String? = nil, mouse: String? = nil, unavailable: Bool = false, unmapped: Bool = false, caps: Bool = true) {
  let label = "CoExist NVDA \\(config.keyboard.layout) code \\(code) flags \\(flags.rawValue)"
  Audit.targets.value = []
  Audit.browseCommands.value = []
  Audit.commands.value = []
  Audit.unavailable.value = 0
+ Audit.unmapped.value = 0
  nvdaKeys.auditCapsDown(caps)
  check(nvdaKeys.handle(.keyDown, event(.keyDown, code, flags: flags)) == nil, label + " accepts the press")
  nvdaKeys.auditCapsDown(false)
@@ -1300,6 +1304,7 @@ func nvdaCheck(_ code: Int64, _ flags: CGEventFlags, _ target: Audit.Target? = n
  check(Audit.targets.value == (target.map { [$0] } ?? []) &&
        Audit.browseCommands.value == (named.map { [$0] } ?? []) &&
        Audit.commands.value == (mouse.map { [$0] } ?? []) &&
+       Audit.unmapped.value == (unmapped ? 1 : 0) &&
        Audit.unavailable.value == (unavailable ? 1 : 0), label + " runs only the matching command")
 }
 func keypadShortcutReport(_ keys: WindowsKeyLayer) {
@@ -1365,8 +1370,8 @@ for layout in ["laptop", "desktop"] {
  nvdaCheck(4, [], .init(code: 4, flags: nvdaVO.union(.maskCommand)))
  nvdaCheck(4, nvdaShift, .init(code: 4, flags: nvdaVO.union([.maskCommand, nvdaShift])))
  WindowsRemap.frontApp.bundle = "com.apple.TextEdit"
- nvdaCheck(4, [], unavailable: true)
- nvdaCheck(4, nvdaShift, unavailable: true)
+ nvdaCheck(4, [], unmapped: true)
+ nvdaCheck(4, nvdaShift, unmapped: true)
  for office in ["com.microsoft.Word", "com.microsoft.Excel"] {
   WindowsRemap.frontApp.bundle = office
   nvdaCheck(8, .maskAlternate, unavailable: true)
@@ -1385,8 +1390,8 @@ for layout in ["laptop", "desktop"] {
  nvdaCheck(126, nvdaTable, unavailable: true)
  nvdaCheck(116, desktop ? [] : nvdaShift, named: "go up one page")
  nvdaCheck(121, desktop ? [] : nvdaShift, named: "go down one page")
- nvdaCheck(116, desktop ? nvdaShift : [], unavailable: true)
- nvdaCheck(121, desktop ? nvdaShift : [], unavailable: true)
+ nvdaCheck(116, desktop ? nvdaShift : [], unmapped: true)
+ nvdaCheck(121, desktop ? nvdaShift : [], unmapped: true)
  nvdaCheck(126, [], .init(code: desktop ? 37 : 126, flags: nvdaVO))
  nvdaCheck(125, [], .init(code: desktop ? 0 : 125, flags: nvdaVO))
  nvdaCheck(126, nvdaShift, .init(code: desktop ? 97 : 126, flags: desktop ? nvdaVO : nvdaVO.union(nvdaShift)))
