@@ -45845,6 +45845,9 @@
     "unmuted" : {
       "comment" : "Zoom: your microphone after the mute key"
     },
+    "unnamed row" : {
+      "comment" : "A row reached by the cursor with no accessible name"
+    },
     "unread" : {
       "comment" : "A Mail message not yet read",
       "localizations" : {

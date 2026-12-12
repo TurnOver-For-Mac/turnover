@@ -121,17 +121,25 @@ open class SelectableList: TurnOverObject {
         return outcome
     }
 
-    private func waitForSelection() -> Bool {
-        Poll.pumping(limit: 0.3) { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }
+    /// True when an event will read the selection or a newer key needs the main thread.
+    package static func waitForSelection(
+        limit: TimeInterval,
+        keysAtStart: Int,
+        eventPending: () -> Bool = { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }
+    ) -> Bool {
+        Poll.pumping(limit: limit) {
+            ScriptHandler.keysArrivedCount != keysAtStart || ScriptHandler.isScriptWaiting || eventPending()
+        }
     }
 
     private func moveSelection(_ g: KeyboardGesture) {
+        let keysAtStart = ScriptHandler.keysArrivedCount
         let key = g.keyName
         let toTop = key == "home" || (key == "upArrow" && g.modifiers.contains(.option))
         let toBottom = key == "end" || (key == "downArrow" && g.modifiers.contains(.option))
         if toTop || toBottom {
             if selectEnd(first: toTop) {
-                if !waitForSelection() { readSelection() }   // some lists post nothing when the selection is set for them
+                if !Self.waitForSelection(limit: 0.3, keysAtStart: keysAtStart) { readSelection() }
             } else {
                 Log.io("list: already at the \(toTop ? "top" : "bottom")")
                 readSelection()
@@ -143,7 +151,7 @@ open class SelectableList: TurnOverObject {
         let before = rowsAndKey
         // Nothing selected yet: either arrow starts at the top, not at the far end where Mail puts Up.
         if (key == "upArrow" || key == "downArrow"), g.modifiers.isEmpty, element.elements(before.1).isEmpty, selectEnd(first: true) {
-            if !waitForSelection() { readSelection() }
+            if !Self.waitForSelection(limit: 0.3, keysAtStart: keysAtStart) { readSelection() }
             return
         }
         // An empty list: nothing to move to, so nothing to wait for, and said at once. In Mail's empty Junk list each Up
@@ -179,7 +187,7 @@ open class SelectableList: TurnOverObject {
         }
         if virtualRow != nil, g.modifiers.isEmpty, ["upArrow", "downArrow", "home", "end"].contains(key) { moveVirtually(key); return }
         g.send()
-        if waitForSelection() { return }   // the selection event reads the row
+        if Self.waitForSelection(limit: 0.3, keysAtStart: keysAtStart) { return }
         // An empty list: the arrow has nothing to move to; say so rather than nothing (Finder's empty folder).
         if g.modifiers.isEmpty, ["upArrow", "downArrow"].contains(key), rowsAndKey.0.isEmpty {
             Log.io("list: empty (\(emptyListDetail))")
@@ -198,7 +206,7 @@ open class SelectableList: TurnOverObject {
         // when it comes. In a grid, Up and Down at the top or bottom row do nothing: the edge (Freeform's boards).
         Log.io("list: no selection change yet after \(g.keyName) (VoiceOver process \(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").isEmpty ? "absent" : "running"), VoiceOver flag \(NSWorkspace.shared.isVoiceOverEnabled ? "on" : "off"))")
         // A selection that is merely late is not an edge (30 Nov 2026): wait once more, and the sound only after that.
-        if Poll.pumping(limit: 0.5, { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }) { return }
+        if Self.waitForSelection(limit: 0.5, keysAtStart: keysAtStart) { return }
         if axSubrole == "AXCollectionList" { Tones.edge(keySent: true) }
     }
 
