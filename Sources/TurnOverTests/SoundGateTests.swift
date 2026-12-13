@@ -38,6 +38,24 @@ import TurnOverCore
             heard = []; _ = TurnOverSounds.play("marked", exempt: true); expect(heard.isEmpty, false, "an exempt file plays with \(set)")
         }
     }
+    test("reader chimes: both directions request exactly one file even with VoiceOver sounds and CoExist") {
+        let saved = config.general.sounds, probe = Tones.outputProbe
+        defer { config.general.sounds = saved; Tones.outputProbe = probe }
+        var requests: [String] = []
+        Tones.outputProbe = { requests.append($0) }
+        for set in ["voiceover", "turnover"] {
+            config.general.sounds = set
+            requests = []
+            Tones.takeOver()
+            Tones.handBack()
+            expect(requests, ["sound take_over", "sound hand_back"], "one cue per direction with \(set)")
+        }
+        config.general.sounds = "voiceover"
+        requests = []
+        Tones.marked()
+        _ = TurnOverSounds.play("marked")
+        expect(requests, [], "the reader cues do not enable unrelated TurnOver sounds")
+    }
     test("sounds: with TurnOver's chosen, the gated sounds play as before") {
         let saved = config.general.sounds
         defer { config.general.sounds = saved; Tones.outputProbe = nil }

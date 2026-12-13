@@ -128,16 +128,30 @@ public enum Tones {
         if Coexist.on, keySent { return }   // VoiceOver sees the key and plays its own boundary sound
         if !voiceOver("WrapBoundary.aiff") { beep(220, 50, volume: 0.2, exempt: true) }
     }
+    // #522. The caller checks the reader-change preference. Only TurnOver knows when the
+    // reader changes, so VoiceOver cannot supply this cue even when it supplies navigation sounds.
+    private static func readerChime(_ name: String, why: String = #function) -> Bool {
+        guard Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated { TurnOverSounds.play(name, exempt: true, why: why) }
+    }
     /// Taking over from VoiceOver: two bell notes a fifth apart, rising (G5, D6). Handing back: the same falling.
     /// Short and soft, as it is heard every time an application changes hands.
     /// TurnOver has started while VoiceOver has the Mac: a short rising pair, so a tester with Open at login knows it is
     /// there (NVDA's start-up sound; a tester, 9 Oct 2026). Speech would be silent with VoiceOver on; a tone is not.
     public static func startup() { if !own { return }; if custom("startup") { return }; if fresh("startup", exempt: true) { return }; bell(frequencies: [659, 880], spacingMs: 90, ringMs: 160, volume: 0.18, exempt: true) }
-    public static func takeOver() { if !own { return }; if custom("take-over") { return }; if fresh("take_over", exempt: true) { return }; bell(frequencies: [784, 1175], spacingMs: 70, ringMs: 150, exempt: true) }
+    public static func takeOver() {
+        if custom("take-over") { return }
+        if readerChime("take_over") { return }
+        bell(frequencies: [784, 1175], spacingMs: 70, ringMs: 150, exempt: true)
+    }
     /// A braille display connected and gone: VoiceOver's sounds for them, or three notes up and three down.
     public static func brailleConnected() { if !own { return }; if !voiceOver("BrailleDisplayConnected.aiff") { bell(frequencies: [523, 659, 784], spacingMs: 80, ringMs: 220, volume: 0.22, exempt: true) } }
     public static func brailleDisconnected() { if !own { return }; if !voiceOver("BrailleDisplayDisconnected.aiff") { bell(frequencies: [784, 659, 523], spacingMs: 80, ringMs: 220, volume: 0.22, exempt: true) } }
-    public static func handBack() { if !own { return }; if custom("hand-back") { return }; if fresh("hand_back", exempt: true) { return }; bell(frequencies: [1175, 784], spacingMs: 70, ringMs: 150, exempt: true) }
+    public static func handBack() {
+        if custom("hand-back") { return }
+        if readerChime("hand_back") { return }
+        bell(frequencies: [1175, 784], spacingMs: 70, ringMs: 150, exempt: true)
+    }
     /// The focus moved (Tab, a new control): VoiceOver's little tick. Very short, high and quiet.
     public static func focusTick() {
         guard invented("focus_tick") else { return }
