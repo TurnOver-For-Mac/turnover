@@ -673,9 +673,10 @@ final class SettingsAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor private static var turnOverGoneChecks = 0
     func applicationDidFinishLaunching(_ notification: Notification) {
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // Escape with no modifier, outside a field being edited (there it cancels the edit) and with no menu open.
-            guard event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
-                  let window = NSApp.keyWindow, !(window.firstResponder is NSText), NSApp.mainMenu?.highlightedItem == nil else { return event }
+            // Let Escape cancel field editing or dismiss a menu before closing the window.
+            guard let window = NSApp.keyWindow,
+                  SettingsEscape.closesWindow(keyCode: event.keyCode, modifiers: event.modifierFlags,
+                    editing: window.firstResponder is NSText, menuOpen: NSApp.mainMenu?.highlightedItem != nil) else { return event }
             window.performClose(nil)
             return nil
         }
