@@ -37,8 +37,8 @@ public enum Tones {
     /// take-over, hand-back), the progress beep, the plain tones, `unmappedReaderChord` (the chord TurnOver does not map) and TurnOver's files that stand in for a VoiceOver file
     /// (VoiceOverSounds.ownTone; the fallbacks of link, spelling, boundary, drill, braille and secure-field sounds), and
     /// a plugin script's own tone or sound, which its author asked for. With TurnOver's sounds chosen nothing is refused.
-    /// A test sets `outputProbe`: what would be played is recorded and nothing is played.
-    nonisolated(unsafe) package static var outputProbe: ((String) -> Void)?
+    /// A test sets `outputProbe` to record the sound and requested volume without playing audio.
+    nonisolated(unsafe) package static var outputProbe: ((String, Float) -> Void)?
     /// One of TurnOver's own set, where TurnOver's own may play: false leaves the old tone to play.
     private static func fresh(_ name: String, exempt: Bool = false, why: String = #function) -> Bool {
         guard own else { return false }
@@ -47,7 +47,7 @@ public enum Tones {
     /// A synthesised bell, logged as it plays (19 Nov 2026).
     package static func bell(frequencies: [Double], spacingMs: Int, ringMs: Int, volume: Float = 0.12, exempt: Bool = false, why: String = #function) {
         guard chosen || exempt else { return }
-        if let probe = outputProbe { probe("bell"); return }
+        if let probe = outputProbe { probe("bell", volume); return }
         SoundLog.played("bell \(frequencies.map { String(Int($0)) }.joined(separator: "+")) Hz", why: why)
         Speech.player?.playBell(frequencies: frequencies, spacingMs: spacingMs, ringMs: ringMs, volume: volume)
     }
@@ -56,7 +56,7 @@ public enum Tones {
         playTone(frequency, ms, volume: volume, why: why)
     }
     private static func playTone(_ frequency: Double, _ ms: Int, volume: Float, why: String) {
-        if let probe = outputProbe { probe("tone"); return }
+        if let probe = outputProbe { probe("tone", volume); return }
         SoundLog.played("tone \(Int(frequency)) Hz \(ms) ms", why: why)
         Speech.player?.playTone(frequency: frequency, durationMs: ms, volume: volume)
     }
@@ -128,11 +128,13 @@ public enum Tones {
         if Coexist.on, keySent { return }   // VoiceOver sees the key and plays its own boundary sound
         if !voiceOver("WrapBoundary.aiff") { beep(220, 50, volume: 0.2, exempt: true) }
     }
+    private static let readerChimeGain = Float(pow(10.0, -9.0 / 20.0))
+
     // #522. The caller checks the reader-change preference. Only TurnOver knows when the
     // reader changes, so VoiceOver cannot supply this cue even when it supplies navigation sounds.
     private static func readerChime(_ name: String, why: String = #function) -> Bool {
         guard Thread.isMainThread else { return false }
-        return MainActor.assumeIsolated { TurnOverSounds.play(name, exempt: true, why: why) }
+        return MainActor.assumeIsolated { TurnOverSounds.play(name, volume: 0.8 * readerChimeGain, exempt: true, why: why) }
     }
     /// Taking over from VoiceOver: two bell notes a fifth apart, rising (G5, D6). Handing back: the same falling.
     /// Short and soft, as it is heard every time an application changes hands.
@@ -142,7 +144,7 @@ public enum Tones {
     public static func takeOver() {
         if custom("take-over") { return }
         if readerChime("take_over") { return }
-        bell(frequencies: [784, 1175], spacingMs: 70, ringMs: 150, exempt: true)
+        bell(frequencies: [784, 1175], spacingMs: 70, ringMs: 150, volume: 0.12 * readerChimeGain, exempt: true)
     }
     /// A braille display connected and gone: VoiceOver's sounds for them, or three notes up and three down.
     public static func brailleConnected() { if !own { return }; if !voiceOver("BrailleDisplayConnected.aiff") { bell(frequencies: [523, 659, 784], spacingMs: 80, ringMs: 220, volume: 0.22, exempt: true) } }
@@ -150,7 +152,7 @@ public enum Tones {
     public static func handBack() {
         if custom("hand-back") { return }
         if readerChime("hand_back") { return }
-        bell(frequencies: [1175, 784], spacingMs: 70, ringMs: 150, exempt: true)
+        bell(frequencies: [1175, 784], spacingMs: 70, ringMs: 150, volume: 0.12 * readerChimeGain, exempt: true)
     }
     /// The focus moved (Tab, a new control): VoiceOver's little tick. Very short, high and quiet.
     public static func focusTick() {
