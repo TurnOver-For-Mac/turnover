@@ -4,9 +4,41 @@ This is the whole format for TurnOver plugins. It is written for people and for 
 most people will use to make plugins. If you are an AI: read this, then BRIEF.md in the brief folder,
 and follow the steps there.
 
-A plugin makes one application work better with TurnOver, a screen reader for the Mac. Today a plugin
-is an **app profile**: two JSON files, no code. Profiles cannot run programs, read files, use the
-internet, or touch any application other than the ones they name. That is deliberate.
+A plugin can make an application work better with TurnOver, a screen reader for the Mac. An **app profile**
+uses two JSON files to describe reading rules, labels and keys. Profiles can act only in the apps they name.
+The format and developer tools are in the public source. The plugin library and its submission route are paused.
+
+## Try an app profile with TextEdit
+
+This exercise uses a recorded TextEdit window. It runs without installing the profile or opening TextEdit.
+Follow the [developer build instructions](README.md#building-it-yourself) to get `turnover-plugin` and the
+replay library beside it. Run the commands from the TurnOver source folder.
+
+1. Copy the sample to a temporary folder and run its two checks.
+
+   ```sh
+   export PATH="$HOME/Library/Developer/TurnOver/build/release:$PATH"
+   example=$(mktemp -d)
+   cp -R Tests/Plugins/sample-textedit/. "$example/"
+   turnover-plugin test "$example"
+   ```
+
+2. In `profile.json` in the temporary folder, change the label “Document icon” to “Text file”. Run the test again.
+
+   ```sh
+   turnover-plugin test "$example"
+   ```
+
+3. Check the result. The icon check fails because TurnOver now prepares “Text file, button”. The editor
+   check still passes with “edit”.
+4. In `tests/expect.json` in the temporary folder, replace both occurrences of “Document icon” with “Text file”.
+   Run the test again. Both checks should pass.
+
+   ```sh
+   turnover-plugin test "$example"
+   ```
+
+The exercise checks the words TurnOver prepares. Try your own label in the live app to check how it sounds.
 
 ## The folder
 
@@ -429,13 +461,10 @@ says each one in words before installing ("TurnOver Shift P sends Command Delete
 plugin that can quit, delete, remove or send needs a second confirmation: choose "Install a plugin
 from the clipboard" again within 20 seconds, or `turnover-plugin install --confirm`.
 
-## Sharing
+## Library status
 
-A plugin is its folder. Share the folder; whoever installs it uses `turnover-plugin install`.
-
-The plugin library (TurnOver menu, Plugins, Plugin library) lists plugins that passed every check, signed by
-TurnOver, each with what it can do said before it installs. Every plugin in it can be read in full at
-github.com/TurnOver-For-Mac/turnover-plugins.
+The [plugin library](https://github.com/TurnOver-For-Mac/turnover-plugins) and new submissions are paused.
+The following archive limits describe the installer in the source.
 
 Library ZIPs may contain at most **256 entries**, including directory entries, and **16 MiB (16,777,216 bytes)**
 of uncompressed content in total. The installer counts the actual decompressed bytes before extracting files;
@@ -450,7 +479,8 @@ sidecar files rather than restored as Finder attributes or resource forks.
 ## Scripts
 
 A plugin that needs to make a decision, rather than only name, key or watch things, can have one script, `main.js`,
-in JavaScript (15 Nov 2026). It is off unless the `pluginScripts` setting is switched on
+in JavaScript. See the separate [plugin scripts proposal](https://github.com/TurnOver-For-Mac/turnover/pull/321).
+Scripts are off unless the `pluginScripts` setting is switched on
 (`defaults write com.turnover.reader pluginScripts -bool true`, then restart TurnOver); until then every script is
 ignored and plugins stay data. A script runs in a separate sandboxed program with no files, no network and no other
 programs, asks TurnOver for what it needs, and runs only after the user has approved it on their own Mac, having
