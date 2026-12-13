@@ -54,7 +54,7 @@ public final class AppStoreView {
     private var purchaseConfirmation = AppStorePurchaseConfirmation()
     private var lastOpen: (String, Date)?
     /// The apps whose downloads are being followed (watchDownload).
-    private var downloadsWatched: Set<String> = []
+    private var downloadsWatched: Set<AppStoreProductID> = []
 
     nonisolated static func isDownloading(_ title: String) -> Bool {
         title.contains("%") || ["Loading", "Waiting", "Installing", "Preparing"].contains(where: { title.hasPrefix($0) })
@@ -886,24 +886,36 @@ public final class AppStoreView {
             return
         }
         purchaseConfirmation.reset()
+        let startsDownload = ["Get", "Update", "Re-download", "Install"].contains { title.hasPrefix($0) }
+        let catalogID = Self.productID(of: e.element)
+        let product: AppStoreProductID? = catalogID.flatMap { id in
+            AppStoreEntryIdentity.fullText(Self.identity(of: e.element)) == AppStoreEntryIdentity.fullIdentity(e)
+                && Self.productID(of: e.element) == id ? id : nil
+        }
         guard acceptsCurrentPage() else { return }
-        _ = AXUIElementPerformAction(o, kAXPressAction as CFString)
+        let pressed = AXUIElementPerformAction(o, kAXPressAction as CFString)
         Log.io("app store: \(Log.words(title)) pressed")
         if title.hasPrefix("Open") { lastOpen = (name, Date()); Speech.speakMessage(String(localized: "opening \(name)", comment: "An app being opened: %@ is its name")) }
-        else { Speech.speakMessage(title.components(separatedBy: ",").first ?? title) }
-        if !title.hasPrefix("Open") { watchDownload(o, name: name) }
+        else if startsDownload && pressed == .success && product == nil {
+            Speech.speakMessage(String(localized: "\(title). Download progress unavailable.", comment: "Action taken in the App Store when this product cannot be watched"))
+        } else { Speech.speakMessage(title.components(separatedBy: ",").first ?? title) }
+        if startsDownload, pressed == .success, let product {
+            watchDownload(e.element, product: product, name: name)
+        }
         // Get becomes Install (or starts at once); say what the button says now.
         let owner = modelOwner, generation = modelOwner.session, startMoves = moves
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             guard let self, canUseResult, owner.session == generation, moves == startMoves, area == .page,
                   owner.model.containsSelection(e, at: pageIndex) else { return }
             // Read only; this delayed status must not hold main or follow a recycled button onto another app.
-            DispatchQueue.global(qos: .utility).async {
+            DispatchQueue.global(qos: .utility).async { [weak self] in
                 guard owner.isCurrentSession(generation),
                       let currentButton = Self.first(in: e.element, depth: 5, where: { ($0.string(kAXIdentifierAttribute) ?? "").contains("offerButton") }),
                       CFEqual(currentButton, o), owner.isCurrentSession(generation) else { return }
                 let now = currentButton.string(kAXTitleAttribute) ?? currentButton.string(kAXDescriptionAttribute) ?? ""
                 guard owner.isCurrentSession(generation) else { return }
+                guard !now.hasPrefix("Open") || product != nil else { return }
+                if let product, Self.productID(of: e.element) != product { return }
                 let identity = Self.identity(of: e.element)
                 guard AppStoreEntryIdentity.fullText(identity) == AppStoreEntryIdentity.fullIdentity(e),
                       owner.isCurrentSession(generation) else { return }
@@ -923,35 +935,64 @@ public final class AppStoreView {
     /// each half second while it beeps with its row on screen and the Store in front, so the beeps keep up; otherwise
     /// every two, as before (finding the row again walks the list); for up to an hour. One watch per app: Get and
     /// then Install each started one, and everything was said twice (a review, 2 Nov 2026).
-    private func watchDownload(_ button: AXUIElement, name: String, progress: ProgressOutput? = nil, since: Date = Date(), after delay: Double = 2) {
-        if progress == nil { guard downloadsWatched.insert(name).inserted else { return } }
+    nonisolated private static func productID(of row: AXUIElement) -> AppStoreProductID? {
+        let url = (row.attr(kAXURLAttribute) as? URL) ?? row.string(kAXURLAttribute).flatMap(URL.init(string:))
+        return AppStoreProductID(url: url, identifier: row.string(kAXIdentifierAttribute))
+    }
+
+    nonisolated package static func offerTitle(for row: AXUIElement, product: AppStoreProductID) -> String? {
+        guard productID(of: row) == product,
+              let button = first(in: row, depth: 5, where: { ($0.string(kAXIdentifierAttribute) ?? "").contains("offerButton") }),
+              let title = button.string(kAXTitleAttribute), productID(of: row) == product else { return nil }
+        return title
+    }
+
+    nonisolated package static func matchingRow(in list: AXUIElement, product: AppStoreProductID) -> AXUIElement? {
+        var matches: [AXUIElement] = []
+        var remaining = 350
+        func visit(_ node: AXUIElement, depth: Int) {
+            guard matches.count < 2, remaining > 0 else { return }
+            remaining -= 1
+            if isItem(node) {
+                if productID(of: node) == product, !matches.contains(where: { same($0, node) }) { matches.append(node) }
+                return
+            }
+            if depth > 0 {
+                for child in node.elements(kAXChildrenAttribute) { visit(child, depth: depth - 1) }
+            }
+        }
+        visit(list, depth: 6)
+        return remaining > 0 && matches.count == 1 ? matches[0] : nil
+    }
+
+    private func watchDownload(_ row: AXUIElement, product: AppStoreProductID, name: String,
+                               progress: ProgressOutput? = nil, since: Date = Date(), after delay: Double = 2) {
+        if progress == nil { guard downloadsWatched.insert(product).inserted else { return } }
         let progress = progress ?? ProgressOutput(at: 0, name: name)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
-            guard Date().timeIntervalSince(since) < 3600 else { downloadsWatched.remove(name); return }
-            // Rows are reused as the list scrolls: the button counts only while its row still shows this app;
-            // otherwise the app's row is looked for on screen.
-            func shows(_ b: AXUIElement) -> Bool { b.element(kAXParentAttribute).map { Self.identity(of: $0).hasPrefix(name) } ?? false }
-            var o = button
-            if !shows(o) {
-                guard let list = self.pageRoot()?.list, let row = Self.first(in: list, depth: 6, where: { Self.isItem($0) && Self.identity(of: $0).hasPrefix(name) }),
-                      let b = Self.first(in: row, depth: 5, where: { ($0.string(kAXIdentifierAttribute) ?? "").contains("offerButton") }) else {
-                    self.watchDownload(button, name: name, progress: progress, since: since); return
-                }
-                o = b
+            guard Date().timeIntervalSince(since) < 3600 else { downloadsWatched.remove(product); return }
+            var currentRow = row
+            var title = Self.offerTitle(for: row, product: product)
+            if title == nil, let list = self.pageRoot()?.list, let match = Self.matchingRow(in: list, product: product) {
+                currentRow = match
+                title = Self.offerTitle(for: match, product: product)
             }
-            let t = o.string(kAXTitleAttribute) ?? ""
+            guard let t = title else {
+                self.watchDownload(row, product: product, name: name, progress: progress, since: since)
+                return
+            }
             if t.hasPrefix("Open") {
                 Speech.speakMessage(String(localized: "\(name) installed", comment: "An app finished installing")); Tones.installed()
                 Log.io("app store: \(Log.words(name)) installed")
-                downloadsWatched.remove(name)
+                downloadsWatched.remove(product)
                 return
             }
             if t.hasPrefix("Get") || t.hasPrefix("Re-download") || t.hasPrefix("Update") {
                 // By the time, not by the looks, which come faster while beeping: still Get at the first looks is a
                 // press that started nothing (said nothing, as before); later, the download stopped.
                 if Date().timeIntervalSince(since) > 6 { Speech.speakMessage(String(localized: "\(name): download stopped", comment: "An app's download stopped")) }
-                downloadsWatched.remove(name)
+                downloadsWatched.remove(product)
                 return
             }
             var progress = progress
@@ -960,7 +1001,7 @@ public final class AppStoreView {
             // elsewhere was too much. "Installed" is said wherever the person is.
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier == self.pid
             if front, let r = t.range(of: #"^[\d.]+"#, options: .regularExpression), let pct = Double(t[r]), pct.isFinite { progress.update(min(99, Int(pct))) }
-            self.watchDownload(o, name: name, progress: progress, since: since, after: front && ProgressOutput.beeps ? 0.5 : 2)
+            self.watchDownload(currentRow, product: product, name: name, progress: progress, since: since, after: front && ProgressOutput.beeps ? 0.5 : 2)
         }
     }
 

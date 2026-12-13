@@ -98,6 +98,58 @@ private final class StoreModelRig {
 }
 
 func appStoreModelTests() {
+    test("App Store download identity follows the product across searches and recycled rows") {
+        func product(_ id: String) -> AppStoreProductID? {
+            AppStoreProductID(url: nil, identifier: "AppStore.shelfItem.Lockup[id=\(id),parentId=42,index=0]")
+        }
+        let original = product("1234")
+        check(original != nil && original != product("12345"), "a shared numeric prefix or recycled slot cannot match")
+        check(original == AppStoreProductID(url: URL(string: "https://apps.apple.com/gb/app/example/id1234"), identifier: nil),
+              "the same catalog product on another page matches")
+        check(AppStoreProductID(url: nil, identifier: "AppStore.shelfItem.Lockup[parentId=1234,index=0]") == nil,
+              "a shelf and position cannot identify its product")
+        check(AppStoreProductID(url: URL(string: "https://example.invalid/app/id1234"), identifier: nil) == nil,
+              "non-Store links cannot identify a product")
+        check(AppStoreProductID(url: URL(string: "macappstore://apps.apple.com/app/id12345"),
+                                identifier: "AppStore.shelfItem.Lockup[id=1234]") == nil,
+              "disagreeing identifiers cannot confirm completion")
+    }
+
+    test("App Store download polling ignores a recycled row and an ambiguous search result") {
+        let example = "macappstore://apps.apple.com/app/id1234"
+        let examplePro = "macappstore://apps.apple.com/app/id12345"
+        guard let product = AppStoreProductID(url: URL(string: example), identifier: nil) else {
+            return Harness.fail("fixture product ID missing")
+        }
+        func row(_ id: Int, _ name: String, _ url: String) -> AXFixture.Node {
+            .init(id: id, attrs: ["AXRole": .string("AXGroup"), "AXIdentifier": .string("AppStore.shelfItem.SmallLockupCollectionViewCell"),
+                                  "AXTitle": .string(name), "AXURL": .url(url), "AXChildren": .elements([id + 1])])
+        }
+        func button(_ id: Int) -> AXFixture.Node {
+            .init(id: id, attrs: ["AXRole": .string("AXButton"), "AXIdentifier": .string("offerButton"), "AXTitle": .string("Open")])
+        }
+        var fixture = AXFixture(app: "Public sample Store", bundle: "test.store", recorded: "", root: 1, application: 0, focus: nil, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXApplication")]),
+            .init(id: 1, attrs: ["AXRole": .string("AXList"), "AXChildren": .elements([2])]),
+            row(2, "Example", example), button(3), row(4, "Example", example), button(5), row(6, "Example", example), button(7),
+        ])
+        AXReplay.load(fixture); defer { AXReplay.unload() }
+        let list = AXReplay.element(1), original = AXReplay.element(2)
+        expect(AppStoreView.offerTitle(for: original, product: product), "Open")
+        fixture.nodes[2] = row(2, "Example Pro", examplePro)
+        AXReplay.load(fixture)
+        check(AppStoreView.offerTitle(for: original, product: product) == nil, "Open on the recycled row cannot report installation")
+        check(AppStoreView.matchingRow(in: list, product: product) == nil, "the new search contains only Example Pro")
+        fixture.nodes[1].attrs["AXChildren"] = .elements([2, 4])
+        AXReplay.load(fixture)
+        check(AppStoreView.matchingRow(in: list, product: product)?.isSame(AXReplay.element(4)) == true,
+              "the exact catalog identity can be found again at a different position")
+        fixture.nodes[1].attrs["AXChildren"] = .elements([2, 4, 6])
+        AXReplay.load(fixture)
+        check(AppStoreView.matchingRow(in: list, product: product) == nil, "two matching results leave the watch pending")
+        check(AXReplay.actions.isEmpty && AXReplay.sets.isEmpty, "monitoring did not act on the App Store")
+    }
+
     test("app store model: a retired load cannot append rows or replay commands on a new page") {
         let rig = StoreModelRig(); rig.load()
         let gate = rig.gate(); defer { gate.release.signal(); rig.owner.stop() }

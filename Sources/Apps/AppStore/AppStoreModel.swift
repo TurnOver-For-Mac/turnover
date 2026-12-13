@@ -3,6 +3,36 @@ import Foundation
 import ApplicationServices
 import TurnOverAX
 
+/// A catalog product, independent of its shelf, search results and displayed name.
+nonisolated package struct AppStoreProductID: Hashable, Sendable {
+    private let value: UInt64
+
+    package init?(url: URL?, identifier: String?) {
+        let urlID: UInt64? = {
+            guard let url, let host = url.host?.lowercased(), ["apps.apple.com", "itunes.apple.com"].contains(host),
+                  let scheme = url.scheme?.lowercased(), ["https", "macappstore"].contains(scheme),
+                  url.pathComponents.contains("app"), let last = url.pathComponents.last, last.hasPrefix("id") else { return nil }
+            return Self.catalogNumber(last.dropFirst(2))
+        }()
+        let rowID: UInt64? = {
+            guard let identifier, identifier.contains("shelfItem"),
+                  let open = identifier.firstIndex(of: "["), let close = identifier.lastIndex(of: "]"), open < close else { return nil }
+            let fields = identifier[identifier.index(after: open)..<close].split(separator: ",")
+            let ids = fields.filter { $0.hasPrefix("id=") }
+            guard ids.count == 1, let id = ids.first else { return nil }
+            return Self.catalogNumber(id.dropFirst(3))
+        }()
+        if let urlID, let rowID, urlID != rowID { return nil }
+        guard let id = urlID ?? rowID else { return nil }
+        value = id
+    }
+
+    private static func catalogNumber(_ digits: Substring) -> UInt64? {
+        guard !digits.isEmpty, digits.utf8.allSatisfy({ (48...57).contains($0) }), let id = UInt64(digits), id > 0 else { return nil }
+        return id
+    }
+}
+
 /// A complete committed page, including the cursors used to extend its shelves.
 nonisolated public struct AppStoreModel: Sendable {
     public var page: [AppStoreView.Entry] = []

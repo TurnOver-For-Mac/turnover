@@ -3221,6 +3221,9 @@
         }
       }
     },
+    "%@. Download progress unavailable." : {
+      "comment" : "Action taken in the App Store when this product cannot be watched"
+    },
     "%@. Escape to cancel" : {
       "comment" : "Waiting for a key: %@ says which",
       "localizations" : {
