@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Synthetic controls only: no live Settings window, speech engine or settings file is changed.
+import AppKit
 import Foundation
 import ApplicationServices
+import TurnOverControl
 import TurnOverCore
 import AXFixtures
 
@@ -55,6 +57,15 @@ private func withTurnOverSettings(role: String = "AXSlider", _ body: (TurnOverSe
 }
 
 func turnOverSettingsTests() {
+    test("TurnOver Settings: Escape ignores Caps Lock and still preserves editing and menus") {
+        for flags: NSEvent.ModifierFlags in [[], .capsLock] {
+            check(SettingsEscape.closesWindow(keyCode: 53, modifiers: flags, editing: false, menuOpen: false), "Escape closes the window")
+            check(!SettingsEscape.closesWindow(keyCode: 53, modifiers: flags, editing: true, menuOpen: false), "editing can cancel")
+            check(!SettingsEscape.closesWindow(keyCode: 53, modifiers: flags, editing: false, menuOpen: true), "menus can close first")
+        }
+        check(!SettingsEscape.closesWindow(keyCode: 53, modifiers: [.shift, .capsLock], editing: false, menuOpen: false), "Shift still changes the shortcut")
+        check(!SettingsEscape.closesWindow(keyCode: 36, modifiers: .capsLock, editing: false, menuOpen: false), "Return leaves the window open")
+    }
     test("TurnOver Settings: three slider notifications announce the new value once") {
         withTurnOverSettings { rig in
             expect(rig.object.value, "70 percent", "prime the focus object's cached value")
