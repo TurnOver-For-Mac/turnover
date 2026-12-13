@@ -12,8 +12,9 @@ mostly about not wasting your time or mine.
   assistant, give it [AI-CONTRIBUTOR.md](AI-CONTRIBUTOR.md) and the app's name: it does the technical parts.
 - **Ask for a building block** when a module needs something from TurnOver's core that it can't do alone: the
   A building block form. [docs/BUILDING-BLOCKS.md](docs/BUILDING-BLOCKS.md) says how requests are handled.
-- **Make a plugin** for an app TurnOver doesn't read well yet: reading rules, labels and keys, written as data. See
-  [PLUGIN-GUIDE.md](PLUGIN-GUIDE.md). This is the easiest way in, and needs no Swift.
+- **Try an app profile** with the [recorded TextEdit exercise](PLUGIN-GUIDE.md#try-an-app-profile-with-textedit).
+  You can change a label and check the result with the developer tool. The plugin library and its submission route
+  are paused.
 - **Fix something**, in the code or the guides (Guides/), with a pull request.
 - **Test a change** someone else has proposed and say how it went, by ear.
 
@@ -106,22 +107,16 @@ in the next release after they're merged.
 Be kind and be specific. Many people here use a screen reader every day and depend on it; a report that says exactly
 what was heard is worth more than one that says it's broken. See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
-## A change to TurnOver, or a plugin? (16 Nov 2026)
+## App fixes, profiles and scripts
 
 TurnOver's core is what every user needs and what reaches inside the screen reader: reading text, focus, speech,
-braille, the hand-over to VoiceOver, and support for the apps nearly everyone has (Apple's own, and the browsers).
-That is Swift, in this repository, by pull request.
+braille, keyboard handling and the handover to VoiceOver. Improvements for a specific app can go in its
+[app module](MODULE-GUIDE.md). Use the Work on an app issue form to discuss the fix and where it fits.
 
-Support for one particular app, a favourite shortcut, or a tool some people want and others do not is a plugin:
-rules, and a script if rules are not enough. It is installed by choice, it says who made it and what it may do,
-and its author looks after it. See PLUGIN-GUIDE.md and docs/PLUGIN-SCRIPTS.md.
+The public source includes [app profiles](PLUGIN-GUIDE.md) for local development. A profile can add reading rules,
+labels and keys for the apps it names. Start with the TextEdit exercise. For a real label fix, check that the label
+makes sense when spoken in the live app and include a privacy-checked test fixture where possible.
 
-Ask of any piece of work: does TurnOver work properly without it? Could a user reasonably want it off, or want a
-different one? If yes to both, it is a plugin. A request to work on an app that is not one everybody has (the
-"Work on an app" issues) is best answered with a plugin. A plugin that many people come to rely on can be adopted
-as an official plugin, and one that everyone needs can be taken into the core.
-
-A third kind of thing is a companion program: a separate program, in its own project, that talks to TurnOver
-through its speech port (a bridge for games under Wine is one). Anything that must install files elsewhere, run
-as its own program or stand in for another system's parts is a companion program, never a plugin, because a
-plugin may not start programs or touch files.
+The [plugin scripts proposal](https://github.com/TurnOver-For-Mac/turnover/pull/321) covers a separate opt-in
+feature for scripts. The [public roadmap](PUBLIC-ROADMAP.md) tracks the library pause and work on built-in
+keyboard layouts.
