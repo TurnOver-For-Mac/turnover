@@ -192,13 +192,14 @@ final class WordDocument: EditableText {
     private func elementsList() {
         guard let module else { return }
         let s = module.script
+        let window = element.element(kAXWindowAttribute) ?? SettingsPanePlugin.windowOf(element)
         // The document map is walked off the main thread (up to 2.5 s of questions to Word, with the sidebar
         // opening): "please wait" is said if it takes long, and speech carries on meanwhile (8 Oct 2026).
         Poll.background({ module.documentMapRows() }) { [weak self] rows, restore in
-            self?.elementsList(rows: rows.map { ObjectFactory.make($0) }, restore: restore, s: s, module: module)
+            self?.elementsList(rows: rows.map { ObjectFactory.make($0) }, restore: restore, s: s, module: module, window: window)
         }
     }
-    private func elementsList(rows: [TurnOverObject], restore: @escaping @Sendable () -> Void, s: WordScript, module: WordAppModule) {
+    private func elementsList(rows: [TurnOverObject], restore: @escaping @Sendable () -> Void, s: WordScript, module: WordAppModule, window: AXUIElement?) {
         var items: [MenuItem] = []
         for row in rows {
             let title = row.contentText(limit: 3)
@@ -216,25 +217,35 @@ final class WordDocument: EditableText {
                 }
             }))
         }
-        s.comments { comments in
-            DispatchQueue.main.async {
-                var commentItems: [MenuItem] = []
-                for c in comments {
-                    commentItems.append(MenuItem(verbatim: String(localized: "comment by \(c.author): \(String(c.text.prefix(80)))", comment: "A comment in the elements list: its author, then its words"), .action {
-                        s.goToOffset(c.start) {
-                            // Back to the page, as for a heading: the sidebar had the focus.
-                            _ = module.caretArea.map { _ = $0.set(kAXFocusedAttribute, kCFBooleanTrue) }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                if let info = try? (API.focusObject as? WordDocument)?.makeTextInfo(.caret) { info.expand(.line); Speech.speakTextInfo(info, unit: .line, reason: .caret) }
-                            }
+        let app = AXUIElementCreateApplication(module.pid)
+        @MainActor func sameWindow() -> Bool {
+            guard let window else { return false }
+            return NSWorkspace.shared.frontmostApplication?.processIdentifier == module.pid
+                && app.element(kAXFocusedWindowAttribute)?.isSame(window) == true
+        }
+        guard sameWindow() else { return }
+        s.comments { snapshot in
+            guard sameWindow() else { return }
+            let commentItems = snapshot?.comments.map { comment in
+                MenuItem(verbatim: String(localized: "comment by \(comment.author): \(String(comment.text.prefix(80)))", comment: "A comment in the elements list: its author, then its words"), .action {
+                    let unavailable = String(localized: "This comment is no longer available.", comment: "A Word comment can no longer be located")
+                    guard sameWindow(), let snapshot else { Speech.speakMessage(unavailable); return }
+                    s.goToComment(comment, from: snapshot) { moved in
+                        guard sameWindow() else { return }
+                        guard moved else { Speech.speakMessage(unavailable); return }
+                        // Back to the page, as for a heading: the sidebar had the focus.
+                        _ = module.caretArea.map { _ = $0.set(kAXFocusedAttribute, kCFBooleanTrue) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            guard sameWindow() else { return }
+                            if let info = try? (API.focusObject as? WordDocument)?.makeTextInfo(.caret) { info.expand(.line); Speech.speakTextInfo(info, unit: .line, reason: .caret) }
                         }
-                    }))
-                }
-                if items.isEmpty && commentItems.isEmpty { restore(); Speech.speakMessage(String(localized: "no headings or comments", comment: "Spoken message")); return }
-                TurnOverMenu.shared.onClose = { restore() }
-                // The rotor (VO-U): Left and Right between headings and comments.
-                TurnOverMenu.shared.openRotor([(name: String(localized: "Headings", comment: "A rotor kind"), items: items), (name: String(localized: "Comments", comment: "A rotor kind"), items: commentItems)])
-            }
+                    }
+                })
+            } ?? []
+            if items.isEmpty && commentItems.isEmpty { restore(); Speech.speakMessage(String(localized: "no headings or comments", comment: "Spoken message")); return }
+            TurnOverMenu.shared.onClose = { if sameWindow() { restore() } }
+            // The rotor (VO-U): Left and Right between headings and comments.
+            TurnOverMenu.shared.openRotor([(name: String(localized: "Headings", comment: "A rotor kind"), items: items), (name: String(localized: "Comments", comment: "A rotor kind"), items: commentItems)])
         }
     }
 

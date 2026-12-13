@@ -40,6 +40,79 @@ nonisolated package final class WordAutomationState: Sendable {
     }
 }
 
+nonisolated package struct WordCommentSnapshot: Sendable {
+    package struct Comment: Equatable, Sendable {
+        package let index: Int32
+        package let author: String
+        package let text: String
+        package let start: Int32
+    }
+
+    package let windowID: Int32
+    package let documentName: String
+    package let comments: [Comment]
+
+    package static func read(from result: NSAppleEventDescriptor?) -> Self? {
+        guard let result, result.descriptorType == typeAEList, result.numberOfItems == 3,
+              let window = result.atIndex(1)?.stringValue.flatMap(Int32.init), window > 0,
+              let document = result.atIndex(2)?.stringValue, !document.isEmpty,
+              let rows = result.atIndex(3), rows.descriptorType == typeAEList else { return nil }
+        let comments: [Comment] = (0..<min(rows.numberOfItems, 100)).compactMap { offset in
+            guard let row = rows.atIndex(offset + 1), row.descriptorType == typeAEList, row.numberOfItems == 4,
+                  let index = row.atIndex(1)?.stringValue.flatMap(Int32.init), index == offset + 1,
+                  let author = row.atIndex(2)?.stringValue, let text = row.atIndex(3)?.stringValue,
+                  let start = row.atIndex(4)?.stringValue.flatMap(Int32.init), start >= 0 else { return nil }
+            return Comment(index: index, author: author, text: text, start: start)
+        }
+        return Self(windowID: window, documentName: document, comments: comments)
+    }
+
+    package func allowsSelection(of comment: Comment, in current: Self) -> Bool {
+        current.windowID == windowID && current.documentName == documentName && current.comments.contains(comment)
+    }
+
+    // Keep control characters out of the script source and quotes/backslashes inside a text literal.
+    private static func scriptText(_ value: String) -> String {
+        var parts: [String] = [], literal = ""
+        for scalar in value.unicodeScalars {
+            switch scalar.value {
+            case 0...31, 127, 0x2028, 0x2029:
+                if !literal.isEmpty { parts.append("\"\(literal)\""); literal = "" }
+                parts.append("character id \(scalar.value)")
+            case 34, 92:
+                literal.append("\\")
+                literal.unicodeScalars.append(scalar)
+            default:
+                literal.unicodeScalars.append(scalar)
+            }
+        }
+        parts.append("\"\(literal)\"")
+        return "(" + parts.joined(separator: " & ") + ")"
+    }
+
+    func selectionScript(for comment: Comment) -> String {
+        """
+        tell application "Microsoft Word"
+            if (count of documents) = 0 then return 0
+            if (id of active window) is not \(windowID) then return 0
+            set d to active document
+            considering case, diacriticals, hyphens, punctuation and white space
+                if (full name of d) is not \(Self.scriptText(documentName)) then return 0
+                if (count Word comments of d) < \(comment.index) then return 0
+                set c to Word comment \(comment.index) of d
+                if (author of c) is not \(Self.scriptText(comment.author)) then return 0
+                if (content of comment text of c) is not \(Self.scriptText(comment.text)) then return 0
+            end considering
+            set commentStartOffset to start of content of scope of c
+            if commentStartOffset is not \(comment.start) then return 0
+            if (id of active window) is not \(windowID) then return 0
+            select (create range d start commentStartOffset end commentStartOffset)
+            return 1
+        end tell
+        """
+    }
+}
+
 final class WordScript {
     private let queue = DispatchQueue(label: "turnover.wordscript", qos: .userInitiated)
 
@@ -241,39 +314,56 @@ final class WordScript {
             DispatchQueue.main.async { Speech.speakMessage(r == "true" ? String(localized: "track changes on", comment: "Spoken message") : String(localized: "track changes off", comment: "Spoken message")) }
         }
     }
-    struct Comment { let author: String; let text: String; let start: Int }
-    func comments(_ completion: @escaping @MainActor ([Comment]) -> Void) {
+    func comments(_ completion: @escaping @MainActor (WordCommentSnapshot?) -> Void) {
         queue.async {
-            let r = self.run("""
-            tell application "Microsoft Word"
-                set out to ""
-                set n to count Word comments of active document
-                if n > 100 then set n to 100
-                repeat with i from 1 to n
-                    set c to Word comment i of active document
-                    set out to out & (author of c) & tab & (content of comment text of c) & tab & ((start of content of scope of c) as text) & linefeed
-                end repeat
-                return out
-            end tell
-            """) ?? ""
-            let list = r.split(separator: "\n").compactMap { line -> Comment? in
-                let p = line.components(separatedBy: "\t")
-                guard p.count >= 3, let start = Int(p[2]) else { return nil }
-                return Comment(author: p[0], text: p[1], start: start)
-            }
-            DispatchQueue.main.async { completion(list) }
+            let snapshot = self.commentSnapshot()
+            DispatchQueue.main.async { completion(snapshot) }
         }
     }
-    func goToOffset(_ offset: Int, completion: @escaping @MainActor () -> Void) {
+
+    nonisolated private func commentSnapshot() -> WordCommentSnapshot? {
+        WordCommentSnapshot.read(from: runDescriptor("""
+        tell application "Microsoft Word"
+            if (count of documents) = 0 then return {}
+            set d to active document
+            set windowID to id of active window
+            set documentName to full name of d
+            set commentRows to {}
+            set n to count Word comments of d
+            if n > 100 then set n to 100
+            repeat with i from 1 to n
+                try
+                    set c to Word comment i of d
+                    set end of commentRows to {i as text, author of c, content of comment text of c, (start of content of scope of c) as text}
+                on error
+                    set end of commentRows to {}
+                end try
+            end repeat
+            return {windowID as text, documentName, commentRows}
+        end tell
+        """))
+    }
+
+    func goToComment(_ comment: WordCommentSnapshot.Comment, from original: WordCommentSnapshot,
+                     completion: @escaping @MainActor (Bool) -> Void) {
         queue.async {
-            _ = self.run("tell application \"Microsoft Word\" to select (create range active document start \(offset) end \(offset))")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { completion() }
+            let moved: Bool
+            if let current = self.commentSnapshot(), original.allowsSelection(of: comment, in: current) {
+                moved = self.runDescriptor(original.selectionScript(for: comment))?.int32Value == 1
+            } else {
+                moved = false
+            }
+            DispatchQueue.main.async { completion(moved) }
         }
     }
 
     nonisolated private static let automation = WordAutomationState()
 
     nonisolated private func run(_ source: String) -> String? {
+        runDescriptor(source)?.stringValue
+    }
+
+    nonisolated private func runDescriptor(_ source: String) -> NSAppleEventDescriptor? {
         // No AEDeterminePermissionToAutomateTarget: on this Mac it never returned, even when told not to wait (it sat on a
         // semaphore inside AE), and every Word command hung behind it (4 Oct 2026). The script itself brings up macOS's
         // question the first time; a refusal (-1743) is explained below.
@@ -303,6 +393,6 @@ final class WordScript {
             }
             return nil
         }
-        return result?.stringValue
+        return result
     }
 }
