@@ -130,6 +130,61 @@ func fixtureTests() {
         Speech.speakObject(ObjectFactory.make(AXReplay.element(3)), reason: .focus)
         check(said.last?.contains("Search") == true, "the focused field is still read separately")
     }
+    test("dialog: reading a table retains the first scroll-area reply") {
+        let fixture = AXFixture(app: "Public dialog", bundle: "test.dialog-table", recorded: "synthetic", root: 0, application: nil, focus: 0, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXSheet"), "AXChildren": .elements([1, 5])]),
+            .init(id: 1, attrs: ["AXRole": .string("AXScrollArea"), "AXChildren": .elements([2])]),
+            .init(id: 2, attrs: ["AXRole": .string("AXTable"), "AXRows": .elements([3])]),
+            .init(id: 3, attrs: ["AXRole": .string("AXRow"), "AXChildren": .elements([4])]),
+            .init(id: 4, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Pages 1")]),
+            .init(id: 5, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Public message")]),
+        ])
+        AXReplay.load(fixture)
+        defer { AXReplay.reads = nil; AXReplay.unload() }
+        let dialog = Dialog(element: AXReplay.element(0))
+        AXReplay.reads = []
+        expect(dialog.dialogText, "Pages 1, Public message")
+        expect(AXReplay.reads?.filter { $0.id == 1 && $0.attribute == "AXChildren" }.count, 2,
+               "the choices walk and the text walk each read the scroll area's children once")
+        AXReplay.load(fixture, attributeErrors: [1: ["AXChildren": .noValue]])
+        expect(dialog.dialogText, "Public message", "a failed table lookup leaves the remaining dialog readable")
+    }
+
+    test("dialog: Return follows the announced identity and asks again after removal or replacement") {
+        func load(_ children: [Int]) {
+            AXReplay.load(.init(app: "Public confirmation", bundle: "test.dialog-choice", recorded: "synthetic", root: 50, application: nil, focus: 50, nodes: [
+                .init(id: 50, attrs: ["AXRole": .string("AXSheet"), "AXChildren": .elements(children)]),
+            ] + children.map {
+                .init(id: $0, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string($0 == 52 ? "Cancel" : "Proceed"),
+                                      "AXParent": .element(50)], actions: ["AXPress"])
+            }))
+        }
+        let sink = Speech.sink, poster = KeyboardGesture.poster
+        var words: [String] = []
+        Speech.sink = { words.append($0) }
+        let sent = Locked<[String]>([])
+        KeyboardGesture.poster = { sent.value.append($0.identifier) }
+        defer { Speech.sink = sink; KeyboardGesture.poster = poster; AXReplay.unload() }
+        load([51, 52])
+        let dialog = Dialog(element: AXReplay.element(50))
+        let tab = KeyboardGesture(identifier: "kb:tab")!, enter = KeyboardGesture(identifier: "kb:enter")!
+        dialog.script(named: "dialog_choice_tab")?.handler(tab)
+        load([52, 51])
+        dialog.script(named: "dialog_press")?.handler(enter)
+        expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [51], "reordering never retargets an announced button")
+        load([53, 52])
+        dialog.script(named: "dialog_press")?.handler(enter)
+        check(AXReplay.actions.isEmpty, "a replacement with the same title needs confirmation")
+        check(words.last?.contains("Proceed") == true, "the replacement is announced")
+        dialog.script(named: "dialog_press")?.handler(enter)
+        expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [53], "the next Return presses the newly announced button")
+        load([52])
+        dialog.script(named: "dialog_press")?.handler(enter)
+        check(AXReplay.actions.isEmpty, "a removed button cannot press a surviving neighbour")
+        check(words.last?.contains("Cancel") == true, "the surviving choice is announced")
+        expect(sent.value, [], "an obsolete choice does not send the dialog's default key")
+    }
+
     test("navigation: flattened segments can be crossed in both directions without interacting") {
         let saved = config, sink = Speech.sink
         config.general.focusFollowsCursor = "off"

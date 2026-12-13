@@ -56,6 +56,7 @@ open class Dialog: TurnOverObject {
         while !queue.isEmpty, visited < 600, texts.count < 16 {
             let e = queue.removeFirst(); visited += 1
             let r = e.role
+            let scrollChildren = r == "AXScrollArea" ? e.elements(kAXChildrenAttribute) : nil
             if r == "AXStaticText" {
                 // Its value, or (iPad-style apps: Podcasts' "Get Notified About New Episodes" sheet, 7 Oct 2026) its
                 // description: the sheet said only "dialog".
@@ -63,9 +64,8 @@ open class Dialog: TurnOverObject {
                 if let v, !choiceNames.contains(v), !texts.contains(v) { texts.append(v) }
             } else if (r == "AXTextArea" || r == "AXTextField"), Self.isReadOnlyText(e) {
                 if let v = e.string(kAXValueAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty, !texts.contains(v) { texts.append(v) }
-            } else if r == "AXTable" || r == "AXScrollArea" && e.elements(kAXChildrenAttribute).first?.role == "AXTable" {
+            } else if let table = r == "AXTable" ? e : scrollChildren?.first.flatMap({ $0.role == "AXTable" ? $0 : nil }) {
                 // A small table of figures (Word's Word Count: "Pages 1", "Words 11"…): each row as one line.
-                let table = r == "AXTable" ? e : e.elements(kAXChildrenAttribute)[0]
                 for row in table.elements(kAXRowsAttribute).prefix(20) {
                     let cells = row.elements(kAXChildrenAttribute).compactMap { c -> String? in
                         let v = (c.string(kAXValueAttribute) ?? c.string(kAXTitleAttribute) ?? ObjectFactory.make(c).name).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -74,7 +74,7 @@ open class Dialog: TurnOverObject {
                     if !cells.isEmpty { texts.append(cells.joined(separator: " ")) }
                 }
             } else if Self.containerRoles.contains(r) {
-                queue.append(contentsOf: e.elements(kAXChildrenAttribute))
+                queue.append(contentsOf: scrollChildren ?? e.elements(kAXChildrenAttribute))
             } else if let l = e.element(kAXTitleUIElementAttribute)?.string(kAXValueAttribute) { labels.insert(l.trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
         return texts.filter { !labels.contains($0) }.joined(separator: ", ")
@@ -133,10 +133,28 @@ open class Dialog: TurnOverObject {
         for c in choiceList where !out.contains(where: { $0.0.isSame(c.0) }) { out.append((c.0, c.1, true)) }
         return out
     }
-    static var lineIndex: [Int: Int] = [:]
+    private struct Choice {
+        let element: AXUIElement
+        let label: String
+        let role: String
+        let targets: [AXUIElement]
 
+        func matches(_ other: Choice) -> Bool {
+            element.isSame(other.element) && label == other.label && role == other.role &&
+                targets.count == other.targets.count && zip(targets, other.targets).allSatisfy { $0.0.isSame($0.1) }
+        }
+    }
+
+    private static var cursor: (dialog: AXUIElement, line: AXUIElement?, choice: Choice?)?
     static var spokenAt: (AXUIElement, Date)?
-    static var choiceIndex: [Int: Int] = [:]
+
+    private var cursor: (line: AXUIElement?, choice: Choice?) {
+        get {
+            guard let cursor = Self.cursor, cursor.dialog.isSame(element) else { return (nil, nil) }
+            return (cursor.line, cursor.choice)
+        }
+        set { Self.cursor = (element, newValue.line, newValue.choice) }
+    }
 
     private func announce() {
         if let (e, at) = Self.spokenAt, e.isSame(element), Date().timeIntervalSince(at) < 0.8 { return }
@@ -183,19 +201,16 @@ open class Dialog: TurnOverObject {
         script("dialog_cancel", String(localized: "Cancels the dialog", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:escape"], category: cat) { [weak self] g in self?.cancel(g) }
     }
 
-    private var key: Int { Int(CFHash(element)) }
-
     private func moveLine(_ delta: Int) {
         let all = items
         guard !all.isEmpty else { Speech.speakMessage(String(localized: "empty", comment: "Spoken message")); return }
-        // Start from the choice Tab is on, if any.
-        let fromChoice = Self.choiceIndex[key].flatMap { ci -> Int? in let ch = choices; return ch.indices.contains(ci) ? all.firstIndex { $0.0.isSame(ch[ci].0) } : nil }
-        let cur = Self.lineIndex[key] ?? fromChoice
+        let previous = cursor
+        let from = previous.line ?? previous.choice?.element
+        let cur = from.flatMap { from in all.firstIndex { $0.0.isSame(from) } }
         let next = cur.map { min(max(0, $0 + delta), all.count - 1) } ?? (delta > 0 ? 0 : all.count - 1)
         if let cur, next == cur { Tones.edge(keySent: true) }
-        Self.lineIndex[key] = next
         let (e, n, isChoice) = all[next]
-        if isChoice, let ci = choices.firstIndex(where: { $0.0.isSame(e) }) { Self.choiceIndex[key] = ci } else { Self.choiceIndex[key] = nil }
+        cursor = (e, isChoice ? choice(e, n) : nil)
         let kind = isChoice ? (e.role == "AXStaticText" ? Role.button.displayString : ObjectFactory.make(e).role.displayString) : ""
         Speech.speakMessage(kind.isEmpty ? n : "\(n), \(kind)")
     }
@@ -203,40 +218,64 @@ open class Dialog: TurnOverObject {
     private func moveChoice(_ delta: Int) {
         let all = choices
         guard !all.isEmpty else { Speech.speakMessage(String(localized: "no choices", comment: "Spoken message")); return }
-        let cur = Self.choiceIndex[key]
+        let cur = cursor.choice.flatMap { selected in all.firstIndex { $0.0.isSame(selected.element) } }
         let next = cur.map { ($0 + delta + all.count) % all.count } ?? (delta > 0 ? 0 : all.count - 1)
-        Self.choiceIndex[key] = next
-        Self.lineIndex[key] = nil
-        let (e, n) = all[next]
+        announceChoice(in: all, at: next)
+    }
+
+    private func announceChoice(in all: [(AXUIElement, String)], at index: Int) {
+        let (e, n) = all[index]
+        cursor = (nil, choice(e, n))
         let kind = e.role == "AXStaticText" ? Role.button.displayString : ObjectFactory.make(e).role.displayString
-        Speech.speakMessage("\(n), \(kind), \(Phrases.position(next + 1, of: all.count))")
-        // VO-Space and NVDA+Enter press what the review cursor is on: keep it on the choice Tab reached. (Tab said
-        // "Allow" and VO-Space pressed something else, so macOS's audio permission prompt stayed up, 12 Oct 2026.)
+        Speech.speakMessage("\(n), \(kind), \(Phrases.position(index + 1, of: all.count))")
+        // VO-Space and NVDA+Enter press what the review cursor is on: keep it on the choice Tab reached.
         ObjectNavigator.shared.place(e)
     }
 
-    private func press(_ e: AXUIElement) -> Bool {
-        if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(e.role) { return e.set(kAXFocusedAttribute, kCFBooleanTrue) == .success }
-        var x: AXUIElement? = e
-        var hops = 0
-        while let y = x, hops < 4 {   // the text, or the group holding it, takes the press
-            if AXUIElementPerformAction(y, kAXPressAction as CFString) == .success { Tones.press(); return true }
-            x = y.element(kAXParentAttribute); hops += 1
-            if x?.role == "AXSheet" || x?.role == "AXWindow" { break }
+    private func choice(_ e: AXUIElement, _ label: String) -> Choice {
+        let role = e.role
+        var targets = [e]
+        if !["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role) {
+            // Some choices expose the press action on their wrapper.
+            var parent = e.element(kAXParentAttribute)
+            while let candidate = parent, targets.count < 4, !candidate.isSame(element),
+                  candidate.role != "AXSheet", candidate.role != "AXWindow" {
+                targets.append(candidate)
+                parent = candidate.element(kAXParentAttribute)
+            }
+        }
+        return Choice(element: e, label: label, role: role, targets: targets)
+    }
+
+    private func press(_ choice: Choice) -> Bool {
+        if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(choice.role) {
+            return choice.element.set(kAXFocusedAttribute, kCFBooleanTrue) == .success
+        }
+        for target in choice.targets where AXUIElementPerformAction(target, kAXPressAction as CFString) == .success {
+            Tones.press()
+            return true
         }
         return false
     }
 
     private func pressChoice(_ g: KeyboardGesture) {
-        let all = choices
-        guard let i = Self.choiceIndex[key], all.indices.contains(i) else {
+        guard let selected = cursor.choice else {
             // No choice picked yet: Return is the dialog's default button, as always.
             g.send(); return
         }
-        let (e, n) = all[i]
-        if press(e) { Log.io("dialog: pressed \(Log.words(n))"); SystemPrompts.checkPress(of: e, name: n) }
-        else if ["not now", "cancel", "close", "no", "don’t allow", "don't allow", "later"].contains(n.lowercased()) { cancel(g) }
-        else { Speech.speakMessage(String(localized: "\(n) cannot be pressed", comment: "A dialog's choice could not be pressed: its name")) }
+        let all = choices
+        let index = all.firstIndex { $0.0.isSame(selected.element) }
+        guard let index, selected.matches(choice(all[index].0, all[index].1)) else {
+            if all.isEmpty { Speech.speakMessage(String(localized: "no choices", comment: "Spoken message")) }
+            else { announceChoice(in: all, at: index ?? 0) }
+            return
+        }
+        if press(selected) {
+            Log.io("dialog: pressed \(Log.words(selected.label))")
+            SystemPrompts.checkPress(of: selected.element, name: selected.label)
+        } else {
+            Speech.speakMessage(String(localized: "\(selected.label) cannot be pressed", comment: "A dialog's choice could not be pressed: its name"))
+        }
     }
 
     /// "2 choices: Allow, Don't Allow".
@@ -247,7 +286,7 @@ open class Dialog: TurnOverObject {
 
     private func cancel(_ g: KeyboardGesture) {
         let all = choices
-        if let (e, n) = all.first(where: { ["cancel", "not now", "close", "no", "don’t allow", "don't allow", "later"].contains($0.1.lowercased()) }), press(e) {
+        if let (e, n) = all.first(where: { ["cancel", "not now", "close", "no", "don’t allow", "don't allow", "later"].contains($0.1.lowercased()) }), press(choice(e, n)) {
             Log.io("dialog: cancelled with \(Log.words(n))"); return
         }
         if AXUIElementPerformAction(element, kAXCancelAction as CFString) == .success { return }
