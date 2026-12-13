@@ -136,6 +136,10 @@ func appStoreModelTests() {
         AXReplay.load(fixture); defer { AXReplay.unload() }
         let list = AXReplay.element(1), original = AXReplay.element(2)
         expect(AppStoreView.offerTitle(for: original, product: product), "Open")
+        fixture.nodes[3].attrs["AXTitle"] = nil
+        fixture.nodes[3].attrs["AXDescription"] = .string("Open")
+        AXReplay.load(fixture)
+        expect(AppStoreView.offerTitle(for: original, product: product), "Open")
         fixture.nodes[2] = row(2, "Example Pro", examplePro)
         AXReplay.load(fixture)
         check(AppStoreView.offerTitle(for: original, product: product) == nil, "Open on the recycled row cannot report installation")
@@ -148,6 +152,63 @@ func appStoreModelTests() {
         AXReplay.load(fixture)
         check(AppStoreView.matchingRow(in: list, product: product) == nil, "two matching results leave the watch pending")
         check(AXReplay.actions.isEmpty && AXReplay.sets.isEmpty, "monitoring did not act on the App Store")
+    }
+
+    test("App Store download without a catalog ID stays pinned to the original product detail") {
+        let rowIdentifier = "AppStore.shelfItem.ProductLockupCollectionViewCell"
+        var fixture = AXFixture(app: "Public sample Store", bundle: "test.store", recorded: "", root: 1, application: 0, focus: nil, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXApplication")]),
+            .init(id: 1, attrs: ["AXRole": .string("AXWindow")]),
+            .init(id: 2, attrs: ["AXRole": .string("AXList"), "AXIdentifier": .string("AppStore.productPage"), "AXParent": .element(1)]),
+            .init(id: 3, attrs: ["AXRole": .string("AXGroup"), "AXIdentifier": .string(rowIdentifier),
+                                  "AXParent": .element(2), "AXChildren": .elements([4, 5, 6])]),
+            .init(id: 4, attrs: ["AXRole": .string("AXStaticText"),
+                                  "AXIdentifier": .string("AppStore.shelfItemSubComponent.title"), "AXValue": .string("Example")]),
+            .init(id: 5, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Example Seller")]),
+            .init(id: 6, attrs: ["AXRole": .string("AXButton"), "AXIdentifier": .string("AppStore.offerButton"), "AXDescription": .string("Get")]),
+            .init(id: 7, attrs: ["AXRole": .string("AXWindow")]),
+            .init(id: 8, attrs: ["AXRole": .string("AXList"), "AXIdentifier": .string("AppStore.productPage"), "AXParent": .element(1)]),
+            .init(id: 9, attrs: ["AXRole": .string("AXButton"), "AXIdentifier": .string("AppStore.offerButton"), "AXDescription": .string("Open")]),
+        ])
+        AXReplay.load(fixture); defer { AXReplay.unload() }
+        let window = AXReplay.element(1), page = AXReplay.element(2)
+        let row = AXReplay.element(3), button = AXReplay.element(6)
+        guard let detail = AppStoreView.PinnedDownloadDetail(window: window, page: page, row: row, button: button) else {
+            return Harness.fail("ID-less public fixture should be eligible to watch")
+        }
+        expect(detail.offerTitle(in: window, page: page), "Get")
+        fixture.nodes[6].attrs["AXDescription"] = .string("Open")
+        AXReplay.load(fixture)
+        expect(detail.offerTitle(in: window, page: page), "Open")
+        check(detail.offerTitle(in: AXReplay.element(7), page: page) == nil, "another window cannot complete the watch")
+        check(detail.offerTitle(in: window, page: AXReplay.element(8)) == nil, "another detail page cannot complete the watch")
+
+        fixture.nodes[3].attrs["AXChildren"] = .elements([4, 5, 9])
+        AXReplay.load(fixture)
+        check(detail.offerTitle(in: window, page: page) == nil, "the same row with a replacement button cannot complete the watch")
+        fixture.nodes[3].attrs["AXChildren"] = .elements([4, 5, 6])
+        fixture.nodes[5].attrs["AXTitle"] = .string("Different Seller")
+        AXReplay.load(fixture)
+        check(detail.offerTitle(in: window, page: page) == nil, "a same-title product with a different seller cannot complete the watch")
+        fixture.nodes[5].attrs["AXTitle"] = .string("Example Seller")
+        fixture.nodes[4].attrs["AXValue"] = .string("Example Pro")
+        AXReplay.load(fixture)
+        check(detail.offerTitle(in: window, page: page) == nil, "a reused row with another title cannot complete the watch")
+        fixture.nodes[4].attrs["AXValue"] = .string("Example")
+        fixture.nodes[2].attrs["AXIdentifier"] = .string("AppStore.search.result")
+        AXReplay.load(fixture)
+        check(AppStoreView.PinnedDownloadDetail(window: window, page: page, row: row, button: button) == nil,
+              "a search page cannot start an ID-less watch")
+        check(AXReplay.actions.isEmpty && AXReplay.sets.isEmpty, "checking the pin did not act on the App Store")
+    }
+
+    test("App Store download waits for the provider to leave its initial offer") {
+        expect(AppStoreDownloadObservation(title: "Get", elapsed: 2), .waiting)
+        expect(AppStoreDownloadObservation(title: "Re-download", elapsed: 5.9), .waiting)
+        expect(AppStoreDownloadObservation(title: "Update", elapsed: 6), .stopped)
+        expect(AppStoreDownloadObservation(title: "Install", elapsed: 6), .waiting)
+        expect(AppStoreDownloadObservation(title: "12% loaded", elapsed: 4), .downloading)
+        expect(AppStoreDownloadObservation(title: "Open", elapsed: 0.5), .installed)
     }
 
     test("app store model: a retired load cannot append rows or replay commands on a new page") {

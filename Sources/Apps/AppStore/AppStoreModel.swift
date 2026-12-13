@@ -33,6 +33,20 @@ nonisolated package struct AppStoreProductID: Hashable, Sendable {
     }
 }
 
+nonisolated package enum AppStoreDownloadObservation: Equatable {
+    case waiting, downloading, installed, stopped
+
+    package init(title: String, elapsed: TimeInterval) {
+        if title.hasPrefix("Open") { self = .installed; return }
+        if AppStoreView.isDownloading(title) { self = .downloading; return }
+        if ["Get", "Re-download", "Update"].contains(where: { title.hasPrefix($0) }), elapsed >= 6 {
+            self = .stopped
+            return
+        }
+        self = .waiting
+    }
+}
+
 /// A complete committed page, including the cursors used to extend its shelves.
 nonisolated public struct AppStoreModel: Sendable {
     public var page: [AppStoreView.Entry] = []
