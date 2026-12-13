@@ -7,10 +7,9 @@ fixes code that is not live. Each has a date and a reason. To reopen one, open a
 
 - **Alongside VoiceOver by default** (10 Dec 2026, for build 26, replacing "One reader at a time" of 24 Oct 2026).
   CoExist is the normal setup: VoiceOver stays on and reads most of the Mac, and TurnOver reads the apps it does better
-  (a new install starts with eleven; Command Control Shift T gives the app in front to VoiceOver). Existing users choose
+  (a new install starts with eleven; Command Control Comma, then T, switches the reader for the current app). Existing users choose
   once, on one page after updating. TurnOver alone, reading everything with VoiceOver off, stays available: CoExist off in
-  Settings, Screen reader behaviour. VoiceOver comes back when TurnOver quits or hangs, so a blind person is never
-  without speech. The reasons are in docs/coexist-review-2026-12-10.md; the README says the rest under Where TurnOver
+  Settings, Screen reader behaviour. TurnOver tries to restore VoiceOver if it quits or hangs. The reasons are in docs/coexist-review-2026-12-10.md; the README says the rest under Where TurnOver
   stands.
 - **On or off, and that is all, with CoExist off** (22 Oct 2026; since 10 Dec 2026 it holds only with CoExist off,
   see the entry above). TurnOver is on or off; VoiceOver is on or off; TurnOver reads everywhere while it is on. No
@@ -34,8 +33,9 @@ fixes code that is not live. Each has a date and a reason. To reopen one, open a
   Discussion; small related fixes can share a pull request. One change per pull request made that work impractical.
 - **Design borrowed, code not** (NOTICE.md). The object model and app modules are NVDA's design; the keys are
   VoiceOver's and NVDA's; no code from either is in the tree.
-- **Plugins are data** (20 Oct 2026). Reading rules, labels and keys for an app, written as files; no scripts run
-  from a plugin. The toolkit's sandboxed scripts are not built (docs/PLUGIN-TOOLKIT-PLAN.md).
+- **App profiles are data** (20 Oct 2026). Reading rules, labels and keys are written as files.
+  The developer build includes the profile tool and a separate, opt-in script host. Script distribution
+  remains under discussion in [proposal 321](https://github.com/TurnOver-For-Mac/turnover/pull/321).
 - **Feedback through GitHub** (20 Oct 2026): the issue forms, not email.
 - **Anything found goes on the list** (22 Oct 2026). A problem or a shortcoming noticed anywhere, in a review, a
   thread, a log or a conversation, becomes a GitHub issue with its evidence, unless it is a small contained fix
@@ -57,7 +57,7 @@ Kept in the tree, not live. Each file says so at the top.
   reliable. Kept for a better attempt.
 - **Narrator keys** (Config.swift, Resources/keymaps/narrator.json): the style exists, its table is empty, and K does
   not offer it.
-- **The plugin maker's tool** (`turnover-plugin`, the TurnOverPlugin target): not built into the product.
+- **The public plugin library and submissions** are paused. Developers can try profiles locally with `turnover-plugin`.
 - **An app explorer and fixture comparison** (docs/APP-RECIPES-PLAN.md): planned, not built.
 
 ## Open
