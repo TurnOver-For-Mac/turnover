@@ -75,8 +75,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
     private var readerModifierDown: Bool {
         (capsDown && capsAllowed(KeySettings.current)) || insertForEvent
     }
-    var chordFired = false
-    var lastCapsUp: UInt64 = 0
+    var capsTaps = CapsTapPair()
     var realCapsOn = false
     var capsStateTimestamp: UInt64 = 0
     private var quarantined = Set<Int64>()
@@ -237,7 +236,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         // Nothing carried over from the tap before (a restart after the watchdog): a code still in `quarantined`
         // would swallow the next real key-up, and the app would see a key held down (a code review, 14 Oct 2026).
         quarantined.removeAll(); windowsPresses = WindowsKeyPress(); nativeToggle = .init()
-        capsDown = false; capsPress = CapsPressState(); chordFired = false
+        capsDown = false; capsPress = CapsPressState(); capsTaps = CapsTapPair()
         // A remapped prompt key may owe a release even when the tap restarts.
         KeypadApplicationDelivery.settlePromptKeys()
         arrowDownWhileOff.clear()
@@ -250,7 +249,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             Log.info("keyboard: IOHIDSystem connection \(r == KERN_SUCCESS ? "open" : "failed \(r)")")
         }
         if let on = lockState() {
-            realCapsOn = on
+            realCapsOn = CapsInitialState.resolve(systemOn: on)
+            if on != realCapsOn { Log.io("keyboard: stale system Caps Lock ignored at startup") }
             capsStateTimestamp = DispatchTime.now().uptimeNanoseconds
         }
 
@@ -322,6 +322,23 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         Log.info("keyboard: layer down")
     }
 
+    func checkCapsRelease() {
+        guard let generation = layer?.generation, connect != 0 else { return }
+        let request = capsStateTimestamp
+        let target = realCapsOn
+        CapsRelease.check(wantsOn: target) { [weak self] in
+            guard let self, self.isReady(generation), !Self.bypass, KeySettings.current.capsIsTurnOver,
+                  !IsSecureEventInputEnabled(), self.realCapsOn == target,
+                  CapsRelease.needsRetry(request: request, latest: self.capsStateTimestamp,
+                                         held: self.capsPress.down, wantsOn: self.realCapsOn,
+                                         systemOn: self.lockState(),
+                                         hardware: CGEventSource.flagsState(.hidSystemState),
+                                         session: CGEventSource.flagsState(.combinedSessionState)) else { return }
+            self.setLock(target)
+            Log.io("keyboard: corrected late Caps Lock change to \(target ? "on" : "off")")
+        }
+    }
+
     private func lockState() -> Bool? {
         guard connect != 0 else { return nil }
         var on = false
@@ -339,7 +356,8 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         guard IOHIDElementGetUsagePage(element) == UInt32(kHIDPage_KeyboardOrKeypad),
               IOHIDElementGetUsage(element) == UInt32(kHIDUsage_KeyboardCapsLock) else { return }
         capsChanged(pressed: IOHIDValueGetIntegerValue(value) != 0,
-                    timestamp: KeyboardEventTime.nanoseconds(IOHIDValueGetTimeStamp(value)))
+                    timestamp: KeyboardEventTime.quartzNanoseconds(IOHIDValueGetTimeStamp(value)),
+                    standalone: CapsTapPair.allowsStandalonePress)
     }
 
     /// Set by the watchdog while the main thread is stuck: every key goes through untouched.
@@ -421,6 +439,11 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         // Our own re-posted keys (gesture.send) pass untouched.
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return Unmanaged.passUnretained(event) }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
+        if event.flags.contains(.maskAlphaShift), !capsPress.down,
+           CapsTypingState.removeUnexpectedLock(type, event: event, ownsCaps: KeySettings.current.capsIsTurnOver, wantsOn: realCapsOn) {
+            setLock(false)
+            Log.io("keyboard: corrected an unexpected Caps Lock while typing")
+        }
         let sourceFlags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         if type == .keyUp, Self.arrowNames[code] != nil { arrowDownWhileOff.up(code: code) }
@@ -460,6 +483,15 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
             return passOrRedirect(event, to: direct, recording: type == .keyDown ? code : nil, flags: sourceFlags)
         }
         let settings = KeySettings.current   // a snapshot: never `config` itself on this thread
+        if type == .keyDown, realCapsOn, settings.capsIsTurnOver, !capsPress.down,
+           !isRepeat, code != 57, !event.flags.contains(.maskAlphaShift), !IsSecureEventInputEnabled() {
+            let time = KeyboardEventTime.quartzNanoseconds(event.timestamp)
+            if CapsTypingState.released(at: time, after: capsStateTimestamp, flags: event.flags) {
+                realCapsOn = false
+                capsStateTimestamp = time
+                Log.io("keyboard: typing confirmed Caps Lock released")
+            }
+        }
         if handleSleepingInsert(type, event, settings) || handleInsert(type, event, settings) {
             controlAlone = false; loneShift.cancel(); loneOption.cancel(); loneCommand.cancel()
             return nil
@@ -593,7 +625,7 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         if event.flags.contains(.maskControl) { mods.insert(.control) }
         if event.flags.contains(.maskAlternate) { mods.insert(.option) }
         if event.flags.contains(.maskCommand) { mods.insert(.command) }
-        if capsDown && capsAllowed(settings) { mods.insert(.turnover); chordFired = true }
+        if capsDown && capsAllowed(settings) { mods.insert(.turnover) }
         if insertForEvent { mods.insert(.turnover) }
         if event.getIntegerValueField(.eventSourceUserData) == Self.typedTurnOverMarker { mods.insert(.turnover) }
         // VO-Semicolon locked the TurnOver key: every key is a TurnOver key until it is unlocked (VoiceOver's own).
@@ -702,7 +734,6 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         case .consume: return .some(nil)
         case .toggleNumbers: onMain { Keypad.toggleWindows() }; return .some(nil)
         case .command(let g, let action):
-            if readerModifierDown { chordFired = true }
             onMain { BrowseModeDocument.keyBypassedInputManager(); Keypad.run(g, windows: s.windowsKeys, action: action) }
             return .some(nil)
         }
