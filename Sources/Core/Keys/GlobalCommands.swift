@@ -803,8 +803,14 @@ public final class GlobalCommands: ScriptableObject {
         }
         // The handler itself, not executeScript: that would make this the last script run, and the caller's
         // second press (VO-M-M) would no longer count as a repeat.
-        guard let g = KeyboardGesture(identifier: "kb:control+f2"), let s = ScriptHandler.findScript(for: g) else { return }
-        s.handler(g)
+        // Control F2 can itself be bound to Open Menus. Call the built-in action directly.
+        guard let g = KeyboardGesture(identifier: "kb:control+f2") else { return }
+        guard let action = builtInMenuAction(in: GlobalPluginHandler.shared.plugins) else { g.send(); return }
+        action.handler(g)
+    }
+
+    package static func builtInMenuAction(in plugins: [GlobalPlugin]) -> Script? {
+        plugins.first(where: { $0 is MenuNavigationPlugin })?.script(named: "menuBar_activate")
     }
 
     static func spoken(_ identifier: String) -> String {
