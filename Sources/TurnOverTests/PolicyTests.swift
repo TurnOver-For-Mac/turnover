@@ -33,6 +33,143 @@ private func source(_ file: String) -> String {
 }
 
 func policyTests() {
+    test("VoiceOver output: returning before the activation notification needs a fresh visit") {
+        let old = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3)
+        expect(old.step(muted: false), .start)
+        old.offer("in flight")
+        expect(old.take(), "in flight")
+        old.offer("stale")
+        old.leaveApp()
+        expect(old.current(app: 11, voice: 22, activation: 3), false)
+        old.replied()
+        expect(old.take(), nil)
+        let fresh = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3)
+        expect(fresh.step(muted: false), .start)
+        fresh.offer("back")
+        expect(fresh.take(), "back")
+    }
+    test("VoiceOver output: unmuting alone does not grant keyboard ownership") {
+        let visit = VoiceOverSpeechSession(app: 10, voice: 20, activation: 30)
+        expect(visit.step(muted: false), .start)
+        expect(visit.keyboardReady, false)
+        expect(visit.take(opening: true), "", "silent activation uses no personal text")
+        expect(visit.take(opening: true), nil)
+        expect(visit.keyboardReady, false)
+        visit.replied()
+        expect(visit.keyboardReady, true)
+        expect(visit.take(opening: true), nil)
+        visit.leaveApp()
+        expect(visit.keyboardReady, false)
+        let rejected = VoiceOverSpeechSession(app: 10, voice: 20, activation: 31)
+        _ = rejected.step(muted: false)
+        rejected.offer("Public activation")
+        expect(rejected.take(opening: true), "Public activation")
+        rejected.retire()
+        expect(rejected.keyboardReady, false)
+    }
+    test("VoiceOver output: a replacement process must accept speech before it can keep the keys") {
+        let failed = VoiceOverSpeechSession(app: 10, voice: 20, activation: 30)
+        expect(failed.step(muted: false), .start)
+        expect(failed.take(opening: true), "")
+        failed.retire()
+        expect(failed.keyboardReady, false)
+
+        let replacement = VoiceOverSpeechSession(app: 10, voice: 21, activation: 31)
+        expect(failed.current(app: 10, voice: 21, activation: 31), false)
+        expect(replacement.step(muted: nil), .wait)
+        expect(replacement.take(opening: true), nil)
+        expect(replacement.step(muted: false), .start)
+        expect(replacement.take(opening: true), "")
+        failed.replied()
+        expect(replacement.keyboardReady, false, "a reply from the failed process cannot take the keyboard")
+        replacement.replied()
+        expect(replacement.keyboardReady, true)
+    }
+    test("VoiceOver output: recover after Command Tab retired the old session with no mute lease") {
+        let old = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3)
+        expect(old.step(muted: false), .start)
+        old.offer("previous app")
+        old.retire()
+        expect(old.take(), nil)
+        expect(VoiceOverSpeechSession.mayControlKeyboard(usesVoiceOver: true, sessionReady: false), false)
+        expect(VoiceOverSpeechSession.mayControlKeyboard(usesVoiceOver: true, sessionReady: true), true)
+        expect(VoiceOverSpeechSession.mayControlKeyboard(usesVoiceOver: false, sessionReady: false), true)
+        expect(VoiceOverSpeechSession.canPrepare(hasLease: true, muteIsCurrent: false), false)
+        expect(VoiceOverSpeechSession.canPrepare(hasLease: true, muteIsCurrent: true), true)
+        expect(VoiceOverSpeechSession.canPrepare(hasLease: false, muteIsCurrent: false), true)
+        let next = VoiceOverSpeechSession(app: 12, voice: 22, activation: 3)
+        next.offer("new app")
+        expect(next.step(muted: nil), .wait)
+        expect(next.take(), nil)
+        expect(next.step(muted: false), .start)
+        expect(next.take(), "new app")
+    }
+    test("VoiceOver output: one foreground visit, one keyboard activation and one VoiceOver process") {
+        let start = ContinuousClock.now
+        let session = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3, now: start)
+        expect(session.current(app: 11, voice: 22, activation: 3), true)
+        expect(session.current(app: 12, voice: 22, activation: 3), false)
+        expect(session.current(app: 11, voice: 23, activation: 3), false)
+        expect(session.current(app: 11, voice: 22, activation: 4), false)
+        expect(session.step(muted: nil, now: start), .wait)
+        expect(session.step(muted: true, now: start), .wait)
+        session.offer("unconfirmed")
+        expect(session.take(), nil)
+        expect(session.step(muted: false, now: start + .seconds(2)), .stop)
+    }
+    test("VoiceOver output: wait for the release, group announcements and discard pending speech on cancel") {
+        let start = ContinuousClock.now
+        let session = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3, now: start)
+        expect(session.step(muted: false, now: start), .start)
+        expect(session.step(muted: nil, now: start + .seconds(3)), .running)
+        session.offer("shop")
+        session.offer("link")
+        expect(session.take(), "shop, link")
+        session.offer("previous")
+        expect(session.take(), nil)
+        session.cancel()
+        session.replied()
+        expect(session.take(), nil)
+        session.offer("next")
+        expect(session.take(), "next")
+        expect(session.step(muted: false, now: start + .seconds(3600)), .running)
+    }
+
+
+    test("VoiceOver output: never start the player before mute, or VoiceOver before the last player completion") {
+        let session = VoiceOverSpeechSession(app: 1, voice: 2, activation: 3)
+        var events: [String] = []
+        session.beginPlayer = { events.append("mute") }
+        session.endPlayer = { events.append("release") }
+        session.offer("first")
+        expect(session.take(), nil)
+        expect(session.step(muted: false), .start)
+        expect(session.take(), "first")
+        session.replied()
+        let first = UUID(), second = UUID(), third = UUID()
+        session.play(id: first, source: "pointer") { events.append($0 ? "pointer" : "cancelled") }
+        session.play(id: second, source: nil) { events.append($0 ? "second" : "lost") }
+        expect(events, ["mute"])
+        session.cancelWaiting(source: "pointer")
+        session.playerFinished(first)
+        session.offer("next")
+        expect(session.take(), nil)
+        session.playerMutedVoiceOver()
+        session.play(id: third, source: nil) { events.append($0 ? "third" : "lost") }
+        session.playerFinished(second)
+        expect(events, ["mute", "cancelled", "second", "third"])
+        expect(session.take(), nil)
+        session.playerFinished(third)
+        expect(events.last, "release")
+        expect(session.step(muted: true), .wait)
+        expect(session.take(), nil)
+        expect(session.step(muted: false), .start)
+        expect(session.take(), "next")
+        session.play(id: UUID(), source: nil) { events.append($0 ? "leaked" : "retired") }
+        session.retire()
+        session.playerMutedVoiceOver()
+        expect(events.last, "retired")
+    }
 
     test("spoken lists: refreshing status items preserves the open list and cannot replace a newer list") {
         let menu = TurnOverMenu.shared
@@ -94,6 +231,24 @@ func policyTests() {
             }
         }
     }
+    test("mode speech: TurnOver can announce through a ready and unmuted native session") {
+        func ready(_ reader: ModeSpeechPolicy.Reader = .turnOver, generation: Int = 7, active: Bool = true,
+                   nativeReady: Bool? = true, muteKnown: Bool = true, muted: Bool = false) -> Bool {
+            ModeSpeechPolicy.canAnnounce(reader: reader, generation: generation, currentGeneration: 7,
+                                         coexisting: true, turnOverActive: active, voiceOverEnabled: true,
+                                         voiceOverSilent: muted, voiceOverRunning: true,
+                                         voiceOverMuteKnown: muteKnown, turnOverNativeReady: nativeReady)
+        }
+        expect(ready(), true)
+        expect(ready(nativeReady: false), false)
+        expect(ready(nativeReady: nil), false, "local output still requires a confirmed mute")
+        expect(ready(muteKnown: false), false, "wait until the earlier mute has been released")
+        expect(ready(muted: true), false)
+        expect(ready(generation: 6), false)
+        expect(ready(.voiceOver), false)
+        expect(ready(.voiceOver, active: false), true)
+    }
+
     test("mode delivery: foreground owner and readiness are checked again after settling") {
         var time = 0.0
         var queued: [(Double, @MainActor () -> Void)] = []
@@ -395,7 +550,7 @@ func policyTests() {
     test("CoExist: a release counts only the helper's own answer to off, in order") {
         var acks = CoexistReleaseAcks()
         let first = acks.send(), second = acks.send()
-        check(!acks.isAcknowledged(first), "a sent off is not a release")
+        check(!acks.isAcknowledged(first) && !acks.settled, "a sent off is not a release")
         acks.receive("off 7")
         acks.receive("status 123 off a")
         check(!acks.isAcknowledged(first), "a lease expiry or status reply is not an answer to off")
@@ -403,7 +558,7 @@ func policyTests() {
         check(acks.isAcknowledged(first) && !acks.isAcknowledged(second), "one answer releases only the earlier request")
         acks.receive("off")
         acks.receive("off")
-        check(acks.isAcknowledged(second), "the second answer releases the second request")
+        check(acks.isAcknowledged(second) && acks.settled, "the second answer releases the second request")
         let third = acks.send()
         check(!acks.isAcknowledged(third), "a spare answer before a request cannot release it")
     }
@@ -473,7 +628,9 @@ func policyTests() {
         let menu = source("Sources/TurnOver/MenuAnywhere.swift")
         check(output.contains("modeDelivery.announce(text"), "production calls the tested delivery loop")
         check(output.contains("self?.readyModeReader(generation: generation)"), "production supplies live foreground readiness")
-        check(lead.contains("let reader: ModeSpeechPolicy.Reader = shouldLead(front)"), "foreground app selects the receiving reader")
+        check(lead.contains("let front = app.map(Self.readerBundle)") &&
+              lead.contains("!systemOwnsForeground(app) && shouldLead(front)"),
+              "mode speech uses the effective app and honours the system handover")
         check(lead.contains("self.sayModeWhenReady(voiceOverWords, generation: generation)"), "settled handback schedules the mode words")
         check(app.contains("MenuAnywhere.shared.cycleLeadMode =") && app.contains("self?.lead.cycleMode()"), "the actual layer callback reaches the mode change")
         check(menu.contains("cycleLeadMode?(); return"), "the claimed layer A key invokes its callback")
@@ -524,6 +681,30 @@ func policyTests() {
             check(!suspension.mayRestore(id, foreground: .game, suspended: false),
                   "a later switch into a game blocks the still-pending fallback")
         }
+    }
+    test("TurnOver Key: replacing the signed executable at the same path invalidates the old live copy") {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let image = folder.appendingPathComponent("helper")
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            defer { try? fm.removeItem(at: folder) }
+            try fm.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: image)
+            let child = Process()
+            child.executableURL = image
+            child.arguments = ["10"]
+            try child.run()
+            defer {
+                if child.isRunning { child.terminate() }
+                child.waitUntilExit()
+            }
+            let pid = child.processIdentifier
+            check(KeyHelperImage.matches(pid: pid, installed: image), "a live copy matches its installed image")
+            try fm.removeItem(at: image)
+            check(!KeyHelperImage.matches(pid: pid, installed: image), "an absent image is never verified")
+            try fm.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: image)
+            check(!KeyHelperImage.matches(pid: pid, installed: image), "the prior process cannot stand in for a new helper")
+        } catch { Harness.fail("could not exercise the helper replacement: \(error)") }
     }
     test("CoExist: TurnOver Key's toggle is acknowledged as soon as the listener starts") {
         let server = ControlServer()
@@ -605,39 +786,206 @@ func policyTests() {
             }
         }
     }
-    test("CoExist onboarding: a new install enables CoExist for the approved apps") {
+    test("permission recovery: handles the first missing permission and skips input while untrusted") {
+        var inputChecks = 0
+        func inputGranted() -> Bool {
+            inputChecks += 1
+            return false
+        }
+
+        expect(PermissionRecovery.needed(trusted: false, inputGranted: inputGranted(), audioDenied: true), .accessibility)
+        expect(inputChecks, 0)
+        expect(PermissionRecovery.needed(trusted: true, inputGranted: inputGranted(), audioDenied: true), .inputMonitoring)
+        expect(inputChecks, 1)
+        expect(PermissionRecovery.needed(trusted: true, inputGranted: true, audioDenied: true), .audio)
+        expect(PermissionRecovery.needed(trusted: true, inputGranted: true, audioDenied: false), nil)
+    }
+    test("permission recovery: each permission opens its privacy pane") {
+        let prefix = "x-apple.systempreferences:com.apple.preference.security?"
+        expect(PermissionRecovery.accessibility.settingsURL?.absoluteString, prefix + "Privacy_Accessibility")
+        expect(PermissionRecovery.inputMonitoring.settingsURL?.absoluteString, prefix + "Privacy_ListenEvent")
+        expect(PermissionRecovery.audio.settingsURL?.absoluteString, prefix + "Privacy_ScreenCapture")
+    }
+    test("shortcut practice: follows the exercises and goes back to their prompts") {
+        withCoexistOnboardingDefaults { defaults in
+            var practice = ShortcutPractice()
+            practice.back()
+            expect(practice.step, .menu, "back stays at the first exercise")
+
+            let exercises: [(ShortcutPractice.Key, ShortcutPractice.Step, ShortcutPractice.Step)] = [
+                (.menu, .menuList, .menu),
+                (.escape, .layer, .menu),
+                (.layer, .layerPrompt, .layer),
+                (.down, .layerList, .layer),
+                (.escape, .turnOff, .layer),
+                (.period, .turnOn, .turnOff),
+                (.period, .giveToVoiceOver, .turnOff),
+                (.slash, .giveToTurnOver, .giveToVoiceOver),
+                (.slash, .finished, .giveToVoiceOver),
+            ]
+            for (key, next, previous) in exercises {
+                expect(practice.press(key), .show, "show the \(next) page")
+                expect(practice.step, next)
+                var goingBack = practice
+                goingBack.back()
+                expect(goingBack.step, previous, "back from \(next)")
+            }
+            expect(practice.press(.slash), .hint, "finished does not wrap")
+            expect(practice.press(.escape), .close)
+            expect(practice.step, .finished)
+            check(ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "reaching the last page leaves completion to the caller")
+        }
+    }
+    test("shortcut practice: lets native arrows through and handles both layer exits") {
+        var practice = ShortcutPractice()
+        expect(practice.press(.layer), .hint)
+        expect(practice.press(.up), .pass)
+        expect(practice.press(.down), .pass)
+        expect(practice.press(.escape), .close)
+        expect(practice.step, .menu)
+
+        expect(practice.press(.menu), .show)
+        expect(practice.press(.down), .pass)
+        expect(practice.press(.period), .hint)
+        expect(practice.step, .menuList)
+        expect(practice.press(.escape), .show)
+        expect(practice.press(.layer), .show)
+
+        var fromPrompt = practice
+        expect(fromPrompt.press(.escape), .show)
+        expect(fromPrompt.step, .turnOff)
+        expect(practice.press(.up), .show)
+        expect(practice.step, .layerList)
+        expect(practice.press(.up), .pass)
+        expect(practice.step, .layerList)
+        expect(practice.press(.escape), .show)
+        expect(practice.step, .turnOff)
+    }
+    test("shortcut practice: a permissions restart goes back to setup exactly until dismissed") {
+        withCoexistOnboardingDefaults { defaults in
+            @MainActor func resume(_ existed: Bool) -> Bool {
+                ShortcutPractice.resumeSetup(settingsExisted: existed, defaults: defaults)
+            }
+            check(!resume(true), "the first upgrade begins with M")
+            ShortcutPractice.reachedSetup(defaults: defaults)
+            check(ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "return after Quit and Reopen")
+            expect(ShortcutPractice(resumeSetup: resume(true)).step, .finished)
+            expect(ShortcutPractice(resumeSetup: resume(false)).step, .menu, "a new profile starts at M")
+            ShortcutPractice.markSeen(defaults: defaults)
+            check(!resume(true), "no return after Done")
+            check(!ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "completion persists")
+        }
+    }
+    test("shortcut practice: the direct keymap cannot open a live menu during practice") {
+        let menu = TurnOverMenu.shared
+        let saved = menu.practiceMenuKey
+        defer { menu.practiceMenuKey = saved }
+        var pressed = 0
+        menu.practiceMenuKey = { pressed += 1; return true }
+        menu.open()
+        expect(pressed, 1)
+        check(!menu.isOpen, "practice intercepted the real menu")
+    }
+    test("shortcut practice: keeps its own completion marker and can replay") {
+        withCoexistOnboardingDefaults { defaults in
+            defaults.set(true, forKey: "welcomed-26")
+            defaults.set(true, forKey: "coexistOnboarding26Seen")
+            check(ShortcutPractice.isDue(settingsExisted: false, defaults: defaults), "due on a fresh install")
+            check(ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "older welcomes leave practice due on upgrade")
+
+            var practice = ShortcutPractice()
+            expect(practice.press(.menu), .show)
+            expect(practice.press(.escape), .show)
+            expect(practice.press(.escape), .close)
+            check(ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "closing an unfinished practice leaves it due")
+
+            ShortcutPractice.markSeen(defaults: defaults)
+            defaults.removeObject(forKey: "welcomed-26")
+            defaults.removeObject(forKey: "coexistOnboarding26Seen")
+            check(!ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "explicit completion or skip persists independently")
+            check(ShortcutPractice.isDue(settingsExisted: false, defaults: defaults), "missing settings require a fresh practice")
+
+            var replay = ShortcutPractice()
+            expect(replay.step, .menu)
+            expect(replay.press(.menu), .show)
+            expect(replay.step, .menuList)
+            check(!ShortcutPractice.isDue(settingsExisted: true, defaults: defaults), "replaying leaves the completion marker set")
+        }
+    }
+    test("Speak using: default to VoiceOver on a fresh CoExist installation") {
+        withCoexistOnboardingDefaults { defaults in
+            expect(CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true).speech.useVoiceOver, true)
+            expect(CoexistOnboarding.firstRunSettings(defaults: defaults, supported: false).speech.useVoiceOver, false)
+        }
+    }
+    test("CoExist onboarding: a new install gives TurnOver ordinary apps and VoiceOver system settings") {
         withCoexistOnboardingDefaults { defaults in
             let settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
             check(defaults.bool(forKey: "coexist"), "CoExist is enabled")
             expect(settings.applications.leadBundles, approvedCoexistApps)
             check(settings.applications.switchesAsAppsChange, "automatically switch readers")
             check(approvedCoexistApps.allSatisfy { settings.applications.listedForTurnOver($0) }, "TurnOver leads in the approved apps")
-            check(!settings.applications.listedForTurnOver("com.apple.Notes"), "VoiceOver leads outside the list")
+            expect(settings.applications.effectiveLeadMode, "everywhere")
+            check(settings.applications.listedForTurnOver("com.apple.Notes"), "TurnOver also leads outside the starter list")
+            for bundle in ["com.apple.systempreferences", "com.apple.VoiceOverUtility"] {
+                check(LeadPolicy.prefersVoiceOver(bundle), "protect \(bundle)")
+                check(!settings.applications.listedForTurnOver(bundle), "VoiceOver reads \(bundle)")
+                var changed = settings
+                check(!SettingsBridge.changeReader(bundle, toTurnOver: true, settings: &changed), "menu cannot override protection")
+                check(!SettingsBridge.readerApps(changed, front: (bundle, bundle)).contains { $0.bundle == bundle },
+                      "protected destinations have no reader toggle")
+            }
             check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "26", defaults: defaults, supported: true),
                   "a relaunch after the new welcome does not show the update page")
         }
     }
-    test("CoExist onboarding: first run after a settings reset uses apps mode despite retained defaults") {
+    test("CoExist onboarding: first run after a settings reset uses everywhere mode despite retained defaults") {
         withCoexistOnboardingDefaults { defaults in
             defaults.set(approvedCoexistApps, forKey: "coexistAppsOffered")
             defaults.set(true, forKey: "coexistOnboarding26Seen")
             defaults.set(false, forKey: "coexist")
             let settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
             check(defaults.bool(forKey: "coexist"), "the new settings use CoExist")
-            expect(settings.applications.effectiveLeadMode, "apps")
+            expect(settings.applications.effectiveLeadMode, "everywhere")
             expect(settings.applications.leadBundles, approvedCoexistApps)
+        }
+    }
+    test("Apps TurnOver reads preserves both assignment policies and foreground plug-in apps") {
+        withCoexistOnboardingDefaults { defaults in
+            var settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
+            settings.applications.leadMode = "apps"
+            let id = "org.example.Reader"
+            let rows = SettingsBridge.readerApps(settings, front: (id, "Reader"))
+            check(rows.contains { $0.bundle == id && $0.name == "Reader" }, "the unassigned foreground app is offered")
+            check(!settings.applications.listedForTurnOver(id), "unassigned")
+            check(SettingsBridge.changeReader(id, toTurnOver: true, settings: &settings), "assigned")
+            let original = settings.applications.leadBundles
+            settings.applications.leadMode = "everywhere"
+            check(SettingsBridge.changeReader(id, toTurnOver: false, settings: &settings), "excluded")
+            check(!settings.applications.listedForTurnOver(id), "VoiceOver gets it")
+            check(SettingsBridge.readerApps(settings, front: nil).contains { $0.bundle == id }, "a saved exception is offered while the app is closed")
+            expect(settings.applications.leadBundles, original)
+            check(!SettingsBridge.changeReader(id, toTurnOver: false, settings: &settings), "idempotent")
+            settings.applications.leadMode = "voiceover"
+            check(!SettingsBridge.changeReader(id, toTurnOver: true, settings: &settings), "never override VoiceOver everywhere")
+            expect(settings.applications.voiceOverBundles, [id], "VoiceOver everywhere preserves the exception")
         }
     }
     test("CoExist onboarding: an update gives newly listed apps once, never one given back to VoiceOver") {
         withCoexistOnboardingDefaults { defaults in
             var settings = CoexistOnboarding.firstRunSettings(defaults: defaults, supported: true)
             check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "nothing new straight after the welcome")
+            settings.applications.leadMode = "apps"
+            defaults.set(approvedCoexistApps, forKey: "coexistAppsOffered")
             // An app given back to VoiceOver, and an older list that lacked Music.
             settings.applications.leadBundles.removeAll { $0 == "com.apple.Music" || $0 == "com.apple.mail" }
             var offered = Set(defaults.stringArray(forKey: "coexistAppsOffered") ?? [])
             offered.remove("com.apple.Music")
             defaults.set(Array(offered), forKey: "coexistAppsOffered")
-            check(CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "the update adds the new app")
+            check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "native updates respect assignments")
+            check(!settings.applications.leadBundles.contains("com.apple.Music"), "native updates leave Music alone")
+            settings.speech.useVoiceOver = false
+            check(CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "legacy update adds the new app")
             check(settings.applications.leadBundles.contains("com.apple.Music"), "Music added")
             check(!settings.applications.leadBundles.contains("com.apple.mail"), "Mail stays with VoiceOver")
             check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true), "once only")
@@ -657,7 +1005,7 @@ func policyTests() {
             check(!CoexistOnboarding.takeUpdatePage(settingsExisted: true, build: "27", defaults: defaults, supported: true), "a later update never repeats it")
         }
     }
-    test("CoExist onboarding: Alongside enables the saved app lists, even an empty list") {
+    test("CoExist onboarding: Alongside preserves the saved app lists, even an empty list") {
         withCoexistOnboardingDefaults { defaults in
             for bundles in [[], ["com.example.reader", "com.apple.Terminal"]] {
                 var before = Config()
@@ -665,6 +1013,7 @@ func policyTests() {
                 before.applications.voiceOverBundles = ["com.apple.Safari"]
                 before.applications.directApps = ["com.example.game"]
                 before.applications.leadMode = "apps"
+                before.applications.perAppReaders = true
                 before.general.keyboardStyle = KeyboardStyle.jaws.rawValue
                 guard let settings = CoexistOnboarding.settingsAfterUpdateChoice(useAlongside: true, defaults: defaults, supported: true, load: { before }) else {
                     Harness.fail("Alongside did not produce settings")
@@ -680,7 +1029,7 @@ func policyTests() {
             }
         }
     }
-    test("CoExist onboarding: Alongside replaces the unused everywhere list and preserves manual switching") {
+    test("CoExist onboarding: Alongside preserves the everywhere exception list and manual switching") {
         withCoexistOnboardingDefaults { defaults in
             for perAppReaders in [false, true] {
                 var before = Config()
@@ -693,8 +1042,9 @@ func policyTests() {
                     Harness.fail("Alongside did not produce settings")
                     return
                 }
-                expect(settings.applications.effectiveLeadMode, "apps")
-                expect(settings.applications.leadBundles, approvedCoexistApps)
+                expect(settings.applications.effectiveLeadMode, "everywhere")
+                expect(settings.applications.perAppReaders, perAppReaders)
+                expect(settings.applications.leadBundles, before.applications.leadBundles)
                 expect(settings.applications.voiceOverBundles, before.applications.voiceOverBundles)
                 check(!settings.applications.switchesAsAppsChange, "the existing manual switching choice stays in effect")
                 check(!CoexistOnboarding.addNewApps(to: &settings, defaults: defaults, supported: true),
@@ -747,8 +1097,9 @@ func policyTests() {
     }
     test("lead policy: the three modes, the hand switch and games, as a table") {
         typealias I = LeadPolicy.Inputs
-        func i(game: Bool = false, pin: Bool? = nil, mode: String = "apps", supported: Bool = true, vo: Bool = false, listed: Bool = false) -> I {
-            I(gameLeads: game, pin: pin, leadMode: mode, supported: supported, inVoiceOverList: vo, inLeadList: listed)
+        func i(game: Bool = false, pin: Bool? = nil, mode: String = "apps", supported: Bool = true, vo: Bool = false, listed: Bool = false, excluded: Bool = false) -> I {
+            I(gameLeads: game, pin: pin, leadMode: mode, supported: supported, inVoiceOverList: vo, inLeadList: listed,
+              explicitlyWithVoiceOver: excluded)
         }
         let table: [(String, I, Bool)] = [
             ("apps mode, a supported app in the list", i(listed: true), true),
@@ -763,8 +1114,31 @@ func policyTests() {
             ("VoiceOver everywhere: even a game", i(game: true, mode: "voiceover"), false),
             ("a game in apps mode", i(game: true, supported: false), true),
             ("a game switched off by hand", i(game: true, pin: false), false),
+            ("an everywhere game given to VoiceOver", i(game: true, mode: "everywhere", vo: true), false),
+            ("a selected-mode game given to VoiceOver", i(game: true, excluded: true), false),
+            ("a selected-mode game ignores the dormant everywhere list", i(game: true, vo: true), true),
         ]
         for (what, inputs, want) in table { expect(LeadPolicy.leads(inputs), want, what) }
+    }
+    test("Reader preferences: an explicit game exclusion in Apps mode survives settings reload") {
+        let steam = Games.steamBundle
+        var apps = Config.Applications()
+        apps.perAppReaders = true
+        apps.leadMode = "apps"
+        check(!apps.explicitlyWithVoiceOver(steam), "a game never assigned has no explicit choice")
+        apps.give(steam, toTurnOver: false)
+        do {
+            apps = try JSONDecoder().decode(Config.Applications.self, from: JSONEncoder().encode(apps))
+        } catch {
+            Harness.fail("Game reader choice could not round-trip: \(error)")
+        }
+        check(apps.explicitlyWithVoiceOver(steam), "an explicit refusal is decoded")
+        apps.leadMode = "everywhere"
+        check(!apps.explicitlyWithVoiceOver(steam), "the two modes keep distinct assignments")
+        apps.leadMode = "apps"
+        apps.give(steam, toTurnOver: true)
+        check(!apps.explicitlyWithVoiceOver(steam), "a later choice clears the refusal")
+        check(apps.listedForTurnOver(steam), "the game is now on the TurnOver list")
     }
     test("CoExist: only Steam, Steam Helper, and game keys can switch VoiceOver off") {
         for bundle in ["com.valvesoftware.steam", "com.valvesoftware.steam.helper", "com.notproton.launcher.12345", "game:12345"] {
@@ -772,6 +1146,74 @@ func policyTests() {
         }
         for bundle in ["com.apple.finder", "com.example.other"] {
             check(!LeadPolicy.turnsVoiceOverOff(bundle: bundle), "\(bundle) keeps ordinary CoExist behavior")
+        }
+    }
+    test("Steam Activity: only the dedicated navigation profile with tracking disabled qualifies") {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let id = "profile-" + UUID().uuidString
+        let both = [Games.steamBundle, Games.steamHelperBundle]
+        func write(_ plist: [String: Any], _ file: String) throws {
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+                .write(to: dir.appendingPathComponent(file + ".plist"))
+        }
+        @MainActor func install(_ apps: [String], mask: Int = 8, name: String = "TurnOver Steam", overlap: Bool = false) throws {
+            var profiles: [String: [String: Any]] = [id: ["profileName": name, "profileMask": mask, "profileApps": apps]]
+            if overlap { profiles["other"] = ["profileApps": [Games.steamHelperBundle]] }
+            try write(["allProfiles": profiles], "master")
+        }
+        @MainActor func ready() -> Bool { VoiceOverSettings.steamNavigationActivity(in: dir) }
+        check(!ready(), "missing settings retain the fallback")
+        try install(both)
+        check(!ready(), "a missing Activity file is not proof")
+        try write(["SCRCUserDefaultsCursorTrackingEnabled": true], id)
+        check(!ready(), "tracking on")
+        try write(["SCRCUserDefaultsCursorTrackingEnabled": false], id)
+        check(ready(), "both Steam processes use navigation only")
+        try install([Games.steamBundle])
+        check(!ready(), "Big Picture is missing")
+        try install(both, mask: 10)
+        check(!ready(), "a speech override cannot opt in")
+        try install(both, name: "Personal")
+        check(!ready(), "respect a different Activity")
+        try install(both, overlap: true)
+        check(!ready(), "ambiguous assignments cannot opt in")
+        check(!VoiceOverSettings.steamNavigationActivity(in: dir, confirmedLocally: true), "readable conflicts win over a local trial")
+    }
+    test("Steam Activity: a local confirmation covers only an access denial") {
+        for confirmed in [true, false] {
+            for code in [CocoaError.Code.fileReadNoPermission, .fileReadNoSuchFile, .fileReadCorruptFile] {
+                let allowed = VoiceOverSettings.steamNavigationActivity(confirmedLocally: confirmed) { _ in throw CocoaError(code) }
+                expect(allowed, confirmed && code == .fileReadNoPermission, "only a verified trial without permission")
+            }
+        }
+    }
+    test("Steam Activity: keep VoiceOver for Steam and restore only our own game switch") {
+        for bundle in [Games.steamBundle, Games.steamHelperBundle] {
+            for leads in [true, false] {
+                @MainActor func change(on: Bool, ours: Bool) -> Bool? {
+                    LeadPolicy.coexistToggle(bundle: bundle, turnOverLeads: leads, voiceOverEnabled: on,
+                                             offForApp: ours, steamActivity: true)
+                }
+                expect(change(on: true, ours: false), nil, "keep the running voice")
+                expect(change(on: false, ours: false), nil, "manual off stays off")
+                expect(change(on: false, ours: true), true, "returning from a game restores VoiceOver")
+            }
+        }
+        expect(LeadPolicy.coexistToggle(bundle: "game:12345", turnOverLeads: true, voiceOverEnabled: true,
+                                        offForApp: false, steamActivity: true), false, "games still switch off")
+    }
+    test("CoExist: leaving a game restores the voice TurnOver uses without undoing manual off") {
+        for ours in [false, true] {
+            for on in [false, true] {
+                for bundle in ["com.openai.codex", Games.steamBundle, "game:12345"] {
+                    let toggle = LeadPolicy.coexistToggle(bundle: bundle, turnOverLeads: true, voiceOverEnabled: on,
+                                                          offForApp: ours, usesVoiceOverSpeech: true)
+                    let expected: Bool? = ours && !on ? true : nil
+                    expect(toggle, expected, "Steam and games keep the selected voice")
+                }
+            }
         }
     }
     test("CoExist: Steam, Steam Helper, and a game share one VoiceOver-off period") {
@@ -931,7 +1373,7 @@ func policyTests() {
         var input = GameInputSnapshot()
 
         @discardableResult
-        mutating func activate(_ app: String, at seconds: TimeInterval,
+        mutating func activate(_ app: String, at seconds: TimeInterval, blankClient: Bool = false,
                                launch: ((Date?, Date) -> GamePutBack.LaunchEvidence)? = nil) -> GamePutBack.Decision {
             let newcomer: GamePutBack.Newcomer
             switch app {
@@ -943,12 +1385,34 @@ func policyTests() {
             let now = Date(timeIntervalSince1970: 100 + seconds)
             let decision = activations.activate(app, newcomer: newcomer, at: now, input: input,
                 gameLeads: newcomer == .steam || newcomer == .steamHelper,
-                launchEvidence: { since in launch?(since, now) ?? (app == "Game" ? .steamAncestor : .none) })
+                blankSteamOverBigPicture: blankClient, launchEvidence: { since in launch?(since, now) ?? (app == "Game" ? .steamAncestor : .none) })
             if decision == .putBack || decision == .raiseBigPicture {
                 activations.didRequest(at: now, raiseBigPicture: decision == .raiseBigPicture)
             }
             return decision
         }
+    }
+    test("game put-back: a blank Steam client displaced Big Picture on both returns") {
+        var first = GameActivationTrial()
+        first.activate("Steam", at: 0)
+        first.activate("Steam Helper", at: 0.118)
+        var named = first
+        expect(named.activate("Steam", at: 0.286), .leave, "A real Steam window stays in front")
+        var late = first
+        expect(late.activate("Steam", at: 0.7, blankClient: true), .leave, "Only an immediate bounce qualifies")
+        for input in [GameInputSnapshot(keys: 1), GameInputSnapshot(leftClicks: 1), GameInputSnapshot(commandDown: true)] {
+            var user = first
+            user.input = input
+            expect(user.activate("Steam", at: 0.286, blankClient: true), .leave, "User input wins")
+        }
+        expect(first.activate("Steam", at: 0.286, blankClient: true), .putBack, "Direct bounce after 168 ms")
+        expect(first.activations.visit?.app, "Steam Helper", "Keep the arrow keys with Big Picture")
+        var second = GameActivationTrial()
+        second.activate("Steam", at: 0)
+        expect(second.activate("Finder", at: 0.709), .putBack, "Finder interrupted the client")
+        second.activate("Steam Helper", at: 0.815)
+        expect(second.activate("Steam", at: 1.019, blankClient: true), .putBack, "Bounce after 204 ms")
+        expect(second.activate("Steam", at: 1.1, blankClient: true), .limitReached, "Stop at two corrections")
     }
     test("game put-back: restore Big Picture after Command-Tab from Claude and a Finder grab") {
         // 11 Dec 2026, trial 17: Finder took the front 0.614 s after Big Picture with VoiceOver off.
@@ -1091,6 +1555,21 @@ func policyTests() {
         trial.activate("Steam Helper", at: 0)
         expect(trial.activate("Finder", at: 2), .putBack, "Finder starts the put-back within the visit window")
         expect(trial.activate("Steam", at: 3), .raiseBigPicture, "Steam answers within the request window")
+    }
+    test("game put-back: a fresh Steam selection earns a new focus recovery allowance") {
+        var trial = GameActivationTrial()
+        trial.activate("Steam Helper", at: 0)
+        expect(trial.activate("Finder", at: 0.6), .putBack)
+        expect(trial.activate("Steam", at: 0.7), .raiseBigPicture)
+        trial.activate("Steam Helper", at: 0.8)
+        expect(trial.activate("Finder", at: 1.4), .limitReached)
+        var automatic = trial
+        automatic.activate("Steam Helper", at: 2)
+        expect(automatic.activate("Finder", at: 2.6), .limitReached, "An automatic bounce does not reset the allowance")
+        trial.input = GameInputSnapshot(keys: 1, secondsSinceKeyOrClick: 0.1)
+        trial.activate("Steam", at: 3)
+        trial.activate("Steam Helper", at: 3.1)
+        expect(trial.activate("Finder", at: 3.7), .putBack, "A new user selection can recover again")
     }
     test("game put-back: the activation decision reports when the request limit ends a visit") {
         var trial = GameActivationTrial()
@@ -1247,6 +1726,27 @@ func policyTests() {
 }
 
 func activityTests() {
+    test("uninstall: legacy activity and reader checks gate destruction") {
+        for result: VoiceOverActivity.ChangeResult in [.busy, .cancelled, .failed("sample")] {
+            check(!result.permitsUninstall(readerAvailable: true), "unverified activity must abort")
+        }
+        check(!VoiceOverActivity.ChangeResult.verified.permitsUninstall(readerAvailable: false), "reader is required")
+        check(VoiceOverActivity.ChangeResult.verified.permitsUninstall(readerAvailable: true), "both checks passed")
+    }
+    test("uninstall: both editions keep the other's permissions and shared files") {
+        let editions = [ActiveReader.published, ActiveReader.developer]
+        for edition in editions {
+            let helper = "com.turnover.key"
+            let paired = ActiveReader.RemovalPlan(readerID: edition, embeddedHelperID: helper, installedReaders: Set(editions))
+            expect(paired?.resetIDs, [edition])
+            expect(paired?.remainingEdition, ActiveReader.other(than: edition))
+            expect(paired?.keepsSharedData, true)
+            expect(paired?.helperID, nil)
+            let alone = ActiveReader.RemovalPlan(readerID: edition, embeddedHelperID: helper, installedReaders: [edition])
+            expect(alone?.resetIDs, [edition, helper])
+            expect(alone?.keepsSharedData, false)
+        }
+    }
     test("VoiceOver Activity: the archive gains TurnOver's profile, a person's own profile for the same app gets the setting, and removal undoes both") {
         let export: [String: Any] = ["ArchiveVersion": "993", "export": [
             "default": ["SCRVerbosity_SCRVerbosityLevel": "SCRVerbosityMedium", "VoiceOverDefaultVoiceSelections": ["en", ["voiceId": "Alex", "volume": 1.0]]],
@@ -1266,6 +1766,9 @@ func activityTests() {
         expect(((turnOver["profileValues"] as! [String: Any])["SCRVerbosity_SCRVerbosityLevel"] as? String), "SCRVerbosityMedium", "the defaults are the profile's values")
         let off = try VoiceOverActivity.archive(on.data, apps: nil, touched: on.touched, masks: on.masks)
         check(VoiceOverActivity.installedApps(in: off.data) == nil, "removed")
+        check(VoiceOverActivity.removalVerified(expected: off.data, actual: off.data, touched: on.touched), "fresh export confirms removal")
+        check(!VoiceOverActivity.removalVerified(expected: off.data, actual: on.data, touched: on.touched), "unchanged export cannot confirm removal")
+        check(!VoiceOverActivity.removalVerified(expected: off.data, actual: Data(), touched: on.touched), "invalid export is not proof")
         let top2 = try PropertyListSerialization.propertyList(from: off.data, format: nil) as! [String: Any]
         let web2 = ((top2["export"] as! [String: Any])["allProfiles"] as! [[String: Any]]).first { (($0["profileInfo"] as! [String: Any])["profileName"] as! String) == "Web Browsing" }!
         expect(((web2["profileValues"] as! [String: Any])["SCRCategories_SCRCategorySystemWide_SCRSpeechComponentSettings_SCRDisableSpeech"] as? Bool), false, "the person's profile put back")

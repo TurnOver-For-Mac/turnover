@@ -59,6 +59,12 @@ package struct CodexReplyState {
 
 package final class CodexAppModule: AppModule {
     static let bundleID = "com.openai.codex"
+    private lazy var readingReturn = ReadingReturn(
+        pid: pid, composer: "Work with Codex", category: "Codex", pasteCommand: "codex_pasteIntoComposer",
+        pasteDescription: String(localized: "Pastes into the Codex composer after a return that kept the reading place", comment: "Keyboard command"),
+        mayFocusDocumentFirst: true,
+        conversation: { page, _ in CodexTranscript.readingReturnIdentity(in: page.webArea) }
+    )
     private struct Scan: Sendable {
         var reading: CodexTranscript.Reading?
         var regionText: [ElementKey: String]
@@ -122,7 +128,7 @@ package final class CodexAppModule: AppModule {
     private var titleSpeechSource: String { "codex.title.\(pid)" }
 
     private func speakInChat(_ words: () -> Void) {
-        Speech.asSource(speechSource) { Speech.asPrivate(words) }
+        Speech.asRedactedAnnouncement(source: speechSource, words)
     }
 
     package required init(pid: pid_t, bundleIdentifier: String, appName: String) {
@@ -140,6 +146,7 @@ package final class CodexAppModule: AppModule {
             gesture.send()
             self?.prepareChatSwitch()
         }
+        InputManager.passThroughWatchers.append { [weak self] gesture in self?.watchPowerArrow(gesture) }
     }
 
     private func readLatest(on page: BrowseModeDocument? = nil) {
@@ -155,11 +162,19 @@ package final class CodexAppModule: AppModule {
 
     package override func event_appModuleGainFocus() {
         reset()
+        readingReturn.arrived()
         schedule(after: .milliseconds(180))
     }
 
-    package override func event_appModuleLoseFocus() { reset() }
+    package override func event_appModuleLoseFocus() {
+        readingReturn.departed()
+        reset()
+    }
     package override func terminate() { reset() }
+
+    package override func script(for gesture: KeyboardGesture) -> Script? {
+        readingReturn.script(for: gesture, owner: self) ?? super.script(for: gesture)
+    }
 
     private func reset() {
         endChatSwitch()
@@ -170,7 +185,10 @@ package final class CodexAppModule: AppModule {
         timer = nil
         reader.cancel()
         powerStatusReader.cancel()
-        lastPowerStatus = nil
+        powerArrowReader.cancel()
+        powerFocus = nil
+        powerSpokenAt = nil
+        powerPickerOpenedAt = nil
         manualRead = nil
         state = CodexReplyState()
         announcedWindow = nil
@@ -590,13 +608,13 @@ package final class CodexAppModule: AppModule {
         guard !name.isEmpty, announcedWindow != window || announcedTitle != name else { return }
         // The eventual transcript change cancels the departed reply's source while this title may still be queued.
         Speech.cancel(source: titleSpeechSource)
-        Speech.asSource(titleSpeechSource) { Speech.asPrivate { Speech.speakOnly(name) } }
+        Speech.asRedactedAnnouncement(source: titleSpeechSource) { Speech.speakOnly(name) }
         announcedWindow = window
         announcedTitle = name
         if numberedSwitch { Log.io("codex: submitted the numbered chat title to speech") }
     }
 
-    private func receive(_ reading: CodexTranscript.Reading, manual: Bool) {
+    package func receive(_ reading: CodexTranscript.Reading, manual: Bool, now: Date = Date()) {
         let page = reading.page
         if state.current == nil || state.current?.speaker != reading.speaker || state.current?.responding != reading.responding {
             Log.io("codex: front chat snapshot, named \(page.title.isEmpty ? "no" : "yes"), speaker heading \(reading.speaker == nil ? "absent" : "present"), reply \(reading.reply.count) characters, responding \(reading.responding)")
@@ -616,7 +634,6 @@ package final class CodexAppModule: AppModule {
         if announcedWindow != page.window || announcedTitle != reading.documentTitle || reading.documentTitle.isEmpty {
             announceChatTitle(page.title, in: page.window)
         }
-        let now = Date()
         let quiet = ClaudeProgressReadiness.decision(keyQuietFor: now.timeIntervalSince(InputManager.lastKeyDownAt),
                                                      speechBusy: Speech.player?.isBusy ?? false) == .release
         let automatic = readReplies && config.presentation.reportDynamicContentChanges
@@ -664,44 +681,141 @@ package final class CodexAppModule: AppModule {
         var progress = LiveRegions.ReplyProgress()
     }
     private var notices: [Notice] = []
-    private let powerStatusReader = AXWalkRunner<String>()
-    private var lastPowerStatus: (key: Date, text: String)?
+    private enum PowerRead: Sendable {
+        case focus(announce: Bool)
+        case status(ElementKey, owner: ElementKey?)
+        case arrow(previousLevel: String?)
+    }
+    private struct PowerReading: Sendable {
+        var level = ""
+        var announcement = ""
+    }
+    private let powerStatusReader = AXWalkRunner<PowerReading>()
+    private let powerArrowReader = AXWalkRunner<PowerReading>()
+    private var powerFocus: (item: ElementKey, window: ElementKey, level: String?)?
+    private var powerSpokenAt: Date?
+    private var powerPickerOpenedAt: Date?
 
-    /// Codex's Power item and its polite status are siblings. Its names are localized, so prefer the
-    /// program's class names and use the English item name when Chromium omits its DOM attributes.
+    nonisolated private static func hasClass(_ element: AXUIElement, _ prefix: String) -> Bool {
+        (element.attr("AXDOMClassList") as? [String])?.contains { $0.hasPrefix(prefix) } == true
+    }
+
+    // Chromium now nests the slider several groups below the picker that owns its announcement.
+    nonisolated private static func powerTrack(for item: AXUIElement) -> AXUIElement? {
+        var node = item
+        for _ in 0..<6 {
+            guard let parent = node.element(kAXParentAttribute), parent.role == "AXGroup" else { break }
+            if hasClass(parent, "ViewTrack-") { return parent }
+            node = parent
+        }
+        return nil
+    }
+
+    // On entry the live region can still contain the previous selection. Read the visible effort
+    // beside the model instead, without splitting localized model or effort names into words.
+    nonisolated private static func currentPower(on track: AXUIElement?) -> String {
+        guard var node = track else { return "" }
+        for prefix in ["ViewControls-", "ViewToggle-", "ViewToggleContent-"] {
+            guard let child = node.elements(kAXChildrenAttribute).prefix(10).first(where: { hasClass($0, prefix) })
+            else { return "" }
+            node = child
+        }
+        let labels = node.elements(kAXChildrenAttribute).filter { $0.role == "AXStaticText" }
+        guard labels.count == 2 else { return "" }
+        return (labels[1].string(kAXValueAttribute) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func handlePowerStatus(_ status: AXUIElement, window: AXUIElement) -> Bool {
-        let classNames = status.attr("AXDOMClassList") as? [String] ?? []
-        let exactStatus = classNames.contains { $0.hasPrefix("KeyboardAnnouncement-") }
-        guard let focus = API.focusObject, focus.axRole == "AXMenuItem" else { return exactStatus }
-        let focusClasses = focus.element.attr("AXDOMClassList") as? [String] ?? []
-        guard focus.name == "Power" || focusClasses.contains(where: { $0.hasPrefix("SliderKeyboardControl-") }),
+        let exactStatus = Self.hasClass(status, "KeyboardAnnouncement-")
+        guard let focus = API.focusObject, focus.axRole == "AXMenuItem",
+              focus.name == "Power" || Self.hasClass(focus.element, "SliderKeyboardControl-"),
               let parent = focus.element.element(kAXParentAttribute), exactStatus || parent.role != "AXMenu",
-              status.element(kAXParentAttribute)?.isSame(parent) == true else { return exactStatus }
+              let owner = status.element(kAXParentAttribute) else { return exactStatus }
+        let sibling = owner.isSame(parent)
+        guard sibling || exactStatus else { return false }
         let keyAt = InputManager.lastKeyDownAt
         guard ["kb:leftArrow", "kb:rightArrow"].contains(InputManager.lastKeyIdentifier),
               Date().timeIntervalSince(keyAt) < 0.4 else { return true }
+        guard powerSpokenAt != keyAt else { return true }
+        readPower(item: ElementKey(focus.element), window: ElementKey(window), keyAt: keyAt,
+                  reason: .status(ElementKey(status), owner: sibling ? nil : ElementKey(owner)))
+        return true
+    }
 
+    // The level can change without an AX notification. The focused row does not expose it, but
+    // the part of the picker that shows the current model and effort updates.
+    private func watchPowerArrow(_ gesture: KeyboardGesture) {
+        guard ["kb:leftArrow", "kb:rightArrow"].contains(gesture.identifier),
+              InputManager.lastKeyIdentifier == gesture.identifier, eligible,
+              config.presentation.reportDynamicContentChanges, let focus = API.focusObject,
+              focus.axRole == "AXMenuItem",
+              focus.name == "Power" || Self.hasClass(focus.element, "SliderKeyboardControl-") else { return }
+        let item = ElementKey(focus.element)
+        let known = powerFocus?.item == item ? powerFocus : nil
+        guard let window = known?.window ?? AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute).map(ElementKey.init)
+        else { return }
+        let keyAt = InputManager.lastKeyDownAt
         let generation = visit
-        let source = ElementKey(status)
-        let focusedItem = ElementKey(focus.element)
-        let focusedWindow = ElementKey(window)
-        powerStatusReader.submit(collect: { request in
-            let budget = AXWalkBudget(request: request, duration: 100_000_000, maxAXQueries: 20)
-            let text = AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
-                ClaudeTranscript.text(of: source.element, skipHidden: false)
+        let previousLevel = known?.level
+        for delay in [0.12, 0.3] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, generation == visit, powerSpokenAt != keyAt,
+                      InputManager.lastKeyDownAt == keyAt,
+                      API.focusObject?.isSameElement(as: item.element) == true else { return }
+                readPower(item: item, window: window, keyAt: keyAt, reason: .arrow(previousLevel: previousLevel))
             }
-            return budget.check() ? text : ""
-        }, publish: { [weak self] text in
-            guard let self, generation == visit, eligible, config.presentation.reportDynamicContentChanges,
-                  InputManager.lastKeyDownAt == keyAt, API.focusObject?.isSameElement(as: focusedItem.element) == true,
-                  AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute)?.isSame(focusedWindow.element) == true,
-                  !text.isEmpty, lastPowerStatus?.key != keyAt || lastPowerStatus?.text != text else { return }
-            lastPowerStatus = (keyAt, text)
+        }
+    }
+
+    private func canReadPower(item: ElementKey, window: ElementKey, keyAt: Date) -> Bool {
+        eligible && config.presentation.reportDynamicContentChanges && InputManager.lastKeyDownAt == keyAt &&
+            API.focusObject?.isSameElement(as: item.element) == true &&
+            AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute)?.isSame(window.element) == true
+    }
+
+    private func readPower(item: ElementKey, window: ElementKey, keyAt: Date, reason: PowerRead) {
+        let generation = visit
+        let runner: AXWalkRunner<PowerReading>
+        if case .arrow = reason { runner = powerArrowReader } else { runner = powerStatusReader }
+        runner.submit(collect: { request in
+            let budget = AXWalkBudget(request: request, duration: 100_000_000, maxAXQueries: 48)
+            let reading = AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+                let track = Self.powerTrack(for: item.element)
+                if case .status(let source, let owner) = reason {
+                    if let owner, track?.isSame(owner.element) != true { return PowerReading() }
+                    let text = ClaudeTranscript.text(of: source.element, skipHidden: false)
+                    return PowerReading(level: Self.currentPower(on: track), announcement: text)
+                }
+                return PowerReading(level: Self.currentPower(on: track))
+            }
+            return budget.check() ? reading : PowerReading()
+        }, publish: { [weak self] reading in
+            guard let self, generation == visit, canReadPower(item: item, window: window, keyAt: keyAt) else { return }
+            let previousLevel = powerFocus?.item == item && powerFocus?.window == window ? powerFocus?.level : nil
+            let text: String
+            let log: String
+            switch reason {
+            case .focus(let announce):
+                if announce, reading.level == previousLevel { return }
+                text = announce ? reading.level : ""
+                log = "codex: power level read on focus"
+            case .status:
+                guard powerSpokenAt != keyAt, !reading.announcement.isEmpty else { return }
+                powerSpokenAt = keyAt
+                text = reading.announcement
+                log = "codex: power status read"
+            case .arrow(let baseline):
+                guard powerSpokenAt != keyAt, !reading.level.isEmpty, reading.level != baseline else { return }
+                powerSpokenAt = keyAt
+                text = reading.level
+                log = "codex: power level changed without a status"
+            }
+            if !reading.level.isEmpty { powerFocus = (item, window, reading.level) }
+            guard !text.isEmpty else { return }
             SilentArrowWatch.noteEvent()
             speakInChat { Speech.speakNews(text) }
-            Log.io("codex: power status read")
+            Log.io(log)
         })
-        return true
     }
 
     nonisolated private static func belongsToWeb(_ element: AXUIElement, web: AXUIElement, budget: AXWalkBudget) -> Bool {
@@ -719,6 +833,8 @@ package final class CodexAppModule: AppModule {
     // Some desktop versions publish replies through a polite live region. This fallback keeps the
     // whole text and the window/chat that owned it. Urgent alerts still go through the ordinary reader.
     package override func handleEvent(_ event: Event, next: () -> Void) {
+        readingReturn.observe(event)
+        if chatSwitch == nil, eligible, readingReturn.keepsPlace(on: event) { return }
         // Codex can report the document's caret while native focus is still on its container.
         if event.kind == .caret, let ticket = chatSwitch, eligible, ticket.caretWebAreas.count < 4,
            EventHandler.sameDocumentProcess(event.obj.pid, pid), event.obj.axRole == "AXWebArea" {
@@ -736,13 +852,31 @@ package final class CodexAppModule: AppModule {
                 return
             }
         }
-        // The Chromium popup opens into a group named for the very same model and effort as its button.
-        // The focused Power item and the expansion are announced separately (7 December 2026).
-        if event.kind == .focusEntered, event.obj.axRole == "AXGroup", eligible,
+        // The popup's expansion already announces model and effort. Add the current effort only
+        // when returning to Power, and keep suppressing the matching group name on opening.
+        let keyAt = InputManager.lastKeyDownAt
+        let openingKey = ["kb:enter", "kb:numpadEnter", "kb:space"].contains(InputManager.lastKeyIdentifier)
+            && Date().timeIntervalSince(keyAt) < 0.4
+        if event.kind == .loseFocus, event.obj.axRole == "AXPopUpButton", openingKey { powerPickerOpenedAt = keyAt }
+        if event.kind == .loseFocus, powerFocus?.item.element.isSame(event.obj.element) == true {
+            powerFocus = nil
+            powerStatusReader.cancel()
+            powerArrowReader.cancel()
+        }
+        if event.kind == .gainFocus, event.obj.axRole == "AXMenuItem", eligible,
+           config.presentation.reportDynamicContentChanges, API.focusObject?.isSameElement(as: event.obj) == true,
+           event.obj.name == "Power" || Self.hasClass(event.obj.element, "SliderKeyboardControl-"),
+           let window = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute) {
+            next()
+            let item = ElementKey(event.obj.element), windowKey = ElementKey(window)
+            if powerFocus?.item != item || powerFocus?.window != windowKey { powerFocus = (item, windowKey, nil) }
+            readPower(item: item, window: windowKey, keyAt: keyAt,
+                      reason: .focus(announce: powerPickerOpenedAt != keyAt))
+            return
+        }
+        if event.kind == .focusEntered, event.obj.axRole == "AXGroup", openingKey, eligible,
            let opener = API.focusObject, opener.axRole == "AXPopUpButton",
-           !event.obj.name.isEmpty, event.obj.name == opener.name,
-           ["kb:enter", "kb:numpadEnter", "kb:space"].contains(InputManager.lastKeyIdentifier),
-           Date().timeIntervalSince(InputManager.lastKeyDownAt) < 0.4 { return }
+           !event.obj.name.isEmpty, event.obj.name == opener.name { return }
         if event.kind == .gainFocus, event.obj.axRole == "AXHeading", eligible,
            ["ChatGPT said:", "Codex said:", "You said:"].contains(event.obj.name) {
             schedule(after: .milliseconds(180))

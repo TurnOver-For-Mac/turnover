@@ -22,38 +22,68 @@ extension AXHandler {
 
     func announceNotificationsSoon() {
         guard config.presentation.reportNotifications else { return }
+        scheduleNotificationCheck(after: 0.3, retries: 2)
+    }
+
+    private func scheduleNotificationCheck(after delay: Double, retries: Int) {
         notificationCheck?.cancel()
-        let w = DispatchWorkItem { [weak self] in self?.announceNotifications() }
-        notificationCheck = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.running, config.presentation.reportNotifications else { return }
+            self.notificationCheck = nil
+            if self.announceNotifications(), retries > 0 {
+                self.scheduleNotificationCheck(after: 0.45, retries: retries - 1)
+            }
+        }
+        notificationCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     /// Banners already up when TurnOver starts are not news: remember them without reading them.
     func seedNotifications() { announceNotifications(speak: false) }
 
-    func announceNotifications(speak wanted: Bool = true) {
-        guard !wanted || activePid != notificationCentrePid else { return }   // the user is in Notification Centre itself
+    @discardableResult
+    func announceNotifications(speak wanted: Bool = true) -> Bool {
+        guard !wanted || activePid != notificationCentrePid else { return false }   // the user is in Notification Centre itself
         // The open panel lists the history as the same alert groups: remembered, not read as news (23 Oct 2026).
         let speak = wanted && !NotificationCentrePanel.isOpen
         let app = AXUIElementCreateApplication(notificationCentrePid)
         AXUIElementSetMessagingTimeout(app, 0.5)
-        for a in Self.notificationElements(in: app.elements(kAXWindowsAttribute)) {
-            let id = a.string(kAXIdentifierAttribute) ?? (a.string(kAXDescriptionAttribute) ?? "")
-            guard !id.isEmpty, !seenNotifications.contains(id) else { continue }
-            seenNotifications.append(id)
-            if seenNotifications.count > 100 { seenNotifications.removeFirst(50) }
-            var parts: [String] = []
-            for k in a.elements(kAXChildrenAttribute) where k.role == "AXStaticText" {
-                if let v = k.string(kAXValueAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty { parts.append(v) }
-            }
-            guard speak else { continue }
-            let text = parts.isEmpty ? (a.string(kAXDescriptionAttribute) ?? "") : parts.joined(separator: ", ")
-            guard !text.isEmpty else { continue }
+        let elements = Self.notificationElements(in: app.elements(kAXWindowsAttribute))
+        let scan = Self.scanNotifications(elements, speak: speak, seen: &seenNotifications)
+        for text in scan.messages {
             Log.io("notification banner: \(text.count) characters")   // never its words: two-factor codes come this way
             NotificationHistory.add(text)
             VoiceOverSounds.play("Announcement.aiff")
             Speech.asPrivate { Speech.speakNews(String(localized: "notification, \(text)", comment: "A notification banner: its words")) }
         }
+        return scan.waiting
+    }
+
+    package static func scanNotifications(_ elements: [AXUIElement], speak: Bool, seen: inout [String])
+        -> (messages: [String], waiting: Bool) {
+        var messages: [String] = []
+        var waiting = false
+        for alert in elements {
+            let description = alert.string(kAXDescriptionAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let id = alert.string(kAXIdentifierAttribute) ?? description
+            guard !id.isEmpty else { waiting = waiting || speak; continue }
+            guard !seen.contains(id) else { continue }
+            if speak {
+                let parts = alert.elements(kAXChildrenAttribute).compactMap { child -> String? in
+                    guard child.role == "AXStaticText",
+                          let value = child.string(kAXValueAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !value.isEmpty else { return nil }
+                    return value
+                }
+                let text = parts.isEmpty ? description : parts.joined(separator: ", ")
+                // AX can publish the banner before filling its text. Only a usable banner is seen.
+                guard !text.isEmpty else { waiting = true; continue }
+                messages.append(text)
+            }
+            seen.append(id)
+            if seen.count > 100 { seen.removeFirst(50) }
+        }
+        return (messages, waiting)
     }
 
     package static func notificationElements(in windows: [AXUIElement]) -> [AXUIElement] {

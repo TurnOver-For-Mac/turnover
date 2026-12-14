@@ -109,6 +109,12 @@ open class AppModule: ScriptableObject {
     /// A tester, 16 Oct 2026).
     open func ignoresFocus(_ event: Event) -> Bool { false }
 
+    /// A module may use a typing key the resolver would otherwise give to the browse mode trap.
+    open func scriptForBrowseModeTrap(_ gesture: KeyboardGesture, in document: BrowseModeDocument) -> Script? { nil }
+
+    /// Whether the focused field should keep focus mode across a new address in this document.
+    open func keepsFocusModeOnPageChange(in document: BrowseModeDocument) -> Bool { false }
+
     /// What to say when this window comes to the front, in place of "<app>, <title>, window" (17 Nov 2026: Finder's Quick
     /// Look says the selected file's name). Nil: the announcement exactly as the reader makes it. An empty string: nothing.
     open func windowAnnouncement(for window: AXUIElement, title: String) -> String? { nil }
@@ -137,28 +143,50 @@ open class AppModule: ScriptableObject {
 public final class AppModuleHandler {
     public static let shared = AppModuleHandler()
     private var registry: [String: AppModule.Type] = [:]
+    private var recipes: [String: AppModule.Type] = [:]
     private var modules: [pid_t: AppModule] = [:]
     private let lock = NSLock()
 
+    private func resolvedType(for bundle: String) -> AppModule.Type? { recipes[bundle] ?? registry[bundle] }
+
     /// The module class registered for an app, if any (the plugin checker's clash check).
-    public func moduleType(for bundleIdentifier: String) -> AppModule.Type? { lock.lock(); defer { lock.unlock() }; return registry[bundleIdentifier] }
-    /// Register a module class for a bundle identifier (built in, or from an add-on).
+    public func moduleType(for bundleIdentifier: String) -> AppModule.Type? {
+        lock.lock(); defer { lock.unlock() }
+        return resolvedType(for: bundleIdentifier)
+    }
+
     public func register(_ type: AppModule.Type, for bundleIdentifier: String) {
-        lock.lock(); registry[bundleIdentifier] = type; lock.unlock()
-        // A running instance of the base class is replaced on next use.
         lock.lock()
-        for (pid, m) in modules where m.bundleIdentifier == bundleIdentifier && Swift.type(of: m) != type { modules.removeValue(forKey: pid) }
+        registry[bundleIdentifier] = type
+        let resolved = resolvedType(for: bundleIdentifier) ?? AppModule.self
+        let gone = evict { $0.bundleIdentifier == bundleIdentifier && Swift.type(of: $0) != resolved }
         lock.unlock()
+        gone.forEach { $0.terminate() }
     }
 
     public func unregister(bundleIdentifier: String) {
-        lock.lock(); registry.removeValue(forKey: bundleIdentifier)
-        // A running module goes too: a plugin's view removed at a reload stayed in charge until the app was quit
-        // (parts request #6, Libation, 14 Oct 2026). The next use makes a plain one.
-        let gone = modules.filter { $0.value.bundleIdentifier == bundleIdentifier }
-        for pid in gone.keys { modules.removeValue(forKey: pid) }
+        lock.lock()
+        registry.removeValue(forKey: bundleIdentifier)
+        let resolved = resolvedType(for: bundleIdentifier) ?? AppModule.self
+        let gone = evict { $0.bundleIdentifier == bundleIdentifier && Swift.type(of: $0) != resolved }
         lock.unlock()
-        gone.values.forEach { $0.terminate() }
+        gone.forEach { $0.terminate() }
+    }
+
+    /// Recipe modules may cache the recipe in their instance, even when the new recipe uses the same class.
+    package func replaceRecipeModules(_ replacement: [String: AppModule.Type]) {
+        lock.lock()
+        let affected = Set(recipes.keys).union(replacement.keys)
+        recipes = replacement
+        let gone = evict { affected.contains($0.bundleIdentifier) }
+        lock.unlock()
+        gone.forEach { $0.terminate() }
+    }
+
+    private func evict(where matches: (AppModule) -> Bool) -> [AppModule] {
+        let gone = modules.filter { matches($0.value) }
+        for pid in gone.keys { modules.removeValue(forKey: pid) }
+        return Array(gone.values)
     }
 
     /// The module for a process, created on first use (NVDA: getAppModuleFromProcessID).
@@ -168,7 +196,7 @@ public final class AppModuleHandler {
         let app = NSRunningApplication(processIdentifier: pid)
         let bundle = app?.bundleIdentifier ?? "pid.\(pid)"
         let name = app?.localizedName ?? bundle
-        let type = registry[bundle] ?? AppModule.self
+        let type = resolvedType(for: bundle) ?? AppModule.self
         lock.unlock()
         // Made outside the lock: a module whose init makes an object asks for its module again, and the lock isn't
         // recursive (a code review, 14 Oct 2026; latent until a plugin module does it).
@@ -191,5 +219,5 @@ public final class AppModuleHandler {
         all.forEach { $0.terminate() }
     }
 
-    public var registeredBundleIdentifiers: [String] { lock.lock(); defer { lock.unlock() }; return Array(registry.keys) }
+    public var registeredBundleIdentifiers: [String] { lock.lock(); defer { lock.unlock() }; return Array(Set(registry.keys).union(recipes.keys)) }
 }

@@ -43,8 +43,8 @@ extension BrowseModeDocument {
             } else { new = info.start }
         }
         guard new != old else { Tones.edge(); return }
-        selectionAnchor = anchor
         position = new
+        setSelectionAnchor(anchor)
         let changed = text(min(old, new), max(old, new))
         let growing = (new - anchor).signum() == (old - anchor).signum() || old == anchor ? abs(new - anchor) > abs(old - anchor) : false
         let said = changed.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -52,9 +52,14 @@ extension BrowseModeDocument {
         Speech.speakText(growing ? String(localized: "\(spoken), selected", comment: "Text selected in browse mode: %@ is the text") : String(localized: "\(spoken), unselected", comment: "Text no longer selected in browse mode: %@ is the text"))
     }
 
-    func clearSelection() { selectionAnchor = nil }
+    func setSelectionAnchor(_ anchor: Int) {
+        selection = (anchor, pageGeneration, buffer.revision)
+    }
+
+    func clearSelection() { selection = nil }
 
     func copySelection(_ g: KeyboardGesture) {
+        refreshIfNavigated()
         guard let (lo, hi) = selectedRange else { g.send(); return }   // nothing selected here: the app's own copy
         let t = text(lo, hi)
         NSPasteboard.general.clearContents()

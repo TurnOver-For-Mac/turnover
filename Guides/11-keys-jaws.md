@@ -1,10 +1,10 @@
 # JAWS keys: every key
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 11 Dec 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 14 Dec 2026), so it matches the build it came with. Don't edit it by hand.
 
-The JAWS keys style: JAWS's laptop layout. **TurnOver** in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the [NVDA keys page](keys-nvda.html) lists the rest. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
+The JAWS keys style: JAWS's laptop layout. **TurnOver** in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the [NVDA keys page](keys-nvda.html) lists the rest. Press **Caps Lock 1** to hear what each key does. Press **Command Control Comma**, then **Slash**, to list the keys that work where you are.
 
-Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see [The TurnOver layer](the-turnover-layer.html).
+Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See [The TurnOver layer](the-turnover-layer.html) for the other letters.
 
 Option-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.
 
@@ -13,7 +13,7 @@ Option-letter Windows shortcuts work when TurnOver confirms that focus is on a n
 | Key | What it does |
 |---|---|
 | TurnOver 3 | The next key goes to the application untouched (NVDA+F2) |
-| TurnOver 6 | Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6) |
+| TurnOver 6 | Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6) |
 | TurnOver 8 | Clicks the left mouse button where the pointer is (NVDA+Left Bracket) |
 | TurnOver 9 | Clicks the right mouse button where the pointer is (NVDA+Right Bracket) |
 | TurnOver Apostrophe | Move focus here; moves the keyboard focus to the item object navigation is on |
@@ -23,7 +23,7 @@ Option-letter Windows shortcuts work when TurnOver confirms that focus is on a n
 | TurnOver F1 | Reads the item's help tag (VO-Shift-H) |
 | TurnOver F10 | Application chooser; lists every application with a window, system alerts too, to switch to (Windows: Windows+Tab, Task View) |
 | TurnOver F11 | Status menus; lists the status menus at the right of the menu bar, TurnOver's own item last (Windows: Windows+B) |
-| TurnOver F2 | Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6) |
+| TurnOver F2 | Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6) |
 | TurnOver F3 | Finds the next match of the last search (VO-G; NVDA+F3) |
 | TurnOver F4 | Quits TurnOver |
 | TurnOver F5 | Form fields list; lists the page's form fields and buttons; Enter goes there. In Word and Excel, their elements list (JAWS: Insert+F5) |
@@ -44,7 +44,7 @@ Option-letter Windows shortcuts work when TurnOver confirms that focus is on a n
 | TurnOver S | Turns reporting of dynamic content changes on or off |
 | TurnOver Semicolon | Brings object navigation back to the focus |
 | TurnOver U | Moves to the previous line and reads it, as Up Arrow does (JAWS: Caps Lock U) |
-| TurnOver V | Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6) |
+| TurnOver V | Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6) |
 | TurnOver Y | Reads the previous sentence (VO-Command-Page Up) |
 | TurnOver Z | Switches between browse mode and focus mode in a document |
 | TurnOver Control F1 | Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1) |
@@ -96,20 +96,20 @@ Option-letter Windows shortcuts work when TurnOver confirms that focus is on a n
 | TurnOver Command K | Braille auto scroll on or off (NVDA+Alt+K) |
 | TurnOver Command L | Braille auto scroll faster (NVDA+Alt+L) |
 | TurnOver Command T | Braille mode; switches braille between following the cursors and showing speech (NVDA+Alt+T) |
-| TurnOver Control A | Opens TurnOver's Braille (NVDA+Control+A: Select Braille Display settings) |
-| TurnOver Control B | Opens TurnOver's Web pages (NVDA+Control+B: Browse Mode settings) |
+| TurnOver Control A | Braille shortcut (NVDA+Control+A: Select Braille Display settings) |
+| TurnOver Control B | Web pages shortcut (NVDA+Control+B: Browse Mode settings) |
 | TurnOver Control C | Saves the settings (NVDA+Control+C) |
-| TurnOver Control D | Opens TurnOver's Documents (NVDA+Control+D: Document Formatting settings) |
+| TurnOver Control D | Documents shortcut (NVDA+Control+D: Document Formatting settings) |
 | TurnOver Control End | Moves the review cursor to the bottom line (NVDA+Control+End) |
 | TurnOver Control F3 | Reloads the plugins (NVDA+Control+F3) |
-| TurnOver Control G | Opens TurnOver's Settings (NVDA+Control+G: General settings) |
+| TurnOver Control G | Settings shortcut (NVDA+Control+G: General settings) |
 | TurnOver Control Home | Moves the review cursor to the top line (NVDA+Control+Home) |
-| TurnOver Control K | Opens TurnOver's Keyboard (NVDA+Control+K: Keyboard settings) |
-| TurnOver Control M | Opens TurnOver's Settings (NVDA+Control+M: Mouse settings) |
+| TurnOver Control K | Keyboard shortcut (NVDA+Control+K: Keyboard settings) |
+| TurnOver Control M | Settings shortcut (NVDA+Control+M: Mouse settings) |
 | TurnOver Control P | Configuration profiles: sets of speech, verbosity, web and braille settings, by hand or for an app (NVDA+Control+P) |
 | TurnOver Control Period | Reports the word at the review cursor; twice, spells it (NVDA+Control+Period) |
 | TurnOver Control R | Goes back to the settings last saved (NVDA+Control+R) |
-| TurnOver Control S | Opens TurnOver's Speech (NVDA+Control+S: Select Synthesizer settings) |
+| TurnOver Control S | Speech shortcut (NVDA+Control+S: Select Synthesizer settings) |
 | TurnOver Control Space | Back to the page; from something inside a page, back to the page in browse mode (NVDA+Control+Space) |
 | TurnOver Control T | Cycles what braille follows: automatically, the focus, or the review cursor (NVDA+Control+T) |
 | TurnOver Down arrow | Moves the review cursor to the next line (NVDA+Down Arrow, laptop) |
@@ -452,13 +452,13 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Command Shift D | Writing a message: Command Shift D sends it, and says so |
 | Command Shift N | Checks for new mail and says so |
 | Command Shift U | Marks the message read or unread, and says which |
-| Down arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
+| Down arrow | In the message list: moves to and reads the next or previous message |
 | Enter | Searching: Return searches, says how many results, and goes to them |
 | Escape | Reading a message: back to the message list (closes the message's own window) |
 | Option Command Apostrophe | Writing a message: decreases the quote level, and says it |
 | Shift Tab | From the message list: the mailbox list (Shift Tab) |
 | Tab | From the mailbox list: the message list (Tab) |
-| Up arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
+| Up arrow | In the message list: moves to and reads the next or previous message |
 
 ## Maps
 

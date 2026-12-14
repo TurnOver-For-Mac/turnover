@@ -154,18 +154,29 @@ public enum PluginPolicy {
         return closedApps.keys.contains { $0.lowercased() == b }
     }
 
-    /// What a plugin with a script may never do, from its manifest alone: apps it may not name, keys its commands
+    nonisolated static func scriptForbiddenReason(_ bundle: String) -> String? {
+        let id = bundle.lowercased()
+        if id == "com.turnover" || id.hasPrefix("com.turnover.") { return "TurnOver itself" }
+        return scriptForbiddenApps.first { $0.key.lowercased() == id }?.value
+    }
+
+    nonisolated package static func allowsScriptAbilities(_ abilities: Set<String>, in bundle: String) -> Bool {
+        !bundle.isEmpty && scriptForbiddenReason(bundle) == nil &&
+            (!isClosedApp(bundle) || closedAppRefusedAbilities.isDisjoint(with: abilities))
+    }
+
+    /// What a plugin with a script may never do, based on its whole declaration: apps it may not name, keys its commands
     /// may not take, and, in a closed app, anything but reading and speaking. The library's closed apps apply on top, as to any plugin.
-    nonisolated public static func scriptRefusals(_ m: PluginManifest) -> [String] {
+    nonisolated public static func scriptRefusals(_ m: PluginManifest, profile: Profile? = nil) -> [String] {
         guard m.script != nil else { return [] }
         var out: [String] = []
-        let acting = Set(m.abilities ?? []).intersection(closedAppRefusedAbilities).sorted()
-        for app in m.apps {
-            if let what = scriptForbiddenApps[app] { out.append("a script may not work in \(what) (\(app))") }
-            else if app == "com.turnover" || app.hasPrefix("com.turnover.") { out.append("a script may not work in TurnOver itself (\(app))") }
-            else if app == PluginManifest.everyApp {}   // everywhere: judged against the app really in front, when it asks
-            else if isClosedApp(app), !acting.isEmpty {
-                out.append("a script may only read and speak in \(closedApps[app] ?? app) (\(app)): take \(acting.joined(separator: ", ")) out of abilities, or leave that app out")
+        let abilities = Set(ScriptAbilities.effective(manifest: m, profile: profile).map(\.rawValue))
+        for app in m.apps where app != PluginManifest.everyApp {
+            if let what = scriptForbiddenReason(app) { out.append("a script may not work in \(what) (\(app))") }
+            else if !allowsScriptAbilities(abilities, in: app) {
+                let acting = abilities.intersection(closedAppRefusedAbilities).sorted().joined(separator: ", ")
+                let name = closedApps.first { $0.key.caseInsensitiveCompare(app) == .orderedSame }?.value ?? app
+                out.append("a script may only read and speak in \(name): remove \(acting) from its abilities and profile rules, or leave that app out")
             }
         }
         for c in m.commands ?? [] {
@@ -196,13 +207,14 @@ public enum PluginPolicy {
     }
 
     /// The built-in features an official plugin may switch on (PluginManifest.provides).
-    public static let features = ["games", "trackpad"]
+    public static let features = ["games", "trackpad"] + KeyboardStylePlugin.allCases.map(\.rawValue)
 
     public static func check(_ plugin: LoadedPlugin, level: Level = .community) -> Findings {
         var f = Findings()
         guard let m = plugin.manifest else { return f }
         let p = plugin.profile
-        f.refused = refusals(p) + scriptRefusals(m)
+        f.refused = refusals(p) + scriptRefusals(m, profile: p)
+        if let refusal = KeyboardStylePlugin.refusal(m, profile: p) { f.refused.append(refusal) }
         // A built-in feature switched on: official plugins only, and only a feature TurnOver has.
         if let pr = m.provides {
             if !features.contains(pr) { f.refused.append("provides \"\(pr)\": TurnOver has no such feature (\(features.joined(separator: ", ")))") }

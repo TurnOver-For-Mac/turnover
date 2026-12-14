@@ -7,7 +7,7 @@
 // Who is asking is found out by TurnOver, not taken from the app: the connection's port is looked up among the Mac's
 // processes (the kernel's own record), and the process's code signature (or, unsigned, its file) names it. The first
 // time an app asks, while it is the app in front, TurnOver asks the user, by name: allow, don't allow, or not now.
-// The answer is kept (speech-apps.json) and can be changed in Settings, Apps that speak through TurnOver.
+// The answer is kept in speech-apps.json and can be changed from the TurnOver menu.
 // TurnOver tells the app where it stands, a line at a time: "unknown" (not asked yet: it may send its words, which
 // are not said, and the first one asks), "asking", "allowed" or "not allowed". An app keeps its own voice until it
 // hears "allowed" (SubCities does).
@@ -245,7 +245,9 @@ final class SpeechPort {
         // A chosen item runs as close(); run(), so look a turn later: only a question closed with no choice is "not now".
         TurnOverMenu.shared.onClose = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { if self?.asking.contains(speaker.id) == true { self?.asking.remove(speaker.id); self?.tellAll(speaker.id) } } } }
         TurnOverMenu.shared.openList(verbatim: String(localized: "\(speaker.name) wants TurnOver to speak for it. Do you trust it?", comment: "An app asking to speak through TurnOver: its name"), items: [
-            MenuItem("Don't allow", .action { decide(false) }, hint: "\(speaker.name) won't be heard; you can change this in Settings, Apps that speak through TurnOver"),
+            MenuItem("Don't allow", .action { decide(false) }, hint: SettingsBridge.simpleReader
+                     ? "You can change this in the TurnOver menu, Help, Privacy and permissions"
+                     : "You can change this in Settings, Other apps' speech"),
             MenuItem("Allow", .action { decide(true) }, hint: "\(speaker.name) can make TurnOver say anything while it is the app in front, and nothing else"),
             MenuItem("Not now", .action { decide(nil) }, hint: "Asked again the next time it wants to speak"),
         ])
@@ -267,8 +269,7 @@ final class SpeechPort {
         FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600])
     }
 
-    /// Settings, Apps that speak through TurnOver: each app asked about, allowed or not, Right Arrow to change.
-    /// The apps that have asked to speak through TurnOver, for the Settings window: id, name, allowed.
+    /// The apps that have asked to speak through TurnOver and the saved decisions.
     public var appDecisions: [(id: String, name: String, allowed: Bool)] {
         decisions.sorted { $0.value.name.lowercased() < $1.value.name.lowercased() }.map { ($0.key, $0.value.name, $0.value.allowed) }
     }
@@ -279,10 +280,10 @@ final class SpeechPort {
 
     func menuItems() -> [MenuItem] {
         guard !decisions.isEmpty else { return [MenuItem("No app has asked yet", .action {})] }
-        return decisions.sorted { $0.value.name.lowercased() < $1.value.name.lowercased() }.map { id, v in
-            MenuItem(verbatim: v.name, .toggle(get: { [weak self] in self?.decisions[id]?.allowed ?? false },
-                                     set: { [weak self] on in self?.decisions[id]?.allowed = on; self?.save(); self?.tellAll(id) }),
-                     hint: "Allowed: it can make TurnOver speak while it is the app in front")
+        return appDecisions.map { app in
+            MenuItem(verbatim: app.name, .toggle(get: { [weak self] in self?.decisions[app.id]?.allowed ?? false },
+                                               set: { [weak self] on in self?.setAllowed(app.id, on) }),
+                     hint: String(localized: "Allowed: it can make TurnOver speak while it is the app in front", comment: "An app's permission to request speech"))
         }
     }
 

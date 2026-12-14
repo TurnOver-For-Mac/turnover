@@ -71,7 +71,7 @@ package struct GameActivations<App: Equatable> {
     }
 
     package mutating func activate(_ app: App, newcomer: GamePutBack.Newcomer, at now: Date,
-                                   input: GameInputSnapshot, gameLeads: Bool,
+                                   input: GameInputSnapshot, gameLeads: Bool, blankSteamOverBigPicture: Bool = false,
                                    launchEvidence: (Date?) -> GamePutBack.LaunchEvidence) -> GamePutBack.Decision {
         let previousSteam = steamFrontSince
         let isSteam = newcomer == .steam || newcomer == .steamHelper
@@ -91,10 +91,20 @@ package struct GameActivations<App: Equatable> {
             } ?? true
             if visit.target == .steamGame || canPutBack {
                 putBackTimes.removeAll { now.timeIntervalSince($0) >= GamePutBack.window }
-                decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
-                    secondsSinceGame: now.timeIntervalSince(visit.arrived), keySinceGame: input.acted(since: visit.input),
-                    coexistOn: true, putBacksInWindow: putBackTimes.count,
-                    secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) }))
+                // The empty Steam client can displace its own Big Picture window on arrival,
+                // even without a preceding Finder correction. Use the normal bounded return
+                // only for a verified blank client, with no intervening user input.
+                let age = now.timeIntervalSince(visit.arrived)
+                let acted = input.acted(since: visit.input)
+                if blankSteamOverBigPicture, visit.target == .bigPicture, newcomer == .steam,
+                   visit.requested == nil, (0..<0.5).contains(age), !acted {
+                    decision = putBackTimes.count < GamePutBack.maxPutBacks ? .putBack : .limitReached
+                } else {
+                    decision = GamePutBack.decide(.init(target: visit.target, newcomer: newcomer,
+                        secondsSinceGame: age, keySinceGame: acted, coexistOn: true,
+                        putBacksInWindow: putBackTimes.count,
+                        secondsSinceRequest: visit.requested.map { now.timeIntervalSince($0) }))
+                }
                 switch decision {
                 case .putBack, .raiseBigPicture, .waiting: return decision
                 case .leave, .limitReached: break
@@ -129,6 +139,9 @@ package struct GameActivations<App: Equatable> {
             arrivalInput = visit.input
             userChoseSteam = visit.userChoseSteam
         }
+        // A fresh user-initiated entry deserves its own attempts. Automatic bounces
+        // through Finder or between Steam processes keep the existing limit.
+        if isSteam, previousSteam == nil, input.choseSteam { putBackTimes.removeAll() }
         visit = Visit(app: app, target: target, arrived: now, input: arrivalInput, userChoseSteam: userChoseSteam)
         return decision
     }

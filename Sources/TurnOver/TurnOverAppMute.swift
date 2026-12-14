@@ -3,6 +3,11 @@ import Foundation
 import TurnOverCore
 
 extension TurnOverApp {
+    var needsMute: Bool {
+        !usesNativeSpeech && !Uninstaller.running && !hasVoiceOutputSession
+            && Coexist.on && VoiceOverTap.enabled && HandOver.voiceOverReading
+    }
+
     func reconcileVoiceOverMute() {
         guard let generation = activation, keyboard.isReady(generation) else { return }
         if needsMute {
@@ -16,7 +21,11 @@ extension TurnOverApp {
         guard activation == generation, !active else { return }
         guard canTakeOver() else { deactivate(); return }
         guard keyboard.isReady(generation) else { inputUnavailable(generation); return }
-        guard needsMute else { completeActivation(generation); return }
+        guard needsMute else {
+            if usesNativeSpeech { VoiceOverTap.release() }
+            completeActivation(generation)
+            return
+        }
         guard !VoiceOverTap.hasLease, pendingMuteRetry == nil else { return }
         guard !VoiceOverTap.permissionPromptInFront else { retryMute(generation); return }
         VoiceOverTap.prepare(mayMute: { [weak self] in
@@ -31,7 +40,7 @@ extension TurnOverApp {
         VoiceOverTap.release()
         guard canTakeOver() else { deactivate(); return }
         guard needsMute else {
-            // VoiceOver has quit for a game, or muting was switched off. The reader and its keys can stay up.
+            // The current mode does not require a mute. Its own readiness check decides when it can take keys.
             if !active { completeActivation(generation) }
             return
         }

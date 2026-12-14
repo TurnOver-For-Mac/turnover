@@ -39,7 +39,7 @@
       }
     },
     "%@ %@" : {
-      "comment" : "A battery's time: the hours, then the minutes",
+      "comment" : "A battery's time: the hours, then the minutes\nA plugin: its name and version",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1167,6 +1167,7 @@
     },
     "%@ isn't what the library's list says; nothing was installed." : {
       "comment" : "A library plugin failed its check",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1428,8 +1429,20 @@
         }
       }
     },
+    "%@ module, %@, %@, version %@" : {
+      "comment" : "NVDA+Control+F1: the module, the app, its identifier and version",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ module, %2$@, %3$@, version %4$@"
+          }
+        }
+      }
+    },
     "%@ module, loaded for %@, %@, version %@" : {
       "comment" : "NVDA+Control+F1: the module, the app, its identifier and version",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1642,6 +1655,7 @@
     },
     "%@ on its own types in %@. Not given; try again with a modifier" : {
       "comment" : "A key that types can't be given: %1$@ is the key, %2$@ the app",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1962,6 +1976,17 @@
         }
       }
     },
+    "%@ shortcut (NVDA+Control+%@: %@ settings)" : {
+      "comment" : "A command: %1$@ is a topic, %2$@ a letter, %3$@ NVDA's own name for the dialog",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ shortcut (NVDA+Control+%2$@: %3$@ settings)"
+          }
+        }
+      }
+    },
     "%@ stars" : {
       "comment" : "An app's rating in the catalog: %@ is the number of stars, in words",
       "localizations" : {
@@ -2066,6 +2091,7 @@
     },
     "%@ ticked for VO-Command-Shift." : {
       "comment" : "Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2137,6 +2163,9 @@
           }
         }
       }
+    },
+    "%@ updated." : {
+
     },
     "%@ used for %@" : {
       "comment" : "A settings profile and an app: the profile, then the app",
@@ -2289,6 +2318,7 @@
       }
     },
     "%@ won't be heard; you can change this in Settings, Apps that speak through TurnOver" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2764,6 +2794,9 @@
         }
       }
     },
+    "%@, current speaking voice" : {
+
+    },
     "%@, dialog" : {
       "comment" : "A dialog in front: %@ is its app (Mac style)",
       "localizations" : {
@@ -2838,6 +2871,12 @@
         }
       }
     },
+    "%@, installed" : {
+
+    },
+    "%@, local copy" : {
+
+    },
     "%@, misspelled" : {
       "comment" : "A misspelled word reached: %@ is the word",
       "localizations" : {
@@ -2870,6 +2909,9 @@
           }
         }
       }
+    },
+    "%@, name already in use" : {
+
     },
     "%@, natural" : {
       "comment" : "A natural voice in the voice list: its name and accent",
@@ -3043,7 +3085,7 @@
       }
     },
     "%@, selected" : {
-      "comment" : "Text selected in browse mode: %@ is the text\nThe folder just selected in Notes",
+      "comment" : "Text selected in browse mode: %@ is the text\nThe folder just selected in Notes\nThe keyboard style in use",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -4340,6 +4382,9 @@
         }
       }
     },
+    "1 of 4. The TurnOver menu" : {
+      "comment" : "First practice task"
+    },
     "1 plugin loaded" : {
       "comment" : "Plugins reloaded",
       "localizations" : {
@@ -4462,6 +4507,9 @@
         }
       }
     },
+    "2 of 4. The TurnOver layer" : {
+      "comment" : "Second practice task"
+    },
     "25 English voices made on your Mac. They download once, from Hugging Face; nothing you read or type leaves your Mac." : {
       "localizations" : {
         "ru" : {
@@ -4478,8 +4526,15 @@
         }
       }
     },
+    "3 of 4. Off and on" : {
+      "comment" : "Third practice task"
+    },
+    "4 of 4. Switch readers in one app" : {
+      "comment" : "Fourth practice task"
+    },
     "A TurnOver update has downloaded. It installs when TurnOver next quits, or now from the TurnOver menu, About and updates, Updates." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -4494,6 +4549,9 @@
           }
         }
       }
+    },
+    "A TurnOver update has downloaded. It installs when TurnOver next quits, or now from the TurnOver menu, Help, Updates." : {
+      "comment" : "Spoken message"
     },
     "A TurnOver update is available: build %@. The update window is open." : {
       "comment" : "An update found: %@ is its build",
@@ -4512,22 +4570,8 @@
         }
       }
     },
-    "ask for this app A" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Запрос для этого приложения"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "bu uygulama için iste A"
-          }
-        }
-      }
+    "A TurnOver update is ready. Press Command Control M and choose Help, Updates, Check for updates to install it." : {
+      "comment" : "Spoken message: an update is waiting while VoiceOver leads"
     },
     "A braille display was found, but TurnOver couldn't open it." : {
       "comment" : "Spoken message",
@@ -4566,6 +4610,7 @@
     },
     "A few short pages: what's new, and what to test.\nRead each page with the Up and Down arrows. Return goes to the next page, Escape skips the rest.\nThe details are in the TurnOver menu (Command Control Comma, then M), under What to test in build %@." : {
       "comment" : "A welcome page",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -4690,6 +4735,9 @@
           }
         }
       }
+    },
+    "A plugin with this name is already installed." : {
+
     },
     "A public request on GitHub, filled in with how the app is built, never what is in it. You need a GitHub account" : {
       "localizations" : {
@@ -4888,6 +4936,9 @@
     "About %@" : {
       "comment" : "An item that reads out the details of an NVDA add-on; the placeholder is its name"
     },
+    "About Natural Voices" : {
+
+    },
     "About TurnOver" : {
       "localizations" : {
         "ru" : {
@@ -4903,6 +4954,9 @@
           }
         }
       }
+    },
+    "About and instructions" : {
+
     },
     "Accessibility" : {
       "comment" : "macOS's Accessibility list in Privacy and Security",
@@ -5042,6 +5096,9 @@
           }
         }
       }
+    },
+    "Add Natural Voices to VoiceOver" : {
+
     },
     "Add to or remove from the selection; adds the item to the selection, or takes it out, keeping the others (VO-Command-Return)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -5210,6 +5267,18 @@
           }
         }
       }
+    },
+    "Allow TurnOver to quiet VoiceOver" : {
+      "comment" : "CoExist audio recovery title"
+    },
+    "Allow TurnOver to read your apps" : {
+      "comment" : "Accessibility recovery title"
+    },
+    "Allow and install" : {
+
+    },
+    "Allowed: it can make TurnOver speak while it is the app in front" : {
+      "comment" : "An app's permission to request speech"
     },
     "Allowed: it can make TurnOver speak while it is the app in front." : {
       "localizations" : {
@@ -5426,6 +5495,7 @@
       "comment" : "The question after what a plugin's script can do"
     },
     "Apps TurnOver reads" : {
+      "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -5440,6 +5510,9 @@
           }
         }
       }
+    },
+    "Apps TurnOver reads S" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
     },
     "Apps TurnOver works with, which VoiceOver reads for now" : {
       "localizations" : {
@@ -5456,6 +5529,12 @@
           }
         }
       }
+    },
+    "Apps allowed to request speech" : {
+
+    },
+    "Apps that speak through TurnOver" : {
+
     },
     "Arcade" : {
       "comment" : "An App Store page",
@@ -5656,7 +5735,7 @@
       }
     },
     "Back" : {
-      "comment" : "A welcome page's button",
+      "comment" : "A welcome page's button\nPrevious practice task",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -5673,6 +5752,7 @@
       }
     },
     "Back to the library" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -6145,6 +6225,9 @@
         }
       }
     },
+    "Browse commands" : {
+      "comment" : "Show commands in the layer"
+    },
     "Browse mode" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -6178,6 +6261,9 @@
           }
         }
       }
+    },
+    "Browse plugins" : {
+
     },
     "Build it myself" : {
       "localizations" : {
@@ -6302,23 +6388,6 @@
         }
       }
     },
-    "copy last spoken C" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "копировать последнее сказанное — C"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "son söyleneni kopyala C"
-          }
-        }
-      }
-    },
     "Calculator" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -6368,6 +6437,9 @@
           }
         }
       }
+    },
+    "Cancel download" : {
+
     },
     "Cancels the app's download" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -6671,6 +6743,12 @@
         }
       }
     },
+    "Choose Full-size for a keyboard with a number pad. Your keyboard style stays the same." : {
+
+    },
+    "Choose a Siri voice" : {
+
+    },
     "Choose it to hear what the script can do, and approve it" : {
       "comment" : "A hint for a plugin's script waiting for approval"
     },
@@ -6697,6 +6775,18 @@
           }
         }
       }
+    },
+    "Choose which apps TurnOver navigates. Command Control Slash switches readers in the current app" : {
+
+    },
+    "Choose which apps TurnOver reads, explore Plugins, or send feedback under Tools. You’ll find the guide under Help." : {
+      "comment" : "Streamlined practice menu"
+    },
+    "Choose which apps TurnOver reads, send feedback under Tools or find the guide under Help." : {
+      "comment" : "Practice menu without plugins"
+    },
+    "Choose who speaks in Speech settings. VoiceOver handles password fields and system prompts. Changing CoExist restarts TurnOver. If macOS asks for audio permission while VoiceOver is muted, speech may stop." : {
+
     },
     "Chooses a Claude menu item" : {
       "comment" : "A command, as the key list and keyboard help say it"
@@ -6957,6 +7047,7 @@
     },
     "Command Control Comma, then H, opens the guides.\nIf TurnOver ever stops responding, VoiceOver comes on within a few seconds and TurnOver starts again.\nTo report a problem: Send feedback, in the TurnOver menu.\nTo help TurnOver read an app better: This app, then Help improve this app, in the TurnOver menu." : {
       "comment" : "The last welcome page",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -6971,6 +7062,9 @@
           }
         }
       }
+    },
+    "Command Control Full Stop turns TurnOver off everywhere. You might know that key as Period.\nHere it’s just practice, so you’ll still hear your reader. Press Command Control Full Stop." : {
+      "comment" : "Rehearse suspending the reader"
     },
     "Command Control Period starts TurnOver and quits it, from anywhere. If TurnOver ever stops responding, VoiceOver comes on within a few seconds and TurnOver starts again. Command Control Comma, then H, opens the guides. To report a problem, use Send feedback in the TurnOver menu." : {
       "comment" : "A welcome page",
@@ -7010,6 +7104,7 @@
     },
     "Command Control Period turns TurnOver on and off, from anywhere.\nCommand Control Comma is the way in to everything: then M for the menu, S for Settings, K for your keyboard style, H for the guides.\nThe keys are VoiceOver's, NVDA's or JAWS's: Command Control Comma, then K, changes the style." : {
       "comment" : "The welcome page about keys after an update",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -7027,6 +7122,7 @@
     },
     "Command Control Period turns TurnOver on and off, from anywhere. When it's off, VoiceOver reads as usual.\nCommand Control Comma is the way in to everything. Press it, hear TurnOver, then a letter:\nM, the TurnOver menu.\nS, the Settings window.\nK, your keyboard style.\nH, the guides.\nPress Command Control Comma twice to hear every letter.\nCommand Control M opens the menu in one press." : {
       "comment" : "A welcome page: the two keys",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -7280,6 +7376,9 @@
           }
         }
       }
+    },
+    "Continue" : {
+      "comment" : "A welcome page's button\nLeave a practice list"
     },
     "Control Centre" : {
       "comment" : "The Mac's Control Centre",
@@ -7541,6 +7640,12 @@
         }
       }
     },
+    "Could not complete undo. The recovery file was kept." : {
+      "comment" : "Reverting the VoiceOver settings copy"
+    },
+    "Could not confirm that VoiceOver was on and unmuted. You can retry." : {
+      "comment" : "Uninstalling"
+    },
     "Could not force quit %@" : {
       "comment" : "An app not force quit: its name",
       "localizations" : {
@@ -7554,6 +7659,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ çıkmaya zorlanamadı"
+          }
+        }
+      }
+    },
+    "Could not install %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Could not install %1$@. %2$@"
           }
         }
       }
@@ -7574,6 +7689,12 @@
           }
         }
       }
+    },
+    "Could not keep a recovery copy. Your settings are unchanged." : {
+      "comment" : "Copying VoiceOver's settings"
+    },
+    "Could not load plugins. %@. Back to the plugin library" : {
+
     },
     "Could not make the file" : {
       "comment" : "Spoken message",
@@ -7629,6 +7750,15 @@
     "Could not open the Claude app. The folder is %@." : {
       "comment" : "Claude could not be opened: %@ is the folder"
     },
+    "Could not open the request in your browser." : {
+      "comment" : "Request this app: the browser could not be opened"
+    },
+    "Could not press the button" : {
+      "comment" : "Return in a dialog failed"
+    },
+    "Could not read your existing changes: %@" : {
+      "comment" : "Plugin Maker"
+    },
     "Could not remove it" : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -7648,6 +7778,7 @@
     },
     "Could not save the change" : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -7662,6 +7793,12 @@
           }
         }
       }
+    },
+    "Could not save the change: %@" : {
+      "comment" : "Plugin Maker"
+    },
+    "Could not save the copied VoiceOver settings." : {
+      "comment" : "Copying VoiceOver's settings"
     },
     "Could not save the plugin: %@" : {
       "comment" : "A plugin not saved: %@ is why",
@@ -7696,6 +7833,9 @@
           }
         }
       }
+    },
+    "Could not save the restored settings. You can try undo again." : {
+      "comment" : "Reverting the VoiceOver settings copy"
     },
     "Could not start %@: %@" : {
       "comment" : "An AI tool could not start: its name, then why",
@@ -7805,6 +7945,12 @@
         }
       }
     },
+    "Could not verify that the old VoiceOver activity was removed. You can retry." : {
+      "comment" : "Uninstalling"
+    },
+    "Couldn’t confirm the Siri voice. Check the voice and speech language in Read & Speak." : {
+
+    },
     "Credited as %@." : {
       "comment" : "Said after the credit name is kept; the placeholder is the name"
     },
@@ -7824,6 +7970,9 @@
           }
         }
       }
+    },
+    "Current speaking voice" : {
+
     },
     "Cursor" : {
       "localizations" : {
@@ -7939,23 +8088,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Braille'in neyi izlediğini değiştirir: otomatik, odak ya da inceleme imleci (NVDA+Kontrol+T)"
-          }
-        }
-      }
-    },
-    "direct D" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "прямое управление — D"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "doğrudan D"
           }
         }
       }
@@ -8546,7 +8678,7 @@
       }
     },
     "Done" : {
-      "comment" : "A welcome page's button",
+      "comment" : "A welcome page's button\nFinish practice",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -8696,6 +8828,9 @@
         }
       }
     },
+    "Download Natural Voices, %@" : {
+
+    },
     "Download and install updates automatically" : {
       "localizations" : {
         "ru" : {
@@ -8727,6 +8862,9 @@
           }
         }
       }
+    },
+    "Download verified. Install the signed voice app and open it to make its voices available to VoiceOver?" : {
+
     },
     "Downloading the natural voices, about 170 MB. TurnOver will say when they're ready." : {
       "comment" : "Said when the natural voices start downloading",
@@ -8842,23 +8980,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tümünü okurken: yalnızca bu okuma için daha yavaş (JAWS: Page Down)"
-          }
-        }
-      }
-    },
-    "screen interface E" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "интерфейс экрана — E"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ekran arayüzü E"
           }
         }
       }
@@ -9234,6 +9355,9 @@
         }
       }
     },
+    "Explore the menu" : {
+      "comment" : "Practise the menu without the chord"
+    },
     "Extends or shrinks the selection and reads what changed" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -9287,6 +9411,9 @@
     "Find an add-on in NVDA's store and convert it into a draft plugin for your own AI tool or you to finish. Asks NVDA's store only after you agree" : {
 
     },
+    "Find app plugins and optional keyboard styles. Installing a keyboard keeps your current keys until you choose to switch." : {
+
+    },
     "Find commands" : {
       "localizations" : {
         "ru" : {
@@ -9302,6 +9429,9 @@
           }
         }
       }
+    },
+    "Find new plugins and updates. Downloads start only when you choose one." : {
+
     },
     "Finder" : {
       "comment" : "A group of commands in the key list",
@@ -9422,6 +9552,7 @@
       }
     },
     "Finds what the app is built with. If TurnOver has the parts for it, make its plugin or post it as wanted; if not, ask for the parts" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -10003,22 +10134,8 @@
         }
       }
     },
-    "gesture control G" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "управление жестами — G"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hareket denetimi G"
-          }
-        }
-      }
+    "Full-size" : {
+      "comment" : "Keyboard layout with a number pad"
     },
     "Game speech is off." : {
       "comment" : "Spoken message",
@@ -10364,6 +10481,9 @@
         }
       }
     },
+    "Goes to the enclosing folder (Windows: Backspace)" : {
+      "comment" : "A keyboard command"
+    },
     "Goes to the search field" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -10432,23 +10552,6 @@
         }
       }
     },
-    "guide H" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "руководства — H"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kılavuz H"
-          }
-        }
-      }
-    },
     "Hand over to VoiceOver" : {
       "localizations" : {
         "ru" : {
@@ -10481,6 +10584,9 @@
           }
         }
       }
+    },
+    "Have a poke around with Up and Down. Right opens a submenu and Left takes you back. Press Escape when you’re done." : {
+      "comment" : "Explore a read-only menu"
     },
     "Heading, link and button: when to say them" : {
       "localizations" : {
@@ -10585,6 +10691,7 @@
     },
     "Help, and helping" : {
       "comment" : "A welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -10599,6 +10706,9 @@
           }
         }
       }
+    },
+    "Here are the commands and their keys. Have a look through with Up and Down. In your apps, Return runs a command.\nHere you can explore safely. Press Escape when you’re done." : {
+      "comment" : "How to use the practice list"
     },
     "Higher (VoiceOver's higher speech pitch)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -10718,23 +10828,6 @@
         }
       }
     },
-    "describe image I" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "описать изображение — I"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "resmi betimle I"
-          }
-        }
-      }
-    },
     "If you've found Discord hard going, it reads better with TurnOver on the Mac." : {
       "comment" : "Help make TurnOver: Discord reads better with TurnOver"
     },
@@ -10790,6 +10883,18 @@
           }
         }
       }
+    },
+    "In System Settings, open Privacy and Security, then %@. Turn on TurnOver in the list. TurnOver will notice when access is granted." : {
+      "comment" : "Accessibility recovery instructions"
+    },
+    "In System Settings, open Privacy and Security, then Input Monitoring. Turn on TurnOver so it can hear your keys." : {
+      "comment" : "Input Monitoring recovery instructions"
+    },
+    "In System Settings, open Privacy and Security, then Screen and System Audio Recording. Allow TurnOver to record system audio only. Press Command Control Period to try again." : {
+      "comment" : "CoExist audio recovery instructions"
+    },
+    "In VoiceOver Utility, choose File, then Export Preferences. Save the file in Downloads, or quit VoiceOver Utility to go back to the welcome." : {
+      "comment" : "Instructions for copying VoiceOver settings before Accessibility is granted"
     },
     "In a list TurnOver is holding: back to the keyboard focus" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -11263,6 +11368,7 @@
     },
     "In the rotor" : {
       "comment" : "A switch in Speech settings, under Voice: the voice chosen there is one VO-Command-Shift steps through",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -11351,6 +11457,7 @@
       }
     },
     "Install anyway" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -11381,6 +11488,12 @@
           }
         }
       }
+    },
+    "Install the %@ plugin from the Plugin library." : {
+      "comment" : "The plugin for a requested keyboard style is unavailable"
+    },
+    "Install the NVDA Keys or JAWS Keys plugin from the Plugin library." : {
+      "comment" : "Keyboard style choices available as plugins"
     },
     "Install the downloaded update now (TurnOver restarts)" : {
       "localizations" : {
@@ -11415,6 +11528,9 @@
           }
         }
       }
+    },
+    "Installed. Restart TurnOver to use disabled plugins." : {
+
     },
     "Installing the plugin in %@" : {
       "comment" : "A plugin being installed from its folder",
@@ -11492,6 +11608,16 @@
     },
     "It can %@, which is private, and could send it out another way, so a person who is not its author reads every version." : {
       "comment" : "Why a plugin is at the highest level of review; the placeholder lists what it can do"
+    },
+    "It can %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It can %1$@. %2$@"
+          }
+        }
+      }
     },
     "It can change the text or value of a field in those apps, and move the cursor or the selection in it." : {
       "comment" : "Said when asking a person to approve a plugin's script: the edit ability"
@@ -11578,23 +11704,6 @@
         }
       }
     },
-    "that was wrong J" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "это было неверно — J"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "bu yanlıştı J"
-          }
-        }
-      }
-    },
     "JAWS keys" : {
       "comment" : "A keyboard style",
       "localizations" : {
@@ -11611,6 +11720,12 @@
           }
         }
       }
+    },
+    "JAWS keys J" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
+    },
+    "JAWS shortcuts" : {
+      "comment" : "The current app's shortcuts with JAWS keys"
     },
     "Joystick down" : {
       "comment" : "A braille display key, as VoiceOver names it",
@@ -11799,23 +11914,6 @@
         }
       }
     },
-    "keyboard style K" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "стиль клавиатуры — K"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "klavye stili K"
-          }
-        }
-      }
-    },
     "Keep words whole" : {
       "localizations" : {
         "ru" : {
@@ -11949,6 +12047,7 @@
     },
     "Keyboard navigation was off on this Mac, so Tab reached only text fields and lists. TurnOver has turned it on: Tab now reaches buttons, pop-ups and sliders too, as on Windows. Apps already open pick it up when they next start. It is in System Settings, Keyboard, if you want it off." : {
       "comment" : "A welcome page",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -11982,6 +12081,7 @@
       }
     },
     "Keyboard style" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -12081,7 +12181,7 @@
       }
     },
     "Keys" : {
-      "comment" : "A welcome page's title",
+      "comment" : "The welcome page about keys",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -12309,6 +12409,7 @@
       }
     },
     "Laptop" : {
+      "comment" : "Keyboard layout without a number pad",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -12479,6 +12580,9 @@
         }
       }
     },
+    "Let’s give TurnOver access to your apps. Tab to Open System Settings and press Space. Under Privacy and Security, open %@ and turn on TurnOver." : {
+      "comment" : "Missing Accessibility access"
+    },
     "Level, in a tree or outline" : {
       "comment" : "A piece of an item's announcement, in the reading order",
       "localizations" : {
@@ -12548,6 +12652,9 @@
         }
       }
     },
+    "Listen for the falling sound." : {
+      "comment" : "Reader chimes enabled"
+    },
     "Listening for apps on port %@; none connected." : {
       "comment" : "The speech port's status: %@ is the port",
       "localizations" : {
@@ -12614,6 +12721,9 @@
           }
         }
       }
+    },
+    "Loading plugins" : {
+
     },
     "Locks or unlocks the VO keys: every key is a VO key until unlocked (VO-Semicolon)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -12786,23 +12896,6 @@
         }
       }
     },
-    "menu M" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "меню — M"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "menü M"
-          }
-        }
-      }
-    },
     "Mac voices" : {
       "localizations" : {
         "ru" : {
@@ -12821,6 +12914,7 @@
     },
     "Mac voices in the rotor" : {
       "comment" : "A group in Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -13052,6 +13146,12 @@
         }
       }
     },
+    "Manage Accessibility, Input Monitoring, and screen and audio permissions in System Settings" : {
+
+    },
+    "Manage Siri voices" : {
+
+    },
     "Maps" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -13068,6 +13168,9 @@
           }
         }
       }
+    },
+    "Mark a problem" : {
+
     },
     "Mark a problem; marks this moment as something TurnOver got wrong, for your next feedback report" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -13153,6 +13256,9 @@
           }
         }
       }
+    },
+    "Marks this moment for your next report without sending anything" : {
+
     },
     "Menus" : {
       "comment" : "A group of commands in the key list",
@@ -13247,6 +13353,12 @@
           }
         }
       }
+    },
+    "Minimises all windows in the current app" : {
+      "comment" : "A keyboard command"
+    },
+    "Minimises the current window" : {
+      "comment" : "A keyboard command"
     },
     "Most" : {
       "localizations" : {
@@ -13590,6 +13702,9 @@
         }
       }
     },
+    "Moves the caret to the previous or next page and reads the line" : {
+      "comment" : "A command, as the key list and keyboard help say it"
+    },
     "Moves the item with the arrow keys, where it can be moved; Escape stops (VO-Command-Grave Accent)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -13861,6 +13976,9 @@
           }
         }
       }
+    },
+    "Moves the selection to the Bin (Windows: Delete)" : {
+      "comment" : "A keyboard command"
     },
     "Moves the shell's cursor and reads the character there" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -14885,6 +15003,12 @@
         }
       }
     },
+    "NVDA keys N" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
+    },
+    "NVDA shortcuts" : {
+      "comment" : "The current app's shortcuts with NVDA keys"
+    },
     "NVDA's store did not answer in time, so %@ did not happen. Nothing was changed. Try again later." : {
       "comment" : "A store step took too long: %@ names the step"
     },
@@ -14967,6 +15091,24 @@
         }
       }
     },
+    "Natural Voices could not finish setup. %@" : {
+
+    },
+    "Natural Voices download verified. Your existing voices are unchanged." : {
+
+    },
+    "Natural Voices for VoiceOver, Official" : {
+
+    },
+    "Natural Voices installed. Choose a voice in VoiceOver Utility under Speech. Your current voice is unchanged." : {
+
+    },
+    "Natural Voices needs an Apple silicon Mac with macOS 15 or later" : {
+
+    },
+    "Natural Voices, Official. Already on this Mac." : {
+
+    },
     "Natural voice" : {
       "localizations" : {
         "ru" : {
@@ -15018,6 +15160,7 @@
     },
     "Natural voices in the rotor" : {
       "comment" : "A group in Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15150,6 +15293,7 @@
     },
     "Next" : {
       "comment" : "A welcome page's button",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15531,6 +15675,7 @@
     },
     "Next, TurnOver needs two permissions: %@, and Input Monitoring.\nmacOS asks for the first.\nFor the second, if no question appears, TurnOver shows you where to turn it on.\nBoth are in System Settings, Privacy and Security." : {
       "comment" : "A welcome page: the permissions; %@ is macOS's name for Accessibility",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15582,7 +15727,11 @@
     "No add-on on NVDA's store matches %@." : {
       "comment" : "A search of NVDA's add-on store found nothing; the placeholder is the words"
     },
+    "No app has asked to speak through TurnOver yet." : {
+
+    },
     "No app has asked to speak through TurnOver yet. A game or another program can ask; it appears here, and you choose whether it may." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15648,6 +15797,9 @@
         }
       }
     },
+    "No downloads available yet" : {
+
+    },
     "No ducking" : {
       "comment" : "An audio ducking mode",
       "localizations" : {
@@ -15664,6 +15816,9 @@
           }
         }
       }
+    },
+    "No installed Siri voices. Use Manage Siri voices to download one." : {
+
     },
     "No item to change here" : {
       "comment" : "Spoken message",
@@ -15725,6 +15880,7 @@
       "comment" : "Zoom: the answer to who is speaking, when Zoom marks nobody"
     },
     "No plugin for %@ yet: make one, or ask" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15844,6 +16000,7 @@
     },
     "None ticked, VO-Command-Shift steps through every voice. Tick the ones you want." : {
       "comment" : "Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15892,6 +16049,7 @@
       }
     },
     "Normal settings" : {
+      "comment" : "Settings without a profile",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -15925,6 +16083,7 @@
     },
     "Not installed" : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -16127,6 +16286,9 @@
           }
         }
       }
+    },
+    "Nothing changed. Please reopen the plugin library." : {
+
     },
     "Nothing in %@ can come across to the Mac, so no plugin was made. The report is CONVERSION.md in %@. Nothing is installed or approved." : {
       "comment" : "An add-on could not be converted; the placeholders are its name and the folder",
@@ -16401,6 +16563,12 @@
         }
       }
     },
+    "Off gives this app to VoiceOver" : {
+
+    },
+    "Off removes Steam's debugging port when you restart Steam" : {
+
+    },
     "Off: each reader has its own switch and neither changes the other. Command Control Period is TurnOver's; Command F5 is VoiceOver's." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16592,6 +16760,9 @@
         }
       }
     },
+    "Only one Siri voice can be selected at a time. TurnOver shares this choice with Read & Speak." : {
+
+    },
     "Open Settings" : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -16608,6 +16779,12 @@
           }
         }
       }
+    },
+    "Open System Settings" : {
+      "comment" : "Open the missing privacy permission"
+    },
+    "Open System Settings, Accessibility, then Read & Speak to manage voices." : {
+
     },
     "Open TurnOver at login" : {
       "localizations" : {
@@ -16630,6 +16807,15 @@
     },
     "Open TurnOver on GitHub, below, to make a start. This page is in the TurnOver menu, under Help, as Help make TurnOver." : {
       "comment" : "Help make TurnOver: the last line, before the buttons"
+    },
+    "Open VoiceOver Utility" : {
+      "comment" : "Check General in VoiceOver Utility"
+    },
+    "Open VoiceOver Voice Settings" : {
+      "comment" : "Open VoiceOver voice settings"
+    },
+    "Open macOS Privacy and Security" : {
+
     },
     "Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -16755,6 +16941,9 @@
         }
       }
     },
+    "Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6)" : {
+      "comment" : "A command, as the key list and keyboard help say it"
+    },
     "Opens Notification Centre and goes to its first notification; again closes it (VO-O)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -16772,8 +16961,15 @@
         }
       }
     },
+    "Opens Spotlight" : {
+      "comment" : "A keyboard command"
+    },
+    "Opens System Settings" : {
+      "comment" : "A keyboard command"
+    },
     "Opens TurnOver's %@ (NVDA+Control+%@: %@ settings)" : {
       "comment" : "A command: %1$@ is a section of TurnOver's Settings, %2$@ a letter, %3$@ NVDA's own name for the dialog",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16797,6 +16993,7 @@
     },
     "Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)" : {
       "comment" : "A command, as the key list and keyboard help say it",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -16811,6 +17008,12 @@
           }
         }
       }
+    },
+    "Opens VoiceOver Utility (VO-F8)" : {
+      "comment" : "A command, as the key list and keyboard help say it"
+    },
+    "Opens VoiceOver Utility. If needed, choose Speech from the View menu." : {
+
     },
     "Opens a public request on GitHub, filled in with how the app is built, never what is in it. You need a GitHub account" : {
       "localizations" : {
@@ -16828,6 +17031,12 @@
         }
       }
     },
+    "Opens an existing request or a short form in your browser. You need a free GitHub account to respond." : {
+      "comment" : "This app menu: hint for requesting TurnOver for an app"
+    },
+    "Opens or closes Control Centre" : {
+      "comment" : "A keyboard command"
+    },
     "Opens or closes Control Centre (VO-Shift-O)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -16844,6 +17053,9 @@
           }
         }
       }
+    },
+    "Opens or closes Notification Centre" : {
+      "comment" : "A keyboard command"
     },
     "Opens or closes the disclosure triangle (VO-Backslash)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -17015,6 +17227,9 @@
         }
       }
     },
+    "Opens the emoji picker" : {
+      "comment" : "A keyboard command"
+    },
     "Opens the event (its details)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -17031,6 +17246,9 @@
           }
         }
       }
+    },
+    "Opens the home folder in Finder" : {
+      "comment" : "A keyboard command"
     },
     "Opens the item's page (an episode's details) instead of playing it" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -17099,6 +17317,9 @@
           }
         }
       }
+    },
+    "Opens the voice chooser in Read & Speak. If it doesn’t open, choose Show Detail beside System voice, then Voice." : {
+
     },
     "Option Tab" : {
       "comment" : "Keys to reach a waiting system dialog",
@@ -17368,6 +17589,12 @@
         }
       }
     },
+    "Pastes into Claude's Prompt after a return that kept the reading place" : {
+      "comment" : "Keyboard command"
+    },
+    "Pastes into the Codex composer after a return that kept the reading place" : {
+      "comment" : "Keyboard command"
+    },
     "Pause or resume speaking" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -17593,6 +17820,7 @@
       }
     },
     "Plugins others have made, checked and signed; each says what it can do before it installs" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -17708,6 +17936,27 @@
           }
         }
       }
+    },
+    "Practise the shortcuts" : {
+      "comment" : "TurnOver tour window"
+    },
+    "Practise turning off" : {
+      "comment" : "Simulate turning TurnOver off"
+    },
+    "Practise turning on" : {
+      "comment" : "Simulate turning TurnOver on"
+    },
+    "Press Command Control M to come back here, or open TurnOver again." : {
+      "comment" : "Return from permission setup"
+    },
+    "Press Command Control Slash." : {
+      "comment" : "Practise switching readers"
+    },
+    "Press Left Arrow to go back. Your installed plugins still work." : {
+
+    },
+    "Press Return to finish." : {
+      "comment" : "Finish practice"
     },
     "Press the key for: %@" : {
       "comment" : "Giving a key to a command: %@ is the command",
@@ -18104,6 +18353,15 @@
         }
       }
     },
+    "Privacy and permissions" : {
+
+    },
+    "Private speech cannot be copied" : {
+      "comment" : "Copy Last on a private phrase"
+    },
+    "Private speech cannot be repeated" : {
+      "comment" : "Repeat Last on a private phrase"
+    },
     "Profile name" : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -18207,6 +18465,7 @@
     },
     "Put back: %@, %@, and the verbosity and typing echo from before the copy." : {
       "comment" : "The VoiceOver settings copy reverted: the voice, then the rate",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18445,23 +18704,6 @@
         }
       }
     },
-    "recognition R" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "распознавание — R"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tanıma R"
-          }
-        }
-      }
-    },
     "Raise the pitch for a capital" : {
       "localizations" : {
         "ru" : {
@@ -18603,6 +18845,12 @@
           }
         }
       }
+    },
+    "Read %@ with TurnOver" : {
+
+    },
+    "Read All with VoiceOver starts at the VoiceOver cursor. It cannot start at this position." : {
+      "comment" : "Positioned reading unavailable"
     },
     "Read Steam's Big Picture" : {
       "localizations" : {
@@ -19802,6 +20050,7 @@
       }
     },
     "Remove the app only?" : {
+      "comment" : "Uninstall confirmation",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -19853,6 +20102,7 @@
     },
     "Removing TurnOver, keeping your settings. VoiceOver will come back on in a moment." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -19867,6 +20117,9 @@
           }
         }
       }
+    },
+    "Removing an old TurnOver activity first. VoiceOver Utility opens and closes by itself." : {
+      "comment" : "Spoken message"
     },
     "Renames the selected item: F2, as in Windows Explorer, or Shift Return (Windows style)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -19886,7 +20139,7 @@
       }
     },
     "Repeat" : {
-      "comment" : "A field of a Calendar event",
+      "comment" : "A field of a Calendar event\nRepeat the practice instruction",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -20481,6 +20734,9 @@
         }
       }
     },
+    "Request TurnOver for %@" : {
+      "comment" : "This app menu: ask for TurnOver to read the named app"
+    },
     "Resizes the item with the arrow keys, where it can be; Escape stops (VO-Command-Tilde)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -20581,6 +20837,9 @@
           }
         }
       }
+    },
+    "Restored TurnOver's settings from before the VoiceOver copy." : {
+      "comment" : "Reverting the VoiceOver settings copy"
     },
     "Return follows the link." : {
       "comment" : "A hint, said after a pause on an item",
@@ -21013,6 +21272,12 @@
         }
       }
     },
+    "Review or revoke which apps can request speech" : {
+
+    },
+    "Review the existing plugin under Plugins. Your files have been left in place." : {
+
+    },
     "Right (joystick right)" : {
       "comment" : "A braille display key, as VoiceOver names it",
       "localizations" : {
@@ -21100,6 +21365,7 @@
     },
     "Run it again whenever you change VoiceOver's settings: the TurnOver menu, Copy VoiceOver settings." : {
       "comment" : "The VoiceOver settings copy done",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -21114,6 +21380,9 @@
           }
         }
       }
+    },
+    "Run it again whenever you change VoiceOver's settings: the TurnOver menu, Tools, Copy VoiceOver settings, Copy." : {
+      "comment" : "The VoiceOver settings copy done"
     },
     "Run it again whenever you change VoiceOver's settings: the TurnOver menu, or the speech settings' last stop, sync with VoiceOver." : {
       "comment" : "The VoiceOver settings copy done",
@@ -21200,23 +21469,6 @@
         }
       }
     },
-    "settings S" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "настройки — S"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ayarlar S"
-          }
-        }
-      }
-    },
     "Safari" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -21297,6 +21549,9 @@
           }
         }
       }
+    },
+    "Save a report or open the problem form" : {
+
     },
     "Save my changes for %@ as a file" : {
       "localizations" : {
@@ -21865,6 +22120,9 @@
         }
       }
     },
+    "Select Siri in Voices to use it for TurnOver speech." : {
+
+    },
     "Selecting" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -22297,6 +22555,9 @@
     "Sends a reaction in the meeting, and says it" : {
       "comment" : "A command, as the key list and keyboard help say it"
     },
+    "Sends the Claude Prompt" : {
+      "comment" : "Keyboard command"
+    },
     "Sends the command line to the shell" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -22404,6 +22665,9 @@
           }
         }
       }
+    },
+    "Settings couldn’t open. You can try again or choose Done." : {
+      "comment" : "Practice setup recovery"
     },
     "Settings sections" : {
       "localizations" : {
@@ -22587,6 +22851,7 @@
     },
     "Show the voices in the rotor: %@ chosen" : {
       "comment" : "A switch in Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -22604,6 +22869,7 @@
     },
     "Show the voices in the rotor: every voice" : {
       "comment" : "A switch in Speech settings",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -22687,6 +22953,22 @@
         }
       }
     },
+    "Siri" : {
+      "comment" : "Voice using the Read & Speak Siri preference"
+    },
+    "Siri %@, Voice %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Siri %1$@, Voice %2$lld"
+          }
+        }
+      }
+    },
+    "Siri voice unavailable. Check Manage Siri voices." : {
+
+    },
     "Skip" : {
       "comment" : "A welcome page's button",
       "localizations" : {
@@ -22704,6 +22986,9 @@
         }
       }
     },
+    "Skip tour" : {
+      "comment" : "Leave shortcut practice"
+    },
     "Slash" : {
       "comment" : "The / key",
       "localizations" : {
@@ -22717,23 +23002,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eğik çizgi"
-          }
-        }
-      }
-    },
-    "shortcuts slash" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сочетания с косой чертой"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kısayollar eğik çizgi"
           }
         }
       }
@@ -23149,6 +23417,9 @@
         }
       }
     },
+    "Speak using" : {
+
+    },
     "Speaks faster" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -23368,6 +23639,9 @@
           }
         }
       }
+    },
+    "Starts a selection for a screenshot" : {
+      "comment" : "A keyboard command"
     },
     "Starts or stops your video in the meeting, and says which" : {
       "comment" : "A command, as the key list and keyboard help say it"
@@ -23758,8 +24032,12 @@
         }
       }
     },
+    "Switch between the available keyboard styles" : {
+      "comment" : "A command, as the key list and keyboard help say it"
+    },
     "Switch keyboard style; goes round VoiceOver keys, NVDA keys and JAWS keys" : {
       "comment" : "A command, as the key list and keyboard help say it",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -23822,6 +24100,12 @@
           }
         }
       }
+    },
+    "Switch to %@ before undoing the VoiceOver settings copy." : {
+      "comment" : "Reverting the VoiceOver settings copy"
+    },
+    "Switch to the app you'd like to request, then try again." : {
+      "comment" : "Request this app: no app in front"
     },
     "Switch to the application you'd like help with, then choose this again." : {
       "comment" : "Spoken message",
@@ -24045,23 +24329,6 @@
         }
       }
     },
-    "switch reader T" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переключатель скринридеров: T"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "okuyucuyu değiştir T"
-          }
-        }
-      }
-    },
     "Tab goes to the list." : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -24167,6 +24434,7 @@
     },
     "Tab reaches every control" : {
       "comment" : "A welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -24181,6 +24449,9 @@
           }
         }
       }
+    },
+    "Tab to Open VoiceOver Utility and press Space. In General, turn on Allow VoiceOver to be controlled with AppleScript." : {
+      "comment" : "How to enable VoiceOver scripting"
     },
     "Tables" : {
       "comment" : "A kind of element in Documents settings\nA rotor kind",
@@ -24590,6 +24861,9 @@
         }
       }
     },
+    "The TurnOver layer" : {
+      "comment" : "The command overlay"
+    },
     "The VO keys do what they do in VoiceOver. TurnOver's own menu, in any app: Command Control Comma. There: this app (VoiceOver or TurnOver reads it), every key, the copy of your VoiceOver settings so the voice is the same, feedback, and quit." : {
       "comment" : "A welcome page",
       "extractionState" : "stale",
@@ -24660,6 +24934,9 @@
         }
       }
     },
+    "The VoiceOver settings change was cancelled." : {
+      "comment" : "Uninstalling"
+    },
     "The add-on" : {
       "comment" : "Stands for an add-on's name in a failure sentence"
     },
@@ -24682,6 +24959,9 @@
     },
     "The answer was larger than %lld KB, which is the most a message may be." : {
       "comment" : "Said to a plugin author"
+    },
+    "The app could not be moved to the Bin; drag it there yourself." : {
+      "comment" : "Uninstalling"
     },
     "The app could not be moved to the Bin; drag it there yourself. Your settings are kept." : {
       "comment" : "Uninstalling",
@@ -25084,6 +25364,9 @@
         }
       }
     },
+    "The falling sound means VoiceOver has taken over. In a real app, TurnOver remembers your choice.\nPress Command Control Slash again to give Safari back to TurnOver. Listen for the rising sound." : {
+      "comment" : "Reader takeover demonstration"
+    },
     "The find commands: bold, headings, links… (VO-Shift-F)" : {
       "comment" : "A command, as the key list and keyboard help say it",
       "localizations" : {
@@ -25193,6 +25476,7 @@
       }
     },
     "The guide, about TurnOver, updates and previous builds" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -25207,6 +25491,9 @@
           }
         }
       }
+    },
+    "The guide, privacy and permissions, and updates" : {
+
     },
     "The help menu; pressed twice, the commands (VO-H, VO-H-H)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -25344,6 +25631,12 @@
         }
       }
     },
+    "The keyboard plugin copy could not be verified." : {
+
+    },
+    "The keyboard style could not be saved." : {
+      "comment" : "Selecting keyboard style failed"
+    },
     "The keypad" : {
       "localizations" : {
         "ru" : {
@@ -25362,6 +25655,7 @@
     },
     "The keys" : {
       "comment" : "A welcome page's title after an update",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -25410,6 +25704,9 @@
           }
         }
       }
+    },
+    "The legacy VoiceOver activity marker could not be read." : {
+      "comment" : "Uninstalling"
     },
     "The moments you marked, with what TurnOver said" : {
       "localizations" : {
@@ -25682,6 +25979,9 @@
         }
       }
     },
+    "The older recovery file was kept. It does not identify which profile was copied." : {
+      "comment" : "Reverting the VoiceOver settings copy"
+    },
     "The pieces of an announcement in the order they are said; each can be moved or switched off, for this app only" : {
       "localizations" : {
         "ru" : {
@@ -25734,6 +26034,7 @@
     },
     "The plugin library: %@." : {
       "comment" : "The plugin library failed: %@ is why",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -25919,6 +26220,12 @@
           }
         }
       }
+    },
+    "The request form is open in your browser, filled in for %@. Say what's hard to do with VoiceOver, then submit it. Thank you." : {
+      "comment" : "Request this app: a new request form for the named app opened"
+    },
+    "The rising sound means TurnOver has taken over. That’s all four shortcuts." : {
+      "comment" : "Practice finished"
     },
     "The rotor's next kind: headings, links, form controls, tables… (VO-Command-Right)" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -26245,6 +26552,7 @@
       }
     },
     "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G; or hold the TurnOver key and turn two fingers, clockwise for on" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -26275,6 +26583,9 @@
           }
         }
       }
+    },
+    "The voice rotor includes all voices." : {
+
     },
     "The ways to help, from telling us what works to writing code, and TurnOver on GitHub" : {
 
@@ -26418,6 +26729,12 @@
         }
       }
     },
+    "There’s a quicker way to get to TurnOver’s commands.\nPress Command Control Comma, then let go." : {
+      "comment" : "Open the command layer"
+    },
+    "This TurnOver edition is in the Bin. Shared settings and TurnOver Key are kept for the other edition." : {
+      "comment" : "Uninstalling"
+    },
     "This app: %@" : {
       "localizations" : {
         "ru" : {
@@ -26450,6 +26767,9 @@
         }
       }
     },
+    "This comment is no longer available." : {
+      "comment" : "A Word comment can no longer be located"
+    },
     "This control" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
@@ -26466,6 +26786,15 @@
           }
         }
       }
+    },
+    "This is a preview. Press Escape when you’re ready to move on." : {
+      "comment" : "A practice command never runs"
+    },
+    "This is the TurnOver layer. In your apps, you can follow it with a letter, like H for the guide.\nHere, press Down Arrow to explore the commands. Take your time." : {
+      "comment" : "Layer preview waits for an arrow"
+    },
+    "This is the TurnOver menu." : {
+      "comment" : "Menu introduction"
     },
     "This item changed. Reading the page again." : {
       "comment" : "Spoken message",
@@ -26631,6 +26960,15 @@
         }
       }
     },
+    "To do this again, open the TurnOver menu and choose Help, then Practise the shortcuts." : {
+      "comment" : "Replay shortcut practice"
+    },
+    "To finish for now, press Return." : {
+      "comment" : "Leave permissions for later"
+    },
+    "To finish permissions later, open TurnOver again from Applications or press Command Control Comma." : {
+      "comment" : "How to return to permission setup"
+    },
     "To share it, open this list again and choose Share my changes." : {
       "comment" : "Said after the first change made for an app",
       "localizations" : {
@@ -26715,6 +27053,12 @@
         }
       }
     },
+    "To use VoiceOver for speech, turn on CoExist in Screen reader behaviour." : {
+
+    },
+    "To use your VoiceOver voice, TurnOver needs permission to speak through VoiceOver." : {
+      "comment" : "VoiceOver scripting preference is off"
+    },
     "Today, %@" : {
       "comment" : "A Calendar day that is today: %@ is the date",
       "localizations" : {
@@ -26748,6 +27092,9 @@
           }
         }
       }
+    },
+    "Toggles inclusion in the voice rotor." : {
+
     },
     "Toggles italic and reports it" : {
       "comment" : "A command, as the key list and keyboard help say it",
@@ -26853,6 +27200,18 @@
         }
       }
     },
+    "Try TurnOver" : {
+      "comment" : "Demonstrate the rising sound"
+    },
+    "Try VoiceOver" : {
+      "comment" : "Demonstrate the falling sound"
+    },
+    "Try the four TurnOver shortcuts and hear the reader sounds" : {
+
+    },
+    "Try the layer" : {
+      "comment" : "Demonstrate the layer"
+    },
     "Turn Steam reading on first: the Steam program restarts Steam." : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -26932,6 +27291,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver %1$@, yapı %2$@, Mac için bir ekran okuyucu. Araçlar altında ona verdiğiniz uygulamaları okur; CoExist açıkken gerisini VoiceOver okur. Özellik istekleri ve hata bildirimleri GitHub üzerinden."
+          }
+        }
+      }
+    },
+    "TurnOver %@, build %@, adds navigation to VoiceOver. Choose which apps it navigates under Apps TurnOver reads." : {
+      "comment" : "About TurnOver alongside VoiceOver",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "TurnOver %1$@, build %2$@, adds navigation to VoiceOver. Choose which apps it navigates under Apps TurnOver reads."
           }
         }
       }
@@ -27019,8 +27389,12 @@
         }
       }
     },
+    "TurnOver already reads %@. To report a problem, choose Tell us what's wrong in the TurnOver menu." : {
+      "comment" : "Request this app: TurnOver already reads the named app"
+    },
     "TurnOver and VoiceOver" : {
       "comment" : "A welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27054,6 +27428,7 @@
     },
     "TurnOver can't keep VoiceOver quiet, so you may hear both. In System Settings, Privacy and Security, Screen and System Audio Recording, turn TurnOver on; or turn CoExist off in TurnOver's Settings, Experimental." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27068,6 +27443,9 @@
           }
         }
       }
+    },
+    "TurnOver cannot copy a Siri voice directly, so it keeps %@. In Speech settings, choose a Siri voice shared with Read & Speak, then select Siri in Voices to use it." : {
+      "comment" : "Copying VoiceOver's settings: %@ is TurnOver's voice"
     },
     "TurnOver cannot start: it stops at %@ every time. VoiceOver reads every app once TurnOver's Activity is removed: open VoiceOver Utility, Activities, and delete TurnOver." : {
       "comment" : "TurnOver failed to start: %@ is where it stopped (in English)",
@@ -27113,6 +27491,7 @@
       }
     },
     "TurnOver commands" : {
+      "comment" : "Layer list preview",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27148,6 +27527,9 @@
     "TurnOver could not do that." : {
       "comment" : "Said to a plugin author when a request fails for no stated reason"
     },
+    "TurnOver could not identify this edition." : {
+      "comment" : "Uninstalling"
+    },
     "TurnOver could not keep that." : {
       "comment" : "Said to a plugin author when the stored data could not be written"
     },
@@ -27156,6 +27538,12 @@
     },
     "TurnOver could not reach the internet. Check the connection and try again" : {
       "comment" : "A download had no network"
+    },
+    "TurnOver could not save that speech output." : {
+      "comment" : "Spoken after saving a speech output choice failed"
+    },
+    "TurnOver could not select that speech output." : {
+      "comment" : "Spoken after a speech output selection failed"
     },
     "TurnOver could not start" : {
       "comment" : "An alert's title",
@@ -27176,6 +27564,15 @@
     },
     "TurnOver could not start its script program." : {
       "comment" : "Said when starting the helper that runs plugin scripts fails"
+    },
+    "TurnOver could not verify this keyboard plugin." : {
+
+    },
+    "TurnOver couldn't quiet VoiceOver, so VoiceOver is reading. Press Command Control Period to try again." : {
+      "comment" : "VoiceOver reports a failed CoExist takeover"
+    },
+    "TurnOver couldn’t check your VoiceOver settings. If AppleScript is already on, choose Done." : {
+      "comment" : "VoiceOver settings could not be read"
     },
     "TurnOver counts the characters as you type; Tab moves on" : {
       "comment" : "Said once on reaching a password field",
@@ -27420,6 +27817,7 @@
     },
     "TurnOver is a screen reader for the Mac. It reads every app with its own voice, and the keys you already know.\nRead each page with the Up and Down arrows.\nTab reaches the buttons: Next, Back and Skip. Return goes to the next page, Escape skips the rest." : {
       "comment" : "The first welcome page",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27609,7 +28007,7 @@
       }
     },
     "TurnOver menu" : {
-      "comment" : "A braille chord's command, as braille help says it\nSpoken message\nThe TurnOver menu, as it opens",
+      "comment" : "A braille chord's command, as braille help says it\nMenu preview\nSpoken message\nThe TurnOver menu, as it opens",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27644,6 +28042,7 @@
     },
     "TurnOver needs Input Monitoring to hear the TurnOver key and to take over from VoiceOver. Choose Open Settings, find TurnOver in the Input Monitoring list, and turn it on. TurnOver notices by itself and says when it is ready." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27658,6 +28057,9 @@
           }
         }
       }
+    },
+    "TurnOver needs Input Monitoring to hear your keys. Tab to Open System Settings and press Space. Under Privacy and Security, open Input Monitoring and turn on TurnOver." : {
+      "comment" : "Missing keyboard permission"
     },
     "TurnOver needs Screen Recording to read the screen. Opening Privacy and Security, Screen and System Audio Recording: switch on TurnOver, then quit and reopen TurnOver." : {
       "comment" : "Spoken message",
@@ -27744,6 +28146,12 @@
         }
       }
     },
+    "TurnOver off, in practice" : {
+      "comment" : "Simulated switch off"
+    },
+    "TurnOver off. VoiceOver would now read every app.\nPress Command Control Full Stop again to turn TurnOver back on." : {
+      "comment" : "Rehearse resuming the reader"
+    },
     "TurnOver on" : {
       "comment" : "Spoken message\nTurnOver Key: Command Control Period turned TurnOver on",
       "localizations" : {
@@ -27760,6 +28168,9 @@
           }
         }
       }
+    },
+    "TurnOver on. Imagine you’re in Safari and you’d like VoiceOver to take over just there." : {
+      "comment" : "Reader handover demonstration"
     },
     "TurnOver quitting" : {
       "comment" : "TurnOver is about to quit",
@@ -27814,6 +28225,7 @@
     },
     "TurnOver speaks VoiceOver's keys, NVDA's or JAWS's. Command Control Comma, then K, moves between them.\nThe VO keys do what they do in VoiceOver." : {
       "comment" : "A welcome page: keyboard styles",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -27882,6 +28294,12 @@
           }
         }
       }
+    },
+    "TurnOver waits: secure input is on" : {
+      "comment" : "Spoken when secure input stays on for 15 seconds after unlocking"
+    },
+    "TurnOver was kept. %@" : {
+      "comment" : "Uninstalling"
     },
     "TurnOver will fetch the list of add-ons from NVDA's store on the internet. Nothing about you or your Mac is sent beyond the request itself. Connect?" : {
       "comment" : "The question asked once before NVDA's add-on store is used"
@@ -28015,6 +28433,7 @@
     },
     "TurnOver's settings and permissions are removed; the app itself could not be moved to the Bin, so drag it there yourself." : {
       "comment" : "Uninstalling",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28199,6 +28618,7 @@
     },
     "Two keys to remember" : {
       "comment" : "A welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28216,6 +28636,7 @@
     },
     "Two permissions" : {
       "comment" : "A welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28365,6 +28786,7 @@
       }
     },
     "Uninstall TurnOver completely? Settings, plugins and permissions go too" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28380,7 +28802,11 @@
         }
       }
     },
+    "Uninstall TurnOver completely? Settings, plugins and permissions go too." : {
+      "comment" : "Uninstall confirmation"
+    },
     "Uninstall completely: removes TurnOver, its settings, logs, login items and permissions; VoiceOver has every app" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28412,8 +28838,15 @@
         }
       }
     },
+    "Uninstall this edition and its permissions. Shared settings are kept if the other edition is installed" : {
+
+    },
+    "Uninstall this edition? Settings, plugins, logs and TurnOver Key are shared and will be kept for the other edition." : {
+      "comment" : "Uninstall confirmation"
+    },
     "Uninstalling TurnOver. First VoiceOver's settings: VoiceOver Utility opens and closes by itself, about ten seconds." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28431,6 +28864,7 @@
     },
     "Uninstalling TurnOver. VoiceOver will come back on in a moment." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28634,6 +29068,9 @@
         }
       }
     },
+    "Update %@" : {
+
+    },
     "Updates" : {
       "comment" : "An App Store page",
       "localizations" : {
@@ -28650,6 +29087,24 @@
           }
         }
       }
+    },
+    "Use %@" : {
+      "comment" : "Choose a keyboard style"
+    },
+    "Use %@ for speech" : {
+
+    },
+    "Use Control Option Command Shift with Left or Right Arrow to choose a VoiceOver speech setting, then Up or Down Arrow with the same modifiers to change it." : {
+      "comment" : "Spoken when a local speech shortcut has no equivalent while using VoiceOver speech"
+    },
+    "Use Up or Down to browse, Space to change rotor inclusion, and Return to use the selected voice for speech." : {
+
+    },
+    "Use Up or Down to browse, Space to check a voice for the rotor, and Return to use that voice for speech." : {
+
+    },
+    "Use for speech" : {
+
     },
     "Use it whenever %@ is in front" : {
       "localizations" : {
@@ -28762,23 +29217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO"
-          }
-        }
-      }
-    },
-    "copy VoiceOver settings V" : {
-      "comment" : "A letter's command, as the TurnOver layer lists them",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "копировать настройки VoiceOver — V"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceOver ayarlarını kopyala V"
           }
         }
       }
@@ -28901,6 +29339,9 @@
         }
       }
     },
+    "Verify download, %@" : {
+
+    },
     "Video call" : {
       "comment" : "A field of a Calendar event",
       "localizations" : {
@@ -28919,6 +29360,7 @@
       }
     },
     "Voice" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28936,7 +29378,6 @@
     },
     "VoiceOver" : {
       "comment" : "Spoken message",
-      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28954,6 +29395,7 @@
     },
     "VoiceOver Utility (VO-F8); TurnOver's own settings are Command Control Comma, S" : {
       "comment" : "A command, as the key list and keyboard help say it",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -28968,6 +29410,15 @@
           }
         }
       }
+    },
+    "VoiceOver Utility couldn't open." : {
+      "comment" : "Spoken message"
+    },
+    "VoiceOver Utility couldn’t open" : {
+      "comment" : "Opening VoiceOver voice settings failed"
+    },
+    "VoiceOver Utility is busy. Try again when it finishes." : {
+      "comment" : "Uninstalling"
     },
     "VoiceOver Utility is opening, with VoiceOver. When the save sheet appears, press Return to save to Downloads; TurnOver copies the settings when the file appears." : {
       "comment" : "Spoken message",
@@ -29003,6 +29454,9 @@
         }
       }
     },
+    "VoiceOver did not restart. Try your VoiceOver shortcut." : {
+      "comment" : "Recovery warning"
+    },
     "VoiceOver everywhere" : {
       "comment" : "Who reads: a mode",
       "localizations" : {
@@ -29020,7 +29474,17 @@
         }
       }
     },
+    "VoiceOver handles speech and braille. To choose a voice or try Detect languages, open VoiceOver Utility and choose Speech, then Voices. You can get there from Tools in the TurnOver menu." : {
+      "comment" : "Where to adjust voice and language detection"
+    },
+    "VoiceOver has the keyboard. Allow TurnOver audio access in System Settings, Privacy and Security, Screen and System Audio Recording. Press Command Control Period to try TurnOver again." : {
+      "comment" : "VoiceOver reports a refused CoExist audio permission"
+    },
+    "VoiceOver in Safari, in practice" : {
+      "comment" : "Simulated handover to VoiceOver"
+    },
     "VoiceOver is kept quiet by an audio tap where TurnOver reads and keeps passwords and macOS's own prompts. Removed on 24 Oct 2026 and back as an experiment: it can leave a Mac silent if macOS asks for audio permission while VoiceOver is muted. Changing it restarts TurnOver." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -29081,6 +29545,9 @@
         }
       }
     },
+    "VoiceOver keys V" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
+    },
     "VoiceOver keys move by groups" : {
       "localizations" : {
         "ru" : {
@@ -29113,6 +29580,12 @@
           }
         }
       }
+    },
+    "VoiceOver leads in %@ when the menu closes" : {
+      "comment" : "VoiceOver will read the app in front once the TurnOver menu closes: %@ is the app"
+    },
+    "VoiceOver reads %@" : {
+
     },
     "VoiceOver reads everywhere. Change Who reads first." : {
       "comment" : "Moving an app between readers when VoiceOver reads everything",
@@ -29147,6 +29620,9 @@
           }
         }
       }
+    },
+    "VoiceOver reads everywhere. Press Command Control Comma, then A to change who reads." : {
+
     },
     "VoiceOver settings copied: %@." : {
       "comment" : "The VoiceOver settings copy done: %@ lists what was copied",
@@ -29201,6 +29677,9 @@
         }
       }
     },
+    "VoiceOver stopped. Restarting it." : {
+      "comment" : "Recovery warning"
+    },
     "VoiceOver stopped. TurnOver is speaking." : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -29220,6 +29699,7 @@
     },
     "VoiceOver stopped; starting it again." : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -29250,6 +29730,9 @@
           }
         }
       }
+    },
+    "VoiceOver voice, open at login, feedback and force quit" : {
+
     },
     "VoiceOver's" : {
       "localizations" : {
@@ -29354,6 +29837,7 @@
     },
     "VoiceOver's voice is a Siri voice, which Apple gives to Siri and VoiceOver alone, so TurnOver keeps %@; choose a voice in Settings, Speech." : {
       "comment" : "Copying VoiceOver's settings: %@ is TurnOver's voice",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -29419,6 +29903,9 @@
           }
         }
       }
+    },
+    "Voices" : {
+
     },
     "Voices for other languages" : {
       "extractionState" : "stale",
@@ -29566,7 +30053,8 @@
       }
     },
     "Welcome to TurnOver" : {
-      "comment" : "The first welcome page's title",
+      "comment" : "First run\nThe first welcome page's title",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -29626,6 +30114,7 @@
     },
     "Welcome to TurnOver build %@" : {
       "comment" : "A welcome page's title after an update: the build",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -29640,6 +30129,12 @@
           }
         }
       }
+    },
+    "Welcome to TurnOver. Let’s try four shortcuts. While you’re in this window, your reader stays on and your settings stay as they are.\nHold down Command and Control and tap M to open the menu.\nPress Command R to hear that again, or Escape to skip the tour." : {
+      "comment" : "Practice introduction"
+    },
+    "We’ll try the two sounds here, even though you don’t normally hear them." : {
+      "comment" : "Chime demonstration when reader chimes are disabled"
     },
     "What TurnOver is and its keys" : {
       "localizations" : {
@@ -29688,6 +30183,9 @@
           }
         }
       }
+    },
+    "What it can do" : {
+
     },
     "What the game reader is doing" : {
       "extractionState" : "stale",
@@ -29922,13 +30420,14 @@
         }
       }
     },
-    "While TurnOver is on, it reads everything, and VoiceOver is off.\nTurnOver turns VoiceOver off as it starts and back on as it quits, so you are never without speech. To change that: Settings, Screen reader behaviour.\nCommand Control Shift T keeps the app in front with VoiceOver, or gives it back to TurnOver, and remembers it." : {
+    "While TurnOver is on, it reads everything, and VoiceOver is off.\nTurnOver turns VoiceOver off as it starts and back on as it quits, so you are never without speech. To change that: Settings, Screen reader behaviour.\nCommand Control Slash keeps the app in front with VoiceOver, or gives it back to TurnOver, and remembers it." : {
       "comment" : "A welcome page: TurnOver and VoiceOver",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пока TurnOver включён, он читает всё, а VoiceOver выключен.\nПри запуске TurnOver выключает VoiceOver, а при выходе включает обратно, так что без речи вы не остаётесь. Чтобы это изменить — «Настройки», «Поведение скринридера».\nCommand Control Shift T оставляет приложение на переднем плане за VoiceOver или возвращает его TurnOver и запоминает выбор."
+            "value" : "Пока TurnOver включён, он читает всё, а VoiceOver выключен.\nПри запуске TurnOver выключает VoiceOver, а при выходе включает обратно, так что без речи вы не остаётесь. Чтобы это изменить — «Настройки», «Поведение скринридера».\nCommand Control Slash оставляет приложение на переднем плане за VoiceOver или возвращает его TurnOver и запоминает выбор."
           }
         }
       }
@@ -30224,8 +30723,15 @@
         }
       }
     },
+    "You can change this in the TurnOver menu, Help, Privacy and permissions" : {
+
+    },
+    "You can keep your current voice. To bring over your VoiceOver settings, choose Tools, then Copy VoiceOver settings." : {
+      "comment" : "Existing independent speech setup"
+    },
     "You have your own plugin with the name %@. The library's can't replace it; nothing was changed." : {
       "comment" : "A library plugin clashes with yours: %@ is its name",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -30240,6 +30746,9 @@
           }
         }
       }
+    },
+    "Your TurnOver setup" : {
+      "comment" : "End of practice"
     },
     "Your VoiceOver voice, rate, pitch, volume, verbosity and typing echo, into TurnOver. About ten seconds; VoiceOver Utility opens and closes by itself" : {
       "localizations" : {
@@ -30275,7 +30784,7 @@
       }
     },
     "Your keys" : {
-      "comment" : "A group of commands in the key list\nA welcome page's title",
+      "comment" : "A group of commands in the key list",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -30290,6 +30799,9 @@
           }
         }
       }
+    },
+    "Your keys stay the same until you choose to use this plugin." : {
+
     },
     "Your name, to credit as the person who converted it. It goes into the plugin and is read at approval" : {
       "comment" : "Asking who to credit for a conversion"
@@ -30311,6 +30823,9 @@
         }
       }
     },
+    "Your own copy is in place. The library will leave it alone." : {
+
+    },
     "Your own sound sets: a folder of audio files, one for each event, named for the event. A set's sounds play where it has a file, and TurnOver's own where it has none. Make a starter set to see the names." : {
 
     },
@@ -30330,6 +30845,9 @@
           }
         }
       }
+    },
+    "You’ll find Settings and Keys first, then Tools for feedback and Help for the guide." : {
+      "comment" : "Practice menu for older setups"
     },
     "a phone" : {
       "comment" : "How the Mac is online: through a phone",
@@ -30579,6 +31097,9 @@
           }
         }
       }
+    },
+    "all apps A" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
     },
     "all apps: TurnOver in its apps, everywhere, or VoiceOver everywhere" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
@@ -30831,6 +31352,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sanatçı"
+          }
+        }
+      }
+    },
+    "ask for this app A" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "extractionState" : "stale",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запрос для этого приложения"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bu uygulama için iste A"
           }
         }
       }
@@ -32604,6 +33143,7 @@
     },
     "copy VoiceOver settings" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -32615,6 +33155,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOver ayarlarını kopyala"
+          }
+        }
+      }
+    },
+    "copy VoiceOver settings V" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "extractionState" : "stale",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "копировать настройки VoiceOver — V"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver ayarlarını kopyala V"
           }
         }
       }
@@ -32632,6 +33190,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "son söyleneni kopyala"
+          }
+        }
+      }
+    },
+    "copy last spoken C" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "копировать последнее сказанное — C"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son söyleneni kopyala C"
           }
         }
       }
@@ -32834,6 +33409,7 @@
     },
     "couldn't put it in here; the app's own menu" : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -32848,6 +33424,9 @@
           }
         }
       }
+    },
+    "couldn't put it in here; use the app's own menu" : {
+      "comment" : "A spelling correction could not be verified"
     },
     "cursor tracking off" : {
       "comment" : "Spoken message",
@@ -33019,6 +33598,23 @@
         }
       }
     },
+    "describe image I" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "описать изображение — I"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resmi betimle I"
+          }
+        }
+      }
+    },
     "describing" : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -33151,6 +33747,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "farklı öğe"
+          }
+        }
+      }
+    },
+    "direct D" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "прямое управление — D"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "doğrudan D"
           }
         }
       }
@@ -34067,6 +34680,23 @@
         }
       }
     },
+    "gesture control G" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "управление жестами — G"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hareket denetimi G"
+          }
+        }
+      }
+    },
     "graphic" : {
       "comment" : "A kind of thing to find, after next or previous\nA role, spoken after an item's name",
       "localizations" : {
@@ -34165,6 +34795,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kılavuz"
+          }
+        }
+      }
+    },
+    "guide H" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "руководства — H"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kılavuz H"
           }
         }
       }
@@ -34623,6 +35270,7 @@
     },
     "installed" : {
       "comment" : "A library plugin's state",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -34890,6 +35538,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iki yana hizalı"
+          }
+        }
+      }
+    },
+    "key.applications" : {
+      "comment" : "The Windows keyboard's context menu key",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applications key"
           }
         }
       }
@@ -36039,8 +36699,27 @@
         }
       }
     },
+    "keyboard style K" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "extractionState" : "stale",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "стиль клавиатуры — K"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "klavye stili K"
+          }
+        }
+      }
+    },
     "keyboard style: VoiceOver, NVDA or JAWS keys" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -36052,6 +36731,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "klavye stili: VoiceOver, NVDA ya da JAWS tuşları"
+          }
+        }
+      }
+    },
+    "keypad commands" : {
+      "comment" : "Spoken message",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "команды цифровой клавиатуры"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayısal tuş takımı komutları"
           }
         }
       }
@@ -36078,6 +36774,23 @@
         }
       }
     },
+    "keypad numbers" : {
+      "comment" : "Spoken message",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "цифры на цифровой клавиатуре"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayısal tuş takımı rakamları"
+          }
+        }
+      }
+    },
     "keypad numbers. Caps Lock is now the TurnOver key" : {
       "comment" : "Clear changed both keypad mode and the recovery modifier",
       "localizations" : {
@@ -36096,40 +36809,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цифры на цифровой клавиатуре. Insert доступна. Caps Lock снова переключает регистр"
-          }
-        }
-      }
-    },
-    "keypad commands" : {
-      "comment" : "Spoken message",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "команды цифровой клавиатуры"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sayısal tuş takımı komutları"
-          }
-        }
-      }
-    },
-    "keypad numbers" : {
-      "comment" : "Spoken message",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "цифры на цифровой клавиатуре"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sayısal tuş takımı rakamları"
           }
         }
       }
@@ -36975,6 +37654,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "menü"
+          }
+        }
+      }
+    },
+    "menu M" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "меню — M"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menü M"
           }
         }
       }
@@ -38531,6 +39227,7 @@
     },
     "no results" : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -40410,6 +41107,7 @@
     },
     "pasted, %@" : {
       "comment" : "Pasted text: the text",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -40427,6 +41125,7 @@
     },
     "pasted, %@, and %@ more characters" : {
       "comment" : "Pasted text: its start, then how many characters more",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -40653,7 +41352,7 @@
       }
     },
     "please wait" : {
-      "comment" : "Spoken message",
+      "comment" : "A spelling search is still running\nSpoken message",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -41196,6 +41895,23 @@
         }
       }
     },
+    "recognition R" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "распознавание — R"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tanıma R"
+          }
+        }
+      }
+    },
     "red" : {
       "comment" : "A colour",
       "localizations" : {
@@ -41297,6 +42013,12 @@
           }
         }
       }
+    },
+    "request this app" : {
+      "comment" : "A letter's command in the TurnOver layer (Command Control Comma)"
+    },
+    "request this app W" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them"
     },
     "required" : {
       "comment" : "A state, spoken after an item's role",
@@ -41770,6 +42492,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ekran perdesi açık"
+          }
+        }
+      }
+    },
+    "screen interface E" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "интерфейс экрана — E"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ekran arayüzü E"
           }
         }
       }
@@ -42256,6 +42995,23 @@
     "setValue needs a string or a number." : {
       "comment" : "Said to a plugin author"
     },
+    "settings S" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "настройки — S"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ayarlar S"
+          }
+        }
+      }
+    },
     "settings pane" : {
       "comment" : "A part of the System Settings window",
       "localizations" : {
@@ -42371,6 +43127,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "buradaki kısayollar"
+          }
+        }
+      }
+    },
+    "shortcuts slash" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сочетания с косой чертой"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kısayollar eğik çizgi"
           }
         }
       }
@@ -43183,6 +43956,9 @@
         }
       }
     },
+    "switch between the available keyboard styles" : {
+      "comment" : "A letter's command in the TurnOver layer (Command Control Comma)"
+    },
     "switch reader" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
       "localizations" : {
@@ -43196,6 +43972,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "okuyucuyu değiştir"
+          }
+        }
+      }
+    },
+    "switch reader T" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключатель скринридеров: T"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "okuyucuyu değiştir T"
           }
         }
       }
@@ -44608,6 +45401,9 @@
         }
       }
     },
+    "table cell unavailable" : {
+      "comment" : "Text in a table changed while its cell was read"
+    },
     "table with %@ and %@, %@" : {
       "comment" : "A table entered: its rows, its columns, then the cell",
       "localizations" : {
@@ -44880,6 +45676,7 @@
     },
     "that was wrong" : {
       "comment" : "A letter's command in the TurnOver layer (Command Control Comma)",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -44891,6 +45688,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "bu yanlıştı"
+          }
+        }
+      }
+    },
+    "that was wrong J" : {
+      "comment" : "A letter's command, as the TurnOver layer lists them",
+      "extractionState" : "stale",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "это было неверно — J"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bu yanlıştı J"
           }
         }
       }
@@ -45037,6 +45852,9 @@
     "the download took too long. Try again later" : {
       "comment" : "A download timed out"
     },
+    "the item has changed" : {
+      "comment" : "A chooser item is no longer on the page"
+    },
     "the log can't be read" : {
       "comment" : "Spoken message",
       "localizations" : {
@@ -45094,6 +45912,9 @@
         }
       }
     },
+    "the target has changed; recognising again" : {
+      "comment" : "Screen recognition needs a fresh target before clicking"
+    },
     "the text" : {
       "comment" : "Going into a text with no name",
       "localizations" : {
@@ -45147,6 +45968,7 @@
     },
     "the window has moved; recognising again" : {
       "comment" : "Spoken message",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -46481,6 +47303,7 @@
     },
     "you have your own plugin with this name" : {
       "comment" : "A library plugin's state",
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {

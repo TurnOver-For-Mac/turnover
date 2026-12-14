@@ -85,6 +85,23 @@ nonisolated package enum CodexTranscript {
         return ""
     }
 
+    private struct ReadingReturnAnchor: Hashable {
+        let title: String
+        let firstTurn: ElementKey
+    }
+
+    package static func readingReturnIdentity(in web: AXUIElement) -> AnyHashable? {
+        let budget = AXWalkBudget(request: AXWalkRequest(), duration: 75_000_000, maxVisits: 70, maxAXQueries: 120)
+        return AXReadScope.with(while: { budget.check() }, onQuery: { budget.admitAXQuery() }, onResult: { budget.record($0) }) {
+            let route = chatAddress(web)
+            if !route.isEmpty, budget.check() { return route }
+            // Codex sometimes exposes the same shell URL in every chat. Require its titled transcript and first turn.
+            let title = chatTitle(name(web))
+            guard !title.isEmpty, let first = boundarySpeaker(in: web, budget: budget), budget.check() else { return nil }
+            return ReadingReturnAnchor(title: title, firstTurn: first)
+        }
+    }
+
     private enum Speaker { case user, assistant }
 
     private static func speaker(_ element: AXUIElement) -> Speaker? {

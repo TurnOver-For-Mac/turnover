@@ -21,12 +21,40 @@ public final class VoiceOverGoneWatch {
     /// Whether VoiceOver is gone under a flag that still says on, as decided by the looks so far.
     public var gone: Bool { looks >= Self.looksToDecide }
 
+    // The process, not a successful open reply, ends an outage. A lost reply also has a deadline.
+    package enum Recovery: Equatable {
+        case launch(UUID, announce: Bool)
+        case exhausted
+    }
+    private var request: UUID?
+    private var attempt = 0
+    private var nextLook = looksToDecide
+    package func restartIfNeeded() -> Recovery? {
+        guard gone, looks >= nextLook, attempt <= 3 else { return nil }
+        attempt += 1
+        guard attempt <= 3 else { request = nil; return .exhausted }
+        let id = UUID()
+        request = id
+        nextLook = looks + max(5, 3 << (attempt - 1))
+        // Recovery may be deferred after the outage is confirmed, for example while the Mac is locked.
+        return .launch(id, announce: attempt == 1)
+    }
+
+    package func opened(_ id: UUID, accepted: Bool) {
+        guard request == id else { return }
+        request = nil
+        if !accepted { nextLook = min(nextLook, looks + (3 << (attempt - 1))) }
+    }
+
     /// One look. True only on the look that decides VoiceOver has gone (the app acts on it once).
     @discardableResult
     public func look(flagOn: Bool, running: Bool) -> Bool {
         guard flagOn, !running else {
             let wasGone = gone
             looks = 0
+            request = nil
+            attempt = 0
+            nextLook = Self.looksToDecide
             Speech.voiceOverGoneForOutput = false
             // VoiceOver is back: it does the talking from now, so TurnOver stops mid-word rather than speak over it.
             if wasGone, running { stopSpeech() }

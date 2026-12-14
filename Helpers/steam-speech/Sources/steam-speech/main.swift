@@ -138,6 +138,10 @@ struct DevToolsTarget: Decodable {
 
 /// Polls a debugging port's target list, attaches a session to every page wanted, drops the ones that have gone,
 /// pings the rest (a socket can die while its page stays listed; left alone that was permanent silence).
+private func isCurrentSession<Session: AnyObject>(_ session: Session, id: String, in sessions: [String: Session]) -> Bool {
+    sessions[id] === session
+}
+
 final class DevToolsReader {
     let port: UInt16
     let name: String
@@ -210,6 +214,10 @@ final class DevToolsReader {
         }.resume()
     }
 
+    func contains(_ session: DevToolsSession) -> Bool {
+        isCurrentSession(session, id: session.id, in: sessions)
+    }
+
     private func reconcile(_ targets: [DevToolsTarget]) {
         let wanted = targets.filter { attach($0) && $0.webSocketDebuggerUrl != nil }
         let ids = Set(wanted.map { $0.id })
@@ -222,10 +230,13 @@ final class DevToolsReader {
             guard let url = URL(string: t.webSocketDebuggerUrl ?? ""), ["127.0.0.1", "localhost"].contains(url.host ?? "") else { continue }
             let title = t.title ?? t.url ?? t.id
             let id = t.id
-            let s = DevToolsSession(title: title, url: url, binding: binding, script: script,
-                                    onEvent: { [weak self] payload, session in self?.onEvent(payload, session) },
-                                    onDead: { [weak self] in
-                                        guard let self, self.sessions[id] != nil else { return }
+            let s = DevToolsSession(id: id, title: title, url: url, binding: binding, script: script,
+                                    onEvent: { [weak self] payload, session in
+                                        guard let self, self.contains(session) else { return }
+                                        self.onEvent(payload, session)
+                                    },
+                                    onDead: { [weak self] session in
+                                        guard let self, self.contains(session) else { return }
                                         self.sessions.removeValue(forKey: id)
                                         Out.log("\(self.name): \(Diagnostic.page(title)) connection died; attaching again on the next poll")
                                     })
@@ -238,6 +249,7 @@ final class DevToolsReader {
 
 /// One DevTools WebSocket: the observer script installed now and on every navigation, a binding the page calls.
 final class DevToolsSession {
+    let id: String
     let title: String
     private let task: URLSessionWebSocketTask
     private let lock = NSLock()
@@ -245,10 +257,11 @@ final class DevToolsSession {
     private var pending: [Int: ([String: Any]) -> Void] = [:]
     private let binding: String
     private let onEvent: (String, DevToolsSession) -> Void
-    private let onDead: () -> Void
+    private let onDead: (DevToolsSession) -> Void
     private var closed = false
 
-    init(title: String, url: URL, binding: String, script: String, onEvent: @escaping (String, DevToolsSession) -> Void, onDead: @escaping () -> Void) {
+    init(id: String, title: String, url: URL, binding: String, script: String, onEvent: @escaping (String, DevToolsSession) -> Void, onDead: @escaping (DevToolsSession) -> Void) {
+        self.id = id
         self.title = title; self.binding = binding; self.onEvent = onEvent; self.onDead = onDead
         task = URLSession.shared.webSocketTask(with: url)
         task.resume()
@@ -284,7 +297,7 @@ final class DevToolsSession {
         guard !closed else { return }
         closed = true
         task.cancel(with: .goingAway, reason: nil)
-        DispatchQueue.main.async { self.onDead() }
+        DispatchQueue.main.async { self.onDead(self) }
     }
 
     private func send(_ method: String, _ params: [String: Any] = [:], _ done: (([String: Any]) -> Void)? = nil) {
@@ -401,6 +414,7 @@ final class BigPictureReader {
         group.notify(queue: .main) { [weak self] in
             guard let self else { return }
             gaveUp.cancel(); self.checking = false
+            guard self.reader?.contains(menu) == true else { return }
             let anyFocused = answers.values.contains { $0.hasSuffix(" true") }
             guard !anyFocused, answers[menu.title] == "visible false" else { self.rescuesThisTime = 0; return }
             guard self.rescuesThisTime < 2 else { return }
@@ -444,6 +458,9 @@ final class BigPictureReader {
         }
     }
 
+    private var speechSequence = 0
+    private var deliveredSpeechSequence = 0
+
     private func heard(_ payload: String, from session: DevToolsSession) {
         switch bigPictureEvent(payload) {
         case .nothing: return
@@ -458,11 +475,19 @@ final class BigPictureReader {
             // A focused element with no name and no role (Steam's settings screens): logged so the gaps can be closed.
             Out.log("skipped a nameless focus in \(Diagnostic.page(session.title)): \(what)")
         case .speak(let text):
-            // The same thing twice in quick succession is one event that fired twice.
-            let now = Date()
-            if text == lastSpoken && now.timeIntervalSince(lastSpokenAt) < 0.6 { return }
-            lastSpoken = text; lastSpokenAt = now
-            Out.say(text, interrupting: true, from: session.title)
+            speechSequence += 1
+            let sequence = speechSequence
+            // Recheck the source's own focus when the queued message reaches the reader. Steam's controller can
+            // focus its pop-up menus while the keyboard remains on the game or the main Big Picture page.
+            session.evaluate(#"String(document.visibilityState === 'visible' && (document.hasFocus() || (/^(MainMenu|QuickAccess)/.test(document.title || '') && !!document.querySelector('.gpfocus'))))"#) { [weak self, weak session] active in
+                guard let self, let session, self.reader?.contains(session) == true,
+                      active == "true", sequence > self.deliveredSpeechSequence else { return }
+                self.deliveredSpeechSequence = sequence
+                let now = Date()
+                if text == self.lastSpoken && now.timeIntervalSince(self.lastSpokenAt) < 0.6 { return }
+                self.lastSpoken = text; self.lastSpokenAt = now
+                Out.say(text, interrupting: true, from: session.title)
+            }
         }
     }
 }
@@ -636,6 +661,14 @@ func selfTest() -> Int32 {
                "observer in page [6 characters]: no installation acknowledgement")
     expectText(Diagnostic.error(NSError(domain: "private domain", code: -1001, userInfo: [NSLocalizedDescriptionKey: "private URL"])),
                "error code -1001")
+    let overlay = NSObject(), replacement = NSObject()
+    var sessions = ["overlay": overlay]
+    let queuedOverlay = { isCurrentSession(overlay, id: "overlay", in: sessions) }
+    if !queuedOverlay() { failed += 1 }
+    sessions.removeValue(forKey: "overlay")
+    if queuedOverlay() { failed += 1 }
+    sessions["overlay"] = replacement
+    if queuedOverlay() || !isCurrentSession(replacement, id: "overlay", in: sessions) { failed += 1 }
     print(failed == 0 ? "steam-speech self-test: all passed" : "steam-speech self-test: \(failed) failed")
     return failed == 0 ? 0 : 1
 }

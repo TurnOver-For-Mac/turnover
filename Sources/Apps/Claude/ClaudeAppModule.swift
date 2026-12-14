@@ -12,7 +12,7 @@ import TurnOverAX
 public enum ClaudeProgressReadiness {
     public enum Decision: Equatable { case wait, release }
     public static let quietInterval: TimeInterval = 1.5
-    public static let maximumHold: TimeInterval = 60
+    public static let maximumAge: TimeInterval = 30
 
     public static func decision(keyQuietFor: TimeInterval, speechBusy: Bool) -> Decision {
         let keysAreQuiet = keyQuietFor >= quietInterval
@@ -25,8 +25,11 @@ public enum ClaudeProgressReadiness {
 package final class ClaudeAppModule: AppModule {
     private var watching = false
     private let sessionDeletion = ClaudeSessionDeletion()
-    private lazy var browserReturn = ClaudeBrowserReturn(pid: pid)
-    private lazy var readingReturn = ClaudeReadingReturn(pid: pid)
+    package lazy var browserReturn = ClaudeBrowserReturn(pid: pid)
+    private lazy var readingReturn = ReadingReturn(
+        pid: pid, composer: "Prompt", category: "Claude", pasteCommand: "claude_pasteIntoPrompt",
+        pasteDescription: String(localized: "Pastes into Claude's Prompt after a return that kept the reading place", comment: "Keyboard command")
+    )
     private var readReplies: Bool { config.appSetting(ClaudeTranscript.bundleID, "readReplies", default: "on") == "on" }
 
     /// The Prompt reads its line after Up or Down at its edge recall a message (ClaudePromptText, 16 Nov 2026).
@@ -80,7 +83,53 @@ package final class ClaudeAppModule: AppModule {
     }
 
     package override func script(for gesture: KeyboardGesture) -> Script? {
-        browserReturn.script(for: gesture, owner: self) ?? readingReturn.script(for: gesture, owner: self) ?? super.script(for: gesture)
+        browserReturn.observeKeyAfterSend(gesture)
+        if let script = browserReturn.script(for: gesture, owner: self) ?? readingReturn.script(for: gesture, owner: self) ?? super.script(for: gesture) { return script }
+        guard gesture.modifiers.isEmpty, ["enter", "numpadEnter"].contains(gesture.keyName),
+              !hasPromptPopup,
+              let page = API.focusTreeInterceptor, page.webArea.pid == pid, page.passThrough,
+              browserReturn.isConversation(page),
+              let field = API.focusObject, field.axRole == "AXTextArea", field.name == "Prompt" else { return nil }
+        let original = field.script(for: gesture)
+            ?? API.focusAncestors.lazy.compactMap { ancestor in
+                ancestor.script(for: gesture).flatMap { $0.canPropagate ? $0 : nil }
+            }.first
+            ?? GlobalCommands.shared.script(for: gesture)
+        // Text and ancestor scripts can hold their owner weakly until the queued key runs.
+        let originalOwner = original?.owner
+        let element = field.element
+        let keys = ScriptHandler.keyArrival ?? ScriptHandler.keysArrivedCount
+        let pressedAt = browserReturn.pressedAt(gesture)
+        let script = Script(name: "claude_sendPrompt",
+                            description: String(localized: "Sends the Claude Prompt", comment: "Keyboard command"),
+                            category: "Claude", owner: self) { [weak self] key in
+            if let self {
+                let valid = API.focusTreeInterceptor === page && page.passThrough &&
+                    API.focusObject?.isSameElement(as: element) == true && browserReturn.frontmostPID() == pid
+                browserReturn.forwardSend(enter: keys, valid: valid)
+            }
+            if let original {
+                withExtendedLifetime(originalOwner) { original.handler(key) }
+                if original.name == "caret_newLine" { InputManager.notePassedThrough(key) }
+            } else {
+                ScriptHandler.sendInOrder(key)
+                InputManager.notePassedThrough(key)
+            }
+        }
+        script.onKeyQueued = { [weak self] _ in
+            self?.browserReturn.prepareSend(from: element, in: page, keys: keys, pressedAt: pressedAt)
+        }
+        script.resumesSayAll = original?.resumesSayAll ?? false
+        script.keepsInputInOrder = true
+        return script
+    }
+
+    package override func scriptForBrowseModeTrap(_ gesture: KeyboardGesture, in document: BrowseModeDocument) -> Script? {
+        browserReturn.scriptForBrowseModeTrap(gesture, in: document, owner: self)
+    }
+
+    package override func keepsFocusModeOnPageChange(in document: BrowseModeDocument) -> Bool {
+        browserReturn.keepsFocusModeOnPageChange(in: document)
     }
 
     package override var handlesGroupMenus: Bool { true }
@@ -437,7 +486,7 @@ package final class ClaudeAppModule: AppModule {
                     if wantsRecents {
                         recentsReadAt = now
                         arrival.recents(reading.recents)
-                        Log.io("claude: switch target read fresh: \(arrival.targets.last ?? "unknown")")
+                        Log.io("claude: switch target read fresh: \(arrival.targets.last.map(Log.words) ?? "unknown")")
                     }
                     latestAddress = now
                     if changed {
@@ -458,7 +507,7 @@ package final class ClaudeAppModule: AppModule {
                        !arrival.announced,
                        name != skippedTitle {
                         skippedTitle = name
-                        Log.io("claude: switch skips the title \(name.isEmpty ? "(none)" : name)")
+                        Log.io("claude: switch skips the title \(name.isEmpty ? "(none)" : Log.words(name))")
                     }
                     if say(answer) { finish(); return }
                     if !changed,
@@ -686,7 +735,7 @@ package final class ClaudeAppModule: AppModule {
             return
         }
         // Back from another app onto the conversation left in browse mode: the Prompt's own focus keeps the reading
-        // place (ClaudeReadingReturn, 11 Dec 2026). Asked before the page sees the focus, or it enters focus mode.
+        // place (ReadingReturn, 11 Dec 2026). Asked before the page sees the focus, or it enters focus mode.
         readingReturn.observe(event)
         if API.focusTreeInterceptor?.navigationWaiting != true, !isSwitchPromptFocus(event), readingReturn.keepsPlace(on: event) { return }
         if event.kind == .gainFocus,
@@ -750,7 +799,7 @@ package final class ClaudeAppModule: AppModule {
         case .liveRegionChange:
             // Claude's own status counters ("History 518/518", "Running", "Running agent") are noise, not news (the code review, 17 Oct 2026).
             let t = (event.obj.value ?? event.obj.name).trimmingCharacters(in: .whitespacesAndNewlines)
-            if t.range(of: #"^(History \d+/\d+|Running( agent)?|Working…?)$"#, options: .regularExpression) != nil { Log.io("Claude: status \"\(t)\" not said"); startWatching(); return }
+            if t.range(of: #"^(History \d+/\d+|Running( agent)?|Working…?)$"#, options: .regularExpression) != nil { Log.io("Claude: status \"\(Log.words(t))\" not said"); startWatching(); return }
             // 14 Nov 2026 review: locate the session structurally before reading descendants.
             // Ordinary assertive events reach the object's handler with no preliminary text walk.
             let isSidebarStatus = [". Running", ". Awaiting input", ". Unread response"].contains { suffix in
@@ -892,7 +941,8 @@ package final class ClaudeAppModule: AppModule {
 
     /// While a reply streams, look once a second; when it stops, read it.
     private func startWatching() {
-        guard !watching, readReplies, let chat = ClaudeTranscript.chat(pid: pid), ClaudeTranscript.isResponding(chat: chat) else { return }
+        guard !watching, readReplies || browserReturn.tracksSend,
+              let chat = ClaudeTranscript.chat(pid: pid), ClaudeTranscript.isResponding(chat: chat) else { return }
         watching = true
         watchedSession = ClaudeTranscript.session(of: chat)
         Log.io("claude: a reply is streaming")
@@ -902,13 +952,13 @@ package final class ClaudeAppModule: AppModule {
     private struct PendingProgress {
         let text: String
         let since: Date
-        var reachedCeiling = false
+        let textChangedAt: Date
     }
-    /// 14 Nov 2026: one clock per conversation; a switch must not age or discard another conversation's notice.
+    /// Each conversation keeps its own pending line and timestamps.
     private var heldProgress: [String: PendingProgress] = [:]
     private var deliveredProgress: [String: String] = [:]
     private var progressReleaseScheduled = false
-    /// Tests advance the real event/release path without waiting a minute or running Claude.
+    /// Tests advance the real event/release path without waiting or running Claude.
     package var progressSpeechBusy: () -> Bool = { Speech.player?.isBusy ?? false }
     package var progressNow: () -> Date = Date.init
     package var progressScheduler: (TimeInterval, @escaping @MainActor () -> Void) -> Void = { delay, action in
@@ -923,17 +973,18 @@ package final class ClaudeAppModule: AppModule {
     }
 
     /// 14 Nov 2026: quiet keys released progress over a long spoken line in the trial log. Both keys and
-    /// SpeechPlayer's locked busy count must be quiet. The minute ceiling is logged once, but the notice
-    /// stays pending: neither elapsed time nor switching conversations permits interruption or loss.
+    /// SpeechPlayer's locked busy count must be quiet.
     private func holdProgress(_ text: String, session: String) {
         // Keep the words received with the event: Claude can remove or reuse this region before speech is idle.
         guard !text.isEmpty else { return }
         guard deliveredProgress[session] != String(text.prefix(500)) else { return }
-        if let pending = heldProgress[session] {
-            heldProgress[session] = PendingProgress(text: text, since: pending.since, reachedCeiling: pending.reachedCeiling)
-        } else {
-            heldProgress[session] = PendingProgress(text: text, since: progressNow())
-            Log.io("claude: a progress line waits for quiet keys and idle speech (conversation …\(session.suffix(6)))")
+        let pending = heldProgress[session]
+        if pending?.text != text {
+            let now = progressNow()
+            heldProgress[session] = PendingProgress(text: text, since: pending?.since ?? now, textChangedAt: now)
+        }
+        if pending == nil {
+            Log.io("claude: a progress line waits for quiet keys and idle speech (conversation …\(Log.words(String(session.suffix(6)))))")
         }
         releaseProgressWhenQuiet()
     }
@@ -951,13 +1002,12 @@ package final class ClaudeAppModule: AppModule {
 
     private func releaseHeldProgress() {
         let now = progressNow()
-        for session in Array(heldProgress.keys) {
-            guard var pending = heldProgress[session] else { continue }
-            if !pending.reachedCeiling, now.timeIntervalSince(pending.since) >= ClaudeProgressReadiness.maximumHold {
-                pending.reachedCeiling = true
-                heldProgress[session] = pending
-                Log.io("claude: progress waited a minute; retained until keys and speech are idle")
-            }
+        // 11 Dec 2026, Oliver's decision: drop held progress once its words are more than 30 seconds old.
+        for (session, pending) in heldProgress {
+            let age = now.timeIntervalSince(pending.textChangedAt)
+            guard age > ClaudeProgressReadiness.maximumAge else { continue }
+            heldProgress.removeValue(forKey: session)
+            Log.io("claude: a held progress line is dropped, \(Int(age)) s old (conversation …\(Log.words(String(session.suffix(6)))))")
         }
         // Keep Claude's notices pending while another app is active.
         guard AXHandler.shared.activePid == pid else { return }
@@ -978,7 +1028,7 @@ package final class ClaudeAppModule: AppModule {
         guard config.presentation.reportDynamicContentChanges else { return }
         heldProgress.removeValue(forKey: session)
         // SHORTCOMINGS rule 3: which conversation a line said late was kept for, and how long it waited.
-        Log.io("claude: a held progress line is said, \(Int(now.timeIntervalSince(pending.since))) s after it came (conversation …\(session.suffix(6)); open …\(openSession.suffix(6)))")
+        Log.io("claude: a held progress line is said, \(Int(now.timeIntervalSince(pending.textChangedAt))) s after it came (conversation …\(Log.words(String(session.suffix(6)))); open …\(Log.words(String(openSession.suffix(6)))))")
         deliverProgress(pending.text, session: session)
     }
 
@@ -1046,6 +1096,7 @@ package final class ClaudeAppModule: AppModule {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             guard let self else { return }
             guard AXHandler.shared.activePid == self.pid else { self.watching = false; return }   // left the app: say nothing
+            guard self.readReplies || self.browserReturn.tracksSend else { self.watching = false; return }
             let live = (chat.role == "?" ? ClaudeTranscript.chat(pid: self.pid) : chat) ?? chat
             // Another conversation now (Command 2 or 3): its last reply is not this watch's. Read from its start after a
             // switch, it was an old reply, twice on 13 Nov 2026.
@@ -1061,6 +1112,8 @@ package final class ClaudeAppModule: AppModule {
             // Two quiet looks in a row, so a pause between tool calls is not the end.
             if quietTicks < 1 { self.tick(chat: live, quietTicks: quietTicks + 1); return }
             self.watching = false
+            self.browserReturn.replyFinished()
+            guard self.readReplies else { return }
             let reply = ClaudeTranscript.latestReply(chat: live)
             Log.io("claude: reply finished, \(reply.count) characters")
             guard !reply.isEmpty else { return }

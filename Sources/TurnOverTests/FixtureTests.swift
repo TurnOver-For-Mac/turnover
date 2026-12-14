@@ -1,12 +1,123 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests against recorded accessibility trees (Tests/Fixtures/*.json, made with turnover-coretest --record).
 import Foundation
+import os
 import ApplicationServices
 import TurnOverCore
 import AXFixtures
 import TurnOverAX
 
 func fixtureTests() {
+    test("spelling correction: only the original field and selection get a targeted edit and confirmation") {
+        func load(text: String = "The colur here.", caret: Int = 4, selection: Int = 0, window: Int = 720) {
+            AXReplay.load(.init(app: "Public edit", bundle: "test.correction-target", recorded: "synthetic", root: window,
+                                application: nil, focus: 722, nodes: [
+                .init(id: 720, attrs: ["AXRole": .string("AXWindow")]),
+                .init(id: 721, attrs: ["AXRole": .string("AXWindow")]),
+                .init(id: 722, attrs: ["AXRole": .string("AXTextArea"), "AXValue": .string(text), "AXWindow": .element(window),
+                                       "AXSelectedTextRange": .range(caret, selection), "AXNumberOfCharacters": .number(Double(text.utf16.count))]),
+                .init(id: 723, attrs: ["AXRole": .string("AXTextArea"), "AXValue": .string("Another field.")]),
+            ]))
+        }
+        load()
+        let field = EditableText(element: AXReplay.element(722))
+        API.setFocusObject(field, ancestors: [])
+        let sink = Speech.sink
+        var words: [String] = []
+        Speech.sink = { words.append($0) }
+        defer { API.setFocusObject(nil, ancestors: []); AXReplay.unload(); Speech.sink = sink }
+        let target = SpellingCorrections.CorrectionTarget(field: field.element, window: AXReplay.element(720),
+                                                          selection: NSRange(location: 4, length: 0),
+                                                          range: NSRange(location: 4, length: 5), word: "colur", length: 15)
+        var focused = field.element
+        @MainActor func replace() { SpellingCorrections.replace(target, with: "colour", focused: { focused }) }
+
+        load(caret: 0)
+        replace()
+        expect(AXReplay.sets.count, 0, "a caret moved while the chooser was open prevents all writes")
+        load(window: 721)
+        replace()
+        expect(AXReplay.sets.count, 0, "the same element reported in another window is no longer the target")
+        load()
+        replace()
+        expect(AXReplay.sets.map(\.attribute), ["AXSelectedTextRange", "AXSelectedText"], "a current target is edited through accessibility")
+        load(text: "The colour here.", caret: 10)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.19))
+        expect(words.last, "colour", "success is confirmed from the actual replacement")
+
+        load()
+        words.removeAll()
+        replace()
+        focused = AXReplay.element(723)
+        load(text: "The colour here.", caret: 10)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.19))
+        check(words.isEmpty && AXReplay.sets.isEmpty, "the first confirmation cannot move or speak after a field switch")
+
+        focused = field.element
+        load()
+        replace()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.19))
+        load(text: "The colour here.", caret: 0)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        check(words.isEmpty && AXReplay.sets.isEmpty, "the second confirmation cannot move or speak after an independent caret move")
+    }
+
+    test("spelling search: late replies cannot move the caret after its selection, content or request changes") {
+        let original = "An example qzxvv."
+        func load(caret: Int, value: String = "An example qzxvv.") {
+            AXReplay.load(.init(app: "Public editor", bundle: "test.spelling-search", recorded: "synthetic", root: 729,
+                                application: nil, focus: 729, nodes: [
+                .init(id: 729, attrs: ["AXRole": .string("AXTextArea"), "AXValue": .string(value),
+                                       "AXSelectedTextRange": .range(caret, 0), "AXNumberOfCharacters": .number(Double(value.utf16.count))])
+            ]))
+        }
+        load(caret: 0)
+        let field = EditableText(element: AXReplay.element(729))
+        let sink = Speech.sink
+        Speech.sink = { _ in }
+        API.setFocusObject(field, ancestors: [])
+        defer { API.setFocusObject(nil, ancestors: []); AXReplay.unload(); Speech.sink = sink }
+        let sample = NSMutableAttributedString(string: original)
+        let misspelling = (original as NSString).range(of: "qzxvv")
+        sample.addAttribute(NSAttributedString.Key("AXMisspelled"), value: true, range: misspelling)
+        let handed = Handed<NSAttributedString?>(sample.copy() as? NSAttributedString)
+        @MainActor func held() -> (release: DispatchSemaphore, finished: Locked<Bool>) {
+            let release = DispatchSemaphore(value: 0), finished = Locked(false)
+            field.goToMisspelling(forward: true) {
+                _ = release.wait(timeout: .now() + 2)
+                finished.value = true
+                return handed
+            }
+            return (release, finished)
+        }
+        @MainActor func settle(_ finished: Locked<Bool>) {
+            let deadline = Date().addingTimeInterval(2)
+            while !finished.value, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.005)) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+            check(finished.value, "the held provider returned")
+        }
+
+        let moved = held()
+        load(caret: 2)
+        moved.release.signal(); settle(moved.finished)
+        expect(AXReplay.sets.count, 0, "a caret moved without a new search retires the result")
+
+        let changed = held()
+        load(caret: 2, value: "An edited! qzxvv.")
+        field.event_valueChange()
+        changed.release.signal(); settle(changed.finished)
+        expect(AXReplay.sets.count, 0, "a same-length document edit retires the result")
+
+        load(caret: 2)
+        let older = held()
+        let newerFinished = Locked(false)
+        field.goToMisspelling(forward: true) { newerFinished.value = true; return handed }
+        settle(newerFinished)
+        expect(AXReplay.sets.map(\.attribute), ["AXSelectedTextRange"], "a valid current reply moves the caret once")
+        older.release.signal(); settle(older.finished)
+        expect(AXReplay.sets.count, 1, "the older reply cannot land after the newer one")
+    }
+
     test("Finder open: applications say opening before sending; documents, folders and no selection stay silent") {
         let sink = Speech.sink, poster = KeyboardGesture.poster, heldTab = ObjectNavigator.shared.heldTab
         KeyboardGesture.poster = nil

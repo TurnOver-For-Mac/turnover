@@ -224,6 +224,28 @@ func scriptFormatTests() {
         check(!refused.refused.isEmpty, "the login window is refused at every level")
         try? fm.removeItem(at: login.folder)
     }
+    test("script policy: the effective profile is checked on every load and against each current target") {
+        let manifest = scriptManifestText(["apps": #"["com.apple.Terminal"]"#])
+        let folder = scriptTempPlugin(["manifest.json": manifest, "main.js": scriptTestSource])
+        defer { try? fm.removeItem(at: folder) }
+        let profile = folder.appendingPathComponent("profile.json")
+        let actions = [
+            ("press", #""target":{"identifier":"sample"}"#),
+            ("focus", #""target":{"identifier":"sample"}"#),
+            ("menu", #""menu":["File","Sample"]"#),
+            ("keys", #""keys":"command+s""#),
+            ("read", #""target":{"identifier":"sample"}"#),
+        ]
+        for (action, fields) in actions {
+            try #"{"keys":[{"key":"control+j","description":"Sample","action":"\#(action)",\#(fields)}]}"#
+                .write(to: profile, atomically: true, encoding: .utf8)
+            let allowed = action == "read"
+            expect(ProfileStore.load(folder: folder).error == nil, allowed, "loading \(action)")
+            expect(PluginPolicy.allowsScriptAbilities([action], in: "com.apple.Terminal"), allowed, "runtime \(action)")
+        }
+        check(!PluginPolicy.allowsScriptAbilities(["edit", "clipboardRead"], in: "com.apple.Terminal"), "script-only restricted abilities")
+        check(!PluginPolicy.allowsScriptAbilities(["read"], in: "COM.APPLE.LOGINWINDOW"), "forbidden target regardless of case")
+    }
     test("script format: a plugin's abilities are the manifest's with those its profile.json rules imply") {
         let profile = #"{"keys":[{"key":"turnover+shift+p","description":"d","action":"press","target":{"role":"AXButton","identifier":"play"}},{"key":"turnover+shift+m","description":"m","action":"menu","menu":["File","Save"]}],"labels":[{"match":{"identifier":"x"},"name":"X"}]}"#
         let p = load(scriptManifestText(["abilities": "[\"say\"]"]), profile: profile)

@@ -51,6 +51,7 @@ package struct CoexistReleaseAcks {
         if reply == "off", acknowledged < sent { acknowledged += 1 }
     }
     package func isAcknowledged(_ ticket: UInt64) -> Bool { acknowledged >= ticket }
+    package var settled: Bool { acknowledged == sent }
 }
 
 /// 10 Dec 2026: permission can take longer than the app stays in front. Only the

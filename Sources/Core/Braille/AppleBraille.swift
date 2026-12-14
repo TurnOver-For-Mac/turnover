@@ -40,10 +40,15 @@ final class AppleBrailleDriver: BrailleDisplayDriver {
         }
     }
 
-    func close() {
+    func close() { close(exiting: false) }
+
+    func close(exiting: Bool) {
         closed = true
         repeatTimer?.invalidate(); repeatTimer = nil; repeating = false   // (a held dot 7 kept deleting after the display went, 8 Oct 2026)
-        display.close()
+        // The Objective-C close request retains the driver through completion. No new
+        // display can open on exit. Live handovers still wait for actual release.
+        if exiting { display.close { _ in } }
+        else { display.close() }
     }
 
     /// The braille keyboard's keys held now, and all held since the chord began (kind 2: keys 0 to 7 are dots 1 to 8,

@@ -7,6 +7,16 @@ import TurnOverCore
 /// VoiceOver written by hand from the log of 18 Nov 2026, 07:32; nothing touches VoiceOver or the keyboard. Its
 /// wiring into the lead watcher (activations, hand-over answers) is not driven here. Logic evidence only.
 func handOverSettleTests() {
+    test("Handover: the delayed pin cannot outlive the app visit or a newer reader choice") {
+        typealias Request = HandOverSettle.Request
+        let request = Request(activation: 1, visit: 10, choice: 2, selection: 3)
+        expect(request, Request(activation: 1, visit: 10, choice: 2, selection: 3))
+        check(request != Request(activation: 1, visit: 12, choice: 2, selection: 3), "away and back is a new visit")
+        check(request != Request(activation: 1, visit: 10, choice: 2, selection: 4), "a newer saved choice wins")
+        check(request != Request(activation: 1, visit: 10, choice: 3, selection: 3), "a manual toggle wins")
+        check(request != Request(activation: nil, visit: 10, choice: 2, selection: 3), "loss of activation retires a request")
+    }
+
     final class World {
         var t: TimeInterval = 0
         var command = false
@@ -109,6 +119,12 @@ func handOverSettleTests() {
         check(!shutdown.allowsHandOver, "and no hand-over, either way, may post or go on waiting")
     }
     test("hand-over settle: before a quit, hand-overs are allowed") {
+        let quit = ReaderShutdown()
+        check(!quit.claimRestore(), "no restoration outside shutdown")
+        quit.begin()
+        check(quit.claimRestore(), "normal quit claims the restore before driver cleanup")
+        quit.begin()
+        check(!quit.claimRestore(), "a concurrent stop cannot post a second toggle")
         check(ReaderShutdown().allowsHandOver, "a fresh TurnOver hands over as before")
     }
 }

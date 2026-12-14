@@ -72,7 +72,8 @@ enum HandOver {
         // Otherwise opened, not toggled, whichever way the flag stands: the shortcut can stop working (turnVoiceOverOn),
         // with the flag on but VoiceOver gone the toggle would turn the flag off, and a caller that doesn't wait
         // (the watchdog, a failure) may be gone before a second step could run.
-        Log.info("\(why): \(NSWorkspace.shared.isVoiceOverEnabled ? "VoiceOver's flag is on but it isn't running" : "VoiceOver off"); opening VoiceOver")
+        // Includes the emergency watchdog path. Diagnostic I/O cannot gate the request.
+        DispatchQueue.global(qos: .utility).async { Log.info("\(why): opening VoiceOver") }
         let mine = newChoice()
         noteOwnStart()   // its arrival, even in the next TurnOver, is no pin by hand (18 Nov 2026)
         openVoiceOver(why)
@@ -82,8 +83,8 @@ enum HandOver {
         // find it turned back on (the same review).
         @Sendable func fallBack() {
             guard choice.value == mine, !NSWorkspace.shared.isVoiceOverEnabled, !voiceOverRunning else { return }
-            Log.error("\(why): VoiceOver.app didn't bring VoiceOver; its shortcut")
             postToggle()
+            Log.error("\(why): VoiceOver.app didn't bring VoiceOver; its shortcut")
         }
         if waitUpTo > 0 {
             let end = Date().addingTimeInterval(waitUpTo)

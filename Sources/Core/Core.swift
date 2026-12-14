@@ -58,7 +58,7 @@ public enum Core {
         return "\(w.what)\(w.pid > 0 ? " (pid \(w.pid))" : ""), begun \(String(format: "%.1f", Double(now &- w.at) / 1e9)) s ago"
     }
 
-    public static func start() throws {
+    public static func start(deferLocalSpeechForNativeVoiceOver: Bool = false) throws {
         guard !started else { return }
         startStep = "settings"
         config = Config.load()
@@ -160,7 +160,8 @@ public enum Core {
             }
         }
         startStep = "the audio engine"
-        Speech.player = try SpeechPlayer(voice: config.speech.voice, rate: config.speech.rate)
+        let deferLocalSpeech = deferLocalSpeechForNativeVoiceOver && config.speech.useVoiceOver && Coexist.wouldBeOn
+        Speech.player = try SpeechPlayer(voice: config.speech.voice, rate: config.speech.rate, startOnDemand: deferLocalSpeech)
         startStep = "the voice"
         Speech.player.volume = Float(config.speech.volume) / 100
         Speech.player.pitch = config.speech.pitchMultiplier
@@ -208,7 +209,11 @@ public enum Core {
             }
         }
         startStep = "the commands"
-        Log.info("speech: \(config.speech.voice) rate \(config.speech.rate), \(Int(Speech.player.sampleRate)) Hz, output latency \(String(format: "%.1f", Speech.player.outputLatencySeconds * 1000)) ms")
+        if deferLocalSpeech {
+            Log.info("speech: using native VoiceOver, local audio starts when needed")
+        } else {
+            Log.info("speech: \(config.speech.voice) rate \(config.speech.rate), \(Int(Speech.player.sampleRate)) Hz, output latency \(String(format: "%.1f", Speech.player.outputLatencySeconds * 1000)) ms")
+        }
         _ = GlobalCommands.shared
         if Edition.includesPlugins { GlobalPluginHandler.shared.register(ProfilesPlugin.self) }   // first: the user's own fixes
         if Edition.includesPluginScripts { GlobalPluginHandler.shared.register(ScriptPlugins.self) }   // after ProfilesPlugin: it chains onto its reloads
@@ -248,7 +253,7 @@ public enum Core {
     }
 
     /// The reader is quiet (VoiceOver has the keyboard).
-    public static func deactivate() {
+    public static func deactivate(exiting: Bool = false) {
         // Retire waiting hints even if TurnOver takes another app before their delay ends (10 Dec 2026).
         Hints.cancel()
         // VoiceOver has the keyboard: Find's prompt closes, and keys already queued for it do nothing (Codex's review).
@@ -262,7 +267,7 @@ public enum Core {
         InputManager.isInputHelpActive = false
         SayAll.stop()
         AXHandler.shared.stop()
-        BrailleDisplays.shared.stop()   // VoiceOver drives the display again
+        BrailleDisplays.shared.stop(exiting: exiting)   // VoiceOver drives the display again
         Speech.cancel()
         Ducking.stop()   // VoiceOver reads now: other apps' sound goes back to them, unmuted
     }
@@ -283,7 +288,7 @@ public enum Core {
     }
 
     public static func stop() {
-        deactivate()
+        deactivate(exiting: true)
         GlobalPluginHandler.shared.terminateAll()
         started = false
     }

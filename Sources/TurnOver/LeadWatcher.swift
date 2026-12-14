@@ -15,6 +15,7 @@ import Carbon.HIToolbox   // IsSecureEventInputEnabled
 import TurnOverCore
 
 final class LeadWatcher {
+    var onAppActivation: ((pid_t) -> Void)?
     private var token: NSObjectProtocol?
     private var gameTerminationToken: NSObjectProtocol?
     private var pins: [String: Bool] = [:]
@@ -43,11 +44,13 @@ final class LeadWatcher {
                 MenuAnywhere.shared.frontAppChanged(to: app.processIdentifier)
                 self?.settleRetried = false   // a new switch: a failed hand-over may be tried once more again
                 self?.appActivated(app, activationNotice: true)
+                self?.onAppActivation?(app.processIdentifier)
             }
         }
         gameTerminationToken = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MainActor.assumeIsolated {
+                InputManager.forgetSleep(app.processIdentifier)
                 self?.gameActivations.terminated(app)
             }
         }
@@ -58,6 +61,9 @@ final class LeadWatcher {
             if let front = NSWorkspace.shared.frontmostApplication { self?.appActivated(front) }
         }
         Log.info("lead watcher: TurnOver leads in \(config.applications.leadBundles.joined(separator: ", "))\(config.applications.leadEverywhereElse ? " (and everywhere else)" : "")")
+        if steamConfirmedLocally {
+            Log.info("coexist: Steam Activity trial ready: \(canUseSteamActivity)")
+        }
         watchSleepAndLock()
     }
 
@@ -276,9 +282,10 @@ final class LeadWatcher {
         let voiceOverWasEnabled = NSWorkspace.shared.isVoiceOverEnabled
         wakeRestoration.lock(readerWasActive: turnOverActive(), voiceOverAlreadyOn: voiceOverWasEnabled, suspended: suspended)
         Watchdog.shared.noteAsleepOrLocked()
+        if Coexist.on, turnOverActive(), !suspended { resumeAfterSystem = true }
         if voiceOverWasEnabled, HandOver.voiceOverRunning {
             // 10 Dec 2026: VoiceOver already running can still be muted behind the lock.
-            if Coexist.on { onCoexistLead?(false) }
+            if Coexist.on { yieldForSystem() }
             Log.info("lead watcher: \(why); VoiceOver already on")
             return
         }
@@ -385,7 +392,7 @@ final class LeadWatcher {
     /// Does TurnOver lead in this application?
     /// TurnOver off by Command Control Period while coexisting: still running, VoiceOver has every app.
     var suspended = false {
-        didSet { if suspended { cancelWakeRestoration() } }
+        didSet { if suspended { resumeAfterSystem = false; cancelWakeRestoration() } }
     }
     /// VoiceOver turned on by hand while TurnOver read (not coexisting): TurnOver stepped back by the swap setting and
     /// does not take the next app by itself. Cleared when VoiceOver goes off or TurnOver is turned on by its key.
@@ -395,10 +402,40 @@ final class LeadWatcher {
     /// Without readers per app, TurnOver takes the app in front once: at launch, and again once Input Monitoring is
     /// granted. After that an app change changes nothing; a hand-over to VoiceOver by its command stands.
     var initialTakeOverPending = true
+    private var resumeAfterSystem = false
+    var watchingSystemReturn: Bool { resumeAfterSystem || turnOverActive() }
+
+    func systemOwnsForeground(_ app: NSRunningApplication?) -> Bool {
+        guard Coexist.on else { return false }
+        if SystemPrompts.shared.ownsPromptsForVoiceOver { return true }
+        guard let app else { return false }
+        let bundle = Self.readerBundle(app)
+        let available = HandOver.voiceOverReading || gameAtToggle != nil
+        guard available else { return false }
+        if LeadPolicy.prefersVoiceOver(bundle) || SystemPrompts.isProtected(app.processIdentifier) { return true }
+        return app.activationPolicy != .regular && bundle != Bundle.main.bundleIdentifier
+            && gameAtToggle == nil && !LeadPolicy.turnsVoiceOverOff(bundle: bundle)
+    }
+
+    func promptOwnershipChanged(_ owns: Bool) {
+        if owns { yieldForSystem() }
+        else if let front = NSWorkspace.shared.frontmostApplication { appActivated(front) }
+    }
+
+    private func yieldForSystem() {
+        InputManager.directPid = nil
+        if turnOverActive(), !suspended { resumeAfterSystem = true }
+        if !HandOver.voiceOverReading && gameAtToggle != nil {
+            handOver(voiceOverOn: true)
+        } else if turnOverActive() {
+            onCoexistLead?(false)
+        }
+    }
 
     // 10 Dec 2026, the CoExist audit review: a delayed VoiceOver start must respect the app being driven now.
     func coexistRestoreForeground(_ app: NSRunningApplication?) -> CoexistSuspension.Foreground {
-        guard let app, !suspended, !locked, sessionAvailable, InputAccess.granted else { return .ordinary }
+        guard let app, !suspended, !locked, sessionAvailable, InputAccess.granted,
+              !systemOwnsForeground(app) else { return .ordinary }
         let directKey = InputManager.directKey(bundle: app.bundleIdentifier, name: app.localizedName)
         if app.activationPolicy == .regular, config.applications.directApps.contains(directKey) { return .direct }
         if let game = Games.leadKey(for: app), shouldLead(game) { return .game }
@@ -407,14 +444,12 @@ final class LeadWatcher {
 
     func shouldLead(_ bundle: String) -> Bool {
         if suspended { return false }
+        if LeadPolicy.prefersVoiceOver(bundle), !Coexist.on || HandOver.voiceOverReading || gameAtToggle != nil { return false }
         // A direct app: TurnOver's key tap sends its keys, so TurnOver leads (and says nothing there).
         if config.applications.directApps.contains(bundle) { return InputAccess.granted }
         if bundle == Bundle.main.bundleIdentifier { return false }
         // TurnOver's own Settings window is always TurnOver's to read (18 Oct 2026).
         if bundle == "com.turnover.settings" { return !suspended }
-        // VoiceOver Utility is VoiceOver's own: TurnOver taking it muted VoiceOver for every app sharing its mute
-        // (18 Oct 2026).
-        if bundle == "com.apple.VoiceOverUtility" { return Coexist.on && gameAtToggle == nil && !HandOver.voiceOverReading }
         // With VoiceOver off by hand or missing, TurnOver covers every app (19 Oct 2026).
         // When a listed app owns the off switch, the next app's usual reader decides the hand-back.
         if Coexist.on, gameAtToggle == nil, !HandOver.voiceOverReading { return true }
@@ -428,9 +463,14 @@ final class LeadWatcher {
         // A game (Steam, a Windows game in a CrossOver bottle) is TurnOver's while game speech is on (Games.swift).
         // VoiceOver everywhere: TurnOver steps back from every app (Command Control Comma, A).
         // The rules themselves are LeadPolicy.leads (pure, with a table test); this gathers what they need.
-        return LeadPolicy.leads(.init(gameLeads: Games.leads(bundle), pin: pins[bundle],
+        let saved = bundle == Games.steamHelperBundle ? Games.steamBundle : bundle
+        return LeadPolicy.leads(.init(gameLeads: Games.leads(bundle), pin: pins[bundle] ?? pins[saved],
                                       leadMode: config.applications.effectiveLeadMode, supported: Edition.supports(bundle),
-                                      inVoiceOverList: config.applications.effectiveVoiceOverBundles.contains(bundle), inLeadList: config.applications.leadBundles.contains(bundle)))
+                                      inVoiceOverList: config.applications.effectiveVoiceOverBundles.contains(bundle)
+                                          || config.applications.effectiveVoiceOverBundles.contains(saved),
+                                      inLeadList: config.applications.leadBundles.contains(bundle),
+                                      explicitlyWithVoiceOver: config.applications.explicitlyWithVoiceOver(bundle)
+                                          || config.applications.explicitlyWithVoiceOver(saved)))
     }
 
     private var gameActivations = GameActivations<NSRunningApplication>()
@@ -497,6 +537,33 @@ final class LeadWatcher {
         return Bundle(url: browserURL)?.bundleIdentifier == bundle
     }
 
+    // The helper also hosts ordinary Steam windows. Require both window identities before
+    // correcting a client bounce. Missing accessibility data never counts as a blank title.
+    private func blankSteamOverBigPicture(_ client: NSRunningApplication, at now: Date) -> Bool {
+        guard client.bundleIdentifier == Games.steamBundle, let visit = gameActivations.visit,
+              visit.target == .bigPicture, visit.requested == nil,
+              (0..<0.5).contains(now.timeIntervalSince(visit.arrived)),
+              !gameInput().acted(since: visit.input) else { return false }
+        func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+            return value
+        }
+        let steam = AXUIElementCreateApplication(client.processIdentifier)
+        let helper = AXUIElementCreateApplication(visit.app.processIdentifier)
+        AXUIElementSetMessagingTimeout(steam, 0.05)
+        AXUIElementSetMessagingTimeout(helper, 0.05)
+        guard let focused = attribute(steam, kAXFocusedWindowAttribute) ?? attribute(steam, kAXMainWindowAttribute),
+              CFGetTypeID(focused) == AXUIElementGetTypeID(),
+              attribute(focused as! AXUIElement, kAXTitleAttribute) as? String == "",
+              let windows = attribute(helper, kAXWindowsAttribute) as? [AXUIElement] else { return false }
+        return windows.contains { window in
+            guard let title = attribute(window, kAXTitleAttribute) as? String,
+                  title.localizedCaseInsensitiveContains("Big Picture") else { return false }
+            return attribute(window, kAXMinimizedAttribute) as? Bool == false
+        }
+    }
+
     /// Only a workspace activation opens a visit. Settling the reader or looking at the same
     /// window again must not reset the clock or forget a key that has already gone down.
     private func handleGameActivation(_ app: NSRunningApplication) -> Bool {
@@ -534,7 +601,8 @@ final class LeadWatcher {
         previousVisit = gameActivations.visit
         let bundle = Self.readerBundle(app)
         decision = gameActivations.activate(app, newcomer: newcomer, at: now, input: input,
-                                            gameLeads: Games.leads(bundle)) { since in
+                                            gameLeads: Games.leads(bundle),
+                                            blankSteamOverBigPicture: blankSteamOverBigPicture(app, at: now)) { since in
             gameLaunchEvidence(app, afterSteamSince: since, now: now)
         }
         // A newly launched native game can have an ordinary bundle ID. Let it take the front from Steam.
@@ -544,7 +612,10 @@ final class LeadWatcher {
         }
         if putBackAfterVoiceOverQuit(from: app, bundle: bundle) { return true }
         switch decision {
-        case .leave, .limitReached: return false
+        case .leave: return false
+        case .limitReached:
+            Log.info("coexist: Steam or game focus recovery reached its retry limit")
+            return false
         case .waiting: return true
         case .putBack, .raiseBigPicture:
             guard let visit = gameActivations.visit, NSWorkspace.shared.frontmostApplication == app,
@@ -629,14 +700,31 @@ final class LeadWatcher {
         handBack?()
     }
 
-    private static func readerBundle(_ app: NSRunningApplication) -> String {
+    static func readerBundle(_ app: NSRunningApplication) -> String {
         app.bundleIdentifier ?? Games.leadKey(for: app) ?? ""
+    }
+
+    private var lastSteamActivity: Bool?
+    private var steamConfirmedLocally: Bool { UserDefaults.standard.bool(forKey: "steamNavigationActivityTrial") }
+    private var usesVoiceOverSpeech: Bool { Speech.usesVoiceOverVoice }
+    private var canUseSteamActivity: Bool {
+        usesVoiceOverSpeech && VoiceOverSettings.appleScriptEnabled() != false
+            && VoiceOverSettings.steamNavigationActivity(confirmedLocally: steamConfirmedLocally)
     }
 
     private func coexistToggle(for bundle: String, turnOverLeads: Bool) -> Bool? {
         guard Coexist.on else { return nil }
+        var steamActivity = false
+        if turnOverLeads, bundle == Games.steamBundle || bundle == Games.steamHelperBundle {
+            steamActivity = canUseSteamActivity
+            if lastSteamActivity != steamActivity {
+                Log.info("coexist: Steam navigation Activity " + (steamActivity ? "active" : "unavailable"))
+                lastSteamActivity = steamActivity
+            }
+        }
         return LeadPolicy.coexistToggle(bundle: bundle, turnOverLeads: turnOverLeads,
-            voiceOverEnabled: NSWorkspace.shared.isVoiceOverEnabled, offForApp: gameAtToggle != nil)
+            voiceOverEnabled: NSWorkspace.shared.isVoiceOverEnabled, offForApp: gameAtToggle != nil,
+            steamActivity: steamActivity, usesVoiceOverSpeech: usesVoiceOverSpeech)
     }
 
     private func putBackAfterVoiceOverQuit(from app: NSRunningApplication, bundle: String) -> Bool {
@@ -655,6 +743,7 @@ final class LeadWatcher {
     private func appActivated(_ app: NSRunningApplication, activationNotice: Bool = false) {
         Log.info("lead watcher: front app changed to \(app.localizedName ?? "an app")")   // 10 Dec 2026, to time the hand-over
         if activationNotice, Coexist.on, NSWorkspace.shared.frontmostApplication != app { return }
+        if systemOwnsForeground(app) { yieldForSystem(); return }
         if activationNotice, handleGameActivation(app) { return }
         let bundle = Self.readerBundle(app)
         if Coexist.on, gameAtToggle != nil, LeadPolicy.turnsVoiceOverOff(bundle: bundle), shouldLead(bundle) {
@@ -667,17 +756,6 @@ final class LeadWatcher {
         // TurnOver's own windows (the update window, alerts) are VoiceOver's: TurnOver does not read itself. A menu-bar
         // app is not a regular one, so it is let through here by name; it went unread (5 Oct 2026, the update window).
         let own = app.bundleIdentifier == Bundle.main.bundleIdentifier
-        // Coexisting: a system prompt is another process (universalAccessAuthWarn's "Steam would like to control
-        // this Mac"), not a regular app, and VoiceOver reads it since no Activity covers it. TurnOver, still active
-        // from the app behind, read it too: two voices (16 Oct 2026). Here VoiceOver has every process that
-        // isn't one of TurnOver's apps, prompts included.
-        // (Steam's Big Picture is its helper, not a regular app, and TurnOver's: it was handed to VoiceOver here, so
-        // "it only works if VoiceOver is quit", 16 Oct 2026.)
-        if Coexist.on, gameAtToggle == nil, HandOver.voiceOverReading, app.activationPolicy != .regular,
-           !own, !LeadPolicy.turnsVoiceOverOff(bundle: bundle), turnOverActive() {
-            Log.info("coexist: \(app.localizedName ?? app.bundleIdentifier ?? "a process") in front is not a regular app; VoiceOver reads it")
-            onCoexistLead?(false); return
-        }
         // A direct app (Command Control Comma, D): its keys straight to it, TurnOver quiet; TurnOver must lead there, as
         // its key tap is what sends them. Any other app clears it.
         let directKey = InputManager.directKey(bundle: app.bundleIdentifier, name: app.localizedName)
@@ -707,8 +785,9 @@ final class LeadWatcher {
     /// Which reader the app in front gets: from an activation, or from the settling check, which looks again without
     /// touching the key routing above (a waiting Quick Nav chord arrow is not dropped by it).
     private func decideReader(for app: NSRunningApplication, own: Bool, direct: Bool, directKey: String) {
+        if systemOwnsForeground(app) { yieldForSystem(); return }
         // Update input routing even while a pending wake restoration owns the reader decision.
-        if !locked, restoreAfterWakeIfNeeded() { return }
+        if !locked, restoreAfterWakeIfNeeded() { resumeAfterSystem = false; return }
         // A Wine program has no bundle at all (CrossOver runs it through a bare loader stub); game speech gives it a key.
         // A direct program without one (a Godot game run from Terminal) is known by its name.
         // Without readers per app TurnOver reads everywhere, so the first take-over (at launch, or once Input Monitoring
@@ -719,7 +798,8 @@ final class LeadWatcher {
         let mayTurnVoiceOverOff = Coexist.on || config.applications.swapWithVoiceOver
         // And never while TurnOver is off by its own key (suspended): an app change then changes nothing.
         let firstTakeOver = !config.applications.perAppReaders && initialTakeOverPending && !suspended && !turnOverActive() && !yieldedToVoiceOverByHand && mayTurnVoiceOverOff
-        let switchesReader = config.applications.switchesAsAppsChange || firstTakeOver
+        let returning = resumeAfterSystem && !suspended
+        let switchesReader = config.applications.switchesAsAppsChange || firstTakeOver || returning
         let gameKey = Games.leadKey(for: app)
         let bundle = app.bundleIdentifier ?? gameKey ?? (direct ? directKey : "")
         let listed = Coexist.on && LeadPolicy.turnsVoiceOverOff(bundle: bundle)
@@ -752,6 +832,7 @@ final class LeadWatcher {
         let reading = Coexist.on ? turnOverActive() : !voiceOverEnabled
         let lead = !(offForApp && systemPrompt) && (switchesReader ? shouldLead(bundle) : reading && !suspended)
         let nativeChange = coexistToggle(for: bundle, turnOverLeads: lead)
+        resumeAfterSystem = false
         guard lead != reading || nativeChange != nil else { return }
         let name = app.localizedName ?? bundle
         Log.info("lead watcher: \(name) is \(lead ? "TurnOver's" : "VoiceOver's")")
@@ -855,7 +936,8 @@ final class LeadWatcher {
             let mayGoOn = HandOverOwnership.mayGoOn(shutdownBegun: HandOver.shutdown.begun,
                                                     manualChoiceAtStart: choiceAtStart, manualChoiceNow: self.manualChoices)
             guard mayGoOn else { return false }
-            return callerAllows() && (voiceOverLeads || (cycle == self.lockCycle && !self.locked && !Self.screenIsLocked))
+            return callerAllows() && (voiceOverLeads || (cycle == self.lockCycle && !self.locked && !Self.screenIsLocked
+                && !self.systemOwnsForeground(NSWorkspace.shared.frontmostApplication)))
         }
         guard whileAllowed() else { completion?(false); return }
         waitingGameHandover = nil
@@ -881,6 +963,7 @@ final class LeadWatcher {
             }
             guard nativeChange != nil || bringBack else {
                 Log.info("coexist: TurnOver \(voiceOverLeads ? "steps back" : "takes the keys")")
+                completion?(true)
                 return
             }
             if gameOff, !turnOverReady() {
@@ -1081,7 +1164,10 @@ final class LeadWatcher {
             guard generation == self.choiceGeneration else { return }
             // The menu still open: wait for it (VoiceOver coming on mid-menu silenced it).
             if TurnOverMenu.shared.isOpen { self.settleReader(after: 0.3, generation: generation, voiceOverWords: voiceOverWords); return }
-            let front = NSWorkspace.shared.frontmostApplication.map(Self.readerBundle) ?? ""
+            guard let app = NSWorkspace.shared.frontmostApplication else { return }
+            if self.systemOwnsForeground(app) { self.yieldForSystem(); return }
+            let front = Self.readerBundle(app)
+            guard !front.isEmpty else { return }
             let turnOver = self.shouldLead(front)
             let turnOverReading = Coexist.on ? self.turnOverActive() : !NSWorkspace.shared.isVoiceOverEnabled
             let nativeChange = self.coexistToggle(for: front, turnOverLeads: turnOver)
@@ -1096,17 +1182,25 @@ final class LeadWatcher {
     var spokenModeGeneration: Int?
 
     func readyModeReader(generation: Int) -> ModeSpeechPolicy.Reader? {
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-        let reader: ModeSpeechPolicy.Reader = shouldLead(front) ? .turnOver : .voiceOver
+        let app = NSWorkspace.shared.frontmostApplication
+        let front = app.map(Self.readerBundle) ?? ""
+        let reader: ModeSpeechPolicy.Reader = !systemOwnsForeground(app) && shouldLead(front) ? .turnOver : .voiceOver
         let voiceOverRunning = HandOver.voiceOverRunning
-        let confirmation = voiceOverRunning ? VoiceOverTap.announcementConfirmation : false
+        let confirmation: Bool?
+        if usesVoiceOverSpeech {
+            confirmation = VoiceOverTap.unmutedForRemoval ? false : nil
+        } else {
+            confirmation = voiceOverRunning ? VoiceOverTap.announcementConfirmation : false
+        }
         guard ModeSpeechPolicy.canAnnounce(reader: reader, generation: generation,
                                           currentGeneration: choiceGeneration,
                                           coexisting: Coexist.on, turnOverActive: Core.active,
                                           voiceOverEnabled: NSWorkspace.shared.isVoiceOverEnabled,
                                           voiceOverSilent: confirmation == true,
                                           voiceOverRunning: voiceOverRunning,
-                                          voiceOverMuteKnown: confirmation != nil) else { return nil }
+                                          voiceOverMuteKnown: confirmation != nil,
+                                          turnOverNativeReady: usesVoiceOverSpeech ? Speech.voiceOverReady : nil)
+        else { return nil }
         return reader
     }
 
@@ -1157,7 +1251,7 @@ final class LeadWatcher {
         settleReader(after: 1.0, generation: choiceGeneration)
     }
 
-    /// Command Control Shift T: the app in front goes to the other reader, and stays there (saved, as the Applications
+    /// Command Control Slash: the app in front goes to the other reader, and stays there (saved, as the Applications
     /// menu does). 10 Oct 2026: "rather than having to dig through menus". Works while either reader leads.
     /// `toTurnOver`: who should read from now on, when the caller knows who reads now (the layer key: VoiceOver was
     /// talking, so TurnOver; TurnOver was, so VoiceOver). Without it, the saved list decides, which is wrong when
@@ -1186,35 +1280,21 @@ final class LeadWatcher {
     }
 
     func switchCurrent(toTurnOver wanted: Bool? = nil) {
-        // Keeping an app with VoiceOver is one key (7 Nov 2026: yes to Command Control Shift T working without
-        // the setting). Readers per app off, the key turns them on (once it has an app to give), TurnOver everywhere but the apps VoiceOver keeps,
-        // and goes on to give the app in front away. Before, it said readers per app were off and did nothing, while the
-        // welcome and the guides said the key gave the app to VoiceOver (22 Oct 2026 to 7 Nov 2026).
         guard let app = NSWorkspace.shared.frontmostApplication, app.activationPolicy == .regular,
               let bundle = app.bundleIdentifier ?? Games.leadKey(for: app), bundle != Bundle.main.bundleIdentifier else {
             Log.info("switch reader: nothing to switch in front"); Tones.edge(); return
         }
         let name = app.localizedName ?? bundle
-        guard !locked else { return }
-        guard InputAccess.granted else { Log.info("switch reader: no Input Monitoring"); Tones.edge(); return }
-        if !config.applications.perAppReaders {
-            config.applications.perAppReaders = true
-            config.applications.leadMode = "everywhere"
-            Log.info("switch reader: readers per app turned on by the key")
-        }
+        guard !locked, !systemOwnsForeground(app) else { return }
+        guard !LeadPolicy.prefersVoiceOver(bundle), !MenuAnywhere.shared.recoverPermissions() else { return }
         let toTurnOver = wanted ?? !shouldLead(bundle)
         // Saved in the mode's own list: TurnOver's apps, or (everywhere) the apps VoiceOver keeps.
         if config.applications.leadMode == "voiceover" {
             say(String(localized: "VoiceOver reads everywhere. Command Control Comma, then A, to change that.", comment: "Spoken message"))
             return
         }
-        if config.applications.leadMode == "everywhere" {
-            config.applications.voiceOverBundles.removeAll { $0 == bundle }
-            if !toTurnOver { config.applications.voiceOverBundles.append(bundle) }
-        } else {
-            config.applications.leadBundles.removeAll { $0 == bundle }
-            if toTurnOver { config.applications.leadBundles.append(bundle) }
-        }
+        config.applications.perAppReaders = true
+        config.applications.give(bundle, toTurnOver: toTurnOver)
         pins[bundle] = nil
         if shouldLead(bundle) != toTurnOver { pins[bundle] = toTurnOver }   // a game, or a rule the list does not decide
         config.save()
@@ -1304,6 +1384,7 @@ final class LeadWatcher {
                                                             secondToggle: secondTogglePosted, byPerson: byPerson)
         if knownPersons {
             manualChoices += 1
+            resumeAfterSystem = false
             Log.info("lead watcher: VoiceOver \(on ? "on" : "off") is your own choice; a hand-over still waiting stops")
         }
         let inWatchdogGrace = Watchdog.shared.lastTrip.map { Date().timeIntervalSince($0) < 30 } ?? false

@@ -7,28 +7,22 @@ opens it).
 
 ## TurnOver alongside VoiceOver
 
-TurnOver can read selected apps while VoiceOver reads the rest of the Mac. From build 26, the plan is for this
-setup, called CoExist, to be the default for new users on macOS 14.2 or later. People who update can choose their
-setup. Command Control Comma, then T, switches the app in front between readers. TurnOver can also read the
-whole Mac on its own.
+The next release defaults to CoExist on new installations on macOS 14.2 or later. TurnOver handles reading
+and navigation in ordinary apps using your VoiceOver voice and language settings. VoiceOver handles System Settings,
+VoiceOver Utility, the login and lock screens, and macOS security prompts TurnOver recognizes. TurnOver can use its
+own speech when VoiceOver speech is unavailable. Updating keeps your existing setup and app choices.
+Command Control Slash switches the app in front between readers and remembers the choice.
 
-## Speech in local trial
+## Keyboard styles
 
-TurnOver currently speaks with its own voice when it reads an app. A local CoExist trial lets VoiceOver speak
-the words TurnOver prepares, with TurnOver's speech available if VoiceOver cannot speak. The speech choice and
-its settings are still being tried.
+VoiceOver shortcuts are the default. NVDA Keys and JAWS Keys are optional plugins you can install offline.
+Laptop and full-size keyboard layouts are part of TurnOver and work with all styles.
 
-## Keyboard layouts
-
-VoiceOver, NVDA and JAWS keyboard styles are already built into TurnOver. Future work would make the NVDA and
-JAWS key mappings easier to maintain and test while keeping them bundled and available offline. The layout work
-needs a format for mapping keys to screen-reader commands. App profiles target individual apps.
-
-## App profiles and the paused plugin library
+## App profiles and the plugin library
 
 An app profile can supply reading rules, keys and labels as data. The public source includes a profile format,
-developer tools and a TextEdit example. The library and its submission route are paused while the project works
-out how to review and distribute profiles.
+developer tools and a TextEdit example. The installer supports a signed catalogue. Public submissions are paused
+while the project works out how to review and distribute profiles.
 
 The [recorded TextEdit exercise](https://github.com/TurnOver-For-Mac/turnover/blob/main/PLUGIN-GUIDE.md#try-an-app-profile-with-textedit)
 walks through changing a label and testing it locally.
@@ -40,11 +34,11 @@ Sandboxed plugin scripts are an opt-in development feature. The separate
 - **Trackpad parity.** The trackpad already drives TurnOver in its apps. Next, every gesture behaving as it should for
   your keyboard style: VoiceOver's Trackpad Commander in the Mac style, NVDA's touch gestures in the Windows style.
 - **Apple's own apps, one at a time.** Pages and Numbers first, then Preview, Photos, Calendar, Contacts, Reminders
-  and Keynote, and on through the rest. Finder and System Settings come last, and only where VoiceOver falls short.
+  and Keynote, and on through the rest. Finder comes later. System Settings stays with VoiceOver.
 
 ## Soon
 
-- **A key mapping manager** in the Settings window: every command by category with its keys; add, change or remove
+- **A key mapping manager**: every command by category with its keys; add, change or remove
   keys; clashes with VoiceOver's or NVDA's keys pointed out; hybrids of the styles, saved as profiles; a quick switch
   between profiles, or a profile that comes on by itself for an app, as VoiceOver's Activities do.
 - **A verbosity manager**: the order in which an item's pieces are said, and which are said at all, set per app.
@@ -52,8 +46,6 @@ Sandboxed plugin scripts are an opt-in development feature. The separate
   other apps.
 - **VoiceOver AppleScripts on keys.** Running existing VoiceOver AppleScripts from a shortcut is a separate
   request from the plugin scripts proposal.
-- **Voices.** A tidy list (the voices for your languages, best quality first), and changing voice, rate and pitch on
-  the fly with VoiceOver's or NVDA's own keys.
 - **Sounds one by one.** Each of TurnOver's sounds on or off, or your own; positional sound with an off switch.
 - **The rotor in text:** moving by formatting (bold, italic), sentence, line and paragraph.
 - **Tables in TextEdit:** moving cell by cell with the keys.

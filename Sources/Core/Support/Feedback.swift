@@ -45,64 +45,16 @@ public enum Feedback {
         let fm = FileManager.default
         let stamp: String = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HHmm"; return f.string(from: Date()) }()
         let name = "TurnOver \(Edition.fullName.dropFirst("TurnOver ".count)) feedback, \(stamp)"
-        let work = fm.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
-        try? fm.removeItem(at: work)
-        try fm.createDirectory(at: work, withIntermediateDirectories: true)
-
-        // Diagnostic logs are always redacted. The optional speech file below supplies the words the tester
-        // agreed to share; old logs can contain braille echo recorded as ordinary speech (#61, 28 Oct 2026).
+        let waiting = marks
         let logs = AppPaths.file("logs")
         let newest = ((try? fm.contentsOfDirectory(at: logs, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
-            .filter { $0.lastPathComponent.hasPrefix("turnover-") || $0.lastPathComponent.hasPrefix("turnover-") }
+            .filter { $0.lastPathComponent.hasPrefix("turnover-") && $0.pathExtension == "log" }
             .sorted { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) > ((try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
-        // The newest three, and any older ones back to the first marked moment (at most eight).
-        let earliest = marks.map(\.time).min()
+        let earliest = waiting.map(\.time).min()
         let wanted = newest.enumerated().filter { i, url in
             i < 3 || earliest.map { e in ((try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) >= e } ?? false
         }.map(\.element).prefix(8)
-        for log in wanted {
-            guard let text = try? String(contentsOf: log, encoding: .utf8) else { continue }
-            let out = redact(text)
-            try out.write(to: work.appendingPathComponent(log.lastPathComponent), atomically: true, encoding: .utf8)
-        }
-        // The TurnOver Key helper's own log (when it restarted TurnOver after a crash): nothing private in it.
         let keyLog = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/TurnOver Key.log")
-        // What TurnOver said, from memory: the log on disk keeps only lengths (code review, 14 Oct 2026).
-        if includeSpeech {
-            // Not the whole day (up to 3,000 utterances of mail and messages: code review, 16 Oct 2026): the 15 minutes
-            // before now, and 5 minutes either side of each marked moment.
-            let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
-            let now = Date()
-            let windows: [(Date, Date)] = [(now.addingTimeInterval(-15 * 60), now)] + marks.map { ($0.time.addingTimeInterval(-5 * 60), $0.time.addingTimeInterval(5 * 60)) }
-            let kept = Speech.history.value.filter { e in windows.contains { e.at >= $0.0 && e.at <= $0.1 } }
-            let said = "What TurnOver said in the 15 minutes before the report, and 5 minutes around each marked moment.\n" + kept.map { "\(f.string(from: $0.at))  \($0.text)" }.joined(separator: "\n")
-            try? said.write(to: work.appendingPathComponent("what TurnOver said.txt"), atomically: true, encoding: .utf8)
-        }
-        try? fm.copyItem(at: keyLog, to: work.appendingPathComponent("turnover-key.log"))
-        // Settings and the system, which say how TurnOver was set up.
-        // Settings, without the list of the person's apps and their own keys (which name what they do with the
-        // Mac; the report is about how TurnOver was set up, not what for).
-        let settings = AppPaths.file("settings.json")
-        if let data = try? Data(contentsOf: settings), var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            object["applications"] = nil; object["userGestures"] = nil; object["keys"] = nil
-            if let out = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) { try? out.write(to: work.appendingPathComponent("settings.json")) }
-        }
-        let info = """
-        \(Edition.fullName)
-        Mac: \(macModel)
-        macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
-        VoiceOver on: \(NSWorkspace.shared.isVoiceOverEnabled)
-        Keyboard style: \(config.general.keyboardStyle); TurnOver key: \(config.general.turnOverKey)
-        Karabiner-Elements running: \(NSWorkspace.shared.runningApplications.contains { ($0.bundleIdentifier ?? "").contains("pqrs") })
-        What TurnOver said is \(includeSpeech ? "included" : "left out").
-        """
-        try info.write(to: work.appendingPathComponent("about.txt"), atomically: true, encoding: .utf8)
-        let waiting = marks
-        if !waiting.isEmpty {
-            try ("Marked moments (search the logs for MARK):\n" + describe(waiting) + "\n").write(to: work.appendingPathComponent("marked moments.txt"), atomically: true, encoding: .utf8)
-        }
-        try "What happened, and what you expected (write here, or in your message):\n".write(to: work.appendingPathComponent("what happened.txt"), atomically: true, encoding: .utf8)
-
         // In TurnOver's own folder, not on the Desktop: a synced Desktop sent every report to the cloud, and they piled
         // up (a tester, 10 Oct 2026). The newest ten are kept; the email carries the one that matters.
         let reports = AppPaths.file("reports")
@@ -113,15 +65,77 @@ public enum Feedback {
         for f in old.dropFirst(9) { try? fm.removeItem(at: f) }
         let zip = reports.appendingPathComponent(name + ".zip")
         try? fm.removeItem(at: zip)
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        p.arguments = ["-c", "-k", "--keepParent", work.path, zip.path]
-        try p.run()
-        p.waitUntilExit()
-        try? fm.removeItem(at: work)
-        guard p.terminationStatus == 0 else { throw NSError(domain: "TurnOver", code: 4, userInfo: [NSLocalizedDescriptionKey: "could not make the zip"]) }
+        try writeArchive(to: zip, logs: Array(wanted), keyLog: keyLog, settings: config, marks: waiting,
+                         speech: includeSpeech ? Speech.history.value : nil)
         Log.info("feedback saved: \(zip.path) (speech \(includeSpeech ? "included" : "left out"))")
         return zip
+    }
+
+    /// The same archive path is used by the app and by tests with synthetic inputs.
+    package static func writeArchive(to zip: URL, logs: [URL], keyLog: URL, settings: Config, marks: [Mark],
+                                     speech: [(at: Date, text: String)]?, now: Date = Date()) throws {
+        let fm = FileManager.default
+        let staging = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: staging) }
+        let work = staging.appendingPathComponent(zip.deletingPathExtension().lastPathComponent, isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: false)
+        func write(_ name: String, _ text: String) throws {
+            try text.write(to: work.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+
+        for (index, log) in logs.enumerated() {
+            guard let text = try? String(contentsOf: log, encoding: .utf8) else { continue }
+            try write("turnover-\(index + 1).log", redact(text))
+        }
+        if let text = try? String(contentsOf: keyLog, encoding: .utf8) {
+            try write("turnover-key.log", redact(text))
+        }
+        if let speech {
+            let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
+            let windows = [(now.addingTimeInterval(-15 * 60), now)] + marks.map { ($0.time.addingTimeInterval(-5 * 60), $0.time.addingTimeInterval(5 * 60)) }
+            let kept = speech.filter { entry in windows.contains { entry.at >= $0.0 && entry.at <= $0.1 } }
+            let said = "What TurnOver said in the 15 minutes before the report, and 5 minutes around each marked moment.\n"
+            try write("what TurnOver said.txt", said + kept.map { "\(f.string(from: $0.at))  \($0.text)" }.joined(separator: "\n"))
+        }
+        let turnOverKey = ["caps", "controlOption", "both", "insert"].contains(settings.general.turnOverKey) ? settings.general.turnOverKey : "unknown"
+        let safeSettings: [String: Any] = [
+            "general": ["keyboardStyle": settings.general.style.rawValue, "turnOverKey": turnOverKey],
+            "speech": ["useVoiceOver": settings.speech.useVoiceOver, "rate": settings.speech.rate, "volume": settings.speech.volume,
+                       "symbolLevel": settings.speech.symbolLevel.rawValue, "autoLanguageSwitching": settings.speech.autoLanguageSwitching],
+            "keyboard": ["speakTypedCharacters": settings.keyboard.speakTypedCharacters.rawValue,
+                         "speakTypedWords": settings.keyboard.speakTypedWords.rawValue, "speakCommandKeys": settings.keyboard.speakCommandKeys,
+                         "optionCommander": settings.keyboard.optionCommander, "numpadCommander": settings.keyboard.numpadCommander],
+            "braille": ["contractedInput": settings.braille.contractedInput, "showCursor": settings.braille.showCursor],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: safeSettings, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: work.appendingPathComponent("settings.json"), options: .atomic)
+        let info = """
+        \(Edition.fullName)
+        Mac: \(macModel)
+        macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+        VoiceOver on: \(NSWorkspace.shared.isVoiceOverEnabled)
+        Keyboard style: \(settings.general.style.rawValue); TurnOver key: \(turnOverKey)
+        Karabiner-Elements running: \(NSWorkspace.shared.runningApplications.contains { ($0.bundleIdentifier ?? "").contains("pqrs") })
+        What TurnOver said is \(speech != nil ? "included" : "left out").
+        """
+        try write("about.txt", info)
+        if !marks.isEmpty {
+            let f = DateFormatter(); f.dateFormat = "d MMM, HH:mm:ss"
+            let described = marks.enumerated().map { "\($0.offset + 1). \(f.string(from: $0.element.time))" }
+            try write("marked moments.txt", "Marked moments (search the logs for MARK):\n" + described.joined(separator: "\n") + "\n")
+        }
+        try write("what happened.txt", "What happened, and what you expected (write here, or in your message):\n")
+
+        let stagedZip = staging.appendingPathComponent("report.zip")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-c", "-k", "--keepParent", work.path, stagedZip.path]
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { throw NSError(domain: "TurnOver", code: 4, userInfo: [NSLocalizedDescriptionKey: "could not make the zip"]) }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stagedZip.path)
+        try fm.moveItem(at: stagedZip, to: zip)
     }
 
     /// TurnOver's problem form opens in the browser with the build, the Mac and macOS filled in; the person describes
@@ -153,73 +167,58 @@ public enum Feedback {
         return String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
-    /// Typing and raw helper/device diagnostics are private even when a report includes speech. Older logs can
-    /// still contain them after the producers are fixed (issues 60, 61, 62 and 68; 28 Oct 2026).
-    /// Screen text, quoted names and URL paths are removed too; events and timings stay. Consented speech is
-    /// exported separately from the current session's speech history, never from these diagnostic logs.
+    /// Historical diagnostics can interpolate arbitrary text. Export only recognized records, rebuilding
+    /// them from fixed labels and allowlisted fields. Wrapped text and records from unknown producers are discarded.
     nonisolated public static func redact(_ log: String) -> String {
-        let url = try! NSRegularExpression(pattern: "(https?|file|x-webdoc)://([^/\\s\"]*)[^\\s\"]*")
-        let inputKey = try! NSRegularExpression(pattern: #"(?:input |keyboard: (?:the main thread is not beating; )?)(kb:\S+)"#)
-        let rawBraille = try! NSRegularExpression(pattern: #"(braille: .*? report )[0-9a-fA-F]{2}(?:\s+[0-9a-fA-F]{2})*\s*$"#)
-        let record = try! NSRegularExpression(pattern: #"^\[\s*\d+\.\d+\]\s"#)
-        // A multiline value belongs to its first timestamped record, not to a fresh diagnostic (28 Oct 2026).
-        var privateContinuation = false
-        return log.split(separator: "\n", omittingEmptySubsequences: false).map { raw -> String in
-            var line = String(raw).replacingOccurrences(of: NSHomeDirectory(), with: "~")
-            if record.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
-                privateContinuation = false
-            } else if privateContinuation {
-                return line.isEmpty ? "" : "[…]"
+        let records = #/^((?:\[\s*-?\d+\.\d+\] |\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2}) )(?:(?:D|IO|WARN|ERROR) )?)(.*)$/#
+        let events = #/^event (gainFocus|loseFocus|focusEntered|focusExited|foreground|valueChange|nameChange|stateChange|descriptionChange|caret|selection|textChange|alert|menuStart|menuEnd|appModuleGainFocus|appModuleLoseFocus|liveRegionChange): (AXTextArea|AXTextField|AXSlider|AXWindow|AXButton|AXGroup|AXMenu|AXMenuItem|AXWebArea|AXStaticText|AXCheckBox|AXComboBox|AXLink|AXRow|AXTable|AXList|AXScrollArea)(?: |$)/#
+        let delayedKeys = #/^keyboard: (kb:\S+|\(a typed key\)) answered after (\d+) ms: (sent on to the application now|its script runs now)(?:;|$)/#
+        let inputKeys = #/^input (kb:\S+)(?: (passed through))?$/#
+        let anyCommand = #/^input kb:\S+ → /#
+        let watchdog = #/^keyboard: the main thread is not beating; kb:\S+ goes through$/#
+        let brailleReport = #/^braille: .* report (?:command (0x[0-9a-fA-F]{2}), (\d+) bytes|[0-9a-fA-F]{2}(?: [0-9a-fA-F]{2})*)$/#
+        let brailleSize = #/^braille: (\d+) cells$/#
+        let marked = #/^MARK (\d+): /#
+        let brailleInput = #/^braille(?: input:| key |: no command for )/#
+        let speechLabel = #/^(say(?: \[.*?\])?:|live region:|notification banner:|announcement during say all; skipped:|app module suppressed a native announcement:|Word's own formatting announcement; TurnOver says it:|braille shows \(|copied the last spoken:|typed word:)/#
+        let helperLabel = #/^(steam speech|trackpad-gestures)(?: \(errors\))?:/#
+        let keyStatus = #/^(started; TurnOver (?:not running|running)|Command\+Control\+Period registered|TurnOver stopped with VoiceOver off; starting it again|TurnOver toggled by Command\+Control\+Period \(still running\))$/#
+        let omitted = "[diagnostic omitted]"
+
+        return log.split(separator: "\n").compactMap { line in
+            guard let record = line.wholeMatch(of: records) else { return nil }
+            let body = record.2
+            let summary: String
+            if let m = body.prefixMatch(of: events) {
+                summary = "event \(m.1): \(m.2)"
+            } else if let m = body.prefixMatch(of: delayedKeys) {
+                let key = ["kb:leftArrow", "kb:rightArrow", "kb:upArrow", "kb:downArrow"].contains(String(m.1)) ? String(m.1) : "kb:[a key]"
+                summary = "keyboard: \(key) answered after \(m.2) ms: \(m.3)"
+            } else if body.prefixMatch(of: anyCommand) != nil {
+                summary = "input [a command]"
+            } else if let m = body.wholeMatch(of: inputKeys) {
+                summary = m.2 == nil ? "input kb:[a key]" : "input kb:[a key] passed through"
+            } else if body.wholeMatch(of: watchdog) != nil {
+                summary = "keyboard: the main thread is not beating; kb:[a key] goes through"
+            } else if let m = body.wholeMatch(of: brailleReport) {
+                if let command = m.1, let count = m.2 { summary = "braille: report command \(command), \(count) bytes" }
+                else { summary = "braille: report [input omitted]" }
+            } else if let m = body.wholeMatch(of: brailleSize) {
+                summary = "braille: \(m.1) cells"
+            } else if let m = body.prefixMatch(of: marked) {
+                summary = "MARK \(m.1)"
+            } else if body.prefixMatch(of: brailleInput) != nil {
+                summary = "braille input: [input omitted]"
+            } else if let m = body.prefixMatch(of: speechLabel) {
+                summary = m.1.hasPrefix("say") ? "say: \(omitted)" : "\(m.1) \(omitted)"
+            } else if let m = body.prefixMatch(of: helperLabel) {
+                summary = "\(m.1): \(omitted)"
+            } else if let m = body.wholeMatch(of: keyStatus) {
+                summary = String(m.1)
+            } else {
+                summary = omitted
             }
-            // Helpers used to write arbitrary, sometimes multiline diagnostics. Their contents cannot be
-            // distinguished reliably from page text; keep the source label rather than guessing at words.
-            for marker in ["steam speech: ", "steam speech (errors): ", "trackpad-gestures: ", "trackpad-gestures (errors): ",
-                           "games: couldn't reach the Steam program: "] {
-                if let r = line.range(of: marker) {
-                    privateContinuation = true
-                    return line[..<r.upperBound] + "[diagnostic omitted]"
-                }
-            }
-            if let r = line.range(of: "games (") {
-                privateContinuation = true
-                return line[..<r.upperBound] + "[source]): [diagnostic omitted]"
-            }
-            if let r = line.range(of: "braille input: ") { privateContinuation = true; return line[..<r.upperBound] + "[…]" }
-            for marker in ["braille key ", "braille: no command for "] {
-                if let r = line.range(of: marker), line[r.upperBound...].range(of: #"\bdot[1-8]\b"#, options: .regularExpression) != nil {
-                    return line[..<r.upperBound] + "[input omitted]"
-                }
-            }
-            if let match = rawBraille.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
-               let r = Range(match.range(at: 1), in: line) {
-                return line[..<r.upperBound] + "[input omitted]"
-            }
-            if let match = inputKey.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
-               let r = Range(match.range(at: 1), in: line), !line[r.upperBound...].hasPrefix(" → ") {
-                let gesture = KeyboardGesture(identifier: String(line[r]))
-                if gesture == nil || gesture?.logDescription() == "(a typed key)" {
-                    line.replaceSubrange(r, with: "kb:[a key]")
-                }
-            }
-            if let r = line.range(of: "typed word: ") { privateContinuation = true; return line[..<r.upperBound] + "[a word]" }
-            if line.contains("typedCharacter") { privateContinuation = true; return line.components(separatedBy: "typedCharacter").first! + "typedCharacter [a key]" }
-            // Lines whose remainder is what was on screen.
-            for marker in ["copied the last spoken: ", "live region: ", "media: press ", "media: play ", "browse mode: press ", "dialog: pressed ",
-                           "dialog: cancelled with ", "status menus: press ", "claude: ", "plugin: press ", "find next: ", "find previous: ",
-                           // What the display showed, banners, page titles and spoken text in another language (8 Oct 2026).
-                           "braille shows (", "notification banner: ", "browse mode: page ", "Word's own formatting announcement; TurnOver says it: "] {
-                if let r = line.range(of: marker) { privateContinuation = true; return line[..<r.upperBound] + "[…]" }
-            }
-            if let r = line.range(of: " say: ") { privateContinuation = true; return line[..<r.upperBound] + "[spoken, \(line[r.upperBound...].count) characters]" }
-            if let r = line.range(of: " say ["), let close = line[r.upperBound...].firstIndex(of: "]") { privateContinuation = true; return line[...close] + ": [spoken, \(line[close...].count) characters]" }
-            // Names in older records were quoted without escaping their own quotes. Pairing quote marks could
-            // leave the middle of a name exposed; keep only the diagnostic before the first quote (28 Oct 2026).
-            if let quote = line.firstIndex(of: "\"") {
-                privateContinuation = true
-                line = String(line[..<quote]) + "\"…\""
-            }
-            line = url.stringByReplacingMatches(in: line, range: NSRange(line.startIndex..., in: line), withTemplate: "$1://$2/…")
-            return line
+            return String(record.1) + summary
         }.joined(separator: "\n")
     }
 }

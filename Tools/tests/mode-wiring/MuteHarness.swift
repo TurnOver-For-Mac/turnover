@@ -41,6 +41,18 @@ import TurnOverCore
     static func say(_ text: String) { messages.append(text) }
 }
 
+@MainActor enum Uninstaller {
+    static var running = false
+}
+
+@MainActor enum Coexist {
+    static var on = true
+}
+
+@MainActor enum HandOver {
+    static var voiceOverReading = true
+}
+
 @MainActor final class TurnOverApp {
     struct Keyboard {
         var ready = true
@@ -56,7 +68,10 @@ import TurnOverCore
     var active = false
     var lead = Lead()
     var keyboard = Keyboard()
-    var needsMute = true
+    var voiceOverSpeechSelected = false
+    var directInput = false
+    var usesNativeSpeech: Bool { voiceOverSpeechSelected && !directInput }
+    var hasVoiceOutputSession = false
     var pendingMuteRetry: UUID?
     var muteFailureCount = 0
     var yieldedAfterMuteFailure = false
@@ -70,7 +85,7 @@ import TurnOverCore
         commits.append(generation)
         active = true
         Core.active = true
-        KeyboardHandler.bypass = false
+        KeyboardHandler.bypass = usesNativeSpeech
         pendingMuteRetry = nil
     }
 
@@ -107,6 +122,7 @@ import TurnOverCore
             VoiceOverTap.reset()
             VoiceOverSpeak.messages = []
             Core.active = false
+            HandOver.voiceOverReading = true
             KeyboardHandler.bypass = true
             return TurnOverApp()
         }
@@ -115,6 +131,30 @@ import TurnOverCore
             VoiceOverTap.reply("prepared \(token)")
             VoiceOverTap.reply("on \(token)")
         }
+
+        let native = freshApp()
+        native.voiceOverSpeechSelected = true
+        VoiceOverTap.permissionPromptInFront = true
+        native.finishActivation(1)
+        check(native.commits == [1] && VoiceOverTap.prepares.isEmpty && native.denials == 0,
+              "native activation skips both the audio permission wait and mute preparation")
+        check(KeyboardHandler.bypass, "native activation leaves keys open until native output is ready")
+
+        let fromLocal = freshApp()
+        fromLocal.finishActivation(1)
+        let pendingLocal = VoiceOverTap.prepares.last ?? 0
+        fromLocal.voiceOverSpeechSelected = true
+        fromLocal.finishActivation(1)
+        completeMute(pendingLocal)
+        check(fromLocal.commits == [1] && !VoiceOverTap.hasLease && VoiceOverTap.commits.isEmpty,
+              "switching to native activation releases an earlier pending mute")
+
+        let direct = freshApp()
+        direct.voiceOverSpeechSelected = true
+        direct.directInput = true
+        direct.finishActivation(1)
+        check(direct.commits.isEmpty && VoiceOverTap.prepares.count == 1,
+              "direct input still prepares the mute before taking its keys")
 
         let noSound = freshApp()
         noSound.finishActivation(1)
@@ -150,7 +190,7 @@ import TurnOverCore
         check(noSound.commits == [1, 1] && noSound.active && !KeyboardHandler.bypass,
               "fresh mute confirmation takes the keys again")
 
-        noSound.needsMute = false
+        HandOver.voiceOverReading = false
         VoiceOverTap.reply("off \(renewed)")
         check(!VoiceOverTap.hasLease && noSound.pendingMuteRetry == nil && TestClock.scheduled.isEmpty,
               "when VoiceOver goes away, an active reader drops the lease without retrying")
@@ -160,7 +200,7 @@ import TurnOverCore
         let pending = freshApp()
         pending.finishActivation(1)
         let pendingToken = VoiceOverTap.prepares.last ?? 0
-        pending.needsMute = false
+        HandOver.voiceOverReading = false
         VoiceOverTap.reply("off \(pendingToken)")
         check(!VoiceOverTap.hasLease && pending.deactivations.isEmpty && pending.pendingMuteRetry == nil,
               "when VoiceOver goes away, a pending reader drops the lease without deactivating")
@@ -170,7 +210,7 @@ import TurnOverCore
         let duringRetry = freshApp()
         duringRetry.finishActivation(1)
         VoiceOverTap.reply("failed \(VoiceOverTap.prepares.last ?? 0) VoiceOver has no sound yet")
-        duringRetry.needsMute = false
+        HandOver.voiceOverReading = false
         duringRetry.reconcileVoiceOverMute()
         check(duringRetry.active && duringRetry.commits == [1] && duringRetry.deactivations.isEmpty,
               "VoiceOver turning off during a retry gives the pending reader the keys immediately")
@@ -260,6 +300,7 @@ import TurnOverCore
 }
 
 @MainActor enum VoiceOverTap {
+    static var enabled = true
     static var permissionPromptInFront = false
     static private(set) var prepares: [UInt64] = []
     static private(set) var commits: [UInt64] = []
@@ -273,6 +314,7 @@ import TurnOverCore
     static func reset() {
         release()
         permissionPromptInFront = false
+        enabled = true
         prepares = []
         commits = []
     }

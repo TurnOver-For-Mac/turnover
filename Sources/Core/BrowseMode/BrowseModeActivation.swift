@@ -381,7 +381,8 @@ extension BrowseModeDocument {
                 seen.append(el)
                 let label = elementsListLabel(el, at: at, kind: title)
                 guard !label.isEmpty else { continue }
-                items.append(MenuItem(verbatim: label, .action { [weak self] in self?.goToListedElement(el, at: at) }))
+                let target = ListedTarget(page: pageGeneration, revision: buffer.revision, offset: at, element: el, lineText: nil)
+                items.append(MenuItem(verbatim: label, .action { [weak self] in self?.goToListedTarget(target) }))
             }
             // (The kind stays English, as a key; the rotor says it in the reader's language.)
             let names = ["Headings": String(localized: "Headings", comment: "A rotor kind"), "Links": String(localized: "Links", comment: "A rotor kind"),
@@ -446,31 +447,68 @@ extension BrowseModeDocument {
             guard !text.isEmpty else { continue }
             let kind = buffer.withSnapshot { line.isControl ? (line.element?.string(kAXRoleDescriptionAttribute) ?? "") : "" }
             let label = kind.isEmpty ? text : "\(text), \(kind)"
-            let start = line.start, el = line.element, control = line.isControl
-            items.append(MenuItem(verbatim: label, .action { [weak self] in
-                guard let self else { return }
-                // A control by its element; text by its own line (a wrapped paragraph's element is its first line).
-                if control, let el { goToListedElement(el, at: start) }
-                else { position = start; DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.speakQuickNavText(at: start, link: false) } }
-            }))
+            let target = ListedTarget(page: pageGeneration, revision: buffer.revision, offset: line.start, element: line.element,
+                                      lineText: line.isControl && line.element != nil ? nil : self.text(a, b))
+            items.append(MenuItem(verbatim: label, .action { [weak self] in self?.goToListedTarget(target) }))
         }
         TurnOverMenu.shared.openChooser("Items", items: items)
     }
 
-    /// The chosen item: the reading position goes there and it is read, as quick navigation does.
-    func goToListedElement(_ el: AXUIElement, at: Int) {
-        position = buffer.offset(of: el) ?? at
-        lastQuickNavTarget = el
+    package struct ListedTarget {
+        package let page: Int
+        package let revision: Int
+        package let offset: Int
+        package let element: AXUIElement?
+        package let lineText: String?
+
+        package init(page: Int, revision: Int, offset: Int, element: AXUIElement?, lineText: String?) {
+            self.page = page
+            self.revision = revision
+            self.offset = offset
+            self.element = element
+            self.lineText = lineText
+        }
+    }
+
+    private func listedOffset(_ target: ListedTarget) -> Int? {
+        guard target.page == pageGeneration else { return nil }
+        if target.revision == buffer.revision, target.lineText != nil { return target.offset }
+        guard let element = target.element else { return nil }
+        guard let lineText = target.lineText else { return buffer.offset(of: element) }
+        let matches = buffer.lines.indices.lazy.filter { i in
+            guard !self.buffer.lineContinues(i), self.buffer.lines[i].element?.isSame(element) == true else { return false }
+            let (a, b) = self.buffer.elementRange(fromLine: i)
+            return self.text(a, b) == lineText
+        }.prefix(2)
+        guard matches.count == 1, let index = matches.first else { return nil }
+        return buffer.lines[index].start
+    }
+
+    /// A chooser can outlive a publication. Resolve the entry before moving and retire speech after another move.
+    package func goToListedTarget(_ target: ListedTarget) {
+        guard API.focusTreeInterceptor === self, !passThrough else { return }
+        guard !refreshIfNavigated(), let offset = listedOffset(target) else {
+            Speech.speakMessage(String(localized: "the item has changed", comment: "A chooser item is no longer on the page"))
+            return
+        }
+        clearSelection()
+        position = offset
+        lastQuickNavTarget = target.lineText == nil ? target.element : nil
+        let moved = positionMovedAt, revision = buffer.revision, keys = ScriptHandler.keysArrivedCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self else { return }
+            guard let self, API.focusTreeInterceptor === self, !passThrough, !refreshIfNavigated(),
+                  pageGeneration == target.page, revision == buffer.revision,
+                  positionMovedAt == moved, ScriptHandler.keysArrivedCount == keys else { return }
             let read = { [self] in
-                if BrowseModeDocument.controlRoles.contains(el.role), !(el.role == "AXLink" && buffer.linkEnd(at: position) != nil) {
-                    Speech.speakMessage(Speech.objectPropertiesSpeech(ObjectFactory.make(el), reason: .focus).joined(separator: ", "))
-                    ModeAnnouncement.navigationReported(self, object: ObjectFactory.make(el))
-                    lastChain = []
-                } else { speakQuickNavText(at: position, link: el.role == "AXLink", element: el) }   // the whole element (19 Nov 2026)
+                if target.lineText == nil, let el = target.element {
+                    if BrowseModeDocument.controlRoles.contains(el.role), !(el.role == "AXLink" && buffer.linkEnd(at: offset) != nil) {
+                        let object = ObjectFactory.make(el)
+                        Speech.speakMessage(Speech.objectPropertiesSpeech(object, reason: .focus).joined(separator: ", "))
+                        ModeAnnouncement.navigationReported(self, object: object)
+                        lastChain = []
+                    } else { speakQuickNavText(at: offset, link: el.role == "AXLink", element: el) }
+                } else { speakQuickNavText(at: offset, link: false) }
             }
-            // Later than the key that chose it: on a page that is not answering, read from the copy like the key.
             if !readFromCopyIfSilent(read) { read() }
         }
     }

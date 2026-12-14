@@ -2,6 +2,10 @@
 import Foundation
 
 nonisolated package final class WatchdogHeartbeat: Sendable {
+    // Only the writer runs on this queue. A blocked writer cannot hold up a recovery claim.
+    private static let writer = DispatchQueue(label: "turnover.watchdog.diagnostics", qos: .utility)
+    package static func diagnose(_ job: @escaping @Sendable () -> Void) { writer.async(execute: job) }
+
     package enum Action: Equatable {
         case trip(stuckFor: TimeInterval, sleeping: Bool)
         case restoreVoiceOver
@@ -72,9 +76,18 @@ nonisolated package final class WatchdogHeartbeat: Sendable {
         let bypass = recoveryBypass()
         // 10 Dec 2026, the CoExist audit review: a new trip during the readiness check keeps the keys released.
         lock.withLock {
-            if state.trippedAt == nil { setBypass(bypass) }
+            if state.trippedAt == nil, !state.relaunchClaimed { setBypass(bypass) }
         }
         return true
+    }
+
+    // Both watchdogs make their final restart decision under this lock.
+    package func claimSpeechRelaunch() -> Bool {
+        lock.withLock {
+            guard !state.relaunchClaimed else { return false }
+            state.relaunchClaimed = true
+            return true
+        }
     }
 
     package func claim(at now: Date? = nil, coexist: Bool, onTrip: () -> Void) -> Action? {

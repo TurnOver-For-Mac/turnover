@@ -26,6 +26,9 @@ open class EditableText: TurnOverObject {
     open override var textInfoClass: TextInfo.Type { AXTextInfo.self }
 
     private var lastSelection: TextInfo?
+    private var spellingRequest: UUID?
+    private var spellingContentRevision = 0
+    private var misspellingPlaced: (at: Int, when: Date)?
     private var autoSelectDetection = false
     /// Whether this field's selection is followed (from its gain focus until it loses the focus). For the tests.
     package var isFollowingSelection: Bool { autoSelectDetection }
@@ -70,27 +73,55 @@ open class EditableText: TurnOverObject {
     public nonisolated static func misspellingTarget(_ words: [NSRange], caret: Int, forward: Bool, placedHere: Bool) -> NSRange? {
         forward ? words.first { $0.location > caret || ($0.location == caret && !placedHere) } : words.last { $0.location < caret }
     }
-    func goToMisspelling(forward: Bool) {
-        guard let info = try? makeTextInfo(.caret) else { Speech.speakMessage(String(localized: "no text", comment: "Spoken message")); return }
-        let n = info.storyLength()
-        // The text with its marks: WebKit's (Safari's comment boxes, Mail's message body) through the bridge, a
-        // Cocoa field's through its element ("no text" was said in every web field, 8 Oct 2026).
-        // Fetching up to 100,000 characters with their marks can take a second in a long document: off the main
-        // thread, "please wait" if slow, then the search and the move on it (8 Oct 2026, from the code review).
-        // Taken on the main thread; the fetch itself runs off it.
+    package func goToMisspelling(forward: Bool, fetch: (@Sendable () -> Handed<NSAttributedString?>)? = nil) {
+        let request = UUID()
+        spellingRequest = request
+        guard let info = try? makeTextInfo(.selection) else {
+            Speech.speakMessage(String(localized: "no text", comment: "Spoken message"))
+            return
+        }
+        let length = info.storyLength(), keys = ScriptHandler.keysArrivedCount, revision = spellingContentRevision
+        let range = (info.start, info.end)
+        let n = min(length, 100_000)
+        let current: @MainActor @Sendable (EditableText) -> TextInfo? = { owner in
+            guard owner.spellingRequest == request, owner.spellingContentRevision == revision,
+                  ScriptHandler.keysArrivedCount == keys, API.focusObject === owner,
+                  let fresh = try? owner.makeTextInfo(.selection), (fresh.start, fresh.end) == range,
+                  fresh.storyLength() == length else { return nil }
+            return fresh
+        }
+
         let bridge = (info as? WebTextInfo)?.bridge, textElement = (info as? AXTextInfo)?.textElement
-        Poll.background({ () -> Handed<NSAttributedString?> in
+        let collect: @Sendable () -> Handed<NSAttributedString?> = fetch ?? {
             guard n > 0 else { return Handed(nil) }
-            if let bridge, let r = bridge.range(0, min(n, 100_000)) { return Handed(bridge.attributedString(r)) }
-            if let textElement { return Handed(textElement.param(kAXAttributedStringForRangeParameterizedAttribute, axRangeValue(0, min(n, 100_000))) as? NSAttributedString) }
-            return Handed(nil)
-        }) { [weak self] handed in
-            guard let self else { return }
-            let attributed = handed.value
-            guard n > 0, let a = attributed ?? (info.textRange(0, min(n, 100_000)).isEmpty ? nil : NSAttributedString(string: info.textRange(0, min(n, 100_000)))) else {
-                Speech.speakMessage(forward ? String(localized: "no next spelling error", comment: "Spoken message") : String(localized: "no previous spelling error", comment: "Spoken message")); return
+            if let bridge, let r = bridge.range(0, n) {
+                return Handed(bridge.attributedString(r) ?? NSAttributedString(string: bridge.string(r)))
             }
-            goToMisspelling(forward: forward, in: a, info: info, length: n)
+            if let textElement {
+                let range = axRangeValue(0, n)
+                let attributed = textElement.param(kAXAttributedStringForRangeParameterizedAttribute, range) as? NSAttributedString
+                let plain = attributed == nil ? textElement.param(kAXStringForRangeParameterizedAttribute, range) as? String : nil
+                return Handed(attributed ?? plain.map { NSAttributedString(string: $0) })
+            }
+            return Handed(nil)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, current(self) != nil else { return }
+            Speech.speakMessage(String(localized: "please wait", comment: "A spelling search is still running"), remember: false)
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let handed = collect()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let fresh = current(self) else { return }
+                defer { if spellingRequest == request { spellingRequest = nil } }
+                let plain = handed.value == nil && n > 0 ? fresh.textRange(0, n) : ""
+                let text = handed.value ?? (plain.isEmpty ? nil : NSAttributedString(string: plain))
+                guard let text, text.length == n, n > 0 else {
+                    Speech.speakMessage(forward ? String(localized: "no next spelling error", comment: "Spoken message") : String(localized: "no previous spelling error", comment: "Spoken message"))
+                    return
+                }
+                goToMisspelling(forward: forward, in: text, caret: range.1, length: length) { current(self) }
+            }
         }
     }
     /// Spelling marks for navigation, supplemented by macOS according to the app module's preference.
@@ -126,21 +157,23 @@ open class EditableText: TurnOverObject {
         }
         return words
     }
-    private func goToMisspelling(forward: Bool, in a: NSAttributedString, info: TextInfo, length n: Int) {
-        let attributed: NSAttributedString? = a
+    private func goToMisspelling(forward: Bool, in a: NSAttributedString, caret: Int, length n: Int,
+                                 current: () -> TextInfo?) {
         let ns = a.string as NSString
         let words = Self.misspellingRanges(in: a, appModule: appModule)
-        let caret = info.start
-        Log.io("spelling: \(type(of: info)) length \(n), attributed \(attributed?.length ?? -1), marked \(words.count), caret \(caret)")
+        Log.io("spelling: length \(n), attributed \(a.length), marked \(words.count), caret \(caret)")
         // Forward: a word starting after the caret, or at it unless this search put the caret there (typing
         // "Thiss" first left the caret at 0 and the word at 0 was never found). Back: a word starting before the
         // caret, so the word just typed counts (the caret at 5 after "Thiss" found nothing; 14 Oct 2026).
         let placedHere = misspellingPlaced.map { $0.at == caret && Date().timeIntervalSince($0.when) < 60 } ?? false
         let target = Self.misspellingTarget(words, caret: caret, forward: forward, placedHere: placedHere)
+        guard let info = current() else { return }
         guard let r = target else { Tones.edge(keySent: true); Speech.speakMessage(forward ? String(localized: "no next spelling error", comment: "Spoken message") : String(localized: "no previous spelling error", comment: "Spoken message")); return }
+        let word = ns.substring(with: r)
+        guard info.textRange(r.location, NSMaxRange(r)).utf16.elementsEqual(word.utf16), let verified = current() else { return }
+        verified.setCaretOffset(r.location)
         misspellingPlaced = (r.location, Date())
-        info.setCaretOffset(r.location)
-        Speech.speakMessage(String(localized: "\(ns.substring(with: r)), misspelled", comment: "A misspelled word reached: %@ is the word"))
+        Speech.speakMessage(String(localized: "\(word), misspelled", comment: "A misspelled word reached: %@ is the word"))
     }
 
     // MARK: Did the caret move?
@@ -659,6 +692,7 @@ open class EditableText: TurnOverObject {
         initAutoSelectDetection()
     }
     open override func event_loseFocus() {
+        spellingRequest = nil
         if let p = element.element(kAXParentAttribute) { Self.lastLeft = (element, p, Date()) }
         terminateAutoSelectDetection(); super.event_loseFocus()
     }
@@ -703,9 +737,15 @@ open class EditableText: TurnOverObject {
         if API.focusObject?.isSameElement(as: self) == true, !EventHandler.isPending(.gainFocus) { detectPossibleSelectionChange() }
     }
 
-    open override func event_textChange() { hasContentChangedSinceLastSelection = true }
+    open override func event_textChange() {
+        spellingContentRevision += 1
+        hasContentChangedSinceLastSelection = true
+    }
     /// A text control's value changes with every keystroke; that is typing, not a value to announce.
-    open override func event_valueChange() { hasContentChangedSinceLastSelection = true }
+    open override func event_valueChange() {
+        spellingContentRevision += 1
+        hasContentChangedSinceLastSelection = true
+    }
 }
 
 /// A combo box you type into: a text field whose Up and Down belong to its list of suggestions.
@@ -738,6 +778,3 @@ open class EditableComboBox: EditableText {
         Speech.speakObjectProperty(fresh, value: true)
     }
 }
-
-/// Where the last spelling search put the caret, so the next search forward moves on from it.
-private var misspellingPlaced: (at: Int, when: Date)?

@@ -10,6 +10,17 @@ nonisolated public struct SleepInsertRouter {
         /// Consecutive identical Insert repeats share one retained event, rather than a copy per repeat.
         public var count: Int = 1
     }
+    package static func wakeGesture(_ event: CGEvent) -> KeyboardGesture? {
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        var mods: Modifiers = [.turnover]
+        if event.flags.contains(.maskShift) { mods.insert(.shift) }
+        if event.flags.contains(.maskControl) { mods.insert(.control) }
+        if event.flags.contains(.maskAlternate) { mods.insert(.option) }
+        if event.flags.contains(.maskCommand) { mods.insert(.command) }
+        let key = KeyboardGesture(keyCode: code, modifiers: mods, characters: "", timestamp: event.timestamp,
+                                  isRepeat: false, flags: event.flags)
+        return KeySettings.current.insertWakeKeys.contains(key.identifier) ? key : nil
+    }
     public enum Disposition: Equatable { case pass, consume, wake }
     public struct Result {
         public let disposition: Disposition
@@ -142,12 +153,7 @@ nonisolated public struct SleepInsertRouter {
             return Result(disposition: .consume, replay: [])
         }
         guard !pending.isEmpty else { return Result(disposition: .pass, replay: []) }
-        let mods = event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand])
-        let wakeChord = code == 6
-            && mods == .maskShift
-        if type == .keyDown,
-           wakeChord,
-           !repeatKey {
+        if type == .keyDown, !repeatKey, Self.wakeGesture(event) != nil {
             wakeReleases.formUnion(pendingOwners.keys)
             wakeReleases.insert(code)
             let discarded = pending

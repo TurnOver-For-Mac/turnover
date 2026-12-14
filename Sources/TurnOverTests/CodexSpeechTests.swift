@@ -480,6 +480,58 @@ func codexSpeechTests() {
         expect(CodexAppModule.suffix(of: "ready to go", after: "read"), nil, "a partial first word does not count as spoken")
     }
 
+    test("Codex speech: a chat title and finished reply reach selected VoiceOver with redaction and source cancellation") {
+        let title = "Sample chat"
+        let answer = "The new answer is ready"
+        guard let history = readCodex(documentTitle: title, body: ["An earlier reply"]),
+              let finished = readCodex(documentTitle: title, body: [answer], turn: 220, prompt: 26) else {
+            Harness.fail("both transcript snapshots are available"); return
+        }
+        let trial = ModeWordsTrial()
+        let savedSession = Speech.voiceOverSession, savedOutput = Speech.voiceOverOutput
+        let savedObserver = Speech.observer, savedHistory = Speech.history.value
+        let module = CodexAppModule(pid: AXReplay.floor + 10, bundleIdentifier: "com.openai.codex", appName: "Codex")
+        let session = VoiceOverSpeechSession(app: module.pid, voice: 22, activation: 3)
+        defer {
+            module.terminate()
+            session.retire()
+            Speech.voiceOverSession = savedSession
+            Speech.voiceOverOutput = savedOutput
+            Speech.observer = savedObserver
+            Speech.history.value = savedHistory
+            trial.restore()
+        }
+        Speech.outputTestDriver = nil
+        Speech.voiceOverEnabledForOutput = { true }
+        Speech.coexistingForOutput = { true }
+        Speech.voiceOverSession = session
+        var words: [String] = [], observed: [String] = []
+        Speech.observer = { observed.append($0) }
+        Speech.voiceOverOutput = { text, source, reply in
+            words.append(text)
+            session.offer(text, source: source, reply: reply)
+            return true
+        }
+        config.presentation.reportDynamicContentChanges = true
+        config.setAppSetting("com.openai.codex", "readReplies", "on")
+        Core.withActiveForTesting(true) {
+            let start = Date().addingTimeInterval(5)
+            module.receive(history, manual: false, now: start)
+            module.receive(finished, manual: false, now: start + 1)
+            module.receive(finished, manual: false, now: start + 3)
+            expect(words, [title, answer], "both announcements reach the selected VoiceOver route")
+            module.receive(finished, manual: true, now: start + 4)
+            expect(words, [title, answer, answer], "a reply explicitly requested for reading also reaches VoiceOver")
+            check(observed.isEmpty, "no chat speech goes to plugin listeners")
+            expect(Speech.history.value.map(\.text), savedHistory.map(\.text), "no chat speech reaches feedback history")
+
+            Speech.speakOnly("Unrelated screen text")
+            module.event_appModuleLoseFocus()
+            expect(session.step(muted: false), .start)
+            expect(session.take(), "Unrelated screen text", "leaving Codex drops its queued title and reply alone")
+        }
+    }
+
     test("Codex speech: completion waits for streaming and quiet, then speaks once") {
         guard let old = readCodex(body: ["Earlier reply."]),
               let waiting = readCodex(body: ["Earlier reply."], nextUser: true),

@@ -11,6 +11,15 @@ import Foundation
 nonisolated public final class ReaderShutdown: @unchecked Sendable {
     private let lock = NSLock()
     private var begunFlag = false
+    private var restored = false
+
+    /// SIGTERM can arrive during ordinary AppKit teardown. Only the first path owns restoration.
+    package func claimRestore() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard begunFlag, !restored else { return false }
+        restored = true
+        return true
+    }
     public init() {}
 
     /// TurnOver is going. Never undone in this process.

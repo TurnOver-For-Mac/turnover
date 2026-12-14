@@ -36,6 +36,9 @@ public enum API {
         } else if let interceptor, let obj, !obj.isSameElement(as: interceptor.webArea) {
             interceptor.endPageOnItsWay(because: "the focus moved to something else on the page")
         }
+        if !(obj?.isSameElement(as: focusObject) ?? (focusObject == nil)) {
+            ScriptHandler.focusChanged()
+        }
         let pid = obj?.pid ?? 0
         lock.lock(); _focus = obj; _ancestors = ancestors; _interceptor = interceptor; lock.unlock()
         focusedPidValue.value = pid

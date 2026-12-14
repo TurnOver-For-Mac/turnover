@@ -89,7 +89,7 @@ enum GoogleDocs {
         // Google appends: say what's new; if it replaced the text, say all of it.
         let new = now.hasPrefix(before) && !before.isEmpty ? String(now.dropFirst(before.count)).trimmingCharacters(in: .whitespaces) : now
         guard !new.isEmpty else { return }
-        Speech.asPrivate { Speech.cancel(); Speech.speakText(new) }   // the user's document: never into the log
+        Speech.asRedactedAnnouncement { Speech.cancel(); Speech.speakText(new) }   // the user's document: never into the log
     }
 
     static func isGoogleEditor(_ url: String) -> Bool {

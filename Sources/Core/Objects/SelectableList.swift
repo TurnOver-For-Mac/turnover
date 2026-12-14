@@ -108,12 +108,14 @@ open class SelectableList: TurnOverObject {
         return false
     }
 
-    public enum ReloadOutcome: Equatable { case event, rows, empty }
+    public enum ReloadOutcome: Equatable { case event, rows, empty, superseded }
     /// After a key was sent to a list with no rows: waits up to `limit` for the application's own news or for rows to
     /// come back; nothing means the list is empty.
-    public static func settleReload(limit: TimeInterval, eventPending: () -> Bool, rowsBack: () -> Bool) -> ReloadOutcome {
+    public static func settleReload(limit: TimeInterval, superseded: () -> Bool = { false },
+                                    eventPending: () -> Bool, rowsBack: () -> Bool) -> ReloadOutcome {
         var outcome = ReloadOutcome.empty
         Poll.pumping(every: 0.01, limit: limit) {
+            if superseded() { outcome = .superseded; return true }
             if eventPending() { outcome = .event; return true }
             if rowsBack() { outcome = .rows; return true }
             return false
@@ -121,17 +123,24 @@ open class SelectableList: TurnOverObject {
         return outcome
     }
 
-    private func waitForSelection() -> Bool {
-        Poll.pumping(limit: 0.3) { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }
-    }
-
     private func moveSelection(_ g: KeyboardGesture) {
+        let keys = ScriptHandler.keysArrivedCount
+        func superseded() -> Bool {
+            ScriptHandler.isScriptWaiting || ScriptHandler.keysArrivedCount != keys
+        }
+        // Native selection and focus events still read the row. Give the next key its turn before trying a fallback.
+        func waitForSelectionOrNewKey(limit: TimeInterval = 0.3) -> Bool {
+            Poll.pumping(limit: limit) {
+                superseded() || EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus)
+            } || superseded()
+        }
+
         let key = g.keyName
         let toTop = key == "home" || (key == "upArrow" && g.modifiers.contains(.option))
         let toBottom = key == "end" || (key == "downArrow" && g.modifiers.contains(.option))
         if toTop || toBottom {
             if selectEnd(first: toTop) {
-                if !waitForSelection() { readSelection() }   // some lists post nothing when the selection is set for them
+                if !waitForSelectionOrNewKey() { readSelection() }   // some lists post nothing when the selection is set for them
             } else {
                 Log.io("list: already at the \(toTop ? "top" : "bottom")")
                 readSelection()
@@ -143,7 +152,7 @@ open class SelectableList: TurnOverObject {
         let before = rowsAndKey
         // Nothing selected yet: either arrow starts at the top, not at the far end where Mail puts Up.
         if (key == "upArrow" || key == "downArrow"), g.modifiers.isEmpty, element.elements(before.1).isEmpty, selectEnd(first: true) {
-            if !waitForSelection() { readSelection() }
+            if !waitForSelectionOrNewKey() { readSelection() }
             return
         }
         // An empty list: nothing to move to, so nothing to wait for, and said at once. In Mail's empty Junk list each Up
@@ -156,7 +165,10 @@ open class SelectableList: TurnOverObject {
             // before the row it came to (175 ms key, rows back about 90 ms later). Its own selection or focus event, or
             // its rows coming back, within 150 ms means it was not empty; Mail's empty Junk list keeps its quick answer.
             if appModule.bundleIdentifier == "com.apple.finder" {
-                switch Self.settleReload(limit: 0.15, eventPending: { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }, rowsBack: { !self.rowsAndKey.0.isEmpty }) {
+                switch Self.settleReload(limit: 0.15, superseded: superseded,
+                                         eventPending: { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) },
+                                         rowsBack: { !self.rowsAndKey.0.isEmpty }) {
+                case .superseded: return
                 case .event: Log.io("list: Finder's list was reloading, not empty (an event came)"); return
                 case .rows: Log.io("list: Finder's list was reloading, not empty (rows came back)"); readSelection(); return
                 case .empty: break
@@ -179,26 +191,29 @@ open class SelectableList: TurnOverObject {
         }
         if virtualRow != nil, g.modifiers.isEmpty, ["upArrow", "downArrow", "home", "end"].contains(key) { moveVirtually(key); return }
         g.send()
-        if waitForSelection() { return }   // the selection event reads the row
-        // An empty list: the arrow has nothing to move to; say so rather than nothing (Finder's empty folder).
-        if g.modifiers.isEmpty, ["upArrow", "downArrow"].contains(key), rowsAndKey.0.isEmpty {
-            Log.io("list: empty (\(emptyListDetail))")
-            Speech.speakMessage(String(localized: "empty", comment: "Spoken message"))
-            return
-        }
-        // A list that ignores the arrows and has nothing selected (Safari's Feature Flags: 228 rows, every arrow did
-        // nothing, 4 Oct 2026): TurnOver walks its rows itself, as VoiceOver does, from now on in this list.
-        if g.modifiers.isEmpty, ["upArrow", "downArrow"].contains(key), element.elements(rowsAndKey.1).isEmpty, !rowsAndKey.0.isEmpty {
-            Log.io("list: the list does not move its selection; TurnOver walks the rows itself")
-            virtualRow = -1
-            moveVirtually(key)
-            return
+        if waitForSelectionOrNewKey() { return }
+        if plainUpOrDown {
+            let after = rowsAndKey
+            guard !superseded() else { return }
+            // An empty list: the arrow has nothing to move to (Finder's empty folder).
+            if after.0.isEmpty {
+                Log.io("list: empty (\(emptyListDetail))")
+                Speech.speakMessage(String(localized: "empty", comment: "Spoken message"))
+                return
+            }
+            // A list that ignores the arrows and has nothing selected (Safari's Feature Flags): walk its rows ourselves.
+            if element.elements(after.1).isEmpty, !superseded() {
+                Log.io("list: the list does not move its selection; TurnOver walks the rows itself")
+                virtualRow = -1
+                moveVirtually(key)
+                return
+            }
         }
         // Not at an end, but nothing yet: the application is slow (Mail fetching a message); its event reads the row
         // when it comes. In a grid, Up and Down at the top or bottom row do nothing: the edge (Freeform's boards).
         Log.io("list: no selection change yet after \(g.keyName) (VoiceOver process \(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.VoiceOver").isEmpty ? "absent" : "running"), VoiceOver flag \(NSWorkspace.shared.isVoiceOverEnabled ? "on" : "off"))")
         // A selection that is merely late is not an edge (30 Nov 2026): wait once more, and the sound only after that.
-        if Poll.pumping(limit: 0.5, { EventHandler.isPending(.selection) || EventHandler.isPending(.gainFocus) }) { return }
+        if waitForSelectionOrNewKey(limit: 0.5) { return }
         if axSubrole == "AXCollectionList" { Tones.edge(keySent: true) }
     }
 

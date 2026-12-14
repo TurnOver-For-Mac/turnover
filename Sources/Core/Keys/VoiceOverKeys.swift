@@ -67,15 +67,15 @@ public final class VoiceOverKeysPlugin: GlobalPlugin {
         }
         add("dock", String(localized: "The Dock (VO-D)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+d"]) { _ in KeyboardGesture(identifier: "kb:control+f3")?.send() }
         add("shortcutMenu", String(localized: "The shortcut menu for the item (VO-Shift-M)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+m"]) { _ in if GlobalCommands.openContextMenu() { return }; if SpellingCorrections.offer() { return }; if GlobalCommands.contextMenuAtCaret() { return }; _ = GlobalCommands.contextMenuForItem() }
-        add("keyboardHelp", String(localized: "Keyboard help: every key says what it does (VO-K)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+k"]) { _ in InputManager.toggleInputHelp() }
-        // VO-H (the commands list) is left out: TurnOver+H is Word's next heading, and TurnOver+slash lists the
-        // shortcuts everywhere (4 Oct 2026).
+        script("vo_keyboardHelp", String(localized: "Keyboard help: every key says what it does (VO-K)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+k"], category: cat, bypassInputHelp: true) { g in
+            guard !g.isRepeat else { return }
+            InputManager.toggleInputHelp()
+        }.isAvailable = on
         add("paragraph", String(localized: "Reads the paragraph (VO-P)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+p"]) { g in run("reportCurrentParagraph", g) }
         add("sentence", String(localized: "Reads the sentence (VO-S)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+s"]) { g in run("reportCurrentSentence", g) }
         add("attributes", String(localized: "Reads the text attributes (VO-T)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+t"]) { g in run("reportFormatting", g) }
         add("repeatLast", String(localized: "Repeats the last thing spoken (VO-Z)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+z"]) { _ in
-            let t = Speech.lastRaw.isEmpty ? Speech.lastSpoken : Speech.lastRaw
-            if t.isEmpty { Speech.speakMessage(String(localized: "nothing spoken yet", comment: "Spoken message"), remember: false) } else { Speech.speakText(t) }
+            Speech.repeatLastSpoken()
         }
         add("copyLast", String(localized: "Copies the last thing spoken (VO-Shift-C)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+c"]) { _ in Speech.copyLastSpoken() }
         add("appSummary", String(localized: "Says the application and its windows; pressed twice, the application chooser (VO-F1, VO-F1-F1)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+f1"]) { _ in

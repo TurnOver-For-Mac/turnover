@@ -132,7 +132,7 @@ extension GlobalCommands {
             Speech.speakMessage(TextReview.followsCaret ? String(localized: "review cursor follows system caret", comment: "Spoken message") : String(localized: "review cursor doesn't follow the system caret", comment: "Spoken message"))
         }
 
-        add("sleepMode", String(localized: "Sleep mode on or off for this app: TurnOver says nothing and every key goes to the app (NVDA+Shift+Z)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+z", "kb(desktop):turnover+shift+s"]) { _ in
+        add("sleepMode", String(localized: "Sleep mode on or off for this app: TurnOver says nothing and every key goes to the app (NVDA+Shift+Z)", comment: "A command, as the key list and keyboard help say it"), InputManager.sleepBindings) { _ in
             guard let app = NSWorkspace.shared.frontmostApplication else { return }
             let on = InputManager.toggleSleep(app.processIdentifier)
             Log.info("sleep mode \(on ? "on" : "off") for \(app.bundleIdentifier ?? "pid \(app.processIdentifier)")")
@@ -304,7 +304,7 @@ extension GlobalCommands {
                                      ("o", "Item details", "Object Presentation"), ("b", "Web pages", "Browse Mode"),
                                      ("d", "Documents", "Document Formatting")] as [(String, String?, String)] {
             let where_ = section.map(SettingsBridge.sectionName) ?? String(localized: "Settings", comment: "TurnOver's Settings window")
-            add("settings_\(nvda.replacingOccurrences(of: " ", with: ""))", String(localized: "Opens TurnOver's \(where_) (NVDA+Control+\(key.uppercased()): \(nvda) settings)", comment: "A command: %1$@ is a section of TurnOver's Settings, %2$@ a letter, %3$@ NVDA's own name for the dialog"), ["kb:turnover+control+\(key)"]) { _ in
+            add("settings_\(nvda.replacingOccurrences(of: " ", with: ""))", String(localized: "\(where_) shortcut (NVDA+Control+\(key.uppercased()): \(nvda) settings)", comment: "A command: %1$@ is a topic, %2$@ a letter, %3$@ NVDA's own name for the dialog"), ["kb:turnover+control+\(key)"]) { _ in
                 TurnOverMenu.shared.openSettings(section)
             }
         }
@@ -462,7 +462,22 @@ package enum NVDAMouse {
 
 // MARK: - The synth settings ring
 
-enum SynthRing {
+package enum SynthRing {
+    /// The app owns VoiceOver's command delivery. A nil command asks whether VoiceOver
+    /// owns the settings when there is no matching command on its speech rotor.
+    package static var voiceOverControls: ((String?) -> Bool)?
+
+    @discardableResult
+    package static func routeToVoiceOver(_ command: String? = nil) -> Bool {
+        guard config.speech.useVoiceOver, voiceOverControls?(command) == true else { return false }
+        if command == nil { announceVoiceOverControls() }
+        return true
+    }
+
+    package static func announceVoiceOverControls() {
+        Speech.speakMessage(String(localized: "Use Control Option Command Shift with Left or Right Arrow to choose a VoiceOver speech setting, then Up or Down Arrow with the same modifiers to change it.", comment: "Spoken when a local speech shortcut has no equivalent while using VoiceOver speech"))
+    }
+
     /// A natural voice's speed is the rate, as a Mac voice's is; its voices are in the voice stop.
     /// VoiceOver's ring (16 Oct 2026: the chord and what it turns must feel the same): pitch is in it.
     /// (Its last stop was "sync with VoiceOver", 16 Oct 2026, until 2 Nov 2026: The owner, "I don't think it fits there
@@ -475,8 +490,8 @@ enum SynthRing {
     static func value(_ s: String) -> String {
         switch s {
         case "voice":
-            let id = KokoroVoice.speechVoiceID
-            return KokoroVoice.voiceEntries.first { $0.id == id }?.name ?? AVSpeechSynthesisVoice(identifier: id)?.name ?? id
+            let id = SiriVoices.activeID
+            return KokoroVoice.voiceEntries.first { $0.id == id }?.name ?? VoiceTunings.name(for: id) ?? id
         case "rate": return "\(Int((config.speech.rate * 100).rounded()))"
         case "pitch": return "\(Int((config.speech.pitch * 100).rounded()))"
         case "volume": return "\(config.speech.volume)"
@@ -485,6 +500,8 @@ enum SynthRing {
     }
 
     static func step(_ by: Int) {
+        let arrow: VoiceOverKeyPolicy.SpeechArrow = by < 0 ? .previous : .next
+        guard !routeToVoiceOver(arrow.command) else { return }
         index = (index + by + settings.count) % settings.count
         Speech.speakMessage("\(name(settings[index])) \(value(settings[index]))")
     }
@@ -502,29 +519,35 @@ enum SynthRing {
     }
 
     /// The Mac's voices in your languages and the natural ones (2 Nov 2026), as identifier and name.
-    static func voices() -> [(id: String, name: String)] {
+    package static func voices() -> [(id: String, name: String)] {
         let wanted = Set(Locale.preferredLanguages.map { String($0.prefix(2)) } + ["en"])
         // Not Apple's novelty voices (2 Nov 2026), as Settings leaves them out; the one in use stays.
         let mac = AVSpeechSynthesisVoice.speechVoices().filter { wanted.contains(String($0.language.prefix(2))) && (!$0.voiceTraits.contains(.isNoveltyVoice) || $0.identifier == config.speech.voice) }
             .sorted { $0.name < $1.name }
-        let all = mac.map { (id: $0.identifier, name: $0.name) } + KokoroVoice.voiceEntries
+        let all = [VoiceTunings.assistive] + mac.map { (id: $0.identifier, name: $0.name) } + KokoroVoice.voiceEntries
         // Your own short list (Settings, Speech, Voices in the rotor), with the voice in use always among them.
-        let chosen = Set(config.speech.rotorVoices)
+        let chosen = Set(config.speech.rotorSelection)
         guard !chosen.isEmpty else { return all }
-        let current = KokoroVoice.speechVoiceID
+        let current = SiriVoices.activeID
         let mine = all.filter { chosen.contains($0.id) || $0.id == current }
         return mine.isEmpty ? all : mine
     }
 
     /// One setting by name, for a VoiceOver command cloned from the export ("increase rate").
     static func change(_ setting: String, by: Int) {
+        guard !routeToVoiceOver("\(by < 0 ? "decrease" : "increase") \(setting)") else { return }
         guard let i = settings.firstIndex(of: setting) else { return }
-        let keep = index; index = i; change(by, large: false); index = keep
+        change(by, large: false, setting: settings[i])
     }
 
     static func change(_ by: Int, large: Bool) {
+        let arrow: VoiceOverKeyPolicy.SpeechArrow? = large ? nil : (by < 0 ? .lower : .raise)
+        guard !routeToVoiceOver(arrow?.command) else { return }
         if index >= settings.count { index = 1 }   // the ring shrank (Kokoro switched off)
-        let s = settings[index]
+        change(by, large: large, setting: settings[index])
+    }
+
+    private static func change(_ by: Int, large: Bool, setting s: String) {
         // Rate, volume and pitch: VoiceOver's changed first and TurnOver takes its value (SpeechParity), so the two
         // readers stay in step whichever key was pressed. Large steps are four of VoiceOver's (0.2 = 4 × 5%).
         if SpeechParity.applies(s) {
@@ -549,9 +572,11 @@ enum SynthRing {
         case "voice":
             let all = voices()
             guard !all.isEmpty else { return }
-            let current = KokoroVoice.speechVoiceID
+            let current = SiriVoices.activeID
             let i = all.firstIndex { $0.id == current } ?? 0
-            VoiceTunings.switchTo(all[(i + by * (large ? 5 : 1) + all.count * 5) % all.count].id)
+            let target = all[(i + by * (large ? 5 : 1) + all.count * 5) % all.count].id
+            VoiceTunings.switchTo(target)
+            SettingsBridge.speechVoiceChanged()
         case "rate":
             config.speech.rate = min(1.0, max(0.1, config.speech.rate + Float(by) * (large ? 0.2 : 0.05)))
             Speech.player.rate = config.speech.rate
