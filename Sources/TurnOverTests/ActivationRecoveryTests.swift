@@ -146,7 +146,9 @@ func activationRecoveryTests() {
         }
     }
     test("activation recovery: Claude keyboard deadline reports failure and never presses late") {
-        withActivationPage(longDeadline: false) { page, words in
+        // Keep the target in a small container so the shared deadline is spent waiting for
+        // native focus. The tests above already exercise recovering through a long page.
+        withActivationPage(longDeadline: false, tail: 12) { page, words in
             let moduleID = "pid.900020"
             let previousType = AppModuleHandler.shared.moduleType(for: moduleID)
             let previousPoster = KeyboardGesture.poster
