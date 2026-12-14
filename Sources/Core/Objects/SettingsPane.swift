@@ -148,7 +148,7 @@ public final class SettingsPanePlugin: GlobalPlugin {
         lock.lock(); _inPane = inside; lock.unlock()
     }
 
-    required init() {
+    package required init() {
         super.init()
         // An app that ignores Tab or Shift+Tab on a control: Mail's compose window keeps the focus on the formatting
         // bar's "more…" button, so Shift+Tab went nowhere and said nothing (5 Oct 2026). If the focus has not moved
@@ -211,11 +211,15 @@ public final class SettingsPanePlugin: GlobalPlugin {
            let first = target.elements(kAXRowsAttribute).first {
             _ = target.set(kAXSelectedRowsAttribute, [first] as CFArray)
         }
-        expected = target
-        ignoreOthersUntil = Date().addingTimeInterval(0.3)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            guard expected.map({ $0.isSame(target) }) ?? false else { return }
-            expected = nil
+        let requestID = UUID()
+        pendingFocus = (requestID, target)
+        let delay: TimeInterval = 0.3
+        ignoreOthersUntil = Date().addingTimeInterval(delay)
+        scheduleFocusCheck(delay) {
+            // A reversal can request the same control again before the first check runs.
+            guard let request = pendingFocus, request.id == requestID else { return }
+            let target = request.target
+            pendingFocus = nil
             let app = AXUIElementCreateApplication(target.pid)
             if !(app.element(kAXFocusedUIElementAttribute).map { $0.isSame(target) } ?? false) {
                 holdVirtual(target, speak: API.focusObject?.isSameElement(as: target) != true)
@@ -230,10 +234,13 @@ public final class SettingsPanePlugin: GlobalPlugin {
     }
 
     /// The control just moved to, and until when news of focus elsewhere is set aside (main thread).
-    static var expected: AXUIElement?
+    private static var pendingFocus: (id: UUID, target: AXUIElement)?
+    package static var scheduleFocusCheck: (TimeInterval, @escaping @MainActor () -> Void) -> Void = { delay, check in
+        onMain(after: delay, check)
+    }
     public static var ignoreOthersUntil = Date.distantPast
     public static func setsAside(_ e: AXUIElement) -> Bool {
-        guard Date() < ignoreOthersUntil, let x = expected else { return false }
+        guard Date() < ignoreOthersUntil, let x = pendingFocus?.target else { return false }
         return !x.isSame(e)
     }
 
@@ -359,8 +366,12 @@ public final class SettingsPanePlugin: GlobalPlugin {
         let commands = Self.ribbonCommands(of: focus.element)
         let all = Self.controls(in: commands ?? window)
         guard !all.isEmpty else { Log.io("settings: no controls found; the key goes to the app"); g.send(); return }
-        // Where the focus is: the control itself, or the control it is inside (a cell in a table).
-        var here: Int?
+        // Mail can leave the old control focused until we hold the requested control after 0.3 s (7 Dec 2026).
+        // Continue from that request if it is still pending in this pane, so a fast Tab does not repeat the move.
+        var here = Date() < Self.ignoreOthersUntil
+            ? Self.pendingFocus.flatMap { request in all.firstIndex { $0.isSame(request.target) } }
+            : nil
+        // Otherwise start at the focused control, or its enclosing control (a cell in a table).
         var p: AXUIElement? = focus.element; var hops = 0
         while let x = p, hops < 8, here == nil { here = all.firstIndex { $0.isSame(x) }; p = x.element(kAXParentAttribute); hops += 1 }
         let next: Int? = here.map { forward ? $0 + 1 : $0 - 1 } ?? (forward ? 0 : all.count - 1)
@@ -370,6 +381,7 @@ public final class SettingsPanePlugin: GlobalPlugin {
             return
         }
         // Past either end: back to the tab showing (Windows' Ctrl+Tab bar is the way out of a pane).
+        Self.pendingFocus = nil
         if commands != nil, let r = Self.ribbon(of: focus.element), let tab = Self.selectedRibbonTab(r) {
             _ = tab.set(kAXFocusedAttribute, kCFBooleanTrue)
             Log.io("ribbon: \(forward ? "Tab" : "Shift+Tab") back to the tab")
