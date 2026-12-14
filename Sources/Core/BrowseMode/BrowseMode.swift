@@ -112,6 +112,7 @@ public final class BrowseModeDocument: ScriptableObject {
         // Not while the page is empty (still arriving after Back): "the top of nothing" overwrote the place it was
         // left, so Back on MacRumors started at the top (3 Oct 2026).
         didSet {
+            if oldValue != position { clearSelection() }
             positionMovedAt = Date()
             itemHeardAlone = nil   // set again by landOnItem; any other move of the position makes it stale
             // A read of the page again goes on at least this far (a long chat read on past its first part, issue 227).
@@ -237,7 +238,7 @@ public final class BrowseModeDocument: ScriptableObject {
             } }
         })
     }
-    /// When the word for a kept key began, until it ends (17 Nov 2026).
+    /// When the word for a kept key began, until local playback ends or VoiceOver accepts it.
     package static var keptKeyWordSince: Date?
     /// Whether the word for a kept key is still being said. Two seconds at most, should a voice never report its end.
     package static var keptKeyWordIsSpeaking: Bool {
@@ -339,6 +340,7 @@ public final class BrowseModeDocument: ScriptableObject {
         lastURL = now
         endPageOnItsWay(because: "the address changed in this web area")
         rootRunner.cancel(); hiddenRunner.cancel(); hiddenFocus = nil; hiddenKnown = nil; hiddenLearned = nil; hiddenCheckUntil = .distantPast; discoveringRoot = false; followingRootFailure = false; watchingFor = nil
+        clearSelection()
         buffer.newPage()
         pageGeneration += 1
         buffer.build()
@@ -347,9 +349,13 @@ public final class BrowseModeDocument: ScriptableObject {
             // A new page starts in browse mode, as NVDA's new document does. Focus mode carried over from the page
             // before (Google's search box) kept the new page from being announced, and its keys went to the page
             // (a tester, 12 Oct 2026). A page that puts the focus in a field switches again by itself.
-            if passThrough { Log.io("browse mode: a new page; focus mode from the last one ended") }
-            setPassThrough(false, announce: true)
-            disableAutoPassThrough = false
+            let keepFocus = passThrough
+                && AppModuleHandler.shared.appModule(for: webArea.pid).keepsFocusModeOnPageChange(in: self)
+            if !keepFocus {
+                if passThrough { Log.io("browse mode: a new page; focus mode from the last one ended") }
+                setPassThrough(false, announce: true)
+                disableAutoPassThrough = false
+            }
         }
         let saved = BrowseModeHandler.cameBackByHistory ? BrowseModeHandler.shared.savedPosition(for: now) : nil
         let at = resumeOffset(saved)
@@ -537,7 +543,9 @@ public final class BrowseModeDocument: ScriptableObject {
         }
         script("selectAll", String(localized: "Selects the whole document", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+a"], category: sel) { [weak self] _ in
             guard let self else { return }
-            selectionAnchor = 0; position = buffer.text.length
+            refreshIfNavigated()
+            position = buffer.text.length
+            setSelectionAnchor(0)
             Speech.speakMessage(String(localized: "all selected", comment: "Spoken message"), remember: false)
         }
         script("copySelection", String(localized: "Copies what is selected in the document; with nothing selected, the application's own copy", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:command+c"], category: sel) { [weak self] g in
@@ -1305,7 +1313,11 @@ public final class BrowseModeDocument: ScriptableObject {
 
     // Stored properties of the parts in the other files (an extension cannot hold them).
     /// Where the selection started; nil when nothing is selected.
-    public internal(set) var selectionAnchor: Int?
+    var selection: (anchor: Int, page: Int, revision: Int)?
+    public var selectionAnchor: Int? {
+        guard let selection, selection.page == pageGeneration, selection.revision == buffer.revision else { return nil }
+        return selection.anchor
+    }
     /// Where the virtual caret was when the focus last moved (followed or set). Tab from there is the browser's own.
     var positionAtFocus = -1
     /// The control the virtual caret last followed the focus to, and whether the focus now arriving comes from outside

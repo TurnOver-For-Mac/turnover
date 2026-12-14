@@ -21,8 +21,8 @@ func feedbackPrivacyTests() {
         check(redacted.contains("kb:[a key] answered after 211 ms"), "late timing retained")
         check(redacted.contains("kb:[a key] goes through"), "watchdog decision retained")
         check(redacted.contains("kb:[a key] passed through"), "pass-through decision retained")
-        check(redacted.contains("kb:turnover+t → vo_title"), "modified command retained")
-        check(redacted.contains("kb:h → browse_heading"), "known browse command retained")
+        expect(redacted.components(separatedBy: "input [a command]").count - 1, 2, "command dispatch remains visible")
+        check(!redacted.contains("vo_title") && !redacted.contains("browse_heading"), "custom command identifiers and gesture bindings are not exported")
         check(redacted.contains("kb:leftArrow answered after 213 ms"), "navigation diagnostic retained")
     }
 
@@ -104,4 +104,62 @@ func feedbackPrivacyTests() {
         check(redacted.contains("event gainFocus: AXTextArea"), "event and role remain useful")
         check(redacted.contains("event valueChange: AXSlider"), "following record retained")
     }
+
+    test("privacy: report archives contain only consented speech and allowlisted diagnostics under both settings") {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let main = root.appendingPathComponent("PRIVATE_LOG_NAME.log")
+        let helper = root.appendingPathComponent("key.log")
+        let log = """
+        [  7.000] IO announcement during say all; skipped: PRIVATE_SKIPPED
+        PRIVATE_WRAPPED
+        [  7.001] IO app module suppressed a native announcement: PRIVATE_SUPPRESSED
+        [  7.002] IO say [PRIVATE_LANGUAGE]: PRIVATE_SPEECH
+        [  7.003] IO live region: PRIVATE_REGION
+        [  7.004] IO other diagnostic: PRIVATE_UNKNOWN
+        [  7.005] IO braille shows (view): PRIVATE_BRAILLE
+        [  7.006] IO event gainFocus: AXTextField "PRIVATE_FIELD"
+        """
+        try log.write(to: main, atomically: true, encoding: .utf8)
+        let keyLog = """
+        2026-01-01T09:01:00Z started; TurnOver running
+        2026-01-01T09:01:01Z helper error PRIVATE_HELPER
+        PRIVATE_HELPER_WRAP
+        """
+        try keyLog.write(to: helper, atomically: true, encoding: .utf8)
+        var settings = Config()
+        settings.keyboard.userGestures = ["kb:option+h": "script:PRIVATE_SHORTCUT"]
+        settings.setAppSetting("test.private-app", "recent value", "PRIVATE_APP")
+        settings.pluginSources.convertedBy = "PRIVATE_PLUGIN_AUTHOR"
+        settings.general.turnOverKey = "PRIVATE_KEY_SETTING"
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let mark = try JSONDecoder().decode(Feedback.Mark.self, from: Data(#"{"time":0,"app":"PRIVATE_MARK_APP"}"#.utf8))
+        for speechEnabled in [false, true] {
+            let name = speechEnabled ? "with speech" : "without speech"
+            let zip = root.appendingPathComponent(name + ".zip")
+            let extract = root.appendingPathComponent("unpacked " + name, isDirectory: true)
+            let speech = [(at: now.addingTimeInterval(-1), text: "Consented sample"),
+                          (at: now.addingTimeInterval(-3_600), text: "PRIVATE_EXPIRED_SPEECH")]
+            try Feedback.writeArchive(to: zip, logs: [main], keyLog: helper, settings: settings,
+                                      marks: [mark], speech: speechEnabled ? speech : nil, now: now)
+            let ditto = Process()
+            ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            ditto.arguments = ["-x", "-k", zip.path, extract.path]
+            try ditto.run()
+            ditto.waitUntilExit()
+            expect(ditto.terminationStatus, 0, "the finished archive can be opened")
+            let contents = try fm.contentsOfDirectory(at: extract.appendingPathComponent(name), includingPropertiesForKeys: nil)
+            let byName = try Dictionary(uniqueKeysWithValues: contents.map { ($0.lastPathComponent, try String(contentsOf: $0, encoding: .utf8)) })
+            check(byName.keys.allSatisfy { !$0.contains("PRIVATE_") }, "archive names exclude source paths and personal names")
+            check(byName.values.allSatisfy { !$0.contains("PRIVATE_") }, "no private marker survived anywhere in the finished archive")
+            check(byName["turnover-1.log"]?.contains("event gainFocus: AXTextField") == true, "safe event retained")
+            check(byName["turnover-key.log"]?.contains("started; TurnOver running") == true, "safe helper status retained")
+            check(byName["settings.json"]?.contains("keyboardStyle") == true, "safe settings retained")
+            check(byName["settings.json"]?.contains("userGestures") == false, "custom shortcut dictionary omitted")
+            expect(byName["what TurnOver said.txt"]?.contains("Consented sample"), speechEnabled ? true : nil)
+        }
+    }
+
 }

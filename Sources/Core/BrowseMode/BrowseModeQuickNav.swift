@@ -30,6 +30,13 @@ extension BrowseModeDocument {
         "Control": ["AXButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXComboBox", "AXSlider", "AXMenuButton", "AXDisclosureTriangle"],
     ]
 
+    package static func differentItem(in indices: Range<Int>, current: Int?, forward: Bool,
+                                      isDifferent: (Int) -> Bool) -> Int? {
+        guard let current, indices.contains(current) else { return nil }
+        if forward { return ((current + 1)..<indices.upperBound).first(where: isDifferent) }
+        return (indices.lowerBound..<current).reversed().first(where: isDifferent)
+    }
+
     package func quickNav(_ q: QuickNavType, forward: Bool, afterRefresh: Bool = false) {
         if deferNavigationReading({ $0.quickNav(q, forward: forward, afterRefresh: afterRefresh) }) { return }
         if readFromCopyIfSilent({ quickNav(q, forward: forward, afterRefresh: afterRefresh) }) { return }
@@ -147,9 +154,11 @@ extension BrowseModeDocument {
         // (A silent page first: finding out whether WebKit's search is there asks the page.)
         if q.name == "DifferentItem", pageSilent || !hasWebKitSearch {
             let different = buffer.withSnapshot {
-                let here = buffer.lineIndex(at: position).flatMap { buffer.lines[$0].element?.role }
-                let order = forward ? Array(((buffer.lineIndex(at: position) ?? 0) + 1)..<buffer.lines.count) : Array((0..<(buffer.lineIndex(at: position) ?? 0)).reversed())
-                return order.first { !buffer.lineContinues($0) && buffer.lines[$0].element?.role != here }
+                let current = buffer.lineIndex(at: position)
+                let here = current.flatMap { buffer.lines[$0].element?.role }
+                return Self.differentItem(in: buffer.lines.indices, current: current, forward: forward) {
+                    !buffer.lineContinues($0) && buffer.lines[$0].element?.role != here
+                }
             }
             guard let j = different else {
                 if buffer.isPartial || buffer.isLoading { reportBufferEnd(forward: forward) }

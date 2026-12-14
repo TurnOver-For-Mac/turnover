@@ -49,7 +49,7 @@ public final class GlobalCommands: ScriptableObject {
         for (name, description, setting, by) in ring {
             script(name, description, gestures: [], category: sys) { _ in SynthRing.change(setting, by: by) }
         }
-        script("copyVoiceOverSettings", String(localized: "Copies VoiceOver's voice, rate, pitch, volume, verbosity and typing echo into TurnOver, through VoiceOver Utility's export", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in   // in the layer: Command Control Comma, then V
+        script("copyVoiceOverSettings", String(localized: "Copies VoiceOver's voice, rate, pitch, volume, verbosity and typing echo into TurnOver, through VoiceOver Utility's export", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
             VoiceOverSettings.startFlow()
         }
         // Steam's Big Picture menu open without the keyboard: these keys go into the menu's page (Games.swift).
@@ -187,7 +187,7 @@ public final class GlobalCommands: ScriptableObject {
             TurnOverMenu.shared.open()
         }
         // Mac style (VoiceOver's keys, key for key) or Windows style (a Mac that feels like a Windows machine with NVDA).
-        script("toggleKeyboardStyle", String(localized: "Switch keyboard style; goes round VoiceOver keys, NVDA keys and JAWS keys", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
+        script("toggleKeyboardStyle", String(localized: "Switch between the available keyboard styles", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
             GlobalCommands.toggleKeyboardStyle()
         }
         // "That was wrong" (6 Oct 2026): one key at the moment something goes wrong; the marks go in the next report.
@@ -203,7 +203,8 @@ public final class GlobalCommands: ScriptableObject {
             Speech.speakMessage(hinted ? String(localized: "marked", comment: "A moment marked for feedback")
                 : String(localized: "Marked. Carry on; when you're ready, send your marked moments from the TurnOver menu, Send feedback, or forget them there.", comment: "The first moment marked for feedback"))
         }
-        script("toggleInputHelp", String(localized: "Turns input help on or off: every key says what it does", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+1"], category: sys, bypassInputHelp: true) { _ in
+        script("toggleInputHelp", String(localized: "Turns input help on or off: every key says what it does", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+1"], category: sys, bypassInputHelp: true) { g in
+            guard !g.isRepeat else { return }
             InputManager.toggleInputHelp()
         }
         script("toggleSpeakTypedCharacters", String(localized: "Cycles speaking of typed characters: off, only in edit controls, always", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+2"], category: speechCat) { _ in
@@ -236,8 +237,7 @@ public final class GlobalCommands: ScriptableObject {
             else { Speech.mode = .talk; Speech.speakMessage(words); Speech.mode = next }
         }
         script("sayAll", String(localized: "Reads from the caret to the end of the text", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb(laptop):turnover+a", "kb(desktop):turnover+downArrow", "kb:turnover+a", "kb:turnover+downArrow"], category: text) { _ in
-            guard let obj = API.caretObject else { return }
-            SayAll.readText(from: obj)
+            SayAll.readFromCursor()
         }
         script("reportCurrentLine", String(localized: "Reports the current line. Pressed twice, spells it", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb(laptop):turnover+l", "kb(desktop):turnover+upArrow", "kb:turnover+l", "kb:turnover+upArrow", "kb:turnover+shift+."], category: text) { _ in
             GlobalCommands.reportUnit(.line)
@@ -300,7 +300,7 @@ public final class GlobalCommands: ScriptableObject {
             guard !recent.isEmpty else { Speech.speakMessage(String(localized: "nothing said yet", comment: "The speech history is empty")); return }
             TurnOverMenu.shared.openList("Speech history", items: recent.map { t in MenuItem(verbatim: t, .action { Speech.speakMessage(t, remember: false) }) })
         }
-        script("jaws_settings", String(localized: "Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
+        script("jaws_settings", String(localized: "Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6)", comment: "A command, as the key list and keyboard help say it"), gestures: [], category: sys) { _ in
             TurnOverMenu.shared.openSettings()
         }
         // JAWS's lists of one kind (issue 125): on a page in browse mode, its links, headings or form fields alone.
@@ -363,6 +363,7 @@ public final class GlobalCommands: ScriptableObject {
             info.locationText { Speech.speakMessage($0 ?? String(localized: "location unknown", comment: "The application doesn't say where the caret is")) }
         }
         script("cycleSymbolLevel", String(localized: "Cycles the punctuation and symbol level", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+p"], category: speechCat) { _ in
+            guard !SynthRing.routeToVoiceOver() else { return }
             let all = SymbolLevel.allCases
             config.speech.symbolLevel = all[(config.speech.symbolLevel.rawValue + 1) % all.count]
             config.save()
@@ -398,8 +399,7 @@ public final class GlobalCommands: ScriptableObject {
             Speech.copyLastSpoken()
         }
         script("repeatLastSpoken", String(localized: "Repeats the last thing spoken", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+shift+z"], category: speechCat) { _ in
-            let t = Speech.lastRaw.isEmpty ? Speech.lastSpoken : Speech.lastRaw
-            if t.isEmpty { Speech.speakMessage(String(localized: "nothing spoken yet", comment: "Copying the last phrase when there is none"), remember: false) } else { Speech.speakText(t) }
+            Speech.repeatLastSpoken()
         }
         script("quit", String(localized: "Quits TurnOver", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:turnover+q"], category: sys) { _ in
             Speech.speakMessage(String(localized: "TurnOver quitting", comment: "TurnOver is about to quit"))
@@ -476,6 +476,7 @@ public final class GlobalCommands: ScriptableObject {
     ]
 
     static func changeRate(_ delta: Float) {
+        guard !SynthRing.routeToVoiceOver(delta < 0 ? "decrease rate" : "increase rate") else { return }
         // Through VoiceOver first, as the speech settings ring is (SpeechParity): one rate for both readers.
         if SpeechParity.applies("rate") {
             SpeechParity.step("rate", by: Int((delta / 0.05).rounded())) { percent in
@@ -526,21 +527,33 @@ public final class GlobalCommands: ScriptableObject {
     /// now, in resolution order, so an app module's or add-on's own shortcuts come first. The front
     /// application's group comes first; each category is a submenu. Enter on a shortcut runs it.
     public static func openShortcutsList() {
+        TurnOverMenu.shared.openList("Shortcuts", items: shortcutItems())
+    }
+
+    static func shortcutItems() -> [MenuItem] {
         var seen = Set<String>()
         var collected: [(String, [(String, Script)])] = []   // category → its (binding, script), in order
+        let layoutPrefix = "kb(\(config.keyboard.layout)):"
+        func record(_ id: String, _ script: Script, _ fallbackCategory: String) {
+            seen.insert(id)
+            let category = script.category == ScriptableObject.defaultCategory ? fallbackCategory : script.category
+            if let i = collected.firstIndex(where: { $0.0 == category }) {
+                collected[i].1.append((id, script))
+            } else {
+                collected.append((category, [(id, script)]))
+            }
+        }
         func add(_ obj: ScriptableObject, _ fallbackCategory: String) {
-            for (id, s) in obj.allBindings where !id.hasPrefix("kb(") || id.hasPrefix("kb(\(config.keyboard.layout))") {
+            for (id, s) in obj.allBindings where !id.hasPrefix("kb(") || id.hasPrefix(layoutPrefix) {
                 guard !seen.contains(id) else { continue }   // an app's binding hides the global one, as in use
                 // Only what the key does now: the VoiceOver keys in the Mac style, NVDA's in the Windows style (the
                 // VoiceOver keys hid the Windows ones in the list, 7 Oct 2026). Keys for a held list, only while held.
                 if let available = s.isAvailable, !available() { continue }
                 // Only a key that would really run this command here: Word's TurnOver H was listed in the Mac style
                 // while VO-H opens Help (the code review, 12 Oct 2026). The real owner is listed when its turn comes.
-                if let g = KeyboardGesture(identifier: id.replacingOccurrences(of: "kb(\(config.keyboard.layout)):", with: "kb:")),
+                if let g = KeyboardGesture(identifier: id.replacingOccurrences(of: layoutPrefix, with: "kb:")),
                    let real = ScriptHandler.findScript(for: g), real !== s { continue }
-                seen.insert(id)
-                let category = s.category == ScriptableObject.defaultCategory ? fallbackCategory : s.category
-                if let i = collected.firstIndex(where: { $0.0 == category }) { collected[i].1.append((id, s)) } else { collected.append((category, [(id, s)])) }
+                record(id, s, fallbackCategory)
             }
         }
         let appName = API.focusPid.map { AppModuleHandler.shared.appModule(for: $0) }?.appName ?? ""
@@ -549,6 +562,14 @@ public final class GlobalCommands: ScriptableObject {
         if let f = API.focusObject {
             add(f, "This control")
             for a in API.focusAncestors { add(a, "This control") }
+        }
+        // JAWS and Narrator also bind commands through a style table rather than on the script's owner.
+        let style = config.general.style
+        for id in StyleKeymap.keys(for: style).keys.sorted() where !seen.contains(id) {
+            guard !id.hasPrefix("kb(") || id.hasPrefix(layoutPrefix),
+                  let gesture = KeyboardGesture(identifier: id.replacingOccurrences(of: layoutPrefix, with: "kb:")),
+                  let script = ScriptHandler.findScript(for: gesture), script.isAvailable?() ?? true else { continue }
+            record(id, script, style.spokenName)
         }
         for p in GlobalPluginHandler.shared.plugins { add(p, "Add-ons") }
         add(GlobalCommands.shared, "TurnOver")
@@ -589,31 +610,60 @@ public final class GlobalCommands: ScriptableObject {
             : String(localized: "Control alone pauses speech, and again carries on", comment: "In the key list")
         items.append(MenuItem(verbatim: speechKeys + (KeySettings.current.capsIsTurnOver ? String(localized: ". Caps Lock pressed twice toggles caps lock", comment: "In the key list, after the speech keys") : ""), .action {}))
         items.append(MenuItem(verbatim: String(localized: "Command Control Comma opens the TurnOver menu in any app", comment: "In the key list"), .action {}))
-        TurnOverMenu.shared.openList("Shortcuts", items: items)
+        return items
     }
 
     /// Set by the app: what changes with the style (the top row: F1 to F12 in Windows style).
     public static var onKeyboardStyleChanged: (() -> Void)?
 
-    /// The styles Command Control Comma, K goes round, in order (Narrator's joins when its key table is built).
+    /// The order of Command Control Comma, K. VoiceOver is built in and the other choices require their plugins.
     public static let offeredStyles: [KeyboardStyle] = [.voiceOver, .nvda, .jaws]
 
-    /// The next style round: Mac (VoiceOver's keys), Windows (NVDA's keys), JAWS keys, then Mac again. JAWS keys were
-    /// built on 20 Oct 2026 but K only went between the first two, so they couldn't be chosen.
-    public static func toggleKeyboardStyle(quietly: Bool = false) {
-        let now = offeredStyles.firstIndex(of: config.general.style) ?? 0
-        setKeyboardStyle(offeredStyles[(now + 1) % offeredStyles.count], quietly: quietly)
+    package static func nextKeyboardStyle(after current: KeyboardStyle, installed: Set<KeyboardStyle>) -> KeyboardStyle? {
+        let choices = offeredStyles.filter { $0 == .voiceOver || installed.contains($0) }
+        guard let index = choices.firstIndex(of: current) else { return .voiceOver }
+        return choices.count > 1 ? choices[(index + 1) % choices.count] : nil
     }
 
-    /// `quietly`: the caller says the name itself (the layer under VoiceOver, where both readers said it: an echo,
-    /// 28 Oct 2026).
-    public static func setKeyboardStyle(_ style: KeyboardStyle, quietly: Bool = false) {
-        config.general.keyboardStyle = style.rawValue
-        config.save()
+    @discardableResult
+    public static func toggleKeyboardStyle(quietly: Bool = false) -> String {
+        let installed = Set(KeyboardStylePlugin.allCases.filter(\.isAvailable).map(\.style))
+        guard let next = nextKeyboardStyle(after: config.general.style, installed: installed) else {
+            return announceStyleChange(KeyboardStylePlugin.installHint, quietly: quietly)
+        }
+        return setKeyboardStyle(next, quietly: quietly)
+    }
+
+    /// The VoiceOver-led layer uses the returned announcement to say the result once with whichever reader leads.
+    @discardableResult
+    public static func setKeyboardStyle(_ style: KeyboardStyle, quietly: Bool = false) -> String {
+        let plugin = KeyboardStylePlugin.allCases.first { $0.style == style }
+        let available = plugin?.isAvailable ?? false
+        if style != .voiceOver, !available {
+            return announceStyleChange(plugin?.installHint ?? KeyboardStylePlugin.installHint, quietly: quietly)
+        }
+        let changed = applyKeyboardStyle(style, pluginAvailable: available, save: { $0.saveVerified() })
+        let words = changed ? style.spokenName : String(localized: "The keyboard style could not be saved.", comment: "Selecting keyboard style failed")
+        return announceStyleChange(words, quietly: quietly)
+    }
+
+    private static func announceStyleChange(_ words: String, quietly: Bool) -> String {
+        if !quietly { Speech.speakMessage(words) }
+        return words
+    }
+
+    /// Persist the new choice before publishing it to the keyboard tap and the app's Windows layer.
+    package static func applyKeyboardStyle(_ style: KeyboardStyle, pluginAvailable: Bool, save: (Config) -> Bool) -> Bool {
+        guard style == .voiceOver || (pluginAvailable && offeredStyles.contains(style)) else { return false }
+        var next = config
+        guard next.general.style != style else { return true }
+        next.general.keyboardStyle = style.rawValue
+        guard save(next) else { return false }
+        config = next
         KeySettings.refresh()
         onKeyboardStyleChanged?()
         Log.info("keyboard style: \(config.general.keyboardStyle)")
-        if !quietly { Speech.speakMessage(style.spokenName) }
+        return true
     }
 
     /// Several bindings spoken as one: a run of single letters as "a to z", otherwise the keys in turn.
@@ -803,8 +853,14 @@ public final class GlobalCommands: ScriptableObject {
         }
         // The handler itself, not executeScript: that would make this the last script run, and the caller's
         // second press (VO-M-M) would no longer count as a repeat.
-        guard let g = KeyboardGesture(identifier: "kb:control+f2"), let s = ScriptHandler.findScript(for: g) else { return }
-        s.handler(g)
+        // Control F2 can itself be bound to Open Menus. Call the built-in action directly.
+        guard let g = KeyboardGesture(identifier: "kb:control+f2") else { return }
+        guard let action = builtInMenuAction(in: GlobalPluginHandler.shared.plugins) else { g.send(); return }
+        action.handler(g)
+    }
+
+    package static func builtInMenuAction(in plugins: [GlobalPlugin]) -> Script? {
+        plugins.first(where: { $0 is MenuNavigationPlugin })?.script(named: "menuBar_activate")
     }
 
     static func spoken(_ identifier: String) -> String {

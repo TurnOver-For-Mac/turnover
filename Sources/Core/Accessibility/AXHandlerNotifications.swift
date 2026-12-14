@@ -40,6 +40,59 @@ extension AXHandler {
         return notTheActiveApp && notTheFocusContainer && focusNotInThisApp && anOrdinaryApp
     }
 
+    package struct WebFocusReport {
+        package let pid: pid_t
+        package let document: ObjectIdentifier
+        package let generation: Int
+        package let target: AXUIElement
+        package let at: Date
+
+        package init(pid: pid_t, document: ObjectIdentifier, generation: Int, target: AXUIElement, at: Date) {
+            self.pid = pid
+            self.document = document
+            self.generation = generation
+            self.target = target
+            self.at = at
+        }
+
+        package func repeats(_ earlier: WebFocusReport) -> Bool {
+            pid == earlier.pid && document == earlier.document && generation == earlier.generation &&
+                target.isSame(earlier.target) && at.timeIntervalSince(earlier.at) < 0.2
+        }
+    }
+
+    struct NavigationCheck {
+        let document: ObjectIdentifier
+        let generation: Int
+        let at: Date
+        let id: UUID
+    }
+
+    package func scheduleNavigationCheck(for document: BrowseModeDocument, delay: TimeInterval,
+                                         check: @escaping (BrowseModeDocument) -> Void) {
+        let at = Date().addingTimeInterval(delay)
+        let identity = ObjectIdentifier(document), generation = document.pageGeneration
+        if let pending = pendingNavigationCheck,
+           pending.document == identity, pending.generation == generation, pending.at <= at { return }
+        let ticket = UUID()
+        pendingNavigationCheck = NavigationCheck(document: identity, generation: generation, at: at, id: ticket)
+        func run(remaining: Int) {
+            guard pendingNavigationCheck?.id == ticket else { return }
+            guard API.focusTreeInterceptor === document, document.pageGeneration == generation else {
+                pendingNavigationCheck = nil
+                return
+            }
+            if remaining > 0, ScriptHandler.isScriptRunning {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { run(remaining: remaining - 1) }
+                return
+            }
+            pendingNavigationCheck = nil
+            guard !ScriptHandler.isScriptRunning else { return }
+            check(document)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { run(remaining: 30) }
+    }
+
     func notification(_ name: String, _ element: AXUIElement, _ info: [String: Any]?) {
         Core.noteMainWork(name, pid: element.pid)   // for the watchdog's trip line (17 Nov 2026)
         lastNewsAt[element.pid] = Date()
@@ -56,11 +109,18 @@ extension AXHandler {
         }
         switch name {
         case kAXFocusedUIElementChangedNotification:
-            if API.focusTreeInterceptor != nil, element.role == "AXWebArea" {
-                if Date().timeIntervalSince(lastWebAreaFocus) < 0.2 { webAreaFocusSkipped += 1; return }
-                if webAreaFocusSkipped > 0 { Log.io("skipped \(webAreaFocusSkipped) web area focus events in a burst"); webAreaFocusSkipped = 0 }
-                lastWebAreaFocus = Date()
+            if let document = API.focusTreeInterceptor, element.role == "AXWebArea" {
+                // A background process cannot extend or overwrite the foreground's coalescing window.
+                if pid == document.webArea.pid {
+                    let report = WebFocusReport(pid: pid, document: ObjectIdentifier(document), generation: document.pageGeneration,
+                                                target: element, at: Date())
+                    if let previous = lastWebAreaFocus, report.repeats(previous) { webAreaFocusSkipped += 1; return }
+                    lastWebAreaFocus = report
+                }
+                if webAreaFocusSkipped > 0 { Log.io("skipped \(webAreaFocusSkipped) repeated web area focus events"); webAreaFocusSkipped = 0 }
                 if settleSafariFocusWhileTyping(element, pid: pid) { return }
+            } else if pid == activePid || pid == API.focusTreeInterceptor?.webArea.pid {
+                lastWebAreaFocus = nil
             }
             focusChanged(element, pid: pid)
         case kAXFocusedWindowChangedNotification:
@@ -163,15 +223,11 @@ extension AXHandler {
             if name == "AXLiveRegionChanged", pid == activePid { EventHandler.queue(Event(.liveRegionChange, ObjectFactory.make(element))) }
             if let d = API.focusTreeInterceptor, d.webArea.pid == pid {
                 d.buffer.isDirty = true
-                // Back, Forward or a link: the page in this web area changed. Once it settles, resume where it was left.
-                if !navigationCheckPending {
-                    navigationCheckPending = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (name == "AXLoadComplete" ? 0.1 : 0.6)) { [weak self] in
-                        self?.navigationCheckPending = false
-                        guard let d2 = API.focusTreeInterceptor, d2 === d, !ScriptHandler.isScriptRunning else { return }
-                        if d2.refreshIfNavigated(announce: !d2.passThrough) { Log.io("browse mode: page changed under the document (\(name))") }
-                        else { d2.loadedAfterBlank(announce: !d2.passThrough) }
-                    }
+                // Back, Forward or a link: once the destination settles, resume where it was left.
+                scheduleNavigationCheck(for: d, delay: name == "AXLoadComplete" ? 0.1 : 0.6) { document in
+                    if document.refreshIfNavigated(announce: !document.passThrough) {
+                        Log.io("browse mode: page changed under the document (\(name))")
+                    } else { document.loadedAfterBlank(announce: !document.passThrough) }
                 }
             }
         case kAXWindowCreatedNotification, kAXDrawerCreatedNotification, kAXHelpTagCreatedNotification, kAXSelectedColumnsChangedNotification,

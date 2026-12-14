@@ -1,11 +1,181 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import CoreGraphics
+import Carbon.HIToolbox
 import TurnOverCore
 import AXFixtures
 import TurnOverAX
 
 func keyboardRoutingTests() {
+    test("A delayed key cannot change visits or survive loss of keyboard ownership") {
+        var key = ScriptHandler.Target()
+        key.pid = 42
+        var now = key
+        expect(key.matches(now, movingFocus: false), true)
+        now.focus += 1
+        expect(key.matches(now, movingFocus: false), false)
+        expect(key.matches(now, movingFocus: true), true)
+        now.pid = 43
+        expect(key.matches(now, movingFocus: true), false)
+        now = key
+        now.visit += 2
+        expect(key.matches(now, movingFocus: true), false)
+        now = key
+        now.ownership += 2
+        expect(key.matches(now, movingFocus: false), false)
+    }
+    test("A Windows remap preflight keeps the key's original keyboard ownership and deadline") {
+        let key = KeyboardGesture(identifier: "kb:control+c")!
+        let preflightDone = DispatchSemaphore(value: 0)
+        let decide = DispatchSemaphore(value: 0)
+        let decided = DispatchSemaphore(value: 0)
+        let preflight = Locked<Bool?>(nil)
+        let answer = Locked<ScriptHandler.KeyDecision?>(nil)
+        Thread {
+            let arrival = ScriptHandler.captureArrival()
+            preflight.value = ScriptHandler.mainHasScript(for: key, arrival: arrival)
+            preflightDone.signal()
+            decide.wait()
+            answer.value = ScriptHandler.askMain(key, arrival: arrival)
+            decided.signal()
+        }.start()
+
+        // Keep main busy through the lookup window, then simulate a handover before the tap asks for the decision.
+        expect(preflightDone.wait(timeout: .now() + 2), .success)
+        expect(preflight.value, nil)
+        ScriptHandler.bypassChanged(true)
+        ScriptHandler.bypassChanged(false)
+        decide.signal()
+        expect(decided.wait(timeout: .now() + 2), .success)
+        expect(answer.value, .taken, "an expired key from before the handover is consumed without a new decision")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.025))
+    }
+
+    test("The ordered lane retains a physical typing key's focus and lets movement continue") {
+        let savedPoster = KeyboardGesture.orderedPoster
+        let savedLimit = ScriptHandler.orderedKeyLimit
+        let savedFocus = API.focusObject, savedPage = API.focusTreeInterceptor, ancestors = API.focusAncestors
+        let posted = Locked<[String]>([])
+        ScriptHandler.resetOrderedLane()
+        ScriptHandler.orderedKeyLimit = 2
+        KeyboardGesture.orderedPoster = { posted.value.append($0.identifier) }
+        API.setFocusObject(nil, ancestors: [])
+        defer {
+            ScriptHandler.resetOrderedLane()
+            ScriptHandler.orderedKeyLimit = savedLimit
+            KeyboardGesture.orderedPoster = savedPoster
+            API.setFocusObject(savedFocus, ancestors: ancestors, interceptor: savedPage)
+        }
+
+        func pump() { RunLoop.main.run(until: Date().addingTimeInterval(0.025)) }
+        @MainActor func ask(_ key: KeyboardGesture) -> ScriptHandler.KeyDecision? {
+            let answer = Locked<ScriptHandler.KeyDecision?>(nil)
+            Thread { answer.value = ScriptHandler.askMain(key) }.start()
+            let deadline = Date().addingTimeInterval(0.5)
+            while answer.value == nil && Date() < deadline { pump() }
+            return answer.value
+        }
+
+        let first = KeyboardGesture(identifier: "kb:f15")!
+        let text = KeyboardGesture(keyCode: 0, modifiers: [], characters: "a", timestamp: 0, isRepeat: false, flags: [])
+        let tab = KeyboardGesture(identifier: "kb:tab")!
+        ScriptHandler.sendInOrder(first)
+        expect(ask(text), .taken)
+        expect(ask(tab), .taken)
+        expect(posted.value, ["kb:f15"], "the physical keys are waiting behind the first send")
+
+        ScriptHandler.focusChanged()
+        ScriptHandler.orderedKeySeen()
+        pump()
+        expect(posted.value, ["kb:f15", "kb:tab"], "only deliberate movement can continue at the newly focused field")
+        ScriptHandler.orderedKeySeen()
+        pump()
+
+        ScriptHandler.sendInOrder(first)
+        expect(ask(text), .taken)
+        ScriptHandler.orderedKeySeen()
+        pump()
+        expect(posted.value, ["kb:f15", "kb:tab", "kb:f15", "kb:a"], "ordinary typing is posted once when its focus is unchanged")
+        ScriptHandler.orderedKeySeen()
+        pump()
+    }
+
+    test("Sleep and Insert use the same layout and custom wake commands, per process") {
+        let saved = config
+        defer { config = saved; KeySettings.refresh(); InputManager.forgetSleep(88888) }
+        config.general.keyboardStyle = KeyboardStyle.nvda.rawValue
+        config.keyboard.userGestures = [:]
+        config.keyboard.layout = "desktop"
+        KeySettings.refresh()
+        expect(InputManager.toggleSleep(88888), true)
+        expect(InputManager.isAsleep(88888), true)
+        expect(InputManager.isAsleep(88889), false)
+        InputManager.forgetSleep(88888)
+        expect(InputManager.isAsleep(88888), false)
+        @MainActor func wake(_ code: Int64) -> Bool {
+            SleepInsertRouter.wakeGesture(keyboardEvent(.keyDown, code: code, flags: .maskShift)) != nil
+        }
+        expect(wake(6), true)
+        expect(wake(1), true)
+        config.keyboard.layout = "laptop"
+        config.keyboard.userGestures[normalizeGestureIdentifier("kb:turnover+shift+z")] = "none"
+        config.keyboard.userGestures[normalizeGestureIdentifier("kb:turnover+shift+a")] = "script:sleepMode"
+        KeySettings.refresh()
+        expect(wake(6), false)
+        expect(wake(1), false)
+        expect(wake(0), true)
+    }
+    test("Input help: VoiceOver K and NVDA 1 toggle once per press") {
+        let savedStyle = config.general.keyboardStyle
+        let savedHelp = InputManager.isInputHelpActive
+        defer {
+            config.general.keyboardStyle = savedStyle
+            KeySettings.refresh()
+            InputManager.isInputHelpActive = savedHelp
+        }
+
+        let voiceOver = VoiceOverKeysPlugin()
+        for (style, key, commands) in [
+            (KeyboardStyle.voiceOver.rawValue, "kb:turnover+k", voiceOver as ScriptableObject),
+            (KeyboardStyle.nvda.rawValue, "kb:turnover+1", GlobalCommands.shared),
+        ] {
+            config.general.keyboardStyle = style
+            KeySettings.refresh()
+            InputManager.isInputHelpActive = false
+            guard let gesture = KeyboardGesture(identifier: key), let script = commands.script(for: gesture) else {
+                check(false, "\(style): the input help shortcut is bound")
+                continue
+            }
+            let repeated = KeyboardGesture(keyCode: gesture.keyCode, modifiers: gesture.modifiers,
+                                           characters: gesture.characters, timestamp: 0, isRepeat: true, flags: gesture.flags)
+            check(script.bypassInputHelp, "\(style): the toggle runs while help is active")
+            script.handler(gesture)
+            check(InputManager.isInputHelpActive, "\(style): the first press enters help")
+            script.handler(repeated)
+            check(InputManager.isInputHelpActive, "\(style): holding the shortcut keeps help active")
+            script.handler(gesture)
+            check(!InputManager.isInputHelpActive, "\(style): another press leaves help")
+            script.handler(repeated)
+            check(!InputManager.isInputHelpActive, "\(style): holding the shortcut keeps help off")
+        }
+    }
+
+    test("Input help: only two separate Escape presses leave help") {
+        let savedHelp = InputManager.isInputHelpActive
+        defer { InputManager.isInputHelpActive = savedHelp }
+        InputManager.isInputHelpActive = false
+        InputManager.toggleInputHelp()
+        let escape = KeyboardGesture(identifier: "kb:escape")!
+        let repeated = KeyboardGesture(keyCode: escape.keyCode, modifiers: [], characters: "",
+                                       timestamp: 0, isRepeat: true, flags: [])
+        InputManager.handleInputHelp(escape, script: nil)
+        check(InputManager.isInputHelpActive, "the first Escape leaves help active")
+        InputManager.handleInputHelp(repeated, script: nil)
+        check(InputManager.isInputHelpActive, "holding Escape leaves help active")
+        InputManager.handleInputHelp(escape, script: nil)
+        check(!InputManager.isInputHelpActive, "a second Escape press leaves help")
+    }
+
     test("Windows keys: Option typing chords require current non-editable TurnOver focus") {
         guard AXReplay.isAvailable else { return }
         let savedFocus = API.focusObject, savedAncestors = API.focusAncestors, savedPage = API.focusTreeInterceptor
@@ -205,6 +375,139 @@ func keyboardRoutingTests() {
         check(!toggle.passes(.keyUp, isToggle: true, isRepeat: false), "adding the modifier during a press cannot seize its release")
         var unknownPress = VoiceOverKeyPolicy.NativeToggle()
         check(!unknownPress.passes(.keyUp, isToggle: true, isRepeat: false), "a release without a known press uses normal routing")
+    }
+    test("VoiceOver speech controls: the exact native arrow chords keep their repeats and releases") {
+        var controls = VoiceOverKeyPolicy.SpeechControls()
+        let chord: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand, .maskShift]
+        func passes(_ code: Int, _ flags: CGEventFlags = [], type: CGEventType = .keyDown,
+                    repeatPress: Bool = false, enabled: Bool = true) -> Bool {
+            controls.passes(type, code: Int64(code), flags: flags, isRepeat: repeatPress, enabled: enabled, now: 0)
+        }
+        for arrow in [kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow] {
+            check(!passes(arrow), "a plain arrow uses normal routing")
+            check(!passes(arrow, chord.subtracting(.maskShift)), "the chord requires Shift")
+            check(!passes(arrow, chord, repeatPress: true), "adding modifiers cannot adopt a held arrow")
+            check(!passes(arrow, chord, type: .keyUp), "an unpaired release uses normal routing")
+            check(!passes(arrow, chord, enabled: false), "the chord uses normal routing outside VoiceOver speech")
+            check(passes(arrow, chord.union([.maskSecondaryFn, .maskAlphaShift, .maskNumericPad])), "device flags do not change the chord")
+            check(passes(arrow, repeatPress: true), "a native repeat follows the original key down")
+            check(passes(arrow, type: .keyUp, enabled: false), "the release stays paired even after VoiceOver speech disables")
+            check(!passes(arrow, type: .keyUp), "a native release clears the held key")
+        }
+    }
+    test("VoiceOver speech controls: only VO-V opens the rotor and only its native keys pass") {
+        var controls = VoiceOverKeyPolicy.SpeechControls()
+        let chord: CGEventFlags = [.maskControl, .maskAlternate]
+        func passes(_ code: Int, _ flags: CGEventFlags = [], type: CGEventType = .keyDown,
+                    repeatPress: Bool = false, enabled: Bool = true) -> Bool {
+            controls.passes(type, code: Int64(code), flags: flags, isRepeat: repeatPress, enabled: enabled, now: 0)
+        }
+        check(!passes(kVK_ANSI_V, chord, enabled: false), "VO-V outside VoiceOver speech uses normal routing")
+        check(!passes(kVK_ANSI_V), "plain V uses normal routing")
+        check(!passes(kVK_ANSI_V, chord.union(.maskShift)), "modified VO-V uses normal routing")
+        check(!passes(kVK_ANSI_V, chord, repeatPress: true), "a repeat cannot open the rotor")
+        let closeKeys: [(Int, CGEventFlags)] = [(kVK_Space, []), (kVK_Return, []), (kVK_Escape, []),
+                                               (kVK_ANSI_V, chord), (kVK_Tab, .maskSecondaryFn)]
+        for (close, flags) in closeKeys {
+            check(passes(kVK_ANSI_V, chord.union(.maskAlphaShift)), "VO-V opens the rotor regardless of the Caps Lock LED")
+            check(passes(kVK_ANSI_V, type: .keyUp), "V's release still passes after Control and Option lift")
+            check(passes(kVK_DownArrow, .maskSecondaryFn), "plain arrows pass despite their device flags")
+            check(passes(close, flags), "the close command passes to VoiceOver")
+            check(passes(close, type: .keyUp), "the close command release passes after the rotor closes")
+            check(passes(kVK_DownArrow, type: .keyUp), "held navigation keys still release natively")
+            check(!passes(kVK_DownArrow), "plain arrows use normal routing once the rotor closes")
+        }
+        let unrelatedKeys: [(Int, CGEventFlags)] = [(kVK_Tab, []), (kVK_LeftArrow, .maskShift), (kVK_ANSI_A, [])]
+        for (code, flags) in unrelatedKeys {
+            check(passes(kVK_ANSI_V, chord), "VO-V opens the rotor")
+            check(!passes(code, flags), "unrelated keys use normal routing")
+            check(!passes(kVK_DownArrow), "an unrelated key closes rotor routing")
+        }
+    }
+    test("VoiceOver speech controls: during setup only the native speech arrows pass") {
+        var controls = VoiceOverKeyPolicy.SpeechControls()
+        let vo: CGEventFlags = [.maskControl, .maskAlternate]
+        let speech = vo.union([.maskCommand, .maskShift])
+        func passes(_ code: Int, _ flags: CGEventFlags = [], type: CGEventType = .keyDown, setting: Bool = true) -> Bool {
+            controls.passes(type, code: Int64(code), flags: flags, isRepeat: false, enabled: false,
+                            nativeArrowsDuringSetup: setting, now: 0)
+        }
+        check(!passes(kVK_ANSI_V, vo), "the verbosity rotor waits until VoiceOver speech is ready")
+        check(!passes(kVK_ANSI_U, vo), "the web rotor's routing is unchanged")
+        check(!passes(kVK_RightArrow), "plain arrows still navigate")
+        check(!passes(kVK_RightArrow, speech.subtracting(.maskShift)), "VO-Command-Right still uses the web rotor")
+        check(!passes(kVK_RightArrow, speech, setting: false), "the setting must be enabled for setup routing")
+        check(passes(kVK_RightArrow, speech), "VoiceOver owns its native speech chord during setup")
+        check(passes(kVK_RightArrow, type: .keyUp, setting: false), "the matching release stays native")
+    }
+    test("VoiceOver speech controls: Caps Lock, Insert and NVDA settings use VoiceOver's ring") {
+        let saved = config, savedControls = SynthRing.voiceOverControls, savedSink = Speech.sink
+        defer {
+            config = saved
+            KeySettings.refresh()
+            SynthRing.voiceOverControls = savedControls
+            Speech.sink = savedSink
+        }
+        config.speech.useVoiceOver = true
+        var requests: [String?] = []
+        var spoken: [String] = []
+        SynthRing.voiceOverControls = { requests.append($0); return true }
+        Speech.sink = { spoken.append($0) }
+        let speech = config.speech
+        let voiceOver = VoiceOverKeysPlugin()
+        let shortcuts: [(KeyboardStyle, ScriptableObject, String, VoiceOverKeyPolicy.SpeechArrow?)] = [
+            (.voiceOver, voiceOver, "kb:turnover+command+shift+leftArrow", .previous),
+            (.voiceOver, voiceOver, "kb:turnover+command+shift+rightArrow", .next),
+            (.voiceOver, voiceOver, "kb:turnover+command+shift+downArrow", .lower),
+            (.voiceOver, voiceOver, "kb:turnover+command+shift+upArrow", .raise),
+            (.nvda, GlobalCommands.shared, "kb:turnover+control+shift+leftArrow", .previous),
+            (.nvda, GlobalCommands.shared, "kb:turnover+control+shift+rightArrow", .next),
+            (.nvda, GlobalCommands.shared, "kb:turnover+control+shift+downArrow", .lower),
+            (.nvda, GlobalCommands.shared, "kb:turnover+control+shift+upArrow", .raise),
+            (.nvda, GlobalCommands.shared, "kb:turnover+control+shift+pageUp", nil),
+        ]
+        for (style, commands, key, arrow) in shortcuts {
+            config.general.keyboardStyle = style.rawValue
+            KeySettings.refresh()
+            guard let gesture = KeyboardGesture(identifier: key), let script = commands.script(for: gesture) else {
+                check(false, "\(style): \(key) resolves to a command")
+                continue
+            }
+            let before = requests.count
+            script.handler(gesture)
+            expect(requests.count, before + 1, "\(key) reaches VoiceOver")
+            if requests.count > before { expect(requests[before], arrow?.command) }
+        }
+        for (name, voiceOverCommand) in [("speechRateUp", "increase rate"), ("speechPitchDown", "decrease pitch"),
+                                         ("speechVolumeUp", "increase volume")] {
+            let before = requests.count
+            GlobalCommands.shared.script(named: name)?.handler(KeyboardGesture(identifier: "kb:turnover+1")!)
+            expect(requests.count, before + 1, "\(name) reaches VoiceOver")
+            if requests.count > before { expect(requests[before], voiceOverCommand) }
+        }
+        check(spoken.contains(where: { $0.contains("Control Option Command Shift") }),
+              "a large step explains how to use VoiceOver's own settings keys")
+        expect(config.speech.rate, speech.rate)
+        expect(config.speech.pitch, speech.pitch)
+        expect(config.speech.volume, speech.volume)
+        expect(config.speech.voice, speech.voice)
+        expect(config.speech.symbolLevel, speech.symbolLevel)
+    }
+    test("VoiceOver speech controls: rotor routing expires after inactivity or disabling") {
+        var controls = VoiceOverKeyPolicy.SpeechControls()
+        let chord: CGEventFlags = [.maskControl, .maskAlternate]
+        func passes(_ code: Int, _ flags: CGEventFlags = [], type: CGEventType = .keyDown,
+                    repeatPress: Bool = false, enabled: Bool = true, time: TimeInterval) -> Bool {
+            controls.passes(type, code: Int64(code), flags: flags, isRepeat: repeatPress, enabled: enabled, now: time)
+        }
+        check(passes(kVK_ANSI_V, chord, time: 0), "VO-V opens the rotor")
+        check(passes(kVK_UpArrow, time: 19), "the rotor is still open before the deadline")
+        check(passes(kVK_UpArrow, repeatPress: true, time: 38), "repeated navigation extends the deadline")
+        check(!passes(kVK_DownArrow, time: 58), "after 20 seconds of inactivity plain arrows use normal routing")
+        check(passes(kVK_UpArrow, type: .keyUp, time: 59), "expiration preserves a held navigation key's release")
+        check(passes(kVK_ANSI_V, chord, time: 60), "VO-V opens the rotor again")
+        check(!passes(kVK_UpArrow, enabled: false, time: 61), "disabling immediately ends rotor routing")
+        check(!passes(kVK_UpArrow, time: 62), "enabling VoiceOver speech does not restore a stale rotor")
     }
     test("CoExist Windows keys: use the specific VoiceOver Quick Nav commands in each direction") {
         let items = [("1", "heading level 1"), ("2", "heading level 2"), ("3", "heading level 3"),

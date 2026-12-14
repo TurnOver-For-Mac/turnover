@@ -3,23 +3,32 @@
 // login items and half-granted permissions can start again, rather than dragging the app to the Bin and leaving
 // the TurnOver Key login item, the settings and the permissions behind.
 //
-// In order: the login items go and TurnOver Key quits; TurnOver's folders and preferences go to the Bin (the Bin,
-// not deleted: anything wanted back can be fished out); VoiceOver comes back on while TurnOver still has the
-// permission to turn it on; then the Accessibility, Input Monitoring and Automation permissions are reset for both
-// TurnOver and TurnOver Key; the app itself goes to the Bin, and TurnOver quits.
+// Verify legacy Activity removal and bring VoiceOver back while TurnOver still has permissions.
+// Then remove this edition's login item, data, app and permissions. If the other edition is installed,
+// keep the shared files, login helper and its permissions.
 import AppKit
 import ServiceManagement
 import TurnOverCore
+import TurnOverControl
 
 enum Uninstaller {
     /// While true, nothing turns VoiceOver off again (the lead watcher would, with Mail in front).
     static private(set) var running = false
 
-    nonisolated static let bundleIDs = ["com.turnover.reader", "com.turnover.key"]
+    private static func removalPlan() -> ActiveReader.RemovalPlan? {
+        let editions = [ActiveReader.published, ActiveReader.developer]
+        let installed = editions.filter { id in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil ||
+                !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty
+        }
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LoginItems/TurnOver Key.app")
+        return ActiveReader.RemovalPlan(readerID: Bundle.main.bundleIdentifier, embeddedHelperID: Bundle(url: helper)?.bundleIdentifier,
+                                        installedReaders: Set(installed))
+    }
 
     static func menuItems() -> [MenuItem] {
         [
-            MenuItem("Uninstall completely: removes TurnOver, its settings, logs, login items and permissions; VoiceOver has every app", .action { confirm(keepSettings: false) }),
+            MenuItem("Uninstall this edition and its permissions. Shared settings are kept if the other edition is installed", .action { confirm(keepSettings: false) }),
             // Settings and permissions belong to TurnOver's bundle identifier and signature, not to where the app was,
             // so a copy installed again anywhere (Downloads, Applications) picks them up; its login item is
             // registered again from wherever it is opened ().
@@ -30,7 +39,14 @@ enum Uninstaller {
     /// One keypress removed everything (a code review, 14 Oct 2026): a second list first, as the library's install.
     static func confirm(keepSettings: Bool) {
         DispatchQueue.main.async {
-            TurnOverMenu.shared.openList(keepSettings ? "Remove the app only?" : "Uninstall TurnOver completely? Settings, plugins and permissions go too", items: [
+            let prompt: String
+            if keepSettings { prompt = String(localized: "Remove the app only?", comment: "Uninstall confirmation") }
+            else if removalPlan()?.keepsSharedData == true {
+                prompt = String(localized: "Uninstall this edition? Settings, plugins, logs and TurnOver Key are shared and will be kept for the other edition.", comment: "Uninstall confirmation")
+            } else {
+                prompt = String(localized: "Uninstall TurnOver completely? Settings, plugins and permissions go too.", comment: "Uninstall confirmation")
+            }
+            TurnOverMenu.shared.openList(verbatim: prompt, items: [
                 MenuItem("Cancel", .action { Speech.speakMessage(String(localized: "Not removed", comment: "Spoken message")) }),
                 MenuItem(keepSettings ? "Remove the app" : "Uninstall everything", .action { DispatchQueue.main.async { run(keepSettings: keepSettings) } }),
             ])
@@ -39,45 +55,90 @@ enum Uninstaller {
 
     static func run(keepSettings: Bool) {
         guard !running else { return }
-        running = true
-        Log.info("uninstall: starting (\(keepSettings ? "app only; settings and permissions kept" : "everything"))")
-        // Coexisting: VoiceOver's Activity first, while TurnOver still has its files and its permissions, or VoiceOver
-        // stays silent in TurnOver's apps for good (a code review on 17 Oct 2026: a blocker). Then the rest.
-        if ActivityFlow.shared.marker.installed {   // whatever the switch says: an Activity left installed mutes VoiceOver for good
-            Speech.speakMessage(String(localized: "Uninstalling TurnOver. First VoiceOver's settings: VoiceOver Utility opens and closes by itself, about ten seconds.", comment: "Spoken message"))
-            ActivityFlow.shared.set(apps: nil) { text in
-                Log.info("uninstall: the Activity: \(text)")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { removeEverything(keepSettings: keepSettings) }
-            }
+        guard let plan = removalPlan() else {
+            stop(String(localized: "TurnOver could not identify this edition.", comment: "Uninstalling"))
             return
         }
-        removeEverything(keepSettings: keepSettings)
+        running = true
+        Log.info("uninstall: starting (\(keepSettings ? "app only" : "complete")) for \(plan.readerID)")
+        let activity = ActivityFlow.shared
+        if activity.markerUnreadable {
+            stop(String(localized: "The legacy VoiceOver activity marker could not be read.", comment: "Uninstalling"))
+        } else if activity.running && !activity.marker.installed {
+            stop(String(localized: "VoiceOver Utility is busy. Try again when it finishes.", comment: "Uninstalling"))
+        } else if activity.marker.installed {
+            Speech.speakMessage(String(localized: "Removing an old TurnOver activity first. VoiceOver Utility opens and closes by itself.", comment: "Spoken message"))
+            activity.set(apps: nil) { result in
+                Log.info("uninstall: legacy activity removal: \(result)")
+                switch result {
+                case .verified:
+                    ensureReader(result: result, keepSettings: keepSettings, plan: plan)
+                case .busy:
+                    stop(String(localized: "VoiceOver Utility is busy. Try again when it finishes.", comment: "Uninstalling"))
+                case .cancelled:
+                    stop(String(localized: "The VoiceOver settings change was cancelled.", comment: "Uninstalling"))
+                case .failed:
+                    stop(String(localized: "Could not verify that the old VoiceOver activity was removed. You can retry.", comment: "Uninstalling"))
+                }
+            }
+        } else {
+            ensureReader(result: .verified, keepSettings: keepSettings, plan: plan)
+        }
     }
 
-    private static func removeEverything(keepSettings: Bool) {
+    private static func stop(_ explanation: String) {
+        running = false
+        VoiceOverSpeak.say(String(localized: "TurnOver was kept. \(explanation)", comment: "Uninstalling"))
+    }
+
+    private static func ensureReader(result: VoiceOverActivity.ChangeResult, keepSettings: Bool, plan: ActiveReader.RemovalPlan) {
         ScreenCurtain.off()
-        Speech.speakMessage(keepSettings ? String(localized: "Removing TurnOver, keeping your settings. VoiceOver will come back on in a moment.", comment: "Spoken message") : String(localized: "Uninstalling TurnOver. VoiceOver will come back on in a moment.", comment: "Spoken message"))
+        VoiceOverTap.endQuitHold("uninstall")
+        VoiceOverTap.release()
         DispatchQueue.global(qos: .userInitiated).async {
-            removeLoginItems()
-            removeSteamSwitchFiles()
-            let left = keepSettings ? [] : trashFiles()
-            let appTrashed = trashApp()
-            // TurnOver's own last words: while VoiceOver is on, TurnOver is silent.
-            let summary: String
-            switch (keepSettings, appTrashed) {
-            case (true, true): summary = String(localized: "TurnOver is in the Bin. Your settings and permissions are kept for when you install it again.", comment: "Uninstalling")
-            case (true, false): summary = String(localized: "The app could not be moved to the Bin; drag it there yourself. Your settings are kept.", comment: "Uninstalling")
-            case (false, true): summary = String(localized: "TurnOver is uninstalled and in the Bin.", comment: "Uninstalling")
-            case (false, false): summary = String(localized: "TurnOver's settings and permissions are removed; the app itself could not be moved to the Bin, so drag it there yourself.", comment: "Uninstalling")
-            }
-            DispatchQueue.main.async { Speech.speakMessage(summary + (left.isEmpty ? "" : " " + String(localized: "Some files could not be moved.", comment: "Uninstalling"))) }
-            Log.info("uninstall: \(summary) Left behind: \(left)")
-            sleep(4)
+            HandOver.turnVoiceOverOn()
             DispatchQueue.main.async {
-                Watchdog.shared.active = false   // the wait for VoiceOver would trip it, and a second toggle undo the first
-                HandOver.turnVoiceOverOn()
-                // Last: once reset, TurnOver can no longer turn VoiceOver on.
-                if !keepSettings { resetPermissions() }
+                waitForReader(result: result, keepSettings: keepSettings, plan: plan,
+                              deadline: ProcessInfo.processInfo.systemUptime + 3)
+            }
+        }
+    }
+
+    private static func waitForReader(result: VoiceOverActivity.ChangeResult, keepSettings: Bool,
+                                      plan: ActiveReader.RemovalPlan, deadline: TimeInterval) {
+        let available = HandOver.voiceOverReading && VoiceOverTap.unmutedForRemoval
+        if result.permitsUninstall(readerAvailable: available) {
+            removeEverything(keepSettings: keepSettings, plan: plan)
+        } else if ProcessInfo.processInfo.systemUptime < deadline {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                waitForReader(result: result, keepSettings: keepSettings, plan: plan, deadline: deadline)
+            }
+        } else {
+            stop(String(localized: "Could not confirm that VoiceOver was on and unmuted. You can retry.", comment: "Uninstalling"))
+        }
+    }
+
+    private static func removeEverything(keepSettings: Bool, plan: ActiveReader.RemovalPlan) {
+        if let remaining = plan.remainingEdition { ActiveReader.record(remaining) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            removeLoginItems(helperID: plan.helperID)
+            if !plan.keepsSharedData { removeSteamSwitchFiles() }
+            let left = keepSettings ? [] : trashFiles(plan)
+            let appTrashed = trashApp()
+            let summary: String
+            switch (keepSettings, appTrashed, plan.keepsSharedData) {
+            case (true, true, _): summary = String(localized: "TurnOver is in the Bin. Your settings and permissions are kept for when you install it again.", comment: "Uninstalling")
+            case (true, false, _): summary = String(localized: "The app could not be moved to the Bin; drag it there yourself. Your settings are kept.", comment: "Uninstalling")
+            case (false, true, true): summary = String(localized: "This TurnOver edition is in the Bin. Shared settings and TurnOver Key are kept for the other edition.", comment: "Uninstalling")
+            case (false, true, false): summary = String(localized: "TurnOver is uninstalled and in the Bin.", comment: "Uninstalling")
+            case (false, false, _): summary = String(localized: "The app could not be moved to the Bin; drag it there yourself.", comment: "Uninstalling")
+            }
+            Log.info("uninstall: \(summary) Left behind: \(left)")
+            DispatchQueue.main.async {
+                VoiceOverSpeak.say(summary + (left.isEmpty ? "" : " " + String(localized: "Some files could not be moved.", comment: "Uninstalling")))
+                Watchdog.shared.active = false
+                // Last: once permissions are reset, this process can no longer turn VoiceOver on.
+                if !keepSettings { resetPermissions(plan.resetIDs) }
                 NSApp.terminate(nil)
             }
         }
@@ -93,24 +154,27 @@ enum Uninstaller {
         if (try? p.run()) != nil { p.waitUntilExit() }
     }
 
-    nonisolated private static func removeLoginItems() {
-        for service in [SMAppService.mainApp, SMAppService.loginItem(identifier: "com.turnover.key")]
-        where service.status == .enabled || service.status == .requiresApproval {
+    nonisolated private static func removeLoginItems(helperID: String?) {
+        var services = [SMAppService.mainApp]
+        if let helperID { services.append(SMAppService.loginItem(identifier: helperID)) }
+        for service in services where service.status == .enabled || service.status == .requiresApproval {
             do { try service.unregister() } catch { Log.warning("uninstall: login item: \(error)") }
         }
-        for helper in NSRunningApplication.runningApplications(withBundleIdentifier: "com.turnover.key") { helper.terminate() }
+        if let helperID {
+            for helper in NSRunningApplication.runningApplications(withBundleIdentifier: helperID) { helper.terminate() }
+        }
     }
 
     /// Settings, reading positions, logs, caches and preferences, to the Bin. Returns what could not be moved.
-    nonisolated private static func trashFiles() -> [String] {
+    nonisolated private static func trashFiles(_ plan: ActiveReader.RemovalPlan) -> [String] {
         let fm = FileManager.default
         let library = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        for id in bundleIDs {
+        for id in plan.resetIDs {
             UserDefaults.standard.removePersistentDomain(forName: id)
         }
         UserDefaults.standard.synchronize()
-        var items = [AppPaths.support, AppPaths.pluginBriefs]
-        for id in bundleIDs {
+        var items = plan.keepsSharedData ? [] : [AppPaths.support, AppPaths.pluginBriefs]
+        for id in plan.resetIDs {
             items += [
                 library.appendingPathComponent("Caches/\(id)"),
                 library.appendingPathComponent("HTTPStorages/\(id)"),
@@ -136,16 +200,19 @@ enum Uninstaller {
 
     /// The entries under Privacy & Security for TurnOver and TurnOver Key. tccutil resets an app's own entries
     /// without an administrator's password.
-    nonisolated private static func resetPermissions() {
-        for id in bundleIDs {
+    nonisolated private static func resetPermissions(_ identifiers: [String]) {
+        for id in identifiers {
             for service in ["Accessibility", "ListenEvent", "PostEvent", "AppleEvents"] {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
                 p.arguments = ["reset", service, id]
                 p.standardOutput = FileHandle.nullDevice
                 p.standardError = FileHandle.nullDevice
-                try? p.run()
-                p.waitUntilExit()
+                do {
+                    try p.run()
+                    p.waitUntilExit()
+                    if p.terminationStatus != 0 { Log.warning("uninstall: \(service) permissions for \(id) were not reset") }
+                } catch { Log.warning("uninstall: permissions: \(error)") }
             }
         }
     }

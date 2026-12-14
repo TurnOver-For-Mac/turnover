@@ -16,22 +16,28 @@ final class ActivityFlow {
     private var folder: URL { AppPaths.file("voiceover") }
     private(set) var running = false
 
-    var marker: Marker { (try? JSONDecoder().decode(Marker.self, from: Data(contentsOf: markerURL))) ?? Marker(installed: false, apps: [], touched: []) }
-    private func save(_ m: Marker) { try? JSONEncoder().encode(m).write(to: markerURL) }
+    typealias Result = VoiceOverActivity.ChangeResult
 
-    /// Put the Activity in (apps) or take it out (nil), then say how it went. About six seconds; the Utility shows.
-    /// A request made while one runs: kept, and done when the running one ends (Command Control Period twice within
-    /// ten seconds dropped the second and left two voices; a code review on 17 Oct 2026).
-    private var pending: (apps: [String]?, hush: Bool)?
-    func set(apps: [String]?, hush: Bool = false, completion: @escaping (String) -> Void) {
-        guard !running else { pending = (apps, hush); Log.info("activity: a request kept until the running one ends"); completion("VoiceOver's settings are being changed already; a moment."); return }
+    private var recordedMarker: Marker? { try? JSONDecoder().decode(Marker.self, from: Data(contentsOf: markerURL)) }
+    var marker: Marker { recordedMarker ?? Marker(installed: false, apps: [], touched: []) }
+    var markerUnreadable: Bool { FileManager.default.fileExists(atPath: markerURL.path) && recordedMarker == nil }
+
+    private func save(_ marker: Marker) throws {
+        let data = try JSONEncoder().encode(marker)
+        try data.write(to: markerURL, options: .atomic)
+        guard try Data(contentsOf: markerURL) == data else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    /// A busy request returns immediately. The caller can retry after the current operation ends.
+    func set(apps: [String]?, hush: Bool = false, completion: @escaping (Result) -> Void) {
+        guard !running else { completion(.busy); return }
         running = true
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // An archive left from last time would make the save sheet ask "Replace?" (16 Oct 2026): gone first.
         for f in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "voprefs" { try? FileManager.default.removeItem(at: f) }
         let since = Date()
         VoiceOverSettings.pointSaveSheet(at: folder)
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: VoiceOverSettings.utilityBundleID) else { running = false; completion("VoiceOver Utility wasn't found."); return }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: VoiceOverSettings.utilityBundleID) else { running = false; completion(.failed("VoiceOver Utility wasn't found.")); return }
         Log.info("activity: \(apps == nil ? "removing" : "installing for \(apps!.count) apps"): exporting first")
         // A Utility already open may have a sheet up (a run that stopped halfway), and its Export is disabled then:
         // start it clean.
@@ -43,15 +49,15 @@ final class ActivityFlow {
         // 1. File > Export Preferences… once the Utility has its window, then Save in the sheet (it opens on our folder).
         retry(every: 0.5, first: 1.2, times: 20, { VoiceOverSettings.utilityHasWindow() && VoiceOverSettings.pressFileMenuItem(prefix: "Export Preferences") }) { [weak self] pressed in
             guard let self else { return }
-            guard pressed else { self.end("VoiceOver Utility's Export command couldn't be pressed.", completion); return }
+            guard pressed else { self.end(.failed("VoiceOver Utility's Export command couldn't be pressed."), completion); return }
             self.retry(every: 0.2, first: 0.3, times: 25, { VoiceOverSettings.utilitySheet() != nil }) { sheet in
-                guard sheet else { self.end("The save sheet didn't appear.", completion); return }
+                guard sheet else { self.end(.failed("The save sheet didn't appear."), completion); return }
                 // Pressed by accessibility; the press's own answer isn't trusted (it reported failure while the sheet
                 // went on to ask "Replace?", 16 Oct 2026): the file's arrival is the proof.
                 _ = VoiceOverSettings.pressSheetButton("Save")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if VoiceOverSettings.utilitySheetText().contains("already exists") { _ = VoiceOverSettings.pressSheetButton("Replace") } }
                 self.retry(every: 0.3, first: 0.4, times: 30, { VoiceOverSettings.newestExport(in: self.folder, since: since) != nil }) { saved in
-                    guard saved, let file = VoiceOverSettings.newestExport(in: self.folder, since: since) else { self.end("No settings file was saved.", completion); return }
+                    guard saved, let file = VoiceOverSettings.newestExport(in: self.folder, since: since) else { self.end(.failed("No settings file was saved."), completion); return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.generateAndImport(from: file, apps: apps, hush: hush, completion: completion) }
                 }
             }
@@ -69,39 +75,62 @@ final class ActivityFlow {
         return out
     }
 
-    private func generateAndImport(from file: URL, apps: [String]?, hush: Bool, completion: @escaping (String) -> Void) {
+    private func generateAndImport(from file: URL, apps: [String]?, hush: Bool, completion: @escaping (Result) -> Void) {
         let m = marker
         if !m.installed, !FileManager.default.fileExists(atPath: originalURL.path) { try? FileManager.default.copyItem(at: file, to: originalURL) }
         let knownMasks = (m.masks?.isEmpty ?? true) ? originalMasks() : (m.masks ?? [:])
         let out: URL
-        let touchedNow: [String]
-        let masksNow: [String: Int]
+        let expected: Data
+        let next: Marker
         do {
-            let r = try VoiceOverActivity.archive(try Data(contentsOf: file), apps: apps, touched: m.touched, hush: hush, masks: knownMasks)
+            let archive = try VoiceOverActivity.archive(try Data(contentsOf: file), apps: apps, touched: m.touched, hush: hush, masks: knownMasks)
             out = folder.appendingPathComponent("TurnOver Activity.voprefs")
-            try r.data.write(to: out, options: .atomic)
-            touchedNow = r.touched; masksNow = r.masks
-        } catch { end("The VoiceOver settings file couldn't be changed (\(error)).", completion); return }
+            expected = archive.data
+            try expected.write(to: out, options: .atomic)
+            next = Marker(installed: apps != nil, apps: apps ?? [], touched: archive.touched, hush: apps != nil ? hush : nil,
+                          masks: apps != nil ? archive.masks : nil, recipe: VoiceOverActivity.recipe)
+        } catch { end(.failed("The VoiceOver settings file couldn't be changed (\(error))."), completion); return }
         // 2. File > Import Preferences…, the path typed into the open panel, Open, and OK to "Are you sure".
-        guard VoiceOverSettings.pressFileMenuItem(prefix: "Import Preferences") else { end("VoiceOver Utility's Import command couldn't be pressed.", completion); return }
+        guard VoiceOverSettings.pressFileMenuItem(prefix: "Import Preferences") else { end(.failed("VoiceOver Utility's Import command couldn't be pressed."), completion); return }
         retry(every: 0.2, first: 0.4, times: 25, { VoiceOverSettings.utilitySheet() != nil }) { [weak self] panel in
             guard let self else { return }
-            guard panel else { self.end("The open panel didn't appear.", completion); return }
+            guard panel else { self.end(.failed("The open panel didn't appear."), completion); return }
             // The panel opens on our folder (the save sheet did): the archive's row is opened by accessibility.
             self.retry(every: 0.3, first: 0.3, times: 15, { VoiceOverSettings.openSheetRow(named: out.deletingPathExtension().lastPathComponent) }) { opened in
-                guard opened else { _ = VoiceOverSettings.pressSheetButton("Cancel"); self.end("The archive wasn't found in the open panel.", completion); return }
+                guard opened else { _ = VoiceOverSettings.pressSheetButton("Cancel"); self.end(.failed("The archive wasn't found in the open panel."), completion); return }
                 self.retry(every: 0.2, first: 0.3, times: 30, { VoiceOverSettings.utilitySheetText().contains("import") }) { alert in
-                    guard alert else { self.end("VoiceOver Utility didn't ask to import.", completion); return }
+                    guard alert else { self.end(.failed("VoiceOver Utility didn't ask to import."), completion); return }
                     _ = VoiceOverSettings.pressSheetButton("OK")   // (its answer isn't trusted either: the sheet going is)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                         let still = VoiceOverSettings.utilitySheetText().contains("import")
                         Log.info("activity: import \(still ? "NOT confirmed: the question is still up" : "confirmed")")
                         if still { _ = VoiceOverSettings.pressSheetButton("Cancel") }
                         VoiceOverSettings.quitUtility()
-                        if still { self.end("The import wasn't confirmed; VoiceOver is as it was.", completion); return }
-                        self.save(Marker(installed: apps != nil, apps: apps ?? [], touched: touchedNow, hush: apps != nil ? hush : nil, masks: apps != nil ? masksNow : nil, recipe: VoiceOverActivity.recipe))
-                        try? FileManager.default.removeItem(at: file)
-                        self.end(apps == nil ? "VoiceOver has every app again." : "VoiceOver is quiet in TurnOver's apps.", completion)
+                        if still { self.end(.cancelled, completion); return }
+                        self.running = false
+                        self.export { fresh in
+                            let bytes = fresh.flatMap { try? Data(contentsOf: $0) }
+                            if let fresh { try? FileManager.default.removeItem(at: fresh) }
+                            guard let bytes else {
+                                self.end(.failed("VoiceOver Utility did not export settings for verification."), completion)
+                                return
+                            }
+                            let verified = if let apps {
+                                VoiceOverActivity.installedApps(in: bytes) == apps
+                            } else {
+                                VoiceOverActivity.removalVerified(expected: expected, actual: bytes, touched: m.touched)
+                            }
+                            guard verified else {
+                                self.end(.failed("VoiceOver's settings did not confirm the change."), completion)
+                                return
+                            }
+                            do {
+                                try self.save(next)
+                                self.end(.verified, completion)
+                            } catch {
+                                self.end(.failed("The VoiceOver recovery marker could not be updated."), completion)
+                            }
+                        }
                     }
                 }
             }
@@ -141,14 +170,11 @@ final class ActivityFlow {
         }
     }
 
-    private func end(_ text: String, _ completion: @escaping (String) -> Void) {
+    private func end(_ result: Result, _ completion: @escaping (Result) -> Void) {
         running = false
-        Log.info("activity: \(text)")
-        completion(text)
-        if let p = pending {
-            pending = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.set(apps: p.apps, hush: p.hush) { Log.info("activity (kept request): \($0)") } }
-        }
+        VoiceOverSettings.quitUtility()
+        Log.info("activity: \(result)")
+        completion(result)
     }
 
     private func retry(every: TimeInterval, first: TimeInterval, times: Int, _ test: @escaping () -> Bool, _ done: @escaping (Bool) -> Void) {

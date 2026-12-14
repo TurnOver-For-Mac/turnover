@@ -34,6 +34,182 @@ private func englishSpellingTest(_ name: String, _ body: () throws -> Void) {
 }
 
 func pureTests() {
+    test("text tables: only complete attributed replies with the same cell can provide bounds") {
+        let table = NSAttributedString.Key("AXTextTable"), cell = NSAttributedString.Key("AXTextTableCell")
+        let first = [table: true, cell: ["AXRow": 0, "AXCol": 0]] as [NSAttributedString.Key: Any]
+        let second = [table: true, cell: ["AXRow": 0, "AXCol": 1]] as [NSAttributedString.Key: Any]
+        let one = NSAttributedString(string: "B", attributes: second)
+        let good = NSMutableAttributedString(string: "AB", attributes: first)
+        good.addAttributes(second, range: NSRange(location: 1, length: 1))
+        expect(TextTables.matchingTable(in: good, count: 2, at: 1, expected: one), NSRange(location: 0, length: 2))
+        for bad in [NSAttributedString(string: ""), one, NSAttributedString(string: "BA", attributes: second),
+                    NSAttributedString(string: "AB", attributes: first)] {
+            expect(TextTables.matchingTable(in: bad, count: 2, at: 1, expected: one), nil)
+        }
+    }
+
+    test("screen recognition: a click must still hit the captured front window at its old bounds") {
+        let bounds = CGRect(x: 10, y: 20, width: 300, height: 200)
+        let point = CGPoint(x: 30, y: 60)
+        let window = ScreenRecognition.Window(id: 1, pid: 201, bounds: bounds)
+        let other = ScreenRecognition.Window(id: 2, pid: 201, bounds: bounds)
+        let resized = ScreenRecognition.Window(id: 1, pid: 201, bounds: bounds.insetBy(dx: 0, dy: -5))
+        let cover = ScreenRecognition.Window(id: 3, pid: 200, bounds: bounds)
+        func canClick(_ focused: ScreenRecognition.Window?, _ covering: ScreenRecognition.Window?, _ front: pid_t?) -> Bool {
+            ScreenRecognition.canPoint(at: point, captured: window, focused: focused, covering: covering, frontPid: front)
+        }
+        check(canClick(window, window, 201), "a current target can be clicked")
+        check(!canClick(other, other, 201), "a window at the same origin is a different window")
+        check(!canClick(resized, resized, 201), "a resize invalidates screen coordinates")
+        check(!canClick(nil, window, 201), "a failed accessibility frame read fails closed")
+        check(!canClick(window, cover, 201), "an occluding window gets no click")
+        check(!canClick(window, window, 200), "activation has not completed")
+    }
+
+    test("browse mode: Different Item handles empty and partial publications in either direction") {
+        for forward in [true, false] {
+            expect(BrowseModeDocument.differentItem(in: 0..<0, current: nil, forward: forward) { _ in true }, nil)
+            expect(BrowseModeDocument.differentItem(in: 0..<1, current: 0, forward: forward) { _ in true }, nil)
+        }
+        expect(BrowseModeDocument.differentItem(in: 0..<3, current: 0, forward: true) { $0 == 2 }, 2)
+        expect(BrowseModeDocument.differentItem(in: 0..<3, current: 2, forward: true) { _ in true }, nil)
+        expect(BrowseModeDocument.differentItem(in: 0..<3, current: 2, forward: false) { $0 == 0 }, 0)
+    }
+
+    test("Siri VoiceOver reads isolated capital I as a letter") {
+        check(AssistiveVoice.renderText("I", voice: AssistiveVoice.id) == "I,", "disambiguates Roman numeral")
+        for text in ["i", "1", "I am", "II", "space"] {
+            check(AssistiveVoice.renderText(text, voice: AssistiveVoice.id) == text, "preserves other speech")
+        }
+        check(AssistiveVoice.renderText("I", voice: "com.apple.speech.synthesis.voice.Alex") == "I", "ordinary voices unchanged")
+    }
+    test("Siri VoiceOver level correction stays with the quiet assistive render") {
+        let id = AssistiveVoice.id
+        check(AssistiveVoice.levelCorrection(voice: id, sourceRate: 48_000) == 2.56, "matches Alex at the measured UK Siri Voice 1 level")
+        check(AssistiveVoice.levelCorrection(voice: id, sourceRate: 22_050) == 1, "standard US fallback is already loud")
+        check(AssistiveVoice.levelCorrection(voice: "com.apple.speech.synthesis.voice.Alex", sourceRate: 48_000) == 1, "Alex stays unchanged")
+        check(AssistiveVoice.levelCorrection(voice: "external:test", sourceRate: 48_000) == 1, "external voices stay unchanged")
+    }
+    test("Regional Siri IDs keep assistive speech, letter pronunciation and gain") {
+        let id = "siri:en-US:com.apple.siri.natural.en-US-G"
+        let utterance = AVSpeechUtterance(string: "Hello")
+        expect(AssistiveVoice.configure(utterance, requested: nil, primary: id), id)
+        check(utterance.prefersAssistiveTechnologySettings, "route through Read & Speak")
+        expect(AssistiveVoice.renderText("I", voice: id), "I,")
+        expect(AssistiveVoice.levelCorrection(voice: id, sourceRate: 48_000), 2.56)
+        expect(AssistiveVoice.levelCorrection(voice: id, sourceRate: 22_050), 1)
+        expect(AssistiveVoice.renderText("I", voice: "siri:fr-FR:com.apple.siri.natural.Test"), "I")
+    }
+    test("VoiceOver preference applies only to the selected US English voice") {
+        let utterance = AVSpeechUtterance(string: "Hello")
+        let id = AssistiveVoice.id
+        let tracked = AssistiveVoice.configure(utterance, requested: nil, primary: id)
+        check(tracked == id && utterance.voice?.language == "en-US", "track the preference separately")
+        check(utterance.prefersAssistiveTechnologySettings, "request assistive speech")
+        guard let other = AVSpeechSynthesisVoice(language: "en-GB")?.identifier else { return }
+        let alternate = AssistiveVoice.configure(utterance, requested: other, primary: id)
+        check(alternate == other && !utterance.prefersAssistiveTechnologySettings, "respect language overrides")
+        let restored = AssistiveVoice.configure(utterance, requested: "missing", primary: id)
+        check(restored == id && utterance.prefersAssistiveTechnologySettings, "missing override restores the preference")
+        let normal = AssistiveVoice.configure(utterance, requested: nil, primary: other)
+        check(normal == other && !utterance.prefersAssistiveTechnologySettings, "ordinary voice stays independent")
+        let external = AssistiveVoice.configure(utterance, requested: "external:test", primary: id)
+        check(external == "external:test", "track external failures separately")
+    }
+    test("Speak using defaults to TurnOver for older or invalid settings") {
+        check(!Config().speech.useVoiceOver, "new settings default to TurnOver")
+        let decoder = JSONDecoder()
+        for json in [#"{"speech":{"rate":0.75}}"#, #"{"speech":{"useVoiceOver":"true","rate":0.75}}"#,
+                     #"{"speech":{"useVoiceOver":1,"rate":0.75}}"#, #"{"speech":{"useVoiceOver":null,"rate":0.75}}"#] {
+            let settings = try decoder.decode(Config.self, from: Data(json.utf8))
+            check(!settings.speech.useVoiceOver, json)
+            expect(settings.speech.rate, 0.75, "the existing rate is preserved")
+        }
+    }
+    test("Speak using saves and restores either choice") {
+        var settings = Config()
+        for useVoiceOver in [true, false] {
+            settings.speech.useVoiceOver = useVoiceOver
+            let saved = try JSONEncoder().encode(settings)
+            let restored = try JSONDecoder().decode(Config.self, from: saved)
+            expect(restored.speech.useVoiceOver, useVoiceOver)
+        }
+    }
+    test("Speech settings checkbox edits the rotor without changing the all-voices default") {
+        let available = ["siri", "alex", "natural"]
+        check(VoiceRotorSelection.includes("siri", saved: []), "the default checks every offered voice")
+        let withoutSiri = VoiceRotorSelection.setting("siri", included: false, saved: [], available: available)
+        expect(withoutSiri, ["alex", "natural"], "unchecking one voice keeps the others checked")
+        check(!VoiceRotorSelection.includes("siri", saved: withoutSiri), "the checked state follows the custom list")
+        expect(VoiceRotorSelection.setting("siri", included: true, saved: withoutSiri, available: available), [],
+               "checking every voice restores the default")
+        expect(VoiceRotorSelection.setting("siri", included: false, saved: ["siri"], available: available), withoutSiri,
+               "unchecking the last voice keeps that voice out")
+        expect(VoiceRotorSelection.setting("other", included: true, saved: withoutSiri, available: available), withoutSiri,
+               "a voice outside the rotor cannot change the custom list")
+        expect(VoiceRotorSelection.setting("siri", included: true, saved: withoutSiri + ["temporarily unavailable"], available: available),
+               withoutSiri + ["temporarily unavailable", "siri"], "an edit keeps a saved choice for a temporarily unavailable voice")
+    }
+    test("Siri follows the custom speech rotor list") {
+        let saved = config
+        defer { config = saved }
+        let assistive = AssistiveVoice.id
+        config.speech.rotorVoices = []
+        let defaultVoices = SynthRing.voices()
+        check(defaultVoices.contains { $0.id == assistive }, "the default rotor offers the assistive voice")
+        guard let other = defaultVoices.first(where: { $0.id != assistive })?.id else {
+            return Harness.fail("The speech rotor needs an ordinary installed voice for this test")
+        }
+        config.speech.voice = other
+        config.speech.rotorVoices = [other]
+        check(!SynthRing.voices().contains { $0.id == assistive }, "a custom list can omit the assistive voice")
+
+        config.speech.rotorVoices.append(assistive)
+        config.speech = try JSONDecoder().decode(Config.Speech.self, from: JSONEncoder().encode(config.speech))
+        expect(config.speech.rotorVoices, [other, assistive], "the saved selection keeps the assistive ID")
+        check(SynthRing.voices().contains { $0.id == assistive }, "the keyboard ring offers the ticked assistive voice")
+    }
+    test("Legacy Siri voices collapse to a single rotor entry and keep the active speech language") {
+        let saved = config
+        defer { config = saved }
+        let regional = "siri:fr-FR:com.apple.siri.natural.Test"
+        let uk = "siri:en-GB:com.apple.siri.natural.en-GB-C"
+        let data = try JSONSerialization.data(withJSONObject: [
+            "voice": regional,
+            "rate": 0.67,
+            "rotorVoices": [uk, AssistiveVoice.id, "temporarily unavailable", regional],
+        ])
+        config.speech = try JSONDecoder().decode(Config.Speech.self, from: data)
+        expect(config.speech.rotorVoices, [AssistiveVoice.id, "temporarily unavailable"])
+        expect(config.speech.voice, regional, "the renderer keeps the saved language")
+        expect(config.speech.rate, 0.67, "loading legacy choices preserves tuning")
+        let siri = SynthRing.voices().filter { AssistiveVoice.selectionID($0.id) == AssistiveVoice.id }
+        expect(siri.map(\.id), [AssistiveVoice.id])
+        expect(siri.map(\.name), [String(localized: "Siri")])
+
+        config.speech.rotorVoices = [uk]
+        expect(SynthRing.voices().map(\.id), [AssistiveVoice.id], "a legacy regional-only list still includes Siri")
+    }
+    test("A Siri menu choice preserves another active voice and restores the preference later") {
+        let regional = "siri:fr-FR:com.apple.siri.natural.Test"
+        let alex = "com.apple.speech.synthesis.voice.Alex"
+        var speech = Config.Speech()
+        speech.voice = alex
+        speech.rotorVoices = [alex, AssistiveVoice.id]
+        check(!speech.showsSiriVoiceMenu(activeVoice: alex), "rotor membership alone leaves the Siri menu hidden")
+        check(speech.showsSiriVoiceMenu(activeVoice: regional), "the Siri menu appears for an active regional Siri voice")
+        speech.rate = 0.75
+        speech.rememberSiri(regional)
+        speech = try JSONDecoder().decode(Config.Speech.self, from: JSONEncoder().encode(speech))
+        expect(speech.voice, alex)
+        expect(speech.rotorVoices, [alex, AssistiveVoice.id])
+        expect(speech.rate, 0.75)
+        check(!speech.showsSiriVoiceMenu(activeVoice: alex), "a saved Siri preference alone leaves the menu hidden")
+        expect(speech.siriRenderID, regional, "Siri uses the menu choice when selected later")
+        speech.voice = AssistiveVoice.id
+        speech.rememberSiri(regional)
+        expect(speech.voice, regional, "choosing a regional voice while Siri is active updates its render language")
+    }
     test("announcements: only high priority cuts off what is being said") {
         let key = NSAccessibility.NotificationUserInfoKey.priority.rawValue
         check(key == "AXPriorityKey", "the key an app's announcement carries its priority under")
@@ -228,8 +404,8 @@ func pureTests() {
     }
     test("privacy: braille input and spoken text are redacted in a report") {
         let r = Feedback.redact("[  1.0] IO braille input: dots 123\n[  1.1] IO say: hunter2 is the word\n[  1.2] IO braille shows (line): secret line")
-        check(!r.contains("dots 123") && r.contains("braille input: […]"), "braille input: \(r)")
-        check(!r.contains("hunter2") && r.contains("[spoken, "), "say: \(r)")
+        check(!r.contains("dots 123") && r.contains("braille input: [input omitted]"), "braille input: \(r)")
+        check(!r.contains("hunter2") && r.contains("say: [diagnostic omitted]"), "say: \(r)")
         check(!r.contains("secret line"), "braille shows")
     }
     test("privacy: a page's saved place is keyed by a hash without its query, and logged as host and path") {
@@ -302,6 +478,22 @@ func pureTests() {
     }
     test("Excel: column letters from the grid's index") {
         expect(ExcelAddress.columnLetters(1), "A"); expect(ExcelAddress.columnLetters(26), "Z"); expect(ExcelAddress.columnLetters(27), "AA"); expect(ExcelAddress.columnLetters(703), "AAA")
+    }
+    test("Excel notes: multiline text stays with its address and the selection script escapes it") {
+        let noteText = "First line\nB2\tStill part of the first note"
+        let result = NSAppleEventDescriptor.list()
+        for (index, (address, text)) in [("A1", noteText), (#"B\C"D"#, "Second note")].enumerated() {
+            let pair = NSAppleEventDescriptor.list()
+            pair.insert(NSAppleEventDescriptor(string: address), at: 1)
+            pair.insert(NSAppleEventDescriptor(string: text), at: 2)
+            result.insert(pair, at: index + 1)
+        }
+        let notes = ExcelNote.read(from: result)
+        expect(notes.map(\.text), [noteText, "Second note"])
+        expect(notes.map(\.selectionScript), [
+            #"select range "A1" of active sheet"#,
+            #"select range "B\\C\"D" of active sheet"#,
+        ])
     }
     test("names: icon-font glyphs dropped; list markers are text") {
         expect(Speech.withoutIconGlyphs("\u{F02DC}"), ""); expect(Speech.withoutIconGlyphs("Send \u{E001}"), "Send")
@@ -504,6 +696,30 @@ func pureTests() {
         let plain = Languages.splitByLanguage("Send, button, 3 of 12")
         check(plain.count == 1 && plain[0].language == nil, "plain English split into \(plain.count)")
     }
+    test("spelling: a line marks every interior error at its UTF-16 position") {
+        final class SpeltLine: TextInfo {
+            static let sample = "🌱 a qzxvv and plcj." as NSString
+            override func storyLength() -> Int { Self.sample.length }
+            override func textRange(_ s: Int, _ e: Int) -> String {
+                Self.sample.substring(with: NSRange(location: s, length: e - s))
+            }
+            override func misspelledRanges() -> [NSRange] {
+                [Self.sample.range(of: "plcj"), NSRange(location: NSNotFound, length: 3),
+                 NSRange(location: 1, length: 1), NSRange(location: 3, length: 0),
+                 Self.sample.range(of: "qzxvv"), Self.sample.range(of: "qzxvv")]
+            }
+        }
+        let saved = config.documentFormatting.spellingErrors
+        defer { config.documentFormatting.spellingErrors = saved }
+        config.documentFormatting.spellingErrors = .speech
+        let obj = ObjectFactory.make(AXUIElementCreateApplication(getpid()))
+        let line = SpeltLine(obj: obj, start: 0, end: SpeltLine.sample.length)
+        let words = Speech.textInfoSpeech(line, unit: .line, reason: .caret)
+        let marker = Speech.ui("spelling error")
+        check(words.contains("a \(marker) qzxvv and \(marker) plcj") &&
+              words.components(separatedBy: marker).count == 3,
+              "expected both error markers once before their words, got \(String(reflecting: words))")
+    }
     test("spelling: by character, said entering a misspelled word and leaving it, not on each letter ()") {
         final class Spelt: TextInfo {
             static let text = "Hello qzxwv there" as NSString
@@ -586,6 +802,15 @@ func pureTests() {
         check(!ran.value, "nothing ran while the main thread was busy")
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         check(ran.value, "the late answer ran the script")
+
+        ran.value = false; answer.value = nil
+        Thread { answer.value = ScriptHandler.askMain(g) }.start()
+        Thread.sleep(forTimeInterval: 0.4)
+        expect(answer.value, .deferred)
+        ScriptHandler.bypassChanged(true)
+        ScriptHandler.bypassChanged(false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        check(!ran.value, "an intervening handover retires the late key even after returning")
         // 3. An unbound key: passed.
         answer.value = nil
         Thread { answer.value = ScriptHandler.askMain(KeyboardGesture(identifier: "kb:control+option+shift+f15")!) }.start()
@@ -704,6 +929,37 @@ func pureTests() {
         check(!KeySettings.current.controlOptionIsTurnOver, "control option is not")
     }
 
+    test("folder migration: log collisions preserve both copies and allow a later retry") {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let old = base.appendingPathComponent("old", isDirectory: true)
+        let new = base.appendingPathComponent("new", isDirectory: true)
+        let oldLogs = old.appendingPathComponent("logs", isDirectory: true)
+        let newLogs = new.appendingPathComponent("logs", isDirectory: true)
+        let oldCollision = oldLogs.appendingPathComponent("same.log")
+        let newCollision = newLogs.appendingPathComponent("same.log")
+        let oldOnly = oldLogs.appendingPathComponent("old-only.log")
+        let newOnly = newLogs.appendingPathComponent("old-only.log")
+        do {
+            try fm.createDirectory(at: oldLogs, withIntermediateDirectories: true)
+            try fm.createDirectory(at: newLogs, withIntermediateDirectories: true)
+            try Data("old".utf8).write(to: oldCollision)
+            try Data("current".utf8).write(to: newCollision)
+            try Data("move".utf8).write(to: oldOnly)
+            AppPaths.migrate(from: old, to: new)
+            expect(try String(contentsOf: oldCollision, encoding: .utf8), "old")
+            expect(try String(contentsOf: newCollision, encoding: .utf8), "current")
+            expect(try String(contentsOf: newOnly, encoding: .utf8), "move")
+            check(!fm.fileExists(atPath: oldOnly.path), "a successful move leaves just one copy")
+            try fm.moveItem(at: newCollision, to: newLogs.appendingPathComponent("current.log"))
+            AppPaths.migrate(from: old, to: new)
+            expect(try String(contentsOf: newCollision, encoding: .utf8), "old")
+            check(!fm.fileExists(atPath: old.path), "retiring an empty legacy folder completes the migration")
+        } catch {
+            Harness.fail("synthetic migration failed: \(error)")
+        }
+    }
     test("feedback: the log is redacted") {
         let log = """
         [1.0] IO say: the secret text
@@ -723,7 +979,7 @@ func pureTests() {
         check(!r.contains("private line"), "braille line gone")
         check(!r.contains("My Document"), "quoted names gone")
         check(r.contains("input kb:[a key]"), "typed keys gone: \(r)")
-        check(r.contains("kb:turnover+t → vo_title"), "scripts kept")
+        check(r.contains("input [a command]") && !r.contains("kb:turnover+t") && !r.contains("vo_title"), "command activity is kept without the shortcut or assignment")
         check(!r.contains("private/path") && !r.contains("q=1"), "web paths gone")
         check(!r.contains("hello"), "typed words gone")
         check(!r.contains("from someone"), "banners gone")
@@ -1003,6 +1259,84 @@ func pureTests() {
             Harness.fail("missing voice was accepted")
         } catch VoiceOverSettings.ReadError.noVoice { } catch { Harness.fail("unexpected error: \(error)") }
     }
+    test("settings recovery: a damaged original is preserved before defaults replace it") {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("turnover-settings-recovery-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let location = dir.appendingPathComponent("settings.json")
+        let previous = dir.appendingPathComponent("settings-previous.json")
+        let blocked = dir.appendingPathComponent("blocked-backup.json")
+        let damaged = Data("truncated settings".utf8)
+        let older = Data(#"{"speech":{"rate":0.8}}"#.utf8)
+        try older.write(to: previous)
+        try damaged.write(to: location)
+        try Data().write(to: blocked)
+        do {
+            try Config.write(Config(), to: location, recoveryURL: { blocked })
+            Harness.fail("an unsuccessful backup allowed replacement")
+        } catch {
+            expect(try Data(contentsOf: location), damaged)
+            expect(try Data(contentsOf: previous), older)
+        }
+        let initial = Config.load(from: location, initial: Config(), persists: true)
+        let backups = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter {
+            $0.lastPathComponent.hasPrefix("settings-broken-")
+        }
+        expect(backups.count, 1)
+        if let backup = backups.first { expect(try Data(contentsOf: backup), damaged) }
+        expect(try Data(contentsOf: previous), older)
+        let relaunched = Config.load(from: location, initial: Config(), persists: true)
+        expect(relaunched.speech.rate, initial.speech.rate)
+        let unreadable = dir.appendingPathComponent("settings-directory.json")
+        try fm.createDirectory(at: unreadable, withIntermediateDirectories: false)
+        _ = Config.load(from: unreadable, initial: Config(), persists: true)
+        let resourceValues = try unreadable.resourceValues(forKeys: [.isDirectoryKey])
+        check(resourceValues.isDirectory == true, "an unreadable original is left in place")
+    }
+    test("VoiceOver copy undo: profile matching, full restoration, and retry after a failed save") {
+        let original = config, oldPlayer = Speech.player, oldPersists = Config.persists
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("turnover-copy-undo-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer {
+            config = original; Speech.player = oldPlayer; Config.persists = oldPersists
+            try? FileManager.default.removeItem(at: dir)
+        }
+        Speech.player = nil; Config.persists = false
+        config = Config()
+        config.speech.symbolLevel = .some
+        config.documentFormatting.links = .off
+        config.keyboard.optionCommander = false
+        config.keyboard.numpadCommander = false
+        let before = config
+        var copied = try readVoiceOverDefault([flatSpeech + "SCRVoiceIdentifier": "test.unavailable.voice"])
+        copied.punctuation = "most"; copied.links = "Sound"; copied.textAttributes = "Speak"
+        copied.keyboardCommander = true; copied.numpadCommander = true; copied.commanderKeys = [(key: "m", command: "test.command")]
+        let url = dir.appendingPathComponent("before.json")
+        _ = VoiceOverSettings.apply(copied, undoSnapshot: url)
+        expect(config.speech.symbolLevel, .most)
+        expect(config.documentFormatting.links, .tone)
+        check(config.keyboard.optionCommander && config.keyboard.numpadCommander, "both commanders imported")
+        check(config.keyboard.userGestures["kb:rightoption+m"] != nil, "custom assignment imported")
+        config.keyboard.userGestures["kb:rightoption+z"] = "private test value"
+        let changed = config
+        let saved = try Data(contentsOf: url)
+        _ = VoiceOverSettings.undo(at: url, profile: "Another profile") { _ in
+            Harness.fail("a different profile attempted to save"); return false
+        }
+        _ = VoiceOverSettings.undo(at: url, profile: nil) { _ in false }
+        expect(config.speech.symbolLevel, changed.speech.symbolLevel)
+        expect(try Data(contentsOf: url), saved, "retry data survives a rejected save")
+        _ = VoiceOverSettings.undo(at: url, profile: nil) { _ in true }
+        expect(config.speech.symbolLevel, before.speech.symbolLevel)
+        expect(config.documentFormatting.links, before.documentFormatting.links)
+        expect(config.documentFormatting.reportFontAttributes, before.documentFormatting.reportFontAttributes)
+        expect(config.keyboard.optionCommander, before.keyboard.optionCommander)
+        expect(config.keyboard.numpadCommander, before.keyboard.numpadCommander)
+        expect(config.keyboard.userGestures["kb:rightoption+m"], nil)
+        expect(config.keyboard.userGestures["kb:rightoption+z"], "private test value")
+        expect(try JSONDecoder().decode([VoiceOverSettings.CopyUndo].self, from: Data(contentsOf: url)).count, 0)
+    }
     test("VoiceOver export: copied settings apply before a speech player is initialised") {
         let saved = config
         let savedPlayer = Speech.player
@@ -1021,8 +1355,9 @@ func pureTests() {
         c.verbosity = "SCRVerbosityMedium"; c.typingEcho = "SCRTypingEchoWords"
         _ = VoiceOverSettings.apply(c, undoSnapshot: snapshot)
         guard let data = try? Data(contentsOf: snapshot) else { return Harness.fail("Undo snapshot was not written to the temporary path") }
-        let before = try JSONDecoder().decode(Config.self, from: data)
-        expect(before.speech.rate, saved.speech.rate); expect(before.speech.voice, saved.speech.voice)
+        let history = try JSONDecoder().decode([VoiceOverSettings.CopyUndo].self, from: data)
+        let before = try history.first?.restoring(config)
+        expect(before?.speech.rate, saved.speech.rate); expect(before?.speech.voice, saved.speech.voice)
         expect(config.speech.rate, 0.9); expect(config.speech.pitch, 0.4); expect(config.speech.volume, 65)
         expect(config.presentation.speakHints, false); expect(config.presentation.reportObjectDescriptions, true)
         expect(config.keyboard.speakTypedCharacters, .off); expect(config.keyboard.speakTypedWords, .editControls)
@@ -1030,6 +1365,19 @@ func pureTests() {
         c.rate = 0.7
         _ = VoiceOverSettings.apply(c, undoSnapshot: snapshot)
         expect(try Data(contentsOf: snapshot), data, "a later copy must not replace the original Undo snapshot")
+
+        let siri = try readVoiceOverDefault([flatSpeech + "SCRVoiceIdentifier": "com.apple.speech.synthesis.voice.gryphon.test"])
+        let alex = "com.apple.speech.synthesis.voice.Alex"
+        config.speech.voice = alex
+        _ = VoiceOverSettings.apply(siri, undoSnapshot: snapshot)
+        expect(config.speech.voice, alex, "an unavailable imported Siri voice leaves the speaking voice alone")
+        check(config.speech.showsSiriVoiceMenu(activeVoice: alex), "a Siri import exposes the menu")
+        var restored = try JSONDecoder().decode(Config.Speech.self, from: JSONEncoder().encode(config.speech))
+        check(restored.showsSiriVoiceMenu(activeVoice: alex), "the unresolved import survives a restart")
+        restored.rememberSiri("siri:en-GB:com.apple.siri.natural.en-GB-C")
+        check(!restored.showsSiriVoiceMenu(activeVoice: alex), "a manual Siri choice resolves the import while Alex continues to speak")
+        _ = VoiceOverSettings.apply(c, undoSnapshot: snapshot)
+        check(!config.speech.showsSiriVoiceMenu(activeVoice: alex), "a later non-Siri import clears the prompt")
     }
     // A tester's Keyboard Commander, from VoiceOver 4's settings on macOS 26 (25 Nov 2026): the keys and the apps
     // they open, nothing else. "M" (004d) and "m" (006d) are different keys, as are "D" and "d", "S" and "s".
@@ -1216,6 +1564,18 @@ func pureTests() {
         let ms = ChatView.Spec(m)
         check(ms.isConversation(AXReplay.element(3)) && !ms.isConversation(AXReplay.element(0)), "Messages conversations are static texts")
         check(ms.isMessage(AXReplay.element(5)), "Messages: anything in the transcript is a message")
+    }
+    test("recipe modules: removing a Mail override restores the built-in module") {
+        BuiltInModules.register()
+        let registry = AppModuleHandler.shared
+        let bundleID = "com.apple.mail"
+        let previous = registry.moduleType(for: bundleID)
+        defer { Recipes.load(plugins: ProfileStore.shared.livePlugins) }
+        registry.replaceRecipeModules([bundleID: AppModule.self])
+        check(registry.moduleType(for: bundleID) == AppModule.self, "recipe is preferred")
+        registry.replaceRecipeModules([:])
+        check(registry.moduleType(for: bundleID) == MailAppModule.self, "Mail's built-in mapping survives")
+        check(previous != nil, "Mail started with a registered module")
     }
     test("chat: a group conversation's repeated sender rows keep their place") {
         // Messages in a group (25 Nov 2026): a row with only the sender's name above each run of their messages.
@@ -1687,6 +2047,10 @@ func browseTextNavTests() {
         check(!ScreenRecognition.differs(blank, picture { _ in }), "the same picture twice: no change")
         check(ScreenRecognition.differs(blank, dialog), "a dialog's worth of pixels: a change")
         check(!ScreenRecognition.differs(blank, speck), "one pixel (a cursor's blink): no change")
+        let frame = CGRect(x: 10, y: 20, width: 160, height: 100)
+        let target = CGRect(x: 50, y: 50, width: 60, height: 40)
+        check(ScreenRecognition.sameTargetPixels(blank, speck, rect: target, frame: frame), "changes outside the target do not alter its pixels")
+        check(!ScreenRecognition.sameTargetPixels(blank, dialog, rect: target, frame: frame), "the same coordinates no longer contain the clicked target")
     }
     test("VoiceOver keys: VO-Shift-L describes, VO-Shift-Y recognises the screen's text") {
         let saved = config

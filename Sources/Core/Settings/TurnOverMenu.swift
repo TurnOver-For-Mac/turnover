@@ -11,6 +11,8 @@ import TurnOverSpeech
 public struct MenuItem {
     public enum Kind {
         case submenu(() -> [MenuItem])
+        /// Loaded only when opened, never while the menu outline is being read.
+        case asyncSubmenu(waiting: String, load: @MainActor () async -> [MenuItem])
         case cycle(options: [String], get: () -> Int, set: (Int) -> Void)
         case toggle(get: () -> Bool, set: (Bool) -> Void)
         case number(get: () -> Double, set: (Double) -> Void, step: Double, min: Double, max: Double, format: (Double) -> String)
@@ -38,7 +40,7 @@ public struct MenuItem {
         case .cycle(let options, let get, _): return options[max(0, min(options.count - 1, get()))]
         case .toggle(let get, _): return Phrases.onOff(get())
         case .number(let get, _, _, _, _, let format): return format(get())
-        case .submenu: return State.hasPopup.displayString
+        case .submenu, .asyncSubmenu: return State.hasPopup.displayString
         case .action, .select: return nil
         }
     }
@@ -59,6 +61,7 @@ public final class TurnOverMenu {
     /// The same, without the shared menu itself (main actor): for the key tap's thread.
     nonisolated public static let anyOpen = Locked(false)
     private var stack: [(title: String, items: [MenuItem], index: Int)] = []
+    private var loadingSubmenu: Task<Void, Never>?
 
     /// Extra top-level items the app or add-ons contribute (kept for add-ons; the app uses the hooks below).
     public var extraItems: [MenuItem] = []
@@ -66,6 +69,8 @@ public final class TurnOverMenu {
     /// About and updates). Set by the app (TurnOverApp).
     public var handOverItem: MenuItem?
     public var aboutItems: [MenuItem] = []
+    public var practiceShortcuts: (() -> Void)?
+    package var practiceMenuKey: (() -> Bool)?
     /// Whether TurnOver reads an app (the lead watcher's answer), and the reader to give the app in front to.
     public var readsApp: ((String) -> Bool)?
     public var switchReader: ((Bool) -> Void)?
@@ -85,6 +90,7 @@ public final class TurnOverMenu {
     public var onScreenCurtainChanged: (() -> Void)?
 
     public func open() {
+        if practiceMenuKey?() == true { return }
         listGeneration += 1
         let title = String(localized: "TurnOver menu", comment: "The TurnOver menu, as it opens")
         stack = [(title, rootItems(), 0)]
@@ -94,13 +100,47 @@ public final class TurnOverMenu {
         announce()
     }
 
-    /// NVDA's settings keys (NVDA+Control+V and the rest, Windows style), JAWS's Insert+F2, and VO-F8 when VoiceOver
-    /// Utility isn't there: the Settings window, at one of its sections by title. The section names are the Settings
-    /// window's own (Speech, Keyboard, Item details, Web pages, Documents); any other name opens the window as it was.
-    /// Until 23 Oct 2026 this walked a Settings submenu of the TurnOver menu that no longer existed (Settings became
-    /// an action opening the window), so every settings key fell through to the plain menu.
+    package enum SettingsDestination: Equatable {
+        case window, apps, voice, voiceOverUtility, keys, pointer, speechPermissions, menu
+
+        package var isList: Bool {
+            switch self {
+            case .window, .voice, .voiceOverUtility: return false
+            case .apps, .keys, .pointer, .speechPermissions, .menu: return true
+            }
+        }
+    }
+
+    package static func settingsDestination(_ section: String?, simpleReader: Bool) -> SettingsDestination {
+        guard simpleReader else { return .window }
+        switch section {
+        case nil, "General", "Apps", "Screen reader behaviour": return .apps
+        case "Speech": return .voice
+        case "Braille", "Sounds": return .voiceOverUtility
+        case "Keyboard": return .keys
+        case "Trackpad and mouse": return .pointer
+        case "Other apps' speech": return .speechPermissions
+        default: return .menu
+        }
+    }
+
+    /// Dispatch the layer and screen reader settings keys through the same destinations.
     public func openSettings(_ section: String? = nil) {
-        SettingsBridge.open(section: section)
+        switch Self.settingsDestination(section, simpleReader: SettingsBridge.simpleReader) {
+        case .window: SettingsBridge.openWindow(section: section)
+        case .apps: openList("Apps TurnOver reads", items: readerAppItems())
+        case .voice: VoiceOverSettings.openVoiceSettings()
+        case .voiceOverUtility:
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.VoiceOverUtility") {
+                NSWorkspace.shared.open(url)
+            } else {
+                Speech.speakMessage(String(localized: "VoiceOver Utility couldn’t open", comment: "Opening VoiceOver voice settings failed"))
+            }
+        case .keys: openList("Keys", items: keysItems())
+        case .pointer: openList("Trackpad and mouse", items: pointerItems())
+        case .speechPermissions: openList("Apps that speak through TurnOver", items: SpeechPort.shared.menuItems())
+        case .menu: open()
+        }
     }
 
     /// For tests: the open list as an outline, submenus expanded.
@@ -130,12 +170,25 @@ public final class TurnOverMenu {
         announce()
     }
 
+    private var voiceOverHelpGeneration: Int?
+
+    func openVoiceOverHelp(findCommands: @escaping () -> Void) {
+        openList("Help", items: [
+            MenuItem("Commands", .action { GlobalCommands.openShortcutsList() }),
+            MenuItem("Keyboard help", .action { InputManager.toggleInputHelp() }),
+            MenuItem("Find commands", .action(findCommands)),
+        ])
+        voiceOverHelpGeneration = listGeneration
+    }
+
     /// Run when the menu or list closes, however it closes (the elements list restores Word's sidebar).
     public var onClose: (() -> Void)?
     private var typeahead = ""
     private var typeaheadAt = Date.distantPast
 
     public func close() {
+        loadingSubmenu?.cancel()
+        loadingSubmenu = nil
         isOpen = false
         listGeneration += 1
         stack.removeAll()
@@ -300,6 +353,11 @@ public final class TurnOverMenu {
         // Turnover with Right or Left act as plain Down and Up do here: next and previous item, as VoiceOver's own
         // VO-Right and VO-Left move along items (the owner's decision, 17 Nov 2026). Plain Right and Left keep their meanings.
         let turnoverOnly = g.modifiers == [.turnover]
+        // Once Help opens, it receives the second H directly instead of going through the script.
+        if voiceOverHelpGeneration == listGeneration, turnoverOnly, g.keyName == "h" {
+            if !g.isRepeat { GlobalCommands.openShortcutsList() }
+            return
+        }
         if turnoverOnly, g.keyName == "rightArrow", let down = KeyboardGesture(identifier: "kb:downArrow") { handle(down); return }
         if turnoverOnly, g.keyName == "leftArrow", let up = KeyboardGesture(identifier: "kb:upArrow") { handle(up); return }
         if let r = rotor, stack.count == 1, g.modifiers.isEmpty, g.keyName == "leftArrow" || g.keyName == "rightArrow" {
@@ -357,11 +415,27 @@ public final class TurnOverMenu {
     }
 
     private func back() {
+        loadingSubmenu?.cancel()
+        loadingSubmenu = nil
         if stack.count > 1 { stack.removeLast(); Speech.speakMessage(stack.last!.title); announce() } else { close() }
     }
 
     private func activate(_ item: MenuItem, forward: Bool) {
         switch item.kind {
+        case .asyncSubmenu(let waiting, let load):
+            loadingSubmenu?.cancel()
+            let generation = listGeneration
+            stack.append((item.title, [MenuItem(verbatim: waiting, .select {})], 0))
+            hintWork?.cancel()
+            Speech.speakMessage(waiting)
+            loadingSubmenu = Task { @MainActor in
+                guard !Task.isCancelled else { return }
+                let items = await load()
+                guard !Task.isCancelled, isOpen, generation == listGeneration else { return }
+                loadingSubmenu = nil
+                guard !items.isEmpty else { back(); return }
+                replaceTop(with: items, index: 0, say: item.title)
+            }
         case .submenu(let make):
             let items = make()
             guard !items.isEmpty else { Speech.speakMessage(String(localized: "empty", comment: "Spoken message")); return }
@@ -385,18 +459,32 @@ public final class TurnOverMenu {
 
     // MARK: The tree
 
-    /// The menu (docs/MENU-PLAN.md, 12 Oct 2026: "This app" first), in NVDA's shape since 21 Oct 2026: no settings in
-    /// the menu, every setting in the Settings window; the menu is This app, Settings, Keys, Tools, Help, Support and
-    /// Quit ("way too busy", the owner; "should all settings be moved there and the menu cleaned up", a contributor).
-    private func rootItems() -> [MenuItem] {
+    private func rootItems() -> [MenuItem] { rootItems(simpleReader: SettingsBridge.simpleReader) }
+
+    package func rootItems(simpleReader: Bool, practice: Bool = false) -> [MenuItem] {
         var items: [MenuItem] = []
-        if let app = thisAppItem() { items.append(app) }
-        items.append(MenuItem("Settings", .action { SettingsBridge.open() }, hint: "Every setting, in a window with sections down the side"))
-        items.append(MenuItem("Keys", .submenu { self.keysItems() }, hint: "Every shortcut here, keyboard help, and your own keys"))
-        items.append(MenuItem("Tools", .submenu { self.toolItems() }, hint: "The apps TurnOver reads, the VoiceOver settings copy, feedback, force quit, plugins"))
-        items.append(MenuItem("Help", .submenu { self.helpItems() }, hint: "The guide, about TurnOver, updates and previous builds"))
+        if !practice, let app = thisAppItem() { items.append(app) }
+        if simpleReader {
+            items.append(MenuItem("Apps TurnOver reads", .submenu { self.readerAppItems() },
+                                  hint: "Choose which apps TurnOver navigates. Command Control Slash switches readers in the current app"))
+        } else {
+            items.append(MenuItem("Settings", .action { SettingsBridge.openWindow() }, hint: "Every setting, in a window with sections down the side"))
+            items.append(MenuItem("Keys", .submenu { self.keysItems() }, hint: "Every shortcut here, keyboard help, and your own keys"))
+        }
+        if simpleReader {
+            if Edition.includesPlugins {
+                items.append(MenuItem("Plugins", .submenu { self.pluginItems() }, hint: "Make, install and reload plugins"))
+            }
+            items.append(MenuItem("Tools", .submenu { self.toolItems(simpleReader: true) }, hint: "VoiceOver voice, open at login, feedback and force quit"))
+        } else {
+            items.append(MenuItem("Tools", .submenu { self.toolItems(simpleReader: false) }, hint: "The apps TurnOver reads, the VoiceOver settings copy, feedback, force quit, plugins"))
+        }
+        items.append(MenuItem("Help", .submenu { self.helpItems(simpleReader: simpleReader) },
+                              hint: simpleReader ? "The guide, privacy and permissions, and updates" : "The guide, about TurnOver, updates and previous builds"))
         items.append(Self.supportItem)
-        items.append(contentsOf: extraItems)
+        // A practice window has no front app. Keep third-party callbacks out
+        // of its preview. It only reads titles one level into our own menus.
+        if !practice { items.append(contentsOf: extraItems) }
         // Your developer build beside the published TurnOver (issue 248, 7 Nov 2026): shown only when the other is installed.
         if let item = DeveloperSwitch.menuItem { items.append(item) }
         items.append(MenuItem("Quit TurnOver", .action { Speech.speakMessage(String(localized: "TurnOver quitting", comment: "TurnOver is about to quit")); DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { (TurnOverMenu.shared.quit ?? { NSApp.terminate(nil) })() } },
@@ -405,8 +493,14 @@ public final class TurnOverMenu {
     }
 
     /// Help: what is new to try, about, then the guide, updates, previous builds and uninstall (aboutItems, set by the app).
-    private func helpItems() -> [MenuItem] {
+    private func helpItems(simpleReader: Bool) -> [MenuItem] {
         var items: [MenuItem] = []
+        if let practiceShortcuts {
+            items.append(MenuItem("Practise the shortcuts", .action {
+                // Let the spoken menu close before giving the practice window focus.
+                DispatchQueue.main.async { practiceShortcuts() }
+            }, hint: "Try the four TurnOver shortcuts and hear the reader sounds"))
+        }
         // Help make TurnOver (9 Nov 2026): the welcome's page about the ways to help, again, its button opening GitHub.
         if HelpMakeTurnOver.show != nil {
             items.append(MenuItem("Help make TurnOver", .action { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { MainActor.assumeIsolated { HelpMakeTurnOver.show?() } } },
@@ -415,10 +509,15 @@ public final class TurnOverMenu {
         if let l = NewToTry.latest { items.append(MenuItem("What to test in build \(String(describing: l.build))", .submenu { NewToTry.menuItems() })) }
         items.append(MenuItem("About TurnOver", .action {
             let version = String(describing: Edition.version), build = String(describing: Edition.build)
+            if simpleReader {
+                Speech.speakMessage(String(localized: "TurnOver \(version), build \(build), adds navigation to VoiceOver. Choose which apps it navigates under Apps TurnOver reads.", comment: "About TurnOver alongside VoiceOver"))
+                return
+            }
             Speech.speakMessage(Coexist.on
                 ? String(localized: "TurnOver \(version), build \(build), a screen reader for the Mac. It reads the apps you give it under Tools; with CoExist on, VoiceOver reads the rest. Feature requests and bug reports through GitHub.", comment: "About TurnOver")
                 : String(localized: "TurnOver \(version), build \(build), a screen reader for the Mac. It reads the apps you give it under Tools. Feature requests and bug reports through GitHub.", comment: "About TurnOver"))
         }))
+        if simpleReader { items.append(MenuItem("Privacy and permissions", .submenu { self.privacyItems() })) }
         items.append(contentsOf: aboutItems)
         return items
     }
@@ -499,7 +598,10 @@ public final class TurnOverMenu {
     }
 
     package func thisAppReaderItem(name: String, bundle: String) -> MenuItem {
-        let turnOver = readsApp?(bundle) ?? config.applications.listedForTurnOver(bundle)
+        if LeadPolicy.prefersVoiceOver(bundle) {
+            return MenuItem("VoiceOver reads \(name)", .select {})
+        }
+        let turnOver = readsApp?(bundle) ?? SettingsBridge.configuredReaderLeads(bundle, apps: config.applications)
         let reader = turnOver ? "TurnOver" : "VoiceOver", other = turnOver ? "VoiceOver" : "TurnOver"
         // 10 Dec 2026: a temporary menu takeover can differ from the reader this row names.
         return MenuItem("\(name) is read by \(reader)", .action { self.switchReader?(!turnOver) },
@@ -535,10 +637,22 @@ public final class TurnOverMenu {
         [
             MenuItem("Every shortcut here", .action { GlobalCommands.openShortcutsList() }, hint: "Return runs one"),
             MenuItem("Keyboard help", .action { InputManager.toggleInputHelp() }, hint: "Each key says what it does, without doing it; VO-K turns it off again"),
-            // Back (19 Oct 2026): it went with the small TurnOver of 16 Oct and stayed out when the full one came back,
-            // though testers used it (a tester).
-            MenuItem("My own keys", .submenu { self.userKeyItems() }, hint: "Give any key to a command or an app, or take a key away from TurnOver"),
+            keyboardLayoutItem,
+            customKeysItem,
         ]
+    }
+
+    private var keyboardLayoutItem: MenuItem {
+        MenuItem("Keyboard layout", .cycle(
+            options: [String(localized: "Laptop", comment: "Keyboard layout without a number pad"),
+                      String(localized: "Full-size", comment: "Keyboard layout with a number pad")],
+            get: { config.keyboard.layout == "desktop" ? 1 : 0 },
+            set: { config.keyboard.layout = $0 == 1 ? "desktop" : "laptop" }),
+            hint: "Choose Full-size for a keyboard with a number pad. Your keyboard style stays the same.")
+    }
+
+    private var customKeysItem: MenuItem {
+        MenuItem("My own keys", .submenu { self.userKeyItems() }, hint: "Give any key to a command or an app, or take a key away from TurnOver")
     }
 
     /// Support TurnOver: opens Ko-fi, which needs no account. (GitHub Sponsors joins it as a second item once
@@ -552,6 +666,9 @@ public final class TurnOverMenu {
 
     private func feedbackItems() -> [MenuItem] {
         var items: [MenuItem] = []
+        items.append(MenuItem("Mark a problem", .action {
+            GlobalCommands.shared.script(named: "markProblem")?.handler(KeyboardGesture(keyCode: 0, modifiers: [], characters: "", timestamp: 0, isRepeat: false, flags: []))
+        }, hint: "Marks this moment for your next report without sending anything"))
         if !Feedback.marks.isEmpty {
             let n = Feedback.marks.count
             items.append(MenuItem(n == 1 ? "Send your 1 marked moment" : "Send your \(String(n)) marked moments", .action { Self.saveFeedback(includeSpeech: true) },
@@ -561,15 +678,40 @@ public final class TurnOverMenu {
                 Feedback.clearMarks(); Speech.speakMessage(String(localized: "marked moments forgotten", comment: "Feedback: the marked moments cleared"))
             }, hint: "Starts the count again without sending anything"))
         }
-        items.append(MenuItem("Send a report with what TurnOver said", .action { Self.saveFeedback(includeSpeech: true) },
-                              hint: "Best for finding a problem. It includes what TurnOver said in the last 15 minutes and around your marked moments, which may be the text of emails and pages you read"))
         items.append(MenuItem("Send a report without what TurnOver said", .action { Self.saveFeedback(includeSpeech: false) },
                               hint: "Keeps what you were reading private"))
+        items.append(MenuItem("Send a report with what TurnOver said", .action { Self.saveFeedback(includeSpeech: true) },
+                              hint: "Best for finding a problem. It includes what TurnOver said in the last 15 minutes and around your marked moments, which may be the text of emails and pages you read"))
         return items
     }
 
-    private func toolItems() -> [MenuItem] {
+    private func pointerItems() -> [MenuItem] {
         var items: [MenuItem] = []
+        if Trackpad.available {
+            items.append(MenuItem("Gesture control", .toggle(get: { Trackpad.controlOn }, set: { Trackpad.set($0) }), hint: "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G"))
+        }
+        // 2 Dec 2026: Mouse tracking moved here from Verbosity, next to Gesture control (Oliver: "a setting for trackpad and mouse").
+        items.append(MenuItem("Mouse tracking", .toggle(get: { config.presentation.mouseTracking }, set: { config.presentation.mouseTracking = $0; MouseTracking.refresh() }), hint: "Reads what is under the mouse pointer as it moves"))
+        return items
+    }
+
+    private func toolItems(simpleReader: Bool) -> [MenuItem] {
+        var items: [MenuItem] = []
+        if simpleReader {
+            items.append(MenuItem("Send feedback", .submenu { self.feedbackItems() }, hint: "Save a report or open the problem form"))
+            items.append(MenuItem("Force quit an app", .action { ForceQuit.open() }))
+            items.append(MenuItem("Open VoiceOver Voice Settings", .action { VoiceOverSettings.openVoiceSettings() }))
+            items.append(MenuItem("Open TurnOver at login", .toggle(get: { config.general.openAtLogin }, set: {
+                config.general.openAtLogin = $0
+                self.onGeneralChanged?()
+            })))
+            items.append(keyboardLayoutItem)
+            if !config.keyboard.userGestures.isEmpty { items.append(customKeysItem) }
+            if let h = handOverItem { items.append(h) }
+            // A saved override must remain reversible, even on the smaller menu.
+            if Trackpad.controlOn || config.presentation.mouseTracking { items += pointerItems() }
+            return items
+        }
         if config.applications.perAppReaders {
             items.append(MenuItem("Apps TurnOver reads", .submenu { self.applicationItems() }, hint: "Which apps TurnOver reads, and which VoiceOver reads (readers per app, Settings, Experimental)"))
         }
@@ -580,13 +722,31 @@ public final class TurnOverMenu {
         ]
         if let h = handOverItem { items.append(h) }
         if Edition.includesPlugins { items.append(MenuItem("Plugins", .submenu { self.pluginItems() }, hint: "Make, install and reload plugins")) }
-        if Trackpad.available {
-            items.append(MenuItem("Gesture control", .toggle(get: { Trackpad.controlOn }, set: { Trackpad.set($0) }), hint: "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G"))
-        }
-        // 2 Dec 2026: Mouse tracking moved here from Verbosity, next to Gesture control (Oliver: "a setting for trackpad and mouse").
-        items.append(MenuItem("Mouse tracking", .toggle(get: { config.presentation.mouseTracking }, set: { config.presentation.mouseTracking = $0; MouseTracking.refresh() }), hint: "Reads what is under the mouse pointer as it moves"))
+        items += pointerItems()
         // Until the Settings window has a Braille section (a contributor's, 21 Oct 2026), braille stays here.
         items.append(MenuItem("Braille", .submenu { self.brailleItems() }, hint: "Until braille has its section in Settings"))
+        return items
+    }
+
+    private func privacyItems() -> [MenuItem] {
+        var items = [
+            MenuItem("Apps that speak through TurnOver", .submenu { SpeechPort.shared.menuItems() },
+                     hint: "Review or revoke which apps can request speech"),
+            MenuItem("Open macOS Privacy and Security", .action {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security"), NSWorkspace.shared.open(url) { return }
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+            }, hint: "Manage Accessibility, Input Monitoring, and screen and audio permissions in System Settings"),
+        ]
+        // Keep a previously enabled debug port reversible from the smaller menu.
+        if config.games.readBigPicture {
+            items.append(MenuItem("Read Steam's Big Picture", .toggle(get: { config.games.readBigPicture }, set: {
+                config.games.readBigPicture = $0
+                Games.restartBigPicture()
+            }), hint: "Off removes Steam's debugging port when you restart Steam"))
+        }
+        if config.games.readBigPicture || NSWorkspace.shared.urlForApplication(withBundleIdentifier: Games.steamBundle) != nil {
+            items.append(MenuItem("Restart Steam", .action { Games.restartSteam() }))
+        }
         return items
     }
 
@@ -623,7 +783,8 @@ public final class TurnOverMenu {
 
     /// Making, reloading and listing plugins (the plugin design notes).
     private func pluginItems() -> [MenuItem] {
-        var items: [MenuItem] = []
+        var items = [MenuItem("Plugin library", .submenu { PluginLibrary.menuItems() },
+                              hint: "Find app plugins and optional keyboard styles. Installing a keyboard keeps your current keys until you choose to switch.")]
         if let pid = API.focusPid, let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier != Bundle.main.bundleIdentifier {
             let name = app.bundleIdentifier == Games.steamHelperBundle ? "Steam" : (app.localizedName ?? String(localized: "this app", comment: "An application with no name"))   // Big Picture's process, to the person: Steam
             for ai in PluginAI.allCases {
@@ -632,16 +793,10 @@ public final class TurnOverMenu {
             }
             items.append(MenuItem("Write a plugin for \(name) yourself", .action { PluginAI.startByHand(pid: pid) }, hint: "A starter folder with the guide, a snapshot of the app and its menus"))
         }
-        items.append(MenuItem("Plugin library", .action { DispatchQueue.main.async { PluginLibrary.open() } }, hint: "Plugins others have made, checked and signed; each says what it can do before it installs"))
         if Edition.includesPluginScripts {
             items.append(MenuItem("NVDA add-ons", .submenu { NVDAStoreMenu.items() }, hint: "Find an add-on in NVDA's store and convert it into a draft plugin for your own AI tool or you to finish. Asks NVDA's store only after you agree"))
         }
         items.append(MenuItem("Open the plugin guide", .action { DispatchQueue.main.async { PluginAI.openGuide() } }))
-        if Trackpad.available {
-            items.append(MenuItem("Gesture control", .toggle(get: { Trackpad.controlOn }, set: { Trackpad.set($0) }), hint: "The trackpad's gestures: VoiceOver's, or NVDA's in the Windows style. Also Command Control Comma, G; or hold the TurnOver key and turn two fingers, clockwise for on"))
-        }
-        // 2 Dec 2026: Mouse tracking moved here from Verbosity, next to Gesture control (Oliver: "a setting for trackpad and mouse").
-        items.append(MenuItem("Mouse tracking", .toggle(get: { config.presentation.mouseTracking }, set: { config.presentation.mouseTracking = $0; MouseTracking.refresh() }), hint: "Reads what is under the mouse pointer as it moves"))
         if PluginTry.anyConsent {
             items.append(MenuItem("Stop AIs trying keys", .action { PluginTry.revokeAll() }, hint: "Making a plugin let an AI try keys in that app for three hours; this ends it now"))
         }
@@ -665,25 +820,15 @@ public final class TurnOverMenu {
                     : m.apps.map { b in NSRunningApplication.runningApplications(withBundleIdentifier: b).first?.localizedName ?? Self.appName(for: b) }.joined(separator: ", ")
                 let folder = p.folder
                 let author = PluginLibrary.receipt(folder)?.author ?? m.author
-                var title = String(localized: "\(m.name) \(String(describing: m.version)), for \(apps)", comment: "A plugin: its name, version and apps")
+                var title = apps.isEmpty
+                    ? String(localized: "\(m.name) \(String(describing: m.version))", comment: "A plugin: its name and version")
+                    : String(localized: "\(m.name) \(String(describing: m.version)), for \(apps)", comment: "A plugin: its name, version and apps")
                 if let author { title += String(localized: ", by \(author)", comment: "A plugin's author, after its name") }
                 if let view = p.profile?.view { title += String(localized: ", a \(String(describing: view.kind)) view", comment: "A plugin's kind of view (chat, media)") }
                 // A fix that ships inside TurnOver (Resources/fixes) can't be moved out of the app: no Remove for it.
                 let shipped = ProfileStore.shippedFixes.map { folder.path.hasPrefix($0.path) } ?? false
                 if shipped { title += String(localized: ", comes with TurnOver", comment: "A plugin that ships inside TurnOver") }
-                items.append(MenuItem(verbatim: title, .submenu {
-                    var sub: [MenuItem] = [
-                    MenuItem("About", .action {
-                        let p2 = ProfileStore.shared.plugins.first { $0.manifest?.id == m.id }?.profile
-                        let n = (p2?.labels?.count ?? 0, p2?.keys?.count ?? 0, p2?.watch?.count ?? 0)
-                        Speech.speakMessage(String(localized: "\(m.description ?? m.name). \(String(n.0)) labels, \(String(n.1)) keys, \(String(n.2)) watched.", comment: "About a plugin: its description, then what it has"))
-                    }),
-                    ]
-                    // With plugin scripts on (stage B, 16 Nov 2026): the plugin's options, and who to tell about a problem with it.
-                    if Edition.includesPluginScripts { sub += ScriptPlugins.pluginItems(for: m) }
-                    if !shipped { sub.append(MenuItem("Remove", .action { Self.removePlugin(at: folder, name: m.name) }, hint: "Moves it to the Trash; put it back from there to have it again")) }
-                    return sub
-                }))
+                items.append(MenuItem(verbatim: title, .submenu { Self.installedPluginItems(p) }))
             } else {
                 let folder = p.folder
                 items.append(MenuItem("\(p.folder.lastPathComponent): does not load. \(p.error ?? "")", .submenu {[
@@ -694,18 +839,46 @@ public final class TurnOverMenu {
         return items
     }
 
+    package func openInstalledPlugin(_ plugin: LoadedPlugin) {
+        guard let manifest = plugin.manifest else { return }
+        openList(verbatim: manifest.name, items: Self.installedPluginItems(plugin))
+    }
+
+    package static func installedPluginItems(_ plugin: LoadedPlugin) -> [MenuItem] {
+        guard let m = plugin.manifest else { return [] }
+        let folder = plugin.folder
+        let keyboardStyle = KeyboardStylePlugin(rawValue: m.id)
+        var items = keyboardStyle == nil ? [] : KeyboardStylePlugin.items(at: folder)
+        items.append(MenuItem("About", .action {
+            if keyboardStyle != nil {
+                Speech.speakMessage(m.description ?? m.name)
+                return
+            }
+            let profile = ProfileStore.shared.plugins.first { $0.manifest?.id == m.id }?.profile
+            let n = (profile?.labels?.count ?? 0, profile?.keys?.count ?? 0, profile?.watch?.count ?? 0)
+            Speech.speakMessage(String(localized: "\(m.description ?? m.name). \(String(n.0)) labels, \(String(n.1)) keys, \(String(n.2)) watched.", comment: "About a plugin: its description, then what it has"))
+        }))
+        if Edition.includesPluginScripts { items += ScriptPlugins.pluginItems(for: m) }
+        let shipped = ProfileStore.shippedFixes.map { folder.path.hasPrefix($0.path) } ?? false
+        if !shipped { items.append(MenuItem("Remove", .action { Self.removePlugin(at: folder, name: m.name) }, hint: "Moves it to the Trash; put it back from there to have it again")) }
+        return items
+    }
+
     /// Removing a plugin, as NVDA's add-on store does (14 Oct 2026: build 19's library could install but nothing
     /// could take a plugin away). To the Trash, not deleted, so it can be put back; then the plugins are reloaded.
     static func removePlugin(at folder: URL, name: String) {
         guard folder.deletingLastPathComponent().standardizedFileURL == ProfileStore.folder.standardizedFileURL else {
             Log.warning("plugin remove refused: \(folder.lastPathComponent) is not in the plugins folder"); return
         }
+        let usedStyle = KeyboardStylePlugin.installed(at: folder)?.style == config.general.style
         do {
             try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
             Log.io("plugin removed to the Trash: \(folder.lastPathComponent)")
             ProfileStore.shared.reload(force: true, quiet: true)
             shared.close()
-            Speech.speakMessage(String(localized: "\(name) removed. It is in the Trash.", comment: "A plugin removed: %@ is its name"))
+            let removed = String(localized: "\(name) removed. It is in the Trash.", comment: "A plugin removed: %@ is its name")
+            let words = usedStyle ? removed + " " + GlobalCommands.setKeyboardStyle(.voiceOver, quietly: true) : removed
+            Speech.speakMessage(words)
         } catch {
             Log.warning("plugin remove failed: \(folder.lastPathComponent): \(error.localizedDescription)")
             Speech.speakMessage(String(localized: "\(name) could not be removed: \(error.localizedDescription)", comment: "A plugin not removed: %1$@ is its name, %2$@ the error"))
@@ -714,12 +887,26 @@ public final class TurnOverMenu {
 
     /// Installed by the app: applying "open at login" and "show in the menu bar" is the Mac layer's job.
     public var onGeneralChanged: (() -> Void)?
+
+    private func readerAppItems() -> [MenuItem] {
+        guard config.applications.leadMode != "voiceover" else {
+            return [MenuItem("VoiceOver reads everywhere. Press Command Control Comma, then A to change who reads.", .select {})]
+        }
+        return SettingsBridge.currentReaderApps().map { app in
+            MenuItem("Read \(app.name) with TurnOver", .toggle(get: { SettingsBridge.configuredReaderLeads(app.bundle, apps: config.applications) }, set: { on in
+                if SettingsBridge.changeReader(app.bundle, toTurnOver: on, settings: &config) {
+                    self.leadModeChanged?()
+                }
+            }), hint: "Off gives this app to VoiceOver")
+        }
+    }
+
     /// Which applications TurnOver leads in: the listed ones and every regular application running now.
     private func applicationItems() -> [MenuItem] {
         // Each app is in one list or another, so where it is says who reads it (docs/MENU-PLAN.md).
         var items: [MenuItem] = []
-        if let app = AppRequest.frontApp, let bundle = app.bundleIdentifier {
-            let turnOver = readsApp?(bundle) ?? config.applications.listedForTurnOver(bundle)
+        if let app = AppRequest.frontApp, let bundle = app.bundleIdentifier, !LeadPolicy.prefersVoiceOver(bundle) {
+            let turnOver = readsApp?(bundle) ?? SettingsBridge.configuredReaderLeads(bundle, apps: config.applications)
             let reader = turnOver ? "TurnOver" : "VoiceOver", other = turnOver ? "VoiceOver" : "TurnOver"
             let front = app.localizedName ?? String(localized: "The app in front", comment: "The application in front, when it has no name")
             items.append(MenuItem("\(front), the app in front: read by \(reader)", .action { self.switchReader?(!turnOver) },
@@ -744,14 +931,15 @@ public final class TurnOverMenu {
                 }
                 config.applications.give(b, toTurnOver: toTurnOver)
                 config.save()
+                self.leadModeChanged?()
                 let reader = toTurnOver ? "TurnOver" : "VoiceOver"
                 Speech.speakMessage(String(localized: "\(name(b)): \(reader) reads it now", comment: "An app moved to a reader: %1$@ is the app, %2$@ TurnOver or VoiceOver"))
             }
         }
         let apps = config.applications
         // Every app the lists know of, and every installed one, shown by who reads it in this mode.
-        let known = Set(apps.leadBundles + apps.voiceOverBundles + installed.map(\.0) + (Edition.supportedApps + Edition.devApps).map(\.bundle))
-        let byTurnOver = known.filter { b in b != Bundle.main.bundleIdentifier && apps.listedForTurnOver(b)
+        let known = Set(apps.leadBundles + apps.voiceOverBundles + apps.voiceOverBundlesInAppsMode + installed.map(\.0) + (Edition.supportedApps + Edition.devApps).map(\.bundle))
+        let byTurnOver = known.filter { b in b != Bundle.main.bundleIdentifier && SettingsBridge.configuredReaderLeads(b, apps: apps)
             && (apps.leadMode == "apps" || NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) != nil) }
             .sorted { name($0).lowercased() < name($1).lowercased() }
         items.append(MenuItem(byTurnOver.count == 1 ? "Read by TurnOver, 1 app" : "Read by TurnOver, \(String(byTurnOver.count)) apps", .submenu {
@@ -761,7 +949,7 @@ public final class TurnOverMenu {
             }
         }))
         let supported = (Edition.supportedApps + Edition.devApps).filter { a in
-            !apps.listedForTurnOver(a.bundle) && NSWorkspace.shared.urlForApplication(withBundleIdentifier: a.bundle) != nil
+            !LeadPolicy.prefersVoiceOver(a.bundle) && !SettingsBridge.configuredReaderLeads(a.bundle, apps: apps) && NSWorkspace.shared.urlForApplication(withBundleIdentifier: a.bundle) != nil
         }
         items.append(MenuItem(supported.count == 1 ? "Read by VoiceOver, supported, 1 app" : "Read by VoiceOver, supported, \(String(supported.count)) apps", .submenu {
             supported.isEmpty ? [MenuItem("None: TurnOver reads them all", .action {})] : supported.map { a in
@@ -769,7 +957,7 @@ public final class TurnOverMenu {
                          hint: String(localized: "Return gives it to TurnOver", comment: "A hint in the TurnOver menu"))
             }
         }, hint: "Apps TurnOver works with, which VoiceOver reads for now"))
-        let others = installed.filter { !Edition.isVerified($0.0) && !apps.listedForTurnOver($0.0) }
+        let others = installed.filter { !Edition.isVerified($0.0) && !LeadPolicy.prefersVoiceOver($0.0) && !SettingsBridge.configuredReaderLeads($0.0, apps: apps) }
         items.append(MenuItem("Other apps on this Mac, \(String(others.count))", .submenu {
             others.sorted { $0.1.lowercased() < $1.1.lowercased() }.map { a in
                 MenuItem(verbatim: a.1, move(a.0, toTurnOver: true), hint: String(localized: "Not yet checked with TurnOver; it may read badly. Return gives it to TurnOver", comment: "A hint in the TurnOver menu"))
@@ -824,7 +1012,7 @@ public final class TurnOverMenu {
         return [MenuItem("Ask for \(app.localizedName ?? String(localized: "this app", comment: "An application with no name")) to be tuned", .action { AppRequest.request() }, hint: "Finds what the app is built with and writes the request for you, by email.")]
     }
 
-    private static func appName(for bundle: String) -> String {
+    static func appName(for bundle: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "") }
         return bundle
     }

@@ -9,7 +9,7 @@ import AXFixtures
 // by itself and the reading place was lost. Public sample text only.
 func claudeReadingReturnTests() {
     struct Trial {
-        let state: ClaudeReadingReturn
+        let state: ReadingReturn
         let page: BrowseModeDocument
         let trial: ModeWordsTrial
         let sent: Locked<[String]>
@@ -17,11 +17,13 @@ func claudeReadingReturnTests() {
         let reading: Int
         var prompt: TurnOverObject { ObjectFactory.make(AXReplay.element(5)) }
     }
-    func withReturn(leftInFocusMode: Bool = false, _ body: (Trial) -> Void) {
+    func withReturn(leftInFocusMode: Bool = false, codex: Bool = false, _ body: (Trial) -> Void) {
         let focus = API.focusObject, ancestors = API.focusAncestors, before = API.focusTreeInterceptor
         let poster = KeyboardGesture.poster
-        let fixture = AXFixture(app: "Public Claude return", bundle: "test.claude-reading-return", recorded: "synthetic", root: 0, application: 6, focus: 5, nodes: [
-            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://claude.ai/epitaxy/public-sample"), "AXParent": .element(6), "AXChildren": .elements([1, 7, 8, 9, 5])]),
+        let composer = codex ? "Work with Codex" : "Prompt"
+        let url = codex ? "https://example.test/shell" : "https://claude.ai/epitaxy/public-sample"
+        let fixture = AXFixture(app: "Public conversation return", bundle: "test.reading-return", recorded: "synthetic", root: 0, application: 6, focus: 5, nodes: [
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url(url), "AXTitle": .string("Sample discussion"), "AXParent": .element(6), "AXChildren": .elements([1, 10, 7, 8, 9, 5])]),
             .init(id: 1, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Hide sidebar"), "AXParent": .element(0)]),
             // Each line of the reply in a block of its own, as Claude's rows are.
             .init(id: 7, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([2])]),
@@ -30,8 +32,9 @@ func claudeReadingReturnTests() {
             .init(id: 2, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("The reply starts here."), "AXParent": .element(7)]),
             .init(id: 3, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("The reading stopped on this line."), "AXParent": .element(8)]),
             .init(id: 4, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("The reply ends here."), "AXParent": .element(9)]),
-            .init(id: 5, attrs: ["AXRole": .string("AXTextArea"), "AXTitle": .string("Prompt"), "AXValue": .string(""), "AXParent": .element(0)]),
+            .init(id: 5, attrs: ["AXRole": .string("AXTextArea"), "AXTitle": .string(composer), "AXValue": .string(""), "AXParent": .element(0)]),
             .init(id: 6, attrs: ["AXRole": .string("AXApplication"), "AXChildren": .elements([0])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXHeading"), "AXTitle": .string("Codex said:"), "AXHeadingLevel": .number(4), "AXParent": .element(0)]),
         ])
         AXReplay.load(fixture)
         // Speech observed after Speech.enqueue's real gates, as the browse mode return tests observe it.
@@ -51,7 +54,11 @@ func claudeReadingReturnTests() {
             AXReplay.unload()
             trial.restore()
         }
-        let state = ClaudeReadingReturn(pid: AXReplay.element(0).pid)
+        let pid = AXReplay.element(0).pid
+        let state = codex
+            ? ReadingReturn(pid: pid, composer: composer, category: "Codex", pasteCommand: "codex_pasteIntoComposer", pasteDescription: "Paste into the composer",
+                            mayFocusDocumentFirst: true, conversation: { page, _ in CodexTranscript.readingReturnIdentity(in: page.webArea) })
+            : ReadingReturn(pid: pid, composer: composer, category: "Claude", pasteCommand: "claude_pasteIntoPrompt", pasteDescription: "Paste into the prompt")
         // Reading down the reply in browse mode, with the Prompt's native focus left where it was.
         let prompt = ObjectFactory.make(AXReplay.element(5))
         API.setFocusObject(prompt, ancestors: [], interceptor: page)
@@ -157,7 +164,7 @@ func claudeReadingReturnTests() {
     }
     test("Claude reading return: a Prompt focus long after the return is not the app's own") {
         withReturn { t in
-            let later = Date().addingTimeInterval(ClaudeReadingReturn.arrivalWindow + 0.1)
+            let later = Date().addingTimeInterval(ReadingReturn.arrivalWindow + 0.1)
             t.state.now = { later }
             check(!promptTakesFocus(t), "a late focus goes the ordinary way")
         }
@@ -169,6 +176,39 @@ func claudeReadingReturnTests() {
             API.setFocusObject(other, ancestors: [], interceptor: t.page)
             check(!t.state.keepsPlace(on: Event(.gainFocus, other)), "a button's focus is the page's")
             check(!promptTakesFocus(t), "a later Prompt focus is not the return")
+        }
+    }
+    test("Codex reading return: the document can receive focus before the composer without replacing the reading line") {
+        withReturn(codex: true) { t in
+            let web = ObjectFactory.make(AXReplay.element(0))
+            t.page.focusFromOutside = true
+            API.setFocusObject(web, ancestors: [], interceptor: t.page)
+            check(t.state.keepsPlace(on: Event(.gainFocus, web)), "the document briefly receives focus")
+            API.setFocusObject(t.prompt, ancestors: [], interceptor: t.page)
+            check(t.state.keepsPlace(on: Event(.gainFocus, t.prompt)), "the composer then receives focus inside the document")
+            t.trial.advance(0.4)
+            expect(t.page.position, t.reading, "the reading line is retained")
+            expect(t.trial.words.filter { $0.contains("The reading stopped on this line.") }.count, 1, "the line is read once")
+            let paste = KeyboardGesture(identifier: "kb:command+v")!
+            t.state.script(for: paste, owner: t.owner)?.handler(paste)
+            check(t.page.passThrough, "paste enters focus mode on the composer")
+            expect(t.sent.value, ["kb:command+v"], "paste reaches the composer once")
+        }
+    }
+    test("Codex reading return: another conversation can reuse the shell URL but must get normal focus") {
+        withReturn(codex: true) { t in
+            _ = AXReplay.element(0).set(kAXTitleAttribute, "Another sample discussion" as CFString)
+            check(!promptTakesFocus(t), "a changed title invalidates the saved shell identity")
+        }
+    }
+    test("Codex reading return: only automatic composer focus resumes the same reply") {
+        withReturn(codex: true) { t in
+            check(promptTakesFocus(t), "direct composer focus retains the reply")
+            expect(t.page.position, t.reading, "the cursor stays on its line")
+        }
+        withReturn(codex: true) { t in
+            ScriptHandler.noteKeyArrived(KeyboardGesture(identifier: "kb:tab")!)
+            check(!promptTakesFocus(t), "composer focus following a key takes the ordinary path")
         }
     }
 }

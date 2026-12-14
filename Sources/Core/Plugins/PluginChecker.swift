@@ -2,6 +2,7 @@
 // Checking a plugin against the running app (turnover-plugin check, and the TurnOver menu's
 // "Install a plugin from the clipboard"): what each rule matches, what TurnOver will say,
 // and the problems to fix. Plain lines, so the same report serves an AI and a person.
+import Darwin
 import Foundation
 import AppKit
 import ApplicationServices
@@ -31,6 +32,7 @@ public enum PluginChecker {
         let app = m.apps.compactMap { b in NSRunningApplication.runningApplications(withBundleIdentifier: b).first?.localizedName }.first ?? m.name
         // Which apps it claims, said first: a pasted answer that named Mail beside the app the brief was for went into
         // Mail without a word (a code review, 14 Oct 2026).
+        if let plugin = KeyboardStylePlugin(rawValue: m.id) { return (["it lets you choose \(plugin.style.spokenName) in TurnOver"], false) }
         let appNames = m.apps.map { b in NSRunningApplication.runningApplications(withBundleIdentifier: b).first?.localizedName
             ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: b).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? b }
         var lines: [String] = ["it works in \(appNames.joined(separator: " and "))"]; var risky = false
@@ -74,7 +76,8 @@ public enum PluginChecker {
         guard let manifest = plugin.manifest, let profile = plugin.profile else {
             r.problems = 1; r.summary = "does not load: \(plugin.error ?? "?")"; line("The plugin does not load: \(plugin.error ?? "?")"); return r
         }
-        line("\(manifest.name) \(manifest.version): loads. For: \(manifest.apps.joined(separator: ", "))")
+        let forApps = manifest.apps.isEmpty ? "" : " For: \(manifest.apps.joined(separator: ", "))"
+        line("\(manifest.name) \(manifest.version): loads.\(forApps)")
         if let v = profile.view {
             line("A \(v.kind) view for \(manifest.apps.joined(separator: ", ")).")
             if let c = v.chat, let recipe = plugin.recipes.first {
@@ -172,31 +175,89 @@ public enum PluginChecker {
         return r
     }
 
-    /// Install a loaded plugin into TurnOver's plugins folder; returns where.
+    /// Install a loaded plugin into TurnOver's plugins folder.
     @discardableResult
     public static func install(_ plugin: LoadedPlugin) throws -> URL {
-        guard let m = plugin.manifest else { throw NSError(domain: "TurnOver", code: 2, userInfo: [NSLocalizedDescriptionKey: plugin.error ?? "does not load"]) }
-        // TurnOver's way in and way out stay its own, whoever installs (the plugin design notes, decision 4).
-        if let why = PluginPolicy.refusals(plugin.profile).first {
-            throw NSError(domain: "TurnOver", code: 5, userInfo: [NSLocalizedDescriptionKey: why])
+        try install(plugin, in: ProfileStore.folder)
+    }
+
+    @discardableResult
+    package static func install(_ plugin: LoadedPlugin, in root: URL, addReceipt: ((URL) throws -> Void)? = nil,
+                        verifyReceipt: ((URL) throws -> Void)? = nil,
+                        checkDestination: ((URL?) throws -> Void)? = nil,
+                        copy: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }) throws -> URL {
+        guard let manifest = plugin.manifest, PluginManifest.isValidID(manifest.id) else {
+            throw installError(plugin.error ?? "The plugin has no valid identifier.")
         }
+        if let plugin = KeyboardStylePlugin(rawValue: manifest.id), addReceipt == nil || verifyReceipt == nil {
+            throw installError(plugin.installHint)
+        }
+        let destination = root.appendingPathComponent(manifest.id, isDirectory: true)
+        @MainActor func validate(_ folder: URL) throws {
+            let validated = ProfileStore.load(folder: folder)
+            guard validated.manifest?.id == manifest.id, validated.manifest?.version == manifest.version,
+                  validated.scriptHash == plugin.scriptHash else {
+                throw installError(validated.error ?? "The plugin changed while being prepared.")
+            }
+        }
+        try replacePlugin(at: destination, replacing: KeyboardStylePlugin(rawValue: manifest.id) == nil,
+                          checkDestination: checkDestination) { staged in
+            // Copying a script never approves it.
+            for name in ["manifest.json", "profile.json", PluginFormat.scriptName, "signature.json"] {
+                let source = plugin.folder.appendingPathComponent(name)
+                let required = name == "manifest.json" || (name == "profile.json" && manifest.script == nil)
+                if required || FileManager.default.fileExists(atPath: source.path) {
+                    try copy(source, staged.appendingPathComponent(name))
+                }
+            }
+            try validate(staged)
+            try addReceipt?(staged)
+            try verifyReceipt?(staged)
+        } verify: {
+            try validate($0)
+            try verifyReceipt?($0)
+        }
+        return destination
+    }
+
+    static func installError(_ text: String) -> NSError {
+        NSError(domain: "TurnOver", code: 2, userInfo: [NSLocalizedDescriptionKey: text])
+    }
+
+    /// Stage on the destination volume. Keep the directory that used to be live until read-back succeeds.
+    static func replacePlugin(at destination: URL, replacing: Bool = true, checkDestination: ((URL?) throws -> Void)? = nil,
+                              prepare: (URL) throws -> Void, verify: (URL) throws -> Void) throws {
         let fm = FileManager.default
-        guard PluginManifest.isValidID(m.id) else { throw NSError(domain: "TurnOver", code: 4, userInfo: [NSLocalizedDescriptionKey: "its id \"\(m.id)\" is not a plain name"]) }
-        let dest = ProfileStore.folder.appendingPathComponent(m.id, isDirectory: true)
-        // Never anything outside the plugins folder, whatever the id says.
-        guard dest.standardizedFileURL.deletingLastPathComponent().path == ProfileStore.folder.standardizedFileURL.path else {
-            throw NSError(domain: "TurnOver", code: 4, userInfo: [NSLocalizedDescriptionKey: "it would install outside the plugins folder"])
+        let root = destination.deletingLastPathComponent()
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let stage = root.appendingPathComponent(".turnover-stage-" + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false)
+        var preserveStage = false
+        defer { if !preserveStage { try? fm.removeItem(at: stage) } }
+        try prepare(stage)
+
+        func swap() throws {
+            guard renameatx_np(AT_FDCWD, stage.path, AT_FDCWD, destination.path, UInt32(RENAME_SWAP)) == 0 else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
         }
-        try fm.createDirectory(at: ProfileStore.folder, withIntermediateDirectories: true)
-        try? fm.removeItem(at: dest)
-        try fm.createDirectory(at: dest, withIntermediateDirectories: true)
-        // A plugin with a script brings main.js and, if the author signed it, signature.json. Copying never approves
-        // the script: that is the person's, on this Mac (docs/PLUGIN-SCRIPTS-PLAN.md, "Approval").
-        for f in ["manifest.json", "profile.json", PluginFormat.scriptName, "signature.json"] {
-            let from = plugin.folder.appendingPathComponent(f)
-            let required = f == "manifest.json" || (f == "profile.json" && plugin.manifest?.script == nil)   // the others only if there
-            if required || fm.fileExists(atPath: from.path) { try fm.copyItem(at: from, to: dest.appendingPathComponent(f)) }
+
+        let replaces = fm.fileExists(atPath: destination.path)
+        try checkDestination?(replaces ? destination : nil)
+        if replaces, !replacing { throw installError(String(localized: "A plugin with this name is already installed.")) }
+        if replaces { try swap() }
+        else { try fm.moveItem(at: stage, to: destination) }
+        do { try verify(destination) }
+        catch {
+            do {
+                if replaces { try swap() }
+                else { try fm.moveItem(at: destination, to: stage) }
+            } catch {
+                preserveStage = replaces
+                Log.error("plugin: rollback failed; previous files, if any, kept at \(stage.lastPathComponent): \(error)")
+                throw error
+            }
+            throw error
         }
-        return dest
     }
 }

@@ -250,7 +250,7 @@ public final class FlatView {
         guard case .position(let n) = item.key else { then(nil, nil); return }
         let adapter = self.adapter, viewName = self.name
         lock.lock(); let kept = rows.indices.contains(n) ? rows[n] : nil; let expected = names[n]; resolving = true; lock.unlock()
-        Log.io("flat view \(viewName): resolving row \(n + 1)\(expected.map { " (\($0))" } ?? "")")
+        Log.io("flat view \(viewName): resolving row \(n + 1)\(expected.map { " (\(Log.words($0)))" } ?? "")")
         actQueue.async {
             defer { self.lock.lock(); self.resolving = false; self.lock.unlock() }
             let end = Date().addingTimeInterval(3.0)
@@ -293,7 +293,8 @@ public final class FlatView {
                 }
                 usleep(250_000)
             }
-            Log.io("flat view \(viewName): could not open row \(n + 1)\(expected.map { " (\($0))" } ?? ""): \(reason)\(answered.map { "; it answered \($0)" } ?? "")")
+            // 11 Dec 2026 audit: the failure reason can include both the expected and the fresh row names.
+            Log.io("flat view \(viewName): could not open row \(n + 1)\(expected.map { " (\(Log.words($0)))" } ?? ""): \(Log.words(reason))\(answered.map { "; it answered \(Log.words($0))" } ?? "")")
             let said = reason
             DispatchQueue.main.async { MainActor.assumeIsolated { Speech.speakMessage(String(localized: "Not opened: \(said).", comment: "Spoken message")); then(nil, nil) } }
         }
@@ -337,7 +338,7 @@ public final class FlatView {
         func scan() -> CGPoint? {
             var best: CGPoint?; var bestScore = -1
             var hits = 0, items = 0; var seen: [String: CGPoint] = [:]
-            defer { Log.io("flat view: scan of \(Int(area.width))x\(Int(area.height)) at \(Int(area.minX)),\(Int(area.minY)): \(hits) hits, \(items) on rows, named: \(seen.sorted { $0.value.y < $1.value.y }.map { "\($0.key.prefix(18))@\(Int($0.value.x)),\(Int($0.value.y))" }.joined(separator: " | ").prefix(400))") }
+            defer { Log.io("flat view: scan of \(Int(area.width))x\(Int(area.height)) at \(Int(area.minX)),\(Int(area.minY)): \(hits) hits, \(items) on rows, named: \(scanRowNames(seen))") }
             var y = area.minY + 20
             while y < area.maxY - 10 {
                 var x = area.minX + 20
@@ -399,6 +400,13 @@ public final class FlatView {
             k += 1
         }
         return nil
+    }
+
+    nonisolated package static func scanRowNames(_ seen: [String: CGPoint]) -> String {
+        let rows = seen.sorted { $0.value.y < $1.value.y }.map { name, point in
+            "\(Log.words(String(name.prefix(18))))@\(Int(point.x)),\(Int(point.y))"
+        }
+        return String(rows.joined(separator: " | ").prefix(400))
     }
 
     nonisolated static func hitAgrees(_ e: AXUIElement, name: String, adapter: FlatAdapter) -> Bool {

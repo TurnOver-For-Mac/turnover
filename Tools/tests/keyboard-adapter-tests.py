@@ -34,10 +34,8 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=windows.replace('let time = ContinuousClock.now\n            let interval = Duration.seconds(max(1, NSEvent.doubleClickInterval))',
                             'let time = Audit.controlClock.value\n            let interval = Duration.seconds(max(1, Audit.doubleClickInterval.value))')
     windows=windows.replace('lastControlTap.value = ContinuousClock.now', 'lastControlTap.value = Audit.controlClock.value')
-    windows=windows.replace('!IsSecureEventInputEnabled(), browseFocus.allowsApplicationShortcuts(in: front.visit)',
-                            '!Audit.browserSecureInput.value, browseFocus.allowsApplicationShortcuts(in: front.visit)')
-    windows=windows.replace('IsSecureEventInputEnabled() || !browseFocus.allowsApplicationShortcuts',
-                            'Audit.browserSecureInput.value || !browseFocus.allowsApplicationShortcuts')
+    # A real password field in the foreground must not change the simulated keyboard session.
+    windows=windows.replace('IsSecureEventInputEnabled()', 'Audit.secureInput.value')
     windows=body(windows,'private static func submitBrowseCommand(_ name:', 'Audit.browseCommands.value.append(name)')
     windows=windows.replace('Self.posting.async { Self.postChord(t, source: source) }', 'Self.postChord(t, source: source)')
     windows=windows.replace('Self.posting.async { [self] in', 'do {')
@@ -51,14 +49,15 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     windows=windows.replace('Log.markOrCopy(announce: Self.say)', 'Audit.commands.value.append("mark log")')
     windows=windows.replace('let now = ContinuousClock.now', 'let now = Audit.browseClock.value')
     windows=windows.replace('VoiceOverSettings.appleScriptEnabled()', 'Audit.readAppleScriptPreference()')
+    # 12 Dec 2026: a chord with no VoiceOver equivalent plays a tone, distinct from WrapBoundary.
+    windows=windows.replace('Tones.unmappedReaderChord()', 'Audit.unmapped.value += 1')
     windows=body(windows,'private static func unavailable()', 'Audit.unavailable.value += 1')
     windows=body(windows,'static func say(_ text:', 'Audit.messages.value.append(text)')
     windows=windows.replace('Log.openInTextEdit()', 'Audit.openLog()')
     windows=windows.replace('NVDAMouse.click(right: right, announce: Self.say)', 'Audit.clickAtPointer(right: right)')
     windows=windows.replace('NVDAMouse.click(right: true, announce: Self.say)', 'Audit.clickAtPointer(right: true)')
     windows=windows.replace('NVDAMouse.lock(right: right, announce: Self.say)', 'Audit.lockAtPointer(right: right)')
-    windows=windows.replace('if owned, connect != 0 { IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), KeySettings.current.insertIsTurnOver ? realCapsOn : false) }',
-                            'if owned { Audit.lockStates.value.append(KeySettings.current.insertIsTurnOver ? realCapsOn : false) }')
+    windows=body(windows,'private func setLock(', 'Audit.lockStates.value.append(on)')
     windows=windows.replace('private func handle(_ type:', 'func handle(_ type:')
     windows=windows.replace('static let shared = WindowsKeyLayer()', '''static let shared = WindowsKeyLayer()
     func auditPrepare() {
@@ -106,7 +105,7 @@ Audit.targets.value.append(.init(code: t.code, flags: t.flags, times: t.times))'
     browse_focus=browse_focus.replace('ContinuousClock.now', 'Audit.browseClock.value')
     p.joinpath('WindowsBrowseFocus.swift').write_text(browse_focus)
     handler=(repo/'Sources/TurnOver/KeyboardHandler.swift').read_text()
-    handler=body(handler,'    init()', '')
+    handler=body(handler,'    @MainActor init()', '')
     handler=body(handler,'    func setLock(', 'Audit.lockStates.value.append(on)')
     handler=handler.replace('let nowNs = DispatchTime.now().uptimeNanoseconds', 'let nowNs = Audit.keyTime.value ?? DispatchTime.now().uptimeNanoseconds')
     handler=handler.replace('private func tapEvent(_ type:', 'func tapEvent(_ type:')
@@ -178,7 +177,7 @@ nonisolated enum Audit {
  static let controlClock = Locked(ContinuousClock.now)
  static let controlHeld = Locked(false)
  static let doubleClickInterval = Locked<TimeInterval>(0.5)
- static let browserSecureInput = Locked(false)
+ static let secureInput = Locked(false)
  static func openLog() -> Bool { commands.value.append("log"); return true }
  static func clickAtPointer(right: Bool) { commands.value.append(right ? "right click" : "left click") }
  static func lockAtPointer(right: Bool) { commands.value.append(right ? "right lock" : "left lock") }
@@ -192,6 +191,7 @@ nonisolated enum Audit {
   return appleScriptEnabled.value
  }
  static let unavailable = Locked(0)
+ static let unmapped = Locked(0)
  static let messages = Locked<[String]>([])
  static let focusDelays = Locked<[TimeInterval]>([])
  static let focusObservesBoth = Locked(true)
@@ -290,6 +290,7 @@ nonisolated func onMain(after delay: TimeInterval = 0, _ body: @escaping @MainAc
 nonisolated enum InputManager {
  static var isAsleep: Bool { Audit.asleep.value }
  static func isAsleep(bundle: String) -> Bool { Audit.asleep.value }
+ static func isAsleep(_ pid: pid_t) -> Bool { Audit.asleep.value }
  static var isCapturing: Bool { false }
  static var isInputHelpActive: Bool { Audit.help.value }
  static var passNextKey: Bool { get { pass.value } set { pass.value = newValue } }
@@ -323,9 +324,12 @@ nonisolated enum SwitcherCloseWatcher {
 }
 nonisolated enum ScriptHandler {
  static let hasDeferredInput = Locked(false)
+ static func frontChanged(to pid: pid_t) { TurnOverCore.ScriptHandler.frontChanged(to: pid) }
+ static func bypassChanged(_ bypass: Bool) { TurnOverCore.ScriptHandler.bypassChanged(bypass) }
+ static func captureArrival() -> TurnOverCore.ScriptHandler.Arrival { TurnOverCore.ScriptHandler.captureArrival() }
  static func orderedKeySeen() { Audit.orderedTrace.value.append("ack"); Audit.orderedAcknowledgements.value += 1 }
  enum KeyDecision { case taken, passed, deferred, passedAs(Int64) }
- static func askMain(_ g: KeyboardGesture, prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)? = nil) -> KeyDecision {
+ static func askMain(_ g: KeyboardGesture, arrival: TurnOverCore.ScriptHandler.Arrival = captureArrival(), prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)? = nil) -> KeyDecision {
   if prepareAfterSwitcher != nil { Audit.callbacks.value.append("switcher preparation supplied") }
   Audit.calls.value += 1
   Audit.gestureTimes.value.append(g.timestamp)
@@ -335,7 +339,7 @@ nonisolated enum ScriptHandler {
   if InputManager.passNextKey { InputManager.passNextKey = false; return .passed }
   return Audit.help.value || g.modifiers.contains(.turnover) ? .taken : .passed
  }
- static func mainHasScript(for g: KeyboardGesture) -> Bool? { false }
+ static func mainHasScript(for g: KeyboardGesture, arrival: TurnOverCore.ScriptHandler.Arrival) -> Bool? { false }
  @MainActor static func findScript(named: String) -> Script? { nil }
  @MainActor static func findScript(for gesture: KeyboardGesture) -> Script? { nil }
  @MainActor static func queueScript(_ s: Script, gesture: KeyboardGesture) {}
@@ -585,9 +589,9 @@ for (passNext, expected) in [(false, CGEventFlags.maskCommand), (true, .maskCont
  checkAliases(false, "document focus mode")
  toggleMode()
  checkAliases(true, "restored browse mode")
- Audit.browserSecureInput.value = true
+ Audit.secureInput.value = true
  checkAliases(false, "secure input")
- Audit.browserSecureInput.value = false
+ Audit.secureInput.value = false
  focus(3)
  keys.auditNotifyFocus()
  checkAliases(false, "pending focus classification")
@@ -865,11 +869,11 @@ for (style, toggleCode, modifierCode) in [("windows", Int64(49), Int64(0)), ("wi
          "Text, password and unknown focus pass accents, sharp S and German at-sign input without commands")
   }
   focus(2); keys.auditBrowseFocusChanged()
-  Audit.browserSecureInput.value = true
+  Audit.secureInput.value = true
   Audit.targets.value = []
   nativePress(47, flags: .maskAlternate)
   check(Audit.targets.value.isEmpty, "Secure input keeps Option-period native even with a known document")
-  Audit.browserSecureInput.value = false
+  Audit.secureInput.value = false
   readerSpace([]); nativePress(14, flags: .maskAlternate); readerSpace([])
   for (code, holdsReader, flags, target) in [(Int64(98), true, CGEventFlags(), Int64(32)),
                                              (48, false, .maskAlternate, 122), (34, false, vo, 34),
@@ -1237,6 +1241,11 @@ for style in ["jaws", "windows"] {
         keys.handle(.flagsChanged, up)?.takeUnretainedValue() === up && down.flags == .maskShift && up.flags.isEmpty,
         "CoExist passes the physical Shift events unchanged")
  }
+ Audit.secureInput.value = true
+ Audit.targets.value = []
+ tapShift(56)
+ check(Audit.targets.value.isEmpty, "Secure input prevents a lone Shift pause")
+ Audit.secureInput.value = false
  for shiftCode in [Int64(56), 60] {
   Audit.controlClock.value = Audit.controlClock.value.advanced(by: .seconds(4))
   Audit.targets.value = []
@@ -1287,12 +1296,13 @@ let nvdaTable: CGEventFlags = [.maskControl, .maskCommand]
 Audit.appleScriptEnabled.value = true
 Audit.browseClock.value = Audit.browseClock.value.advanced(by: .seconds(2))
 func nvdaCheck(_ code: Int64, _ flags: CGEventFlags, _ target: Audit.Target? = nil,
-               named: String? = nil, mouse: String? = nil, unavailable: Bool = false, caps: Bool = true) {
+               named: String? = nil, mouse: String? = nil, unavailable: Bool = false, unmapped: Bool = false, caps: Bool = true) {
  let label = "CoExist NVDA \\(config.keyboard.layout) code \\(code) flags \\(flags.rawValue)"
  Audit.targets.value = []
  Audit.browseCommands.value = []
  Audit.commands.value = []
  Audit.unavailable.value = 0
+ Audit.unmapped.value = 0
  nvdaKeys.auditCapsDown(caps)
  check(nvdaKeys.handle(.keyDown, event(.keyDown, code, flags: flags)) == nil, label + " accepts the press")
  nvdaKeys.auditCapsDown(false)
@@ -1300,6 +1310,7 @@ func nvdaCheck(_ code: Int64, _ flags: CGEventFlags, _ target: Audit.Target? = n
  check(Audit.targets.value == (target.map { [$0] } ?? []) &&
        Audit.browseCommands.value == (named.map { [$0] } ?? []) &&
        Audit.commands.value == (mouse.map { [$0] } ?? []) &&
+       Audit.unmapped.value == (unmapped ? 1 : 0) &&
        Audit.unavailable.value == (unavailable ? 1 : 0), label + " runs only the matching command")
 }
 func keypadShortcutReport(_ keys: WindowsKeyLayer) {
@@ -1341,6 +1352,52 @@ let sharedNVDAChords: [(Int64, CGEventFlags, Audit.Target)] = [
  (124, nvdaTable, .init(code: 15, flags: nvdaVO, times: 2)),
  (125, nvdaTable, .init(code: 8, flags: nvdaVO, times: 2)),
 ]
+// Both and Control Option let the NVDA layer resolve collisions. Preserve unbound native
+// commands, the verbosity control, speech arrows, an open rotor and explicit pass-next.
+for modifier in ["both", "controlOption", "caps", "insert"] {
+ config.general.turnOverKey = modifier
+ KeySettings.refresh()
+ let keys = WindowsKeyLayer()
+ keys.auditPrepare()
+ func nativeVO(_ code: Int64, _ flags: CGEventFlags) {
+  Audit.targets.value = []
+  check(keys.handle(.keyDown, event(.keyDown, code, flags: flags)) != nil &&
+        keys.handle(.keyDown, event(.keyDown, code, repeatKey: true)) != nil &&
+        keys.handle(.keyUp, event(.keyUp, code)) != nil && Audit.targets.value.isEmpty,
+        "Unclaimed VoiceOver chord preserves down, repeat and up with " + modifier)
+ }
+ if modifier == "both" || modifier == "controlOption" {
+  for (code, flags, target) in sharedNVDAChords where !flags.contains(.maskControl) {
+   Audit.targets.value = []
+   check(keys.handle(.keyDown, event(.keyDown, code, flags: nvdaVO.union(flags))) == nil &&
+         keys.handle(.keyUp, event(.keyUp, code)) == nil && Audit.targets.value == [target],
+         "Control Option resolves the same shared chord as Caps Lock with " + modifier + " key " + String(code))
+   _ = keys.handle(.keyDown, event(.keyDown, 53))
+   _ = keys.handle(.keyUp, event(.keyUp, 53))
+  }
+  Audit.targets.value = []
+  check(keys.handle(.keyDown, event(.keyDown, 17, flags: nvdaVO)) == nil &&
+        keys.handle(.keyDown, event(.keyDown, 17, repeatKey: true)) == nil &&
+        keys.handle(.keyUp, event(.keyUp, 17)) == nil && Audit.targets.value == [.init(code:120,flags:nvdaVO)],
+        "NVDA T owns a repeat and release after Control Option lifts")
+  keys.auditPassNext()
+  nativeVO(17, nvdaVO)
+  Audit.targets.value = []
+  check(keys.handle(.keyDown, event(.keyDown, 98, flags: nvdaVO)) == nil &&
+        keys.handle(.keyUp, event(.keyUp, 98)) == nil && Audit.targets.value == [.init(code:32,flags:nvdaVO)],
+        "Control Option F7 uses the NVDA elements list")
+  nativeVO(49, nvdaVO)
+ } else {
+  nativeVO(17, nvdaVO)
+  nativeVO(98, nvdaVO)
+ }
+ nativeVO(100, nvdaVO)
+ nativeVO(126, nvdaVO.union([.maskShift,.maskCommand]))
+ nativeVO(9, nvdaVO)
+ keys.stop()
+}
+config.general.turnOverKey = "caps"
+KeySettings.refresh()
 for layout in ["laptop", "desktop"] {
  config.keyboard.layout = layout
  KeySettings.refresh()
@@ -1365,8 +1422,8 @@ for layout in ["laptop", "desktop"] {
  nvdaCheck(4, [], .init(code: 4, flags: nvdaVO.union(.maskCommand)))
  nvdaCheck(4, nvdaShift, .init(code: 4, flags: nvdaVO.union([.maskCommand, nvdaShift])))
  WindowsRemap.frontApp.bundle = "com.apple.TextEdit"
- nvdaCheck(4, [], unavailable: true)
- nvdaCheck(4, nvdaShift, unavailable: true)
+ nvdaCheck(4, [], unmapped: true)
+ nvdaCheck(4, nvdaShift, unmapped: true)
  for office in ["com.microsoft.Word", "com.microsoft.Excel"] {
   WindowsRemap.frontApp.bundle = office
   nvdaCheck(8, .maskAlternate, unavailable: true)
@@ -1385,8 +1442,8 @@ for layout in ["laptop", "desktop"] {
  nvdaCheck(126, nvdaTable, unavailable: true)
  nvdaCheck(116, desktop ? [] : nvdaShift, named: "go up one page")
  nvdaCheck(121, desktop ? [] : nvdaShift, named: "go down one page")
- nvdaCheck(116, desktop ? nvdaShift : [], unavailable: true)
- nvdaCheck(121, desktop ? nvdaShift : [], unavailable: true)
+ nvdaCheck(116, desktop ? nvdaShift : [], unmapped: true)
+ nvdaCheck(121, desktop ? nvdaShift : [], unmapped: true)
  nvdaCheck(126, [], .init(code: desktop ? 37 : 126, flags: nvdaVO))
  nvdaCheck(125, [], .init(code: desktop ? 0 : 125, flags: nvdaVO))
  nvdaCheck(126, nvdaShift, .init(code: desktop ? 97 : 126, flags: desktop ? nvdaVO : nvdaVO.union(nvdaShift)))

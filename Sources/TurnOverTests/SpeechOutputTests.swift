@@ -1,9 +1,61 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fake lifecycle and audio clock: no AVAudioEngine, sound, VoiceOver or keyboard changes.
+import Foundation
+import os
 import TurnOverSpeech
 import TurnOverCore
 
 func speechOutputTests() {
+    test("native speech: local controls leave audio cold until a local utterance needs it") {
+        enum StartFailure: Error { case fake }
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        guard let player = try? SpeechPlayer(outputStartupForTesting: {
+            attempts.withLock { $0 += 1 }
+            throw StartFailure.fake
+        }) else {
+            check(false, "constructing a deferred player did not require the audio device")
+            return
+        }
+        defer { player.retire() }
+        player.outputDeviceUID = "saved output"
+        player.voiceIdentifier = "saved voice"
+        player.rate = 0.6
+        player.cancel()
+        player.cancel(source: "pointer")
+        player.pause()
+        player.resume()
+        let drained = DispatchSemaphore(value: 0)
+        player.afterQueueForTesting { drained.signal() }
+        check(drained.wait(timeout: .now() + 2) == .success, "cold control calls finish")
+        expect(player.outputDeviceUID, "saved output", "the device choice was recorded")
+        expect(player.sampleRate, 0, "reading output metadata leaves the device cold")
+        expect(attempts.withLock { $0 }, 0, "no CoreAudio setup for the native controls")
+
+        let release = DispatchSemaphore(value: 0)
+        player.blockQueueForTesting(until: release)
+        let cancelled = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        player.speak("cancelled before local startup", source: "pointer", completion: { result in
+            cancelled.withLock { $0 = result }
+        })
+        player.cancel(source: "pointer")
+        release.signal()
+        player.afterQueueForTesting { drained.signal() }
+        check(drained.wait(timeout: .now() + 2) == .success, "the cancelled request completes on the playback queue")
+        expect(cancelled.withLock { $0 }, false, "the queued request reports that it did not speak")
+        expect(attempts.withLock { $0 }, 0, "a source cancelled while startup was pending does not start audio")
+
+        let completion = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        let finished = DispatchSemaphore(value: 0)
+        player.speak("local speech", source: "pointer", completion: { result in
+            completion.withLock { $0 = result }
+            finished.signal()
+        })
+        check(finished.wait(timeout: .now() + 2) == .success, "the failed attempt completes on the playback queue")
+        expect(completion.withLock { $0 }, false, "the failed attempt reports that it did not speak")
+        expect(attempts.withLock { $0 }, 1, "the request tries startup once")
+        expect(player.sampleRate, 0, "failure leaves output cold for a retry")
+    }
+
     test("speech output: zero-frame completion and renderer timeout keep the independent deadline") {
         let health = SpeechOutputHealth()
         let first = health.request(hasWords: true, now: 0)

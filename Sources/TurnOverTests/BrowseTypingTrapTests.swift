@@ -380,6 +380,58 @@ func browseTypingTrapTests() {
         }
     }
 
+    test("browse typing trap: VoiceOver says the cue and a second kept key preserves it until acceptance") {
+        withPage { _, _, trial, _ in
+            let savedOutput = Speech.voiceOverOutput, savedCancel = Speech.cancelVoiceOverOutput
+            let savedHistory = Speech.history.value
+            let savedKept = BrowseModeDocument.lastLetterKeptAt, savedWord = BrowseModeDocument.keptKeyWordSince
+            let session = VoiceOverSpeechSession(app: 11, voice: 22, activation: 3)
+            defer {
+                session.retire()
+                trial.drain()
+                Speech.voiceOverOutput = savedOutput
+                Speech.cancelVoiceOverOutput = savedCancel
+                Speech.history.value = savedHistory
+                BrowseModeDocument.lastLetterKeptAt = savedKept
+                BrowseModeDocument.keptKeyWordSince = savedWord
+            }
+            trial.drain()
+            Speech.outputTestDriver = nil
+            Speech.voiceOverEnabledForOutput = { true }
+            Speech.coexistingForOutput = { true }
+            Speech.voiceOverOutput = { text, source, reply in
+                session.offer(text, source: source, reply: reply)
+                return true
+            }
+            Speech.cancelVoiceOverOutput = { session.cancel() }
+            Core.withActiveForTesting(true) {
+                BrowseModeDocument.lastLetterKeptAt = .distantPast
+                let z = key(6, [], "z")
+                check(InputManager.handleKeyDown(z), "the first key is kept")
+                trial.drain()
+                expect(session.take(), nil, "VoiceOver is still muted")
+                check(BrowseModeDocument.keptKeyWordIsSpeaking, "the cue is pending")
+                check(InputManager.handleKeyDown(z), "the second key is kept")
+                trial.drain()
+                expect(session.step(muted: false), .start)
+                expect(session.take(), "browse mode", "the second key preserved the first cue")
+                check(BrowseModeDocument.keptKeyWordIsSpeaking, "sending is still in progress")
+                session.replied()
+                trial.drain()
+                check(!BrowseModeDocument.keptKeyWordIsSpeaking, "acceptance releases the cue")
+
+                BrowseModeDocument.lastLetterKeptAt = .distantPast
+                check(InputManager.handleKeyDown(z), "a new kept run queues a new cue")
+                trial.drain()
+                check(BrowseModeDocument.keptKeyWordIsSpeaking, "the new cue is pending")
+                Speech.cancel()
+                trial.drain()
+                expect(session.take(), nil, "cancellation drops the queued cue")
+                check(!BrowseModeDocument.keptKeyWordIsSpeaking, "cancellation releases the cue")
+            }
+        }
+    }
+
     test("browse typing trap: single-letter navigation off leaves punctuation to the page") {
         withPage { page, field, trial, _ in
             page.singleLetterNavigation = false

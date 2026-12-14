@@ -1,0 +1,23 @@
+{
+  "id": "jaws-keys",
+  "name": "JAWS Keys",
+  "version": "1.0",
+  "author": "TurnOver",
+  "description": "Choose the JAWS keyboard style in TurnOver, with either a laptop or full-size keyboard.",
+  "apps": [],
+  "kind": "profile",
+  "formatVersion": 1,
+  "minimumTurnOver": "2.0",
+  "provides": "jaws-keys",
+  "summary": "Choose JAWS keys for TurnOver.",
+  "contact": "https://github.com/TurnOver-For-Mac/turnover/issues",
+  "privacy": "It reads the saved keyboard style. No keystrokes are shared with the plugin and nothing leaves your Mac.",
+  "license": "MIT",
+  "abilities": [],
+  "changes": [
+    {
+      "version": "1.0",
+      "notes": "First version."
+    }
+  ]
+}

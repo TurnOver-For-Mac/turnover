@@ -26,6 +26,13 @@ enum VoiceOverTap {
     private static var confirmation = VoiceOverMuteConfirmation()
     /// The current helper's answers to "off" (10 Dec 2026, the CoExist audit); a new helper starts a new count.
     private static var releaseAcks = CoexistReleaseAcks()
+    private static var endingHelpers: [Process] = []
+    /// Uninstall may proceed once the tap is off or its owning process has exited.
+    static var unmutedForRemoval: Bool {
+        endingHelpers.removeAll { !$0.isRunning }
+        return lease == nil && !quitHold.isHolding && endingHelpers.isEmpty &&
+            (process?.isRunning != true || releaseAcks.settled)
+    }
     private static var lastProbe = -Double.infinity
     private static var probeSequence = 0
     // Only the isolated executable-source harness installs this boundary driver. The
@@ -288,7 +295,11 @@ enum VoiceOverTap {
     private static func helperEnded(detail: String? = nil) {
         // 10 Dec 2026: an unusable command pipe cannot deliver off. End its owner so
         // the tap also disappears if the helper is waiting in Core Audio.
-        if let process, process.isRunning { process.terminate() }
+        if let process, process.isRunning {
+            endingHelpers.removeAll { !$0.isRunning }
+            endingHelpers.append(process)
+            process.terminate()
+        }
         try? input?.close()
         input = nil
         process = nil

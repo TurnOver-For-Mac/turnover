@@ -24,12 +24,16 @@ final class MenuAnywhere {
     /// Command Control Comma, A: the three reading modes in turn (LeadWatcher.cycleMode).
     var cycleLeadMode: (() -> Void)?
 
+    var recoverPermissions: () -> Bool = { false }
+
     func register() {
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var hk = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            let time = GetEventTime(event)
             DispatchQueue.main.async {
+                if (10...12).contains(hk.id), PracticeWindow.expired(time) { return }
                 if hk.id == 10 { MenuAnywhere.shared.layer() }
                 else if hk.id == 12 { Log.io("input menu key Command Control M (VoiceOver leads)"); MenuAnywhere.shared.open() }
                 else if hk.id == 11 { MenuAnywhere.shared.switchDirect() }
@@ -44,12 +48,10 @@ final class MenuAnywhere {
         let id = EventHotKeyID(signature: OSType(0x544F4D4E), id: 10)
         let r = RegisterEventHotKey(UInt32(kVK_ANSI_Comma), UInt32(cmdKey | controlKey), id, GetApplicationEventTarget(), 0, &ref)
         Log.info("TurnOver layer key Command Control Comma \(r == noErr ? "registered" : "not registered (\(r))")")
-        // The way back to VoiceOver, and to TurnOver again, as a key of its own (19 Oct 2026: with TurnOver
-        // everywhere, "you can drop back to voiceover at any time… a straight shortcut rather than through the
-        // layer"). Command Control Shift T: the layer's T with Shift; Command Control T is Finder's Add to Sidebar.
+        // Keep the direct reader switch beside the layer key. Slash after the layer still lists shortcuts.
         let switchID = EventHotKeyID(signature: OSType(0x544F4D4E), id: 11)
-        let r2 = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(cmdKey | controlKey | shiftKey), switchID, GetApplicationEventTarget(), 0, &switchRef)
-        Log.info("switch reader key Command Control Shift T \(r2 == noErr ? "registered" : "not registered (\(r2))")")
+        let r2 = RegisterEventHotKey(UInt32(kVK_ANSI_Slash), UInt32(cmdKey | controlKey), switchID, GetApplicationEventTarget(), 0, &switchRef)
+        Log.info("switch reader key Command Control Slash \(r2 == noErr ? "registered" : "not registered (\(r2))")")
     }
     private var switchRef: EventHotKeyRef?
     private var menuRef: EventHotKeyRef?
@@ -72,8 +74,10 @@ final class MenuAnywhere {
         }
     }
 
-    /// Command Control Shift T: the app in front to the other reader, remembered, as the layer's T does.
+    /// Command Control Slash: the app in front to the other reader, remembered, as the layer's T does.
     func switchDirect() {
+        if PracticeWindow.route(.slash) { return }
+        guard !recoverPermissions() else { return }
         let voiceOverReading = !Core.active
         Log.info("switch reader key: \(voiceOverReading ? "VoiceOver was reading: to TurnOver" : "TurnOver was reading: to VoiceOver")")
         switchLead?(voiceOverReading)
@@ -83,29 +87,28 @@ final class MenuAnywhere {
     /// The layer's letters. Plugin commands (P), write a plugin (W) and the mode (E) left the layer (18 Oct 2026:
     /// "don't matter any more"); the plugin maker is still in the menu.
     static var letters: [String: (spoken: String, kind: Kind, action: @MainActor () -> Void)] {
+        let direct = SettingsBridge.simpleReader
         var l: [String: (spoken: String, kind: Kind, action: @MainActor () -> Void)] = [
-        // M for the menu (14 Oct 2026: clearer than NVDA's N, and the layer is TurnOver's own); N still opens
-        // it, unlisted, for hands used to it. The plugin maker moved from M to W ("write a plugin").
         "m": (String(localized: "menu", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .list, { TurnOverMenu.shared.open() }),
-        "n": (String(localized: "menu", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .list, { TurnOverMenu.shared.open() }),
-        "s": (String(localized: "settings window", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { SettingsBridge.open() }),   // the window (18 Oct 2026); M, Settings is the spoken menu
+        "s": (direct ? String(localized: "Apps TurnOver reads", comment: "A letter's command in the TurnOver layer (Command Control Comma)")
+                     : String(localized: "settings window", comment: "A letter's command in the TurnOver layer (Command Control Comma)"),
+              direct ? .list : .run, { TurnOverMenu.shared.openSettings() }),
         "/": (String(localized: "shortcuts here", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .list, { GlobalCommands.openShortcutsList() }),
         "r": (String(localized: "screen recognition", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .list, { MenuAnywhere.shared.recognize() }),
         "t": (String(localized: "switch reader", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.switchLead?(MenuAnywhere.shared.voiceOverWasReading) }),
         "d": (String(localized: "direct: this app's keys straight to it, TurnOver quiet", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.toggleDirect?() }),
         "a": (String(localized: "all apps: TurnOver in its apps, everywhere, or VoiceOver everywhere", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.shared.cycleLeadMode?() }),
         "w": (String(localized: "request this app", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { HelpImprove.requestFrontApp() }),
-        "k": (String(localized: "keyboard style: VoiceOver, NVDA or JAWS keys", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("toggleKeyboardStyle") }),
-        "j": (String(localized: "that was wrong", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("markProblem") }),
+        "k": (String(localized: "switch between the available keyboard styles", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("toggleKeyboardStyle") }),
         "h": (String(localized: "guide", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { TurnOverGuide.open() }),
         "i": (String(localized: "describe image", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("describeImage") }),
         "c": (String(localized: "copy last spoken", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { MenuAnywhere.runScript("copyLastSpoken") }),
         // G: gesture control (the trackpad) on and off (14 Oct 2026: in the layer as well as by a gesture and the menu).
         "g": (String(localized: "gesture control", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { Trackpad.toggle() }),
-        // V: copy VoiceOver's settings (15 Oct 2026: every TurnOver command through the layer, no direct keys;
-        // direct keys clash with apps and will go).
-        "v": (String(localized: "copy VoiceOver settings", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .run, { VoiceOverSettings.startFlow() }),
         ]
+        for (key, style) in MenuLayerKeys.keyboardStyles {
+            l[key] = (style.spokenName, .run, { GlobalCommands.setKeyboardStyle(style) })
+        }
         // The screen interface (a window's controls from its pixels) is a feature for a whole build, so the layer
         // offers it only in developer builds (29 Oct 2026: "that's not a bug fix, it's a feature").
         if Edition.isDevBuild { l["e"] = (String(localized: "screen interface: the window's controls from its pixels (experimental)", comment: "A letter's command in the TurnOver layer (Command Control Comma)"), .list, { MenuAnywhere.shared.recognizeInterface() }) }
@@ -114,9 +117,13 @@ final class MenuAnywhere {
     /// The letters in the list's order, as said when the layer is pressed twice. Name first, then the key ("menu M"), as the
     /// list says each one (25 Nov 2026); a plugin command's title is said as its plugin wrote it.
     static var letterList: String {
-        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "s": String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "all apps A", comment: "A letter's command, as the TurnOver layer lists them"), "w": String(localized: "request this app W", comment: "A letter's command, as the TurnOver layer lists them"), "v": String(localized: "copy VoiceOver settings V", comment: "A letter's command, as the TurnOver layer lists them"), "k": String(localized: "keyboard style K", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "that was wrong J", comment: "A letter's command, as the TurnOver layer lists them"),
+        let names = ["m": String(localized: "menu M", comment: "A letter's command, as the TurnOver layer lists them"), "t": String(localized: "switch reader T", comment: "A letter's command, as the TurnOver layer lists them"), "a": String(localized: "all apps A", comment: "A letter's command, as the TurnOver layer lists them"), "w": String(localized: "request this app W", comment: "A letter's command, as the TurnOver layer lists them"), "j": String(localized: "JAWS keys J", comment: "A letter's command, as the TurnOver layer lists them"),
+                     "v": String(localized: "VoiceOver keys V", comment: "A letter's command, as the TurnOver layer lists them"), "n": String(localized: "NVDA keys N", comment: "A letter's command, as the TurnOver layer lists them"),
                      "h": String(localized: "guide H", comment: "A letter's command, as the TurnOver layer lists them"), "i": String(localized: "describe image I", comment: "A letter's command, as the TurnOver layer lists them"), "c": String(localized: "copy last spoken C", comment: "A letter's command, as the TurnOver layer lists them"), "g": String(localized: "gesture control G", comment: "A letter's command, as the TurnOver layer lists them"), "r": String(localized: "recognition R", comment: "A letter's command, as the TurnOver layer lists them"), "e": String(localized: "screen interface E", comment: "A letter's command, as the TurnOver layer lists them"), "d": String(localized: "direct D", comment: "A letter's command, as the TurnOver layer lists them"), "/": String(localized: "shortcuts slash", comment: "A letter's command, as the TurnOver layer lists them")]
-        let own = listOrder.filter { letters[$0] != nil }.compactMap { names[$0] } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { "\($0.title) \($0.letter.uppercased())" }
+        let settings = SettingsBridge.simpleReader
+            ? String(localized: "Apps TurnOver reads S", comment: "A letter's command, as the TurnOver layer lists them")
+            : String(localized: "settings S", comment: "A letter's command, as the TurnOver layer lists them")
+        let own = listOrder.filter { letters[$0] != nil }.compactMap { $0 == "s" ? settings : names[$0] } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { "\($0.title) \($0.letter.uppercased())" }
         return String(localized: "\(own.joined(separator: ", ")). Or Down Arrow for a list", comment: "The TurnOver layer's letters, then the list")
     }
 
@@ -126,16 +133,20 @@ final class MenuAnywhere {
 
     /// The layer's commands as a list to arrow through, Return running one (15 Oct 2026: never read out in one
     /// go; Up and Down through them, hearing each, and Return on it).
-    static let listOrder = ["m", "s", "t", "d", "a", "w", "v", "k", "j", "h", "i", "c", "g", "r", "e", "/"]
+    static var listOrder: [String] { MenuLayerKeys.availableOrder }
     func openLayerList() {
-        let items = Self.listOrder.compactMap { k -> MenuItem? in
+        let items = Self.layerItems()
+        if steppedIn, let takeover { handBackOnClose(takeover) }
+        TurnOverMenu.shared.openList("TurnOver commands", items: items)
+    }
+
+    static func layerItems() -> [MenuItem] {
+        listOrder.compactMap { k -> MenuItem? in
             guard let l = Self.letters[k] else { return nil }
             return MenuItem(verbatim: Phrases.commandAndKey(Phrases.sentenceStart(l.spoken), key: k == "/" ? KeyNames.slashName : k.uppercased()), .action { DispatchQueue.main.async { l.action() } })
         } + PluginCommands.layerCommands(bundle: PluginCommands.frontBundle()).map { c in
             MenuItem(verbatim: Phrases.commandAndKey(c.title, key: c.letter.uppercased()), .action { DispatchQueue.main.async { c.run() } })
         }
-        if steppedIn, let takeover { handBackOnClose(takeover) }
-        TurnOverMenu.shared.openList("TurnOver commands", items: items)
     }
 
     static func runScript(_ name: String) {
@@ -157,6 +168,8 @@ final class MenuAnywhere {
     /// Command Control Comma: "TurnOver", then a letter. Where VoiceOver leads, TurnOver steps in for it, and hands back
     /// when the job is done (12 Oct 2026).
     func layer() {
+        if PracticeWindow.route(.layer) { return }
+        guard !recoverPermissions() else { return }
         Log.io("input layer key Command Control Comma")
         // Coexisting (VoiceOver silenced by the tap where TurnOver reads): the layer as everywhere else, "TurnOver" then a
         // letter (18 Oct 2026: "it's going straight to the menu"); where VoiceOver leads, the letters are claimed
@@ -312,10 +325,13 @@ final class MenuAnywhere {
         if key == "w" { l.action(); return }
         // The keyboard style changes without stepping in: stepping in read the window first and buried the style's
         // name under it ("wasn't properly reading the switching", the owner, 28 Oct 2026). VoiceOver says the new style.
+        if let style = MenuLayerKeys.keyboardStyles[key] {
+            Self.say(GlobalCommands.setKeyboardStyle(style, quietly: true))
+            return
+        }
         if key == "k" {
             Log.io("layer: k → keyboard style (VoiceOver leads: no stepping in)")
-            GlobalCommands.toggleKeyboardStyle(quietly: true)
-            Self.say(config.general.style.spokenName)
+            Self.say(GlobalCommands.toggleKeyboardStyle(quietly: true))
             return
         }
         Log.io("layer: \(key) → \(l.spoken) (VoiceOver leads: stepping in)")
@@ -459,6 +475,8 @@ final class MenuAnywhere {
     }
 
     func open() {
+        if PracticeWindow.route(.menu) { return }
+        guard !recoverPermissions() else { return }
         guard !TurnOverMenu.shared.isOpen else { return }
         if turnOverActive(), takeover?.commandStarted != false { TurnOverMenu.shared.open(); return }
         // VoiceOver leads here: TurnOver steps in for the menu.
@@ -468,8 +486,13 @@ final class MenuAnywhere {
 
     // 11 Dec 2026: the Windows settings and profiles use TurnOver's list keys while VoiceOver is leading.
     func openSettings(_ section: String? = nil) {
-        if TurnOverMenu.shared.isOpen { TurnOverMenu.shared.openSettings(section); return }
-        stepIn(for: .list) { TurnOverMenu.shared.openSettings(section) }
+        guard !recoverPermissions() else { return }
+        if TurnOverMenu.shared.isOpen || (turnOverActive() && takeover?.commandStarted != false) {
+            TurnOverMenu.shared.openSettings(section)
+            return
+        }
+        let destination = TurnOverMenu.settingsDestination(section, simpleReader: SettingsBridge.simpleReader)
+        stepIn(for: destination.isList ? .list : .run) { TurnOverMenu.shared.openSettings(section) }
     }
 
     func openProfiles() {

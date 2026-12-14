@@ -53,6 +53,13 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
     /// 11 Dec 2026: a Windows editing translation may use the focused control's Mac bindings.
     /// Global bindings are checked against the original press only.
     package private(set) var isApplicationRemap = false
+    private var boundSend: (@MainActor @Sendable () -> Void)?
+
+    func bindingSend(_ action: @escaping @MainActor @Sendable () -> Void) -> Self {
+        var gesture = self
+        gesture.boundSend = action
+        return gesture
+    }
 
     public init(keyCode: Int64, modifiers: Modifiers, characters: String, timestamp: UInt64, isRepeat: Bool, flags: CGEventFlags) {
         self.keyCode = keyCode; self.modifiers = modifiers; self.characters = characters; self.timestamp = timestamp; self.isRepeat = isRepeat; self.flags = flags
@@ -184,6 +191,10 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
     /// event carrying TurnOver's marker so the tap lets it through. Down and up.
     /// A script in the ordered lane sends its key in order (ScriptHandler.sendInOrder, 16 Nov 2026, review).
     public func send() {
+        if let boundSend {
+            if Thread.isMainThread { MainActor.assumeIsolated { boundSend() } }
+            return
+        }
         if Thread.isMainThread, ScriptHandler.sendingInOrder { ScriptHandler.sendInOrder(self); return }
         KeyboardGesture.poster?(self)
     }
@@ -196,8 +207,6 @@ nonisolated public struct KeyboardGesture: CustomStringConvertible, Sendable {
     nonisolated(unsafe) public static var turnOverHeld: (@Sendable () -> Bool)?
     /// Presses a key as if typed (an AI trying a plugin, PluginTry): TurnOver handles it like the owner's own key.
     nonisolated(unsafe) public static var typedPoster: (@Sendable (KeyboardGesture) -> Void)?
-    /// Types text into the focused application (braille input), likewise installed by the keyboard handler.
-    nonisolated(unsafe) public static var textPoster: (@Sendable (String) -> Void)?
     /// Keys pressed together (Left and Right: VoiceOver's Quick Nav toggle), installed by the keyboard handler.
     nonisolated(unsafe) public static var chordPoster: (@Sendable ([Int64]) -> Void)?
 }

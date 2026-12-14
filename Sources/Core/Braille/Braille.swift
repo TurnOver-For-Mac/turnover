@@ -110,6 +110,7 @@ public enum Braille {
 
     /// A display came (the driver opened it): show what is current.
     public static func attach(_ driver: BrailleDisplayDriver) {
+        BrailleInput.discardInput()
         display?.close()
         display = driver
         lastWritten = []
@@ -122,6 +123,7 @@ public enum Braille {
 
     public static func detach(_ driver: BrailleDisplayDriver) {
         guard display === driver else { return }
+        BrailleInput.discardInput()
         display = nil
         updateBlink()
         Log.info("braille: \(driver.name) gone")
@@ -146,9 +148,11 @@ public enum Braille {
     // MARK: Announcement history (VoiceOver: space with dots 1 3 4 5): the last 30 messages, newest first; up and
     // down move through them, read and shown; the same chord or any other key leaves.
 
-    private static var history: [String] = []
-    /// Which of them were private when they came (a two-factor code), so a replay is private too.
-    private static var historyPrivate: [Bool] = []
+    private struct Announcement: Equatable {
+        let text: String
+        let isPrivate: Bool
+    }
+    private static var history: [Announcement] = []
     private static var historyIndex: Int?
 
     static func toggleHistory() {
@@ -160,12 +164,11 @@ public enum Braille {
 
     private static func showHistory() {
         guard let i = historyIndex, history.indices.contains(i) else { return }
-        let s = history[i]
-        let wasPrivate = historyPrivate.indices.contains(i) ? historyPrivate[i] : false
-        if wasPrivate { Speech.asPrivate { Speech.speakText(s) } } else { Speech.speakText(s) }
+        let entry = history[i]
+        if entry.isPrivate { Speech.speakPrivate(entry.text) } else { Speech.speakText(entry.text) }
         source = .message
-        messagePrivate = wasPrivate   // a two-factor code, a copied password: never in the log
-        text = displayed(s); cursor = nil; windowStart = 0; selection = nil
+        framePrivate = entry.isPrivate
+        text = displayed(entry.text); cursor = nil; windowStart = 0; selection = nil
         layout()
         messageUntil = .distantFuture
         show()
@@ -272,15 +275,17 @@ public enum Braille {
     // display shows that item, and keeps showing it until the focus or the caret moves, or the view lets it go.
     // (Before, those items reached the display only as four-second messages, or not at all, and the display fell
     // back to the message box underneath, 7 Oct 2026.)
-    private static var heldItem: (text: String, focus: AXUIElement?, caret: Int?)?
+    private static var heldItem: (text: String, focus: AXUIElement?, caret: Int?, isPrivate: Bool)?
 
-    public static func item(_ s: String) {
+    public static func item(_ s: String) { item(s, isPrivate: Speech.isPrivateNow) }
+
+    static func item(_ s: String, isPrivate: Bool) {
         // (Commas kept: a message or a chat's name has its own.)
         let t = brailleText(displayed(s).components(separatedBy: ", "), separator: ", ")
         let focus = API.focusObject?.element
         let caret = API.caretObject.flatMap { try? $0.makeTextInfo(.caret) }?.start
         let changed = heldItem?.text != t
-        heldItem = (t, focus, caret)
+        heldItem = (t, focus, caret, isPrivate)
         // A new item replaces a message about the one before (as speech does).
         messageUntil = nil
         if changed { windowStart = 0 }
@@ -312,15 +317,19 @@ public enum Braille {
     }
     private static var messageShownAt: Date?
 
-    private static var messagePrivate = false
-    public static func message(_ s: String) {
-        if !s.isEmpty, history.first != s {
-            history.insert(s, at: 0); historyPrivate.insert(Speech.isPrivateNow, at: 0)
-            if history.count > 30 { history.removeLast(); historyPrivate.removeLast() }
+    private static var framePrivate = false
+    public static func message(_ s: String) { message(s, isPrivate: Speech.isPrivateNow) }
+
+    static func message(_ s: String, isPrivate: Bool) {
+        let entry = Announcement(text: s, isPrivate: isPrivate)
+        if !s.isEmpty, history.first != entry {
+            history.insert(entry, at: 0)
+            if history.count > 30 { history.removeLast() }
         }
         guard historyIndex == nil else { return }
         guard let d = display, !s.isEmpty, config.braille.showMessages != "off" else { return }
         source = .message
+        framePrivate = isPrivate
         text = displayed(s); cursor = nil; windowStart = 0; selection = nil
         layout()
         let widths = Double((cells.count + d.cellCount - 1) / max(d.cellCount, 1))
@@ -343,6 +352,7 @@ public enum Braille {
         guard display != nil else { return }
         if let until = messageUntil, Date() < until { return }
         messageUntil = nil
+        framePrivate = false
         if let m = modalLine?() {
             let changed = !modalShowing || text != displayed(m.0)
             source = .message; modalShowing = true
@@ -357,6 +367,7 @@ public enum Braille {
         modalShowing = false
         // NVDA's "display speech output": the display shows what was last spoken.
         if config.braille.mode == "speechOutput" {
+            framePrivate = Speech.lastPhraseIsPrivate
             let said = Speech.lastSpoken
             let fresh = text != displayed(said)
             source = .message; text = displayed(said); cursor = nil; selection = nil
@@ -370,6 +381,7 @@ public enum Braille {
         if config.braille.tether != "focus", heldItemStillCurrent(), let h = heldItem {
             let fresh: Bool = { if case .item = source { return text != h.text }; return true }()
             source = .item
+            framePrivate = h.isPrivate
             text = h.text; cursor = nil; selection = nil
             if fresh { windowStart = 0 }
             layout()
@@ -454,13 +466,14 @@ public enum Braille {
         updateBlink()
         guard window != lastWritten else { return }
         // What the display shows, for testing: the kind, and the text of this window of the line.
-        if lastLoggedText != text || lastLoggedStart != start {
-            lastLoggedText = text; lastLoggedStart = start
+        let logIdentity = framePrivate ? "" : text
+        if lastLoggedText != logIdentity || lastLoggedStart != start || framePrivate {
+            lastLoggedText = logIdentity; lastLoggedStart = start
             let kind: String = { switch source { case .text: return "line"; case .object: return "object"; case .message: return messageUntil != nil ? "message" : "view"; case .item: return "cursor item"; case nil: return "nothing" } }()
             let a = start < cellMap.count ? cellMap[start] : 0
             let b = windowEnd(start) < cellMap.count ? cellMap[windowEnd(start)] : (text as NSString).length
             let shown = (text as NSString).substring(with: NSRange(location: min(a, (text as NSString).length), length: max(0, min(b, (text as NSString).length) - min(a, (text as NSString).length))))
-            if case .message = source, messagePrivate { Log.io("braille shows (\(kind)): (private, \(shown.count) cells)") }
+            if framePrivate { Log.io("braille shows (\(kind)): (private, \(shown.count) cells)") }
             else if Speech.logsWords { Log.io("braille shows (\(kind)\(messageUntil != nil ? ", held" : "")): \(shown)") }
             else { Log.io("braille shows (\(kind)\(messageUntil != nil ? ", held" : "")): [\(shown.count) cells]") }
         }

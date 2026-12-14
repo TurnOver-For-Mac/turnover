@@ -30,6 +30,43 @@ public enum VoiceOverSettings {
         return "default"
     }
 
+    /// VoiceOver Utility on macOS 27.2, 13 Dec 2026: enabling only Navigation sets mask 8.
+    /// The older TurnOver Activity also changed speech. Never use it to opt in to this trial.
+    /// A local trial can be confirmed separately in VoiceOver Utility when this process
+    /// lacks permission. Missing, corrupt or conflicting settings still disqualify it.
+    package static func steamNavigationActivity(in directory: URL? = nil, confirmedLocally: Bool = false,
+                                                load: (URL) throws -> Data = { try Data(contentsOf: $0) }) -> Bool {
+        let folder = directory ?? container.appendingPathComponent("com.apple.VoiceOver4")
+        func read(_ file: String) throws -> [String: Any]? {
+            let data = try load(folder.appendingPathComponent(file))
+            return try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        }
+        do {
+            return try validSteamProfile(read: read)
+        } catch CocoaError.fileReadNoPermission {
+            return confirmedLocally
+        } catch {
+            return false
+        }
+    }
+
+    private static func validSteamProfile(read: (String) throws -> [String: Any]?) throws -> Bool {
+        let apps: Set<String> = [Games.steamBundle, Games.steamHelperBundle]
+        guard let profiles = try read("master.plist")?["allProfiles"] as? [String: [String: Any]] else { return false }
+        var match: String?
+        for (key, profile) in profiles {
+            let info = profile["profileInfo"] as? [String: Any] ?? profile
+            let assigned = Set(info["profileApps"] as? [String] ?? [])
+            if assigned.isDisjoint(with: apps) { continue }
+            guard match == nil, assigned == apps, info["profileName"] as? String == "TurnOver Steam",
+                  info["profileMask"] as? Int == 8, key.hasPrefix("profile-"),
+                  UUID(uuidString: String(key.dropFirst(8))) != nil else { return false }
+            match = key
+        }
+        guard let key = match, let values = try read(key + ".plist") else { return false }
+        return values["SCRCUserDefaultsCursorTrackingEnabled"] as? Bool == false
+    }
+
     /// VoiceOver's arrow-key Quick Nav in its default profile; nil where it can't be read.
     public static func arrowQuickNav() -> Bool? {
         (defaultProfile()?["SCRCUserDefaultsArrowKeyQuickNavEnabled"] as? NSNumber)?.boolValue
@@ -160,7 +197,7 @@ extension VoiceOverSettings {
         public var uncopiedCommanderKeys = 0
     }
 
-    public static let key = "the TurnOver menu, Settings, Copy VoiceOver settings, Copy"
+    public static let key = "the TurnOver menu, Tools, Copy VoiceOver settings, Copy"
 
     /// The newest export in Downloads or on the Desktop, modified after `since` (nil: any).
     public static func newestExport(since: Date?) -> URL? {
@@ -245,87 +282,174 @@ extension VoiceOverSettings {
         return c
     }
 
-    /// The settings as they were before the last copy, for Undo (15 Oct 2026: "a restore just in case").
-    static let beforeURL = AppPaths.file("settings-before-voiceover-copy.json")
-    static func keepBefore(at url: URL) {
-        // Only until an undo: a second copy must not overwrite the values from before the first (the code review, 17 Oct 2026).
-        guard !FileManager.default.fileExists(atPath: url.path) else { return }
-        if let data = try? JSONEncoder().encode(config) { try? data.write(to: url, options: .atomic) }
-    }
-    /// Undo: the fields the copy changes go back to the kept values; everything else stays as it is now.
-    public static func undo() -> String {
-        guard let data = try? Data(contentsOf: beforeURL), let before = try? JSONDecoder().decode(Config.self, from: data) else {
-            return String(localized: "There's nothing to put back: VoiceOver's settings haven't been copied on this Mac.", comment: "Reverting the VoiceOver settings copy")
+    static let beforeURL = AppPaths.file("settings-before-voiceover-copy-v2.json")
+    private static let legacyBeforeURL = AppPaths.file("settings-before-voiceover-copy.json")
+
+    package struct CopyUndo: Codable {
+        let profile: String?
+        var fields: [String: Data] = [:]
+        var gestures: [String: Data] = [:]
+
+        private static func fields(_ visit: (_ name: String, _ field: CopyField) throws -> Void) rethrows {
+            try visit("voice", CopyField(\.speech.voice))
+            try visit("rate", CopyField(\.speech.rate))
+            try visit("siriImportNeedsChoice", CopyField(\.speech.siriImportNeedsChoice))
+            try visit("pitch", CopyField(\.speech.pitch))
+            try visit("volume", CopyField(\.speech.volume))
+            try visit("speakHints", CopyField(\.presentation.speakHints))
+            try visit("reportObjectDescriptions", CopyField(\.presentation.reportObjectDescriptions))
+            try visit("typedCharacters", CopyField(\.keyboard.speakTypedCharacters))
+            try visit("typedWords", CopyField(\.keyboard.speakTypedWords))
+            try visit("links", CopyField(\.documentFormatting.links))
+            try visit("spellingErrors", CopyField(\.documentFormatting.spellingErrors))
+            try visit("fontAttributes", CopyField(\.documentFormatting.reportFontAttributes))
+            try visit("punctuation", CopyField(\.speech.symbolLevel))
+            try visit("optionCommander", CopyField(\.keyboard.optionCommander))
+            try visit("numpadCommander", CopyField(\.keyboard.numpadCommander))
         }
-        config.speech.voice = before.speech.voice; config.speech.rate = before.speech.rate
-        config.speech.pitch = before.speech.pitch; config.speech.volume = before.speech.volume
-        config.presentation.speakHints = before.presentation.speakHints
-        config.presentation.reportObjectDescriptions = before.presentation.reportObjectDescriptions
-        config.keyboard.speakTypedCharacters = before.keyboard.speakTypedCharacters
-        config.keyboard.speakTypedWords = before.keyboard.speakTypedWords
-        Speech.player.rate = config.speech.rate; Speech.player.pitch = config.speech.pitchMultiplier
-        Speech.player.volume = Float(config.speech.volume) / 100
-        config.save()
-        try? FileManager.default.removeItem(at: beforeURL)
-        let voice = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.name ?? String(localized: "its voice", comment: "TurnOver's voice, when it has no name")
-        Log.info("VoiceOver settings copy undone: back to \(voice), rate \(Int((config.speech.rate * 100).rounded()))")
-        return String(localized: "Put back: \(voice), \(Phrases.rate(Int((config.speech.rate * 100).rounded()))), and the verbosity and typing echo from before the copy.", comment: "The VoiceOver settings copy reverted: the voice, then the rate")
+
+        private struct CopyField {
+            let previous: (Config, Config) throws -> Data?
+            let restore: (inout Config, Data) throws -> Void
+
+            init<Value: Codable & Equatable>(_ path: WritableKeyPath<Config, Value>) {
+                previous = { before, after in
+                    let old = before[keyPath: path]
+                    return old == after[keyPath: path] ? nil : try JSONEncoder().encode(old)
+                }
+                restore = { $0[keyPath: path] = try JSONDecoder().decode(Value.self, from: $1) }
+            }
+        }
+
+        mutating func record(before: Config, after: Config) throws {
+            try Self.fields { name, field in
+                if fields[name] == nil { fields[name] = try field.previous(before, after) }
+            }
+            let old = before.keyboard.userGestures
+            let new = after.keyboard.userGestures
+            for key in Set(old.keys).union(new.keys) where old[key] != new[key] && gestures[key] == nil {
+                gestures[key] = try JSONEncoder().encode(old[key])
+            }
+        }
+
+        package func restoring(_ current: Config) throws -> Config {
+            var next = current
+            try Self.fields { name, field in
+                if let data = fields[name] { try field.restore(&next, data) }
+            }
+            for (key, data) in gestures {
+                next.keyboard.userGestures[key] = try JSONDecoder().decode(String?.self, from: data)
+            }
+            return next
+        }
     }
 
-    /// Applies what TurnOver can, saves, and returns what to say. A voice TurnOver can't use (a Siri voice) keeps
-    /// the current one and says so.
-    /// Tools and tests may supply a separate Undo snapshot URL rather than use the app's live backup.
+    private static func undoHistory(at url: URL) throws -> [CopyUndo] {
+        do { return try JSONDecoder().decode([CopyUndo].self, from: Data(contentsOf: url)) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
+    }
+
+    private static func writeHistory(_ history: [CopyUndo], to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = try encoder.encode(history)
+        if (try? Data(contentsOf: url)) != data { try data.write(to: url, options: .atomic) }
+        guard try Data(contentsOf: url) == data else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    private static func useCopiedSettings(_ next: Config) {
+        let voiceChanged = config.speech.voice != next.speech.voice
+        config = next
+        Speech.player?.voiceIdentifier = next.speech.voice
+        Speech.player?.fallbackVoiceIdentifier = next.speech.voice
+        Speech.player?.rate = next.speech.rate
+        Speech.player?.pitch = next.speech.pitchMultiplier
+        Speech.player?.volume = Float(next.speech.volume) / 100
+        if voiceChanged { Languages.forget() }
+        KeySettings.refresh()
+        SettingsBridge.speechVoiceChanged()
+    }
+
+    public static func undo() -> String {
+        undo(at: beforeURL, profile: SettingsProfiles.activeName, save: { $0.saveVerified() })
+    }
+
+    package static func undo(at url: URL, profile: String?, save: (Config) -> Bool) -> String {
+        do {
+            var history = try undoHistory(at: url)
+            guard let before = history.last else {
+                if url == beforeURL, FileManager.default.fileExists(atPath: legacyBeforeURL.path) {
+                    return String(localized: "The older recovery file was kept. It does not identify which profile was copied.", comment: "Reverting the VoiceOver settings copy")
+                }
+                return String(localized: "There's nothing to put back: VoiceOver's settings haven't been copied on this Mac.", comment: "Reverting the VoiceOver settings copy")
+            }
+            guard before.profile == profile else {
+                let name = before.profile ?? String(localized: "Normal settings", comment: "Settings without a profile")
+                return String(localized: "Switch to \(name) before undoing the VoiceOver settings copy.", comment: "Reverting the VoiceOver settings copy")
+            }
+            let restored = try before.restoring(config)
+            guard save(restored) else {
+                return String(localized: "Could not save the restored settings. You can try undo again.", comment: "Reverting the VoiceOver settings copy")
+            }
+            useCopiedSettings(restored)
+            history.removeLast()
+            try writeHistory(history, to: url)
+            return String(localized: "Restored TurnOver's settings from before the VoiceOver copy.", comment: "Reverting the VoiceOver settings copy")
+        } catch {
+            Log.warning("VoiceOver settings: undo history: \(error.localizedDescription)")
+            return String(localized: "Could not complete undo. The recovery file was kept.", comment: "Reverting the VoiceOver settings copy")
+        }
+    }
+
+    /// Applies and saves the settings TurnOver can use. Tests can supply a temporary Undo file.
     public static func apply(_ c: Copied, undoSnapshot: URL? = nil) -> String {
-        keepBefore(at: undoSnapshot ?? beforeURL)
+        let before = config
+        var next = before
         var said: [String] = []
         var voiceNote = ""
-        if let v = AVSpeechSynthesisVoice(identifier: c.voiceId), !c.voiceId.contains("gryphon") {
-            config.speech.voice = c.voiceId
-            Speech.player?.voiceIdentifier = c.voiceId   // (the setting changed but the player kept the old voice: "it says Alex but it is using Eddy", 16 Oct 2026)
-            Languages.forget()
+        let importedID = c.voiceId.lowercased()
+        let siri = importedID.contains("gryphon") || importedID.contains("siri")
+        next.speech.siriImportNeedsChoice = siri
+        if !siri, let v = AVSpeechSynthesisVoice(identifier: c.voiceId) {
+            next.speech.voice = c.voiceId
             said.append(v.name)
         } else {
             // Said at the end, apart from the list, or the copy sounded like a failure ("it fails because it can't
-            // find a voice", a reader on AppleVis with a Siri voice, 26 Oct 2026). The Siri voices are Apple's own:
-            // only Siri and VoiceOver may speak with them, and no other program is given them.
-            let current = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.name ?? String(localized: "its voice", comment: "TurnOver's voice, when it has no name")
-            let siri = c.voiceId.contains("gryphon") || c.voiceId.lowercased().contains("siri")
+            // find a voice", a reader on AppleVis with a Siri voice, 26 Oct 2026). Siri voices cannot be copied by identifier.
+            let current = VoiceTunings.name(for: next.speech.voice) ?? String(localized: "its voice", comment: "TurnOver's voice, when it has no name")
             voiceNote = siri
-                ? String(localized: "VoiceOver's voice is a Siri voice, which Apple gives to Siri and VoiceOver alone, so TurnOver keeps \(current); choose a voice in Settings, Speech.", comment: "Copying VoiceOver's settings: %@ is TurnOver's voice")
+                ? String(localized: "TurnOver cannot copy a Siri voice directly, so it keeps \(current). In Speech settings, choose a Siri voice shared with Read & Speak, then select Siri in Voices to use it.", comment: "Copying VoiceOver's settings: %@ is TurnOver's voice")
                 : String(localized: "VoiceOver's voice isn't one TurnOver can use, so TurnOver keeps \(current); choose a voice in Settings, Speech.", comment: "Copying VoiceOver's settings: %@ is TurnOver's voice")
-            Log.info("VoiceOver settings: voice \(c.voiceId) not usable; keeping \(config.speech.voice)")
+            Log.info("VoiceOver settings: voice \(c.voiceId) not usable; keeping \(next.speech.voice)")
         }
-        config.speech.rate = min(1.0, max(0.1, c.rate))
-        Speech.player?.rate = config.speech.rate
-        said.append(Phrases.rate(Int((config.speech.rate * 100).rounded())))
-        config.speech.pitch = min(1, max(0, c.pitch))
-        Speech.player?.pitch = config.speech.pitchMultiplier
-        if abs(c.pitch - 0.5) > 0.01 { said.append(String(localized: "pitch \(String(Int((config.speech.pitch * 100).rounded())))", comment: "The speech pitch, out of 100")) }
-        config.speech.volume = Int((min(1, max(0.1, c.volume)) * 100).rounded())
-        Speech.player?.volume = Float(config.speech.volume) / 100
+        next.speech.rate = min(1.0, max(0.1, c.rate))
+        said.append(Phrases.rate(Int((next.speech.rate * 100).rounded())))
+        next.speech.pitch = min(1, max(0, c.pitch))
+        if abs(c.pitch - 0.5) > 0.01 { said.append(String(localized: "pitch \(String(Int((next.speech.pitch * 100).rounded())))", comment: "The speech pitch, out of 100")) }
+        next.speech.volume = Int((min(1, max(0.1, c.volume)) * 100).rounded())
         switch c.verbosity {   // VoiceOver's low, medium and high: hints and descriptions
-        case "SCRVerbosityLow": config.presentation.speakHints = false; config.presentation.reportObjectDescriptions = false; said.append(String(localized: "low verbosity", comment: "Copying VoiceOver's settings"))
-        case "SCRVerbosityMedium": config.presentation.speakHints = false; config.presentation.reportObjectDescriptions = true; said.append(String(localized: "medium verbosity", comment: "Copying VoiceOver's settings"))
-        case "SCRVerbosityHigh": config.presentation.speakHints = true; config.presentation.reportObjectDescriptions = true; said.append(String(localized: "high verbosity", comment: "Copying VoiceOver's settings"))
+        case "SCRVerbosityLow": next.presentation.speakHints = false; next.presentation.reportObjectDescriptions = false; said.append(String(localized: "low verbosity", comment: "Copying VoiceOver's settings"))
+        case "SCRVerbosityMedium": next.presentation.speakHints = false; next.presentation.reportObjectDescriptions = true; said.append(String(localized: "medium verbosity", comment: "Copying VoiceOver's settings"))
+        case "SCRVerbosityHigh": next.presentation.speakHints = true; next.presentation.reportObjectDescriptions = true; said.append(String(localized: "high verbosity", comment: "Copying VoiceOver's settings"))
         default: break
         }
         // Links, misspelled words and text attributes as VoiceOver marks them: a sound (VoiceOver's own file), words,
         // or nothing (17 Oct 2026: "based on the VoiceOver archive and how that is set up").
         func level(_ v: String) -> ElementReport? { v.isEmpty ? nil : v.contains("Sound") || v.contains("Tone") ? .tone : v.contains("DoNothing") || v.contains("None") ? .off : .speech }
-        if let l = level(c.links) { config.documentFormatting.links = l
+        if let l = level(c.links) { next.documentFormatting.links = l
             said.append(l == .tone ? String(localized: "links by sound", comment: "Copying VoiceOver's settings") : l == .off ? String(localized: "links not marked", comment: "Copying VoiceOver's settings") : String(localized: "links said", comment: "Copying VoiceOver's settings")) }
-        if let m = level(c.misspelled) { config.documentFormatting.spellingErrors = m
+        if let m = level(c.misspelled) { next.documentFormatting.spellingErrors = m
             said.append(m == .tone ? String(localized: "misspellings by sound", comment: "Copying VoiceOver's settings") : m == .off ? String(localized: "misspellings not marked", comment: "Copying VoiceOver's settings") : String(localized: "misspellings said", comment: "Copying VoiceOver's settings")) }
-        if !c.textAttributes.isEmpty { let on = !c.textAttributes.contains("None"); config.documentFormatting.reportFontAttributes = on; if on { said.append(String(localized: "text attributes said", comment: "Copying VoiceOver's settings")) } }
+        if !c.textAttributes.isEmpty { let on = !c.textAttributes.contains("None"); next.documentFormatting.reportFontAttributes = on; if on { said.append(String(localized: "text attributes said", comment: "Copying VoiceOver's settings")) } }
         // Punctuation: VoiceOver's none, some, most, all (the key's value, whatever its spelling, by its word or number).
         if !c.punctuation.isEmpty {
             let v = c.punctuation.lowercased()
             let level: SymbolLevel? = v.contains("none") || v == "0" ? SymbolLevel.none : v.contains("some") || v == "1" ? .some : v.contains("most") || v == "2" ? .most : v.contains("all") || v == "3" ? .all : nil
-            if let level { config.speech.symbolLevel = level; said.append(String(localized: "punctuation \(level.name)", comment: "Copying VoiceOver's settings: %@ is the punctuation level")) }
+            if let level { next.speech.symbolLevel = level; said.append(String(localized: "punctuation \(level.name)", comment: "Copying VoiceOver's settings: %@ is the punctuation level")) }
         }
         // The Commanders and the custom bindings, cloned into TurnOver's own keys (17 Oct 2026).
-        if let on = c.keyboardCommander { config.keyboard.optionCommander = on }
-        if let on = c.numpadCommander { config.keyboard.numpadCommander = on }
+        if let on = c.keyboardCommander { next.keyboard.optionCommander = on }
+        if let on = c.numpadCommander { next.keyboard.numpadCommander = on }
         var letters: [String] = []
         for (key, command) in c.commanderKeys.sorted(by: { ($0.key.hasPrefix("shift+") ? 1 : 0, $0.key) < ($1.key.hasPrefix("shift+") ? 1 : 0, $1.key) }) {
             let id = "kb:rightoption+" + key
@@ -334,17 +458,17 @@ extension VoiceOverSettings {
             // so right Option M doesn't go on opening the Shift key's app.
             if let plain = Self.earlierCopyKey(forShifted: key, in: c.commanderKeys.map(\.key)) {
                 let plainId = "kb:rightoption+" + plain
-                if let stored = config.keyboard.userGestures[plainId], Self.earlierCopyStored(command).contains(stored) {
-                    config.keyboard.userGestures[plainId] = nil
+                if let stored = next.keyboard.userGestures[plainId], Self.earlierCopyStored(command).contains(stored) {
+                    next.keyboard.userGestures[plainId] = nil
                     Log.info("VoiceOver settings: \(plainId) held \(key)'s command from an earlier copy; taken away")
                 }
             }
             if command == VoiceOverCommands.doNothing {
                 // Not copied: the key stays as it is in TurnOver. Only a Do Nothing copied before is taken away.
-                if config.keyboard.userGestures[id] == UserGestures.Target.voiceOver(command).stored { config.keyboard.userGestures[id] = nil }
+                if next.keyboard.userGestures[id] == UserGestures.Target.voiceOver(command).stored { next.keyboard.userGestures[id] = nil }
                 continue
             }
-            config.keyboard.userGestures[id] = VoiceOverCommands.target(for: command).stored
+            next.keyboard.userGestures[id] = VoiceOverCommands.target(for: command).stored
             let shift = key.hasPrefix("shift+")
             let name = Symbols.raised(shift ? String(key.dropFirst(6)) : key)   // Turkish i is İ, not I (said ı)
             letters.append(shift ? KeyNames.spokenNames["shift", default: "shift"] + " " + name : name)
@@ -357,21 +481,39 @@ extension VoiceOverSettings {
         for b in c.keyBindings {
             let name = KeyNames.code(for: b.key).map { KeyNames.name(for: $0) } ?? b.key
             let id = "kb:turnover+" + (b.command ? "command+" : "") + (b.shift ? "shift+" : "") + name
-            config.keyboard.userGestures[id] = b.removed ? UserGestures.Target.removed.stored : VoiceOverCommands.target(for: b.target).stored
+            next.keyboard.userGestures[id] = b.removed ? UserGestures.Target.removed.stored : VoiceOverCommands.target(for: b.target).stored
             bound += 1
         }
         if bound > 0 { said.append(bound == 1 ? String(localized: "1 custom key binding", comment: "Copying VoiceOver's settings") : String(localized: "\(String(bound)) custom key bindings", comment: "Copying VoiceOver's settings")) }
         if !c.typingEcho.isEmpty {
             let chars = c.typingEcho.contains("Characters"), words = c.typingEcho.contains("Words")
-            config.keyboard.speakTypedCharacters = chars ? .editControls : .off
-            config.keyboard.speakTypedWords = words ? .editControls : .off
+            next.keyboard.speakTypedCharacters = chars ? .editControls : .off
+            next.keyboard.speakTypedWords = words ? .editControls : .off
             said.append(chars && words ? String(localized: "typing echo characters and words", comment: "Copying VoiceOver's settings") : chars ? String(localized: "typing echo characters", comment: "Copying VoiceOver's settings")
                         : words ? String(localized: "typing echo words", comment: "Copying VoiceOver's settings") : String(localized: "typing echo off", comment: "Copying VoiceOver's settings"))
         }
-        config.save()
+        let url = undoSnapshot ?? beforeURL
+        let profile = SettingsProfiles.activeName
+        do {
+            var history = try undoHistory(at: url)
+            let continues = history.last.map { $0.profile == profile } ?? false
+            var undo = continues ? history.removeLast() : CopyUndo(profile: profile)
+            try undo.record(before: before, after: next)
+            if !undo.fields.isEmpty || !undo.gestures.isEmpty { history.append(undo) }
+            try writeHistory(history, to: url)
+        } catch {
+            Log.warning("VoiceOver settings: could not keep undo data: \(error.localizedDescription)")
+            return String(localized: "Could not keep a recovery copy. Your settings are unchanged.", comment: "Copying VoiceOver's settings")
+        }
+        if undoSnapshot == nil || Config.persists {
+            guard next.saveVerified() else {
+                return String(localized: "Could not save the copied VoiceOver settings.", comment: "Copying VoiceOver's settings")
+            }
+        }
+        useCopiedSettings(next)
         Log.info("VoiceOver settings copied (archive version \(c.archiveVersion)): \(said.joined(separator: ", "))")
         let copied = String(localized: "VoiceOver settings copied: \(said.joined(separator: ", ")).", comment: "The VoiceOver settings copy done: %@ lists what was copied")
-        let again = String(localized: "Run it again whenever you change VoiceOver's settings: the TurnOver menu, Copy VoiceOver settings.", comment: "The VoiceOver settings copy done")
+        let again = String(localized: "Run it again whenever you change VoiceOver's settings: the TurnOver menu, Tools, Copy VoiceOver settings, Copy.", comment: "The VoiceOver settings copy done")
         return [copied, voiceNote, again].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
@@ -476,6 +618,45 @@ extension VoiceOverSettings {
             sayByEitherReader(text)
             completion()
         }
+    }
+
+    package static func openVoiceSettings() {
+        Task {
+            let workspace = NSWorkspace.shared
+            guard let url = workspace.urlForApplication(withBundleIdentifier: utilityBundle),
+                  let utility = try? await workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) else {
+                Speech.speakMessage(String(localized: "VoiceOver Utility couldn’t open", comment: "Opening VoiceOver voice settings failed"))
+                return
+            }
+            // Use TurnOver's existing Accessibility permission. Do not ask for access in the Settings helper.
+            guard AXIsProcessTrusted(), let bundle = Bundle(url: url) else { return }
+            let menuTitles = Self.utilityMenuTitles(in: bundle)
+            let app = AXUIElementCreateApplication(utility.processIdentifier)
+            AXUIElementSetMessagingTimeout(app, 0.2)
+            for _ in 0..<16 {
+                if utility.isActive, app.element(kAXFocusedWindowAttribute) != nil,
+                   let bar = app.element(kAXMenuBarAttribute),
+                   let view = bar.elements(kAXChildrenAttribute).first(where: { $0.string(kAXTitleAttribute) == menuTitles.view }),
+                   let menu = view.elements(kAXChildrenAttribute).first,
+                   let speech = menu.elements(kAXChildrenAttribute).first(where: { $0.string(kAXTitleAttribute) == menuTitles.speech }),
+                   utility.isActive, AXUIElementPerformAction(speech, kAXPressAction as CFString) == .success { return }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
+    }
+
+    private static func utilityMenuTitles(in bundle: Bundle) -> (view: String, speech: String) {
+        // The Utility's storyboard menu titles live in its Main localization table on recent macOS versions.
+        if let language = bundle.preferredLocalizations.first,
+           let url = bundle.url(forResource: "Main", withExtension: "loctable"),
+           let data = try? Data(contentsOf: url),
+           let table = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+           let titles = table[language] as? [String: Any],
+           let view = titles["ozl-ae-Caa.title"] as? String,
+           let speech = titles["zIc-aG-9KH.title"] as? String {
+            return (view, speech)
+        }
+        return ("View", "Speech")
     }
 
     /// File > Export Preferences… in VoiceOver Utility, by accessibility. False if it isn't there or is disabled.
@@ -628,6 +809,7 @@ public enum VoiceOverSpeak {
     /// VoiceOver refused, some time after the request. Drop the words if another app came forward or TurnOver now reads,
     /// so an old hint never interrupts the next app (10 Dec 2026, the CoExist audit).
     package static func fallBackToTurnOver(_ text: String, voPid: pid_t, askedPid: pid_t) {
+        guard !Speech.usesVoiceOverVoice else { return }
         guard frontPid() == askedPid, !Core.turnOverReads else {
             Log.info("VoiceOver refused, but the app or reader changed since; the words are dropped: \(Log.words(String(text.prefix(40))))")
             return

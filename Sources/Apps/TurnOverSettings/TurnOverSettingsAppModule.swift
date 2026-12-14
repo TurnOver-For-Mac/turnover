@@ -23,15 +23,23 @@ final class TurnOverSettingsAppModule: AppModule {
     private func tab(_ g: KeyboardGesture, forward: Bool) {
         guard let current = API.focusObject?.element, let window = SettingsPanePlugin.windowOf(current) else { g.send(); return }
         let all = SettingsPanePlugin.controls(in: window)
-        let sidebar = all.first { $0.role == "AXOutline" }
-        var ordered = all.filter { $0.role != "AXOutline" }
-        if let sidebar { ordered.insert(sidebar, at: 0) }
+        let sidebar = all.filter { $0.role == "AXOutline" }.min {
+            (TurnOverObject.frame($0)?.minX ?? .infinity) < (TurnOverObject.frame($1)?.minX ?? .infinity)
+        }
+        var ordered = all
+        if let sidebar, let index = ordered.firstIndex(where: { $0.isSame(sidebar) }) {
+            ordered.remove(at: index)
+            ordered.insert(sidebar, at: 0)
+        }
         guard !ordered.isEmpty else { g.send(); return }
-        // The focus inside the sidebar (a row) counts as the sidebar.
-        var here = ordered.firstIndex { $0.isSame(current) }
-        if here == nil, sidebar != nil {
-            var p: AXUIElement? = current; var hops = 0
-            while let x = p, hops < 8 { if x.role == "AXOutline" { here = 0; break }; p = x.element(kAXParentAttribute); hops += 1 }
+        // The focus inside a list can be a row or one of its controls. The list is one Tab stop.
+        var here: Int?
+        var element: AXUIElement? = current
+        var hops = 0
+        while let candidate = element, hops < 8, here == nil {
+            here = ordered.firstIndex { $0.isSame(candidate) }
+            element = candidate.element(kAXParentAttribute)
+            hops += 1
         }
         let n: Int
         if let here { n = ((forward ? here + 1 : here - 1) + ordered.count) % ordered.count }
@@ -45,6 +53,9 @@ final class TurnOverSettingsAppModule: AppModule {
 /// when something asks for the row's contents), then the window is searched for the same control by role and frame
 /// (the element a focus change hands over can be a stand-in that never gets the label: "slider, 61 percent").
 final class SettingsLabelledObject: TurnOverObject {
+    // The Use button has its own label when focused. A voice row already says the same voice's name.
+    override var excludedContentButtonIdentifier: String? { "turnover.settings.useVoiceForSpeech" }
+
     // Settings updates its slider locally, then applies the reader's confirmed state. On macOS 27.2, build 23
     // sent three value-change events and three speech requests for one rate arrow (8 Nov 2026). Keep this in
     // Settings: other apps may need to report repeated values. AXHandler reuses the focused object for these events.

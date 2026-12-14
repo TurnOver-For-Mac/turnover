@@ -557,8 +557,9 @@ if let dir = keyReferenceDirectory {
         }
         var md = "# \(title)\n\n"
         md += "This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, \(df.string(from: Date()))), so it matches the build it came with. Don't edit it by hand.\n\n"
-        md += intro[style]! + " Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.\n\n"
-        md += "Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see [The TurnOver layer](the-turnover-layer.html).\n"
+        let helpKey = style == .voiceOver ? "VO K" : "Caps Lock 1"
+        md += intro[style]! + " Press **\(helpKey)** to hear what each key does. Press **Command Control Comma**, then **Slash**, to list the keys that work where you are.\n\n"
+        md += "Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See [The TurnOver layer](the-turnover-layer.html) for the other letters.\n"
         if style.family == .windows {
             md += "\nOption-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.\n"
         }

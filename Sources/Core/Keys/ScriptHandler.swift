@@ -22,6 +22,7 @@ public enum ScriptHandler {
         let wasInSayAll: Bool
         /// In the ordered lane: the keys the script sends are sent in order too (`sendInOrder`).
         var inOrder = false
+        var allowsFocusMovement = false
         var fromDeferredInput = false
         /// A key typed for a field: the log names its command, never the key.
         var masked = false
@@ -81,7 +82,8 @@ public enum ScriptHandler {
             if styleTable, let s = StyleKeymap.script(for: gesture) { return s }
             for p in GlobalPluginHandler.shared.plugins { if let s = p.script(for: gesture) { return s } }
         }
-        if let pid = API.focusPid, let s = AppModuleHandler.shared.appModule(for: pid).script(for: gesture) { return s }
+        let module = API.focusPid.map { AppModuleHandler.shared.appModule(for: $0) }
+        if let s = module?.script(for: gesture) { return s }
         // Browse mode's trap for a typing key with no command is the last resort, not an answer: every handler asked
         // after the page still gets the key first. Asked in the page's turn, it took Option D (Show Desktop) and
         // Option B (Status Menus) from the global commands in the Windows and JAWS styles (review, 16 Nov 2026).
@@ -103,6 +105,8 @@ public enum ScriptHandler {
             for a in API.focusAncestors { if let s = a.script(for: gesture), s.canPropagate { return s } }
         }
         if !gesture.isApplicationRemap, let s = GlobalCommands.shared.script(for: gesture) { return s }
+        if browseModeTrap != nil, gesture.wouldTypeTextInBrowseMode, let d = API.focusTreeInterceptor,
+           let s = module?.scriptForBrowseModeTrap(gesture, in: d) { return s }
         return browseModeTrap
     }
 
@@ -133,16 +137,73 @@ public enum ScriptHandler {
         /// rewrites the real key in place, and its release to match.
         case passedAs(Int64)
     }
+    // A key belongs to one foreground visit, focus and keyboard activation.
+    // Snapshot on the keyboard worker before the question joins the main queue.
+    nonisolated package struct Target: Sendable, Equatable {
+        package var pid: pid_t?
+        package var visit: UInt64 = 0
+        package var focus: UInt64 = 0
+        package var ownership: UInt64 = 0
+        package var bypass = false
+        package init() {}
+        package func matches(_ current: Self, movingFocus: Bool) -> Bool {
+            !bypass && !current.bypass && ownership == current.ownership &&
+                pid == current.pid && visit == current.visit && (movingFocus || focus == current.focus)
+        }
+    }
+    nonisolated package struct Arrival: Sendable {
+        fileprivate let target: Target
+        fileprivate let started: DispatchTime
+        fileprivate let deadline: DispatchTime
+    }
+    nonisolated private static let target = Locked(Target())
+
+    nonisolated package static func captureArrival() -> Arrival {
+        let started = DispatchTime.now()
+        return Arrival(target: target.value, started: started, deadline: started + lookupLimit)
+    }
+    nonisolated package static func frontChanged(to pid: pid_t) {
+        target.lock.withLock {
+            target.unsafeValue.pid = pid
+            target.unsafeValue.visit &+= 1
+        }
+    }
+    nonisolated package static func focusChanged() {
+        target.lock.withLock { target.unsafeValue.focus &+= 1 }
+    }
+    nonisolated package static func bypassChanged(_ bypass: Bool) {
+        target.lock.withLock {
+            if target.unsafeValue.bypass != bypass { target.unsafeValue.ownership &+= 1 }
+            target.unsafeValue.bypass = bypass
+        }
+    }
+    @TaskLocal private static var arrivalTarget: Target?
+    package static var deliverLate: ((KeyboardGesture, pid_t) -> Void)?
+    private static func stillCurrent(_ captured: Target, movingFocus: Bool = false) -> Bool {
+        guard captured.matches(target.value, movingFocus: movingFocus) else { return false }
+        guard let pid = captured.pid else { return true } // standalone Core without a foreground observer
+        return pid > 0 && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+    }
+
     private enum Wait { case waiting, answered(KeyDecision), timedOut }
 
     /// Whether TurnOver has a script for a gesture, asked of the main thread (the Windows style translates a key
     /// only when TurnOver has nothing of its own for it). nil: the main thread did not answer in time.
     nonisolated public static func mainHasScript(for gesture: KeyboardGesture) -> Bool? {
+        mainHasScript(for: gesture, arrival: captureArrival())
+    }
+
+    nonisolated package static func mainHasScript(for gesture: KeyboardGesture, arrival: Arrival) -> Bool? {
         guard !(mainStuck?() ?? false) else { return nil }
         let answer = Locked<Bool?>(nil); let done = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async { MainActor.assumeIsolated { answer.value = findScript(for: gesture) != nil; done.signal() } }
-        _ = done.wait(timeout: .now() + lookupLimit)
-        return answer.value
+        DispatchQueue.main.async { MainActor.assumeIsolated {
+            if DispatchTime.now().uptimeNanoseconds < arrival.deadline.uptimeNanoseconds,
+               stillCurrent(arrival.target) {
+                answer.value = findScript(for: gesture) != nil
+            }
+            done.signal()
+        } }
+        return done.wait(timeout: arrival.deadline) == .success ? answer.value : nil
     }
 
     /// The main thread handles the key down (InputManager.handleKeyDown) while the keyboard thread waits.
@@ -150,6 +211,8 @@ public enum ScriptHandler {
     /// caret) gives way when the count moves, even while the main thread is too busy to look the new key up.
     nonisolated private static let keysArrived = Locked(0)
     nonisolated public static var keysArrivedCount: Int { keysArrived.value }
+    /// The key currently being decided, even when later keys have already reached the tap.
+    @TaskLocal package static var keyArrival: Int?
 
     /// The keys that can end a request for a field's focus, counted on the keyboard thread with the count above
     /// (16 Nov 2026). A typing key that may be held for the field (see `setCaretHoldGate`) is not counted: the main
@@ -168,36 +231,64 @@ public enum ScriptHandler {
         caretHoldGate.value = CaretHoldGate(holding: holding, navigationKeyCode: navigation?.keyCode ?? -1)
     }
     /// The tap's own accounting for a key that has arrived (askMain; a hook for tests, which do not go through it).
-    nonisolated package static func noteKeyArrived(_ gesture: KeyboardGesture) {
-        keysArrived.lock.lock(); keysArrived.unsafeValue &+= 1; keysArrived.lock.unlock()
+    @discardableResult
+    nonisolated package static func noteKeyArrived(_ gesture: KeyboardGesture) -> Int {
+        keysArrived.lock.lock()
+        keysArrived.unsafeValue &+= 1
+        let arrival = keysArrived.unsafeValue
+        keysArrived.lock.unlock()
         let gate = caretHoldGate.value
         // The key itself, Shift or not (16 Nov 2026, review): Shift F after F is the previous field, a command.
         let sameNavigationKey = gesture.keyCode == gate.navigationKeyCode
-        if gate.holding, gesture.isTypingKeyForCaretFocus, !sameNavigationKey { return }
-        supersedingKeys.lock.lock(); supersedingKeys.unsafeValue &+= 1; supersedingKeys.lock.unlock()
+        if !(gate.holding && gesture.isTypingKeyForCaretFocus && !sameNavigationKey) {
+            supersedingKeys.lock.lock(); supersedingKeys.unsafeValue &+= 1; supersedingKeys.lock.unlock()
+        }
+        return arrival
     }
 
     nonisolated public static func askMain(
         _ gesture: KeyboardGesture,
         prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)? = nil
     ) -> KeyDecision {
-        noteKeyArrived(gesture)
+        askMain(gesture, arrival: captureArrival(), prepareAfterSwitcher: prepareAfterSwitcher)
+    }
+
+    nonisolated package static func askMain(
+        _ gesture: KeyboardGesture,
+        arrival captured: Arrival,
+        prepareAfterSwitcher: (@MainActor @Sendable (KeyboardGesture) -> KeyboardGesture)? = nil
+    ) -> KeyDecision {
+        let originalTarget = captured.target
+        let arrival = noteKeyArrived(gesture)
+        guard originalTarget.matches(target.value, movingFocus: true) else { return .taken }
         guard !(mainStuck?() ?? false) else { Log.warning("keyboard: the main thread is not beating; \(gesture.logDescription()) goes through"); return .passed }
         let state = Locked(Wait.waiting); let done = DispatchSemaphore(value: 0)
-        let started = DispatchTime.now()
         DispatchQueue.main.async { MainActor.assumeIsolated {
             // What the main thread had begun before this key got its turn: the likely cause of a late answer (17 Nov 2026,
             // WhatsApp's first activation held two keys for 0.8 and 1.0 s with nothing in the log to say what).
             let busyWith = Core.mainWork.value, turnCameAt = DispatchTime.now().uptimeNanoseconds   // formatted only if it is late
+            let timedOut: Bool
+            if case .timedOut = state.value { timedOut = true }
+            else { timedOut = turnCameAt >= captured.deadline.uptimeNanoseconds }
+            let switching = prepareAfterSwitcher != nil || SwitcherCloseWatcher.isWatching.value
+            guard stillCurrent(originalTarget, movingFocus: switching || !timedOut) else {
+                state.value = .answered(.taken)
+                done.signal()
+                return
+            }
             let routeLater = {
-                let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                let pid = originalTarget.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
                 let opening = SwitcherCloseWatcher.generation
                 queueInput(gesture, isCurrent: {
                     opening == SwitcherCloseWatcher.generation &&
+                        stillCurrent(originalTarget, movingFocus: switching) &&
                         pid == NSWorkspace.shared.frontmostApplication?.processIdentifier
                 }) { original in
+                    let destination = switching ? target.value : originalTarget
                     let key = prepareAfterSwitcher?(original) ?? original
-                    _ = InputManager.handleKeyDown(key)
+                    _ = $arrivalTarget.withValue(destination) {
+                        $keyArrival.withValue(arrival) { InputManager.handleKeyDown(key) }
+                    }
                 }
             }
             let taken: Bool
@@ -210,7 +301,9 @@ public enum ScriptHandler {
                 routeLater()
                 taken = true
             } else {
-                taken = InputManager.handleKeyDown(gesture)
+                taken = $arrivalTarget.withValue(timedOut ? originalTarget : target.value) {
+                    $keyArrival.withValue(arrival) { InputManager.handleKeyDown(gesture) }
+                }
                 if !taken {
                     other = InputManager.sentOnAs
                     SwitcherCloseWatcher.passedThrough(gesture)
@@ -225,13 +318,16 @@ public enum ScriptHandler {
             if case .timedOut = state.unsafeValue { late = true } else { state.unsafeValue = .answered(decision) }
             state.lock.unlock()
             if late {
-                let ms = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1e6
+                let ms = Double(DispatchTime.now().uptimeNanoseconds - captured.started.uptimeNanoseconds) / 1e6
                 Log.warning("keyboard: \(gesture.logDescription()) answered after \(Int(ms)) ms: \(taken ? "its script runs now" : "sent on to the application now"); before it the main thread had begun: \(Core.describe(busyWith, now: turnCameAt))")
                 // The key pressed was swallowed while the answer was awaited: TurnOver sends it on, as the key it goes as.
-                if !taken { (other ?? gesture).send() }
+                if !taken, stillCurrent(originalTarget) {
+                    if let pid = originalTarget.pid, let deliverLate { deliverLate(other ?? gesture, pid) }
+                    else { (other ?? gesture).send() }
+                }
             } else { done.signal() }
         } }
-        if done.wait(timeout: .now() + lookupLimit) == .timedOut {
+        if done.wait(timeout: captured.deadline) == .timedOut {
             state.lock.lock(); defer { state.lock.unlock() }
             if case .answered(let decision) = state.unsafeValue { return decision }
             state.unsafeValue = .timedOut
@@ -260,11 +356,13 @@ public enum ScriptHandler {
 
     /// Queue a script for the main thread (NVDA: queueScript). Any thread.
     public static func queueScript(_ script: Script, gesture: KeyboardGesture) {
-        let wasInSayAll = SayAll.isRunning
+        script.onKeyQueued?(gesture)
+        let wasInSayAll = SayAll.localReaderIsRunning
         lock.lock()
         // Queued while the ordered lane is busy: in it, so that what the script sends keeps its place (16 Nov 2026, review).
-        let inOrder = laneBusyLocked
-        enqueue(Queued(kind: .script(script), gesture: gesture, wasInSayAll: wasInSayAll, inOrder: inOrder))
+        let inOrder = script.keepsInputInOrder || laneBusyLocked
+        enqueue(Queued(kind: .script(script), gesture: gesture, wasInSayAll: wasInSayAll,
+                       inOrder: inOrder, allowsFocusMovement: inOrder))
         lock.unlock()
         DispatchQueue.main.async { runQueued() }
     }
@@ -330,16 +428,26 @@ public enum ScriptHandler {
     /// A key into the ordered lane (main thread). `lookUp`: its command is found when its turn comes and runs, or the
     /// key is sent on if it has none, as a key typed then would; otherwise it is sent on. `refusal` is asked first.
     package static func queueInOrder(_ gesture: KeyboardGesture, lookUp: Bool, notes: Bool, masked: Bool,
-                                     mayGoOnAsAnother: Bool = false, refusal: ((Script?) -> String?)? = nil) {
+                                     mayGoOnAsAnother: Bool = false, allowsFocusMovement: Bool = true,
+                                     refusal: ((Script?) -> String?)? = nil) {
         lock.lock()
-        enqueue(Queued(kind: lookUp ? .lookUp : .send, gesture: gesture, wasInSayAll: SayAll.isRunning,
-                       inOrder: true, masked: masked, notes: notes, refusal: refusal, mayGoOnAsAnother: mayGoOnAsAnother))
+        enqueue(Queued(kind: lookUp ? .lookUp : .send, gesture: gesture, wasInSayAll: SayAll.localReaderIsRunning,
+                       inOrder: true, allowsFocusMovement: allowsFocusMovement, masked: masked, notes: notes,
+                       refusal: refusal, mayGoOnAsAnother: mayGoOnAsAnother))
         lock.unlock()
         DispatchQueue.main.async { runQueued() }
     }
 
     /// Under lock. Work created by this input on main precedes later queued input.
-    private static func enqueue(_ entry: Queued) {
+    private static func enqueue(_ incoming: Queued) {
+        var entry = incoming
+        if let destination = arrivalTarget {
+            let existing = entry.refusal
+            entry.refusal = { script in
+                guard stillCurrent(destination, movingFocus: incoming.allowsFocusMovement) else { return "the key's destination changed" }
+                return existing?(script)
+            }
+        }
         guard Thread.isMainThread, var route = routingInput else {
             queued.append(entry)
             return
@@ -411,7 +519,8 @@ public enum ScriptHandler {
         }
         if let why = entry.refusal?(script) {
             // Never typed into another application or field, nor run on another page: dropped, with the edge sound.
-            Log.io("input \(entry.masked ? "(a typed key)" : gesture.logDescription()) dropped: \(why)")
+            Log.io("input \(entry.masked || script?.masksKeyInLog == true ? "(a typed key)" : gesture.logDescription()) dropped: \(why)")
+            if case .script = entry.kind { script?.onKeyDropped?() }
             if Date().timeIntervalSince(lastRefusalEdge) > 0.5 { lastRefusalEdge = Date(); Tones.edge() }
             return
         }
@@ -419,7 +528,11 @@ public enum ScriptHandler {
             let before = sendingInOrder
             sendingInOrder = entry.inOrder
             defer { sendingInOrder = before }
-            executeScript(script, gesture: gesture, wasInSayAll: entry.wasInSayAll, maskKey: entry.masked)
+            if case .lookUp = entry.kind {
+                executeScript(script, gesture: gesture, wasInSayAll: entry.wasInSayAll, maskKey: entry.masked)
+            } else {
+                runScript(script, gesture: gesture, wasInSayAll: entry.wasInSayAll, maskKey: entry.masked)
+            }
         } else {
             var key = gesture
             if entry.mayGoOnAsAnother {
@@ -437,6 +550,11 @@ public enum ScriptHandler {
     /// NVDA: executeScript, with the repeat count for "press twice". `maskKey`: a key typed for a field (held for its
     /// focus), which the log does not name.
     public static func executeScript(_ script: Script, gesture: KeyboardGesture, wasInSayAll: Bool = false, maskKey: Bool = false) {
+        script.onKeyQueued?(gesture)
+        runScript(script, gesture: gesture, wasInSayAll: wasInSayAll, maskKey: maskKey)
+    }
+
+    private static func runScript(_ script: Script, gesture: KeyboardGesture, wasInSayAll: Bool, maskKey: Bool) {
         BrailleInput.flushForKey()   // a word half typed on the display goes in before any command runs
         if _running, lastScript === script { gesture.send(); return }
         _running = true
@@ -445,7 +563,7 @@ public enum ScriptHandler {
         lastScript = script
         lastScriptTime = now
         Core.noteMainWork("script \(script.name)")   // for the watchdog's trip line (17 Nov 2026)
-        Log.io("script \(script.name) for \(maskKey ? "(a typed key)" : gesture.identifier)\(lastScriptCount > 0 ? " (repeat \(lastScriptCount))" : "")")
+        Log.io("script \(script.name) for \(maskKey || script.masksKeyInLog ? "(a typed key)" : gesture.identifier)\(lastScriptCount > 0 ? " (repeat \(lastScriptCount))" : "")")
         let resume = wasInSayAll && script.resumesSayAll
         let (calls0, ms0, t0) = (AXStats.calls, AXStats.ms, DispatchTime.now().uptimeNanoseconds)
         SayAll.resuming = resume

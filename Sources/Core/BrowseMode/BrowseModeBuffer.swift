@@ -250,8 +250,14 @@ extension BrowseModeDocument {
         buffer.didFail = { [weak self] in
             guard let self, API.focusTreeInterceptor === self else { return }
         }
+        var oldSelection: (anchor: Int, caret: Int, page: Int, prefix: String)?
         buffer.willPublish = { [weak self] in
             guard let self else { return }
+            if let anchor = selectionAnchor, let (_, end) = selectedRange, end <= buffer.text.length {
+                oldSelection = (anchor, position, pageGeneration, text(0, end))
+            } else {
+                oldSelection = nil
+            }
             publicationWasEmpty = buffer.lines.isEmpty
             publicationAnchor = buffer.lines.isEmpty ? nil : BrowseModeHandler.Saved(offset: position, text: lineText(at: position))
         }
@@ -260,6 +266,15 @@ extension BrowseModeDocument {
             let movedAt = positionMovedAt
             if let anchor = publicationAnchor { position = resumeOffset(anchor) }
             else { position = resumeOffset(BrowseModeHandler.cameBackByHistory ? BrowseModeHandler.shared.savedPosition(for: lastURL) : nil) }
+            // A changed prefix gives no proof that the old offsets still describe the same selection.
+            if let previous = oldSelection, previous.page == pageGeneration {
+                let end = max(previous.anchor, previous.caret)
+                if end <= buffer.text.length, text(0, end).utf16.elementsEqual(previous.prefix.utf16) {
+                    position = previous.caret
+                    setSelectionAnchor(previous.anchor)
+                }
+            }
+            oldSelection = nil
             positionMovedAt = movedAt
             publicationAnchor = nil
             guard API.focusTreeInterceptor === self else { return }
@@ -299,6 +314,7 @@ extension BrowseModeDocument {
     }
 
     func cancelBuffer() {
+        clearSelection()
         pageGeneration += 1
         rootRunner.cancel(); discoveringRoot = false; followingRootFailure = false
         watchingFor = nil

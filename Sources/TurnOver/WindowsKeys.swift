@@ -36,6 +36,7 @@ nonisolated enum WindowsRemap {
             foreground.value = FrontApp(bundle: app?.bundleIdentifier ?? "", pid: pid,
                                         visit: pid == previous.pid ? previous.visit : previous.visit &+ 1)
             if pid != previous.pid {
+                ScriptHandler.frontChanged(to: pid)
                 MainActor.assumeIsolated { WindowsKeyLayer.shared.foregroundChanged() }
             }
         }
@@ -103,7 +104,7 @@ nonisolated enum WindowsRemap {
 ///
 /// A tap at the head of the HID level, so it sees keys before VoiceOver does (the finding of 16 Oct 2026); chords
 /// are posted as a hand presses them, each modifier down in turn: VoiceOver ignored a key carrying the flags alone
-/// (Windy, 17 Oct 2026). Caps Lock's presses are read from the HID manager and the system's caps state kept off.
+/// (Windy, 17 Oct 2026). Caps Lock's presses are read from the HID manager. Two taps change the system's lock state.
 /// Where TurnOver reads, TurnOver's own key tap has the keys and this layer is stopped.
 nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks and key state belong to one worker; lifecycle transitions use lifecycle.lock
     static let shared = WindowsKeyLayer()
@@ -132,6 +133,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     private var connect: io_connect_t { layer?.connect ?? 0 }
     private var capsDown = false
     private var capsPress = CapsPressState()
+    private var capsTaps = CapsTapPair()
     private var realCapsOn = false
     private var capsStateTimestamp: UInt64 = 0
     private var swallowedUps = Set<Int64>()
@@ -200,7 +202,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             if mine.connect != 0 { IOServiceClose(mine.connect) }
             layer = nil
-            capsDown = false; capsPress = CapsPressState()
+            capsDown = false; capsPress = CapsPressState(); capsTaps = CapsTapPair()
             nativeToggle = .init()
             listReturn = .init()
             passNext = false
@@ -274,7 +276,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
         mine.manager = m
-        if connect != 0, IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &realCapsOn) == KERN_SUCCESS {
+        if let on = lockState() {
+            realCapsOn = CapsInitialState.resolve(systemOn: on)
+            if on != realCapsOn { Log.io("keyboard: stale system Caps Lock ignored at startup") }
             capsStateTimestamp = DispatchTime.now().uptimeNanoseconds
         }
     }
@@ -283,11 +287,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         guard let layer,
               isRequested(layer.generation) else { return }
         capsChanged(pressed: IOHIDValueGetIntegerValue(value) != 0,
-                    timestamp: KeyboardEventTime.nanoseconds(IOHIDValueGetTimeStamp(value)))
+                    timestamp: KeyboardEventTime.quartzNanoseconds(IOHIDValueGetTimeStamp(value)),
+                    standalone: CapsTapPair.allowsStandalonePress)
     }
 
-    func capsChanged(pressed: Bool, timestamp: UInt64) {
+    func capsChanged(pressed: Bool, timestamp: UInt64, standalone: Bool = true) {
         let settings = KeySettings.current
+        let edge = pressed != capsPress.down
         if pressed, !capsPress.down, settings.insertIsTurnOver, settings.capsIsTurnOver,
            let snapshot = CapsLockRecovery.current.value,
            snapshot.timestamp > capsStateTimestamp, snapshot.timestamp <= timestamp {
@@ -295,9 +301,49 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             capsStateTimestamp = snapshot.timestamp
         }
         let owned = capsPress.update(down: pressed, timestamp: timestamp, settings: settings)
-        if owned { capsStateTimestamp = max(capsStateTimestamp, timestamp) }
         capsDown = pressed && owned
-        if owned, connect != 0 { IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), KeySettings.current.insertIsTurnOver ? realCapsOn : false) }
+        guard owned else { capsTaps.interrupt(); return }
+        capsStateTimestamp = max(capsStateTimestamp, timestamp)
+        let toggled = edge && capsTaps.update(pressed: pressed, timestamp: timestamp, standalone: standalone)
+        if toggled { realCapsOn.toggle() }
+        if edge && !pressed && standalone && !toggled {
+            Log.io("keyboard: Caps released without toggle, keeping lock \(realCapsOn ? "on" : "off")")
+        }
+        setLock(realCapsOn)
+        if edge && !pressed { checkCapsRelease() }
+        if toggled {
+            Log.io("keyboard: double tap requested Caps Lock \(realCapsOn ? "on" : "off")")
+            Self.say(realCapsOn ? String(localized: "caps lock on", comment: "Spoken message")
+                                : String(localized: "caps lock off", comment: "Spoken message"))
+        }
+    }
+
+    private func checkCapsRelease() {
+        guard let generation = layer?.generation, connect != 0 else { return }
+        let request = capsStateTimestamp
+        let target = realCapsOn
+        CapsRelease.check(wantsOn: target) { [weak self] in
+            guard let self, self.isRequested(generation), KeySettings.current.capsIsTurnOver,
+                  !IsSecureEventInputEnabled(), self.realCapsOn == target,
+                  CapsRelease.needsRetry(request: request, latest: self.capsStateTimestamp,
+                                         held: self.capsPress.down, wantsOn: self.realCapsOn,
+                                         systemOn: self.lockState(),
+                                         hardware: CGEventSource.flagsState(.hidSystemState),
+                                         session: CGEventSource.flagsState(.combinedSessionState)) else { return }
+            self.setLock(target)
+            Log.io("keyboard: corrected late Caps Lock change to \(target ? "on" : "off")")
+        }
+    }
+
+    private func lockState() -> Bool? {
+        guard connect != 0 else { return nil }
+        var on = false
+        guard IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on) == KERN_SUCCESS else { return nil }
+        return on
+    }
+    private func setLock(_ on: Bool) {
+        guard connect != 0 else { return }
+        IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), on)
     }
 
     // MARK: The keys
@@ -375,28 +421,6 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         return Target(code: code, flags: f, times: times)
     }
 
-    /// NVDA's laptop and shared chords. On 11 Dec 2026 the CoExist comparison found that
-    /// Mac Delete was matching NVDA Forward Delete and that Control+arrows were matching table reads.
-    static let chordTable: [(String, String, Int)] = [
-        ("x", "vo+z", 1), ("1", "vo+k", 1), ("f12", "vo+f7", 1), ("shift+b", "vo+f7", 2),
-        ("tab", "vo+f4", 1), ("t", "vo+f2", 1), ("b", "vo+shift+w", 1),
-        ("a", "vo+a", 1), ("l", "vo+l", 1), ("shift+s", "vo+f6", 1), ("f", "vo+t", 1), ("shift+f", "vo+t", 1), ("k", "vo+shift+u", 1),
-        ("delete", "vo+shift+f4", 1), ("shift+delete", "vo+command+f4", 1),
-        ("forwardDelete", "vo+f4", 2), ("shift+forwardDelete", "vo+command+f3", 1), ("shift+l", "vo+f4", 2),
-        ("control+left", "vo+left", 1), ("control+right", "vo+right", 1),
-        ("shift+o", "vo+f3", 1), ("shift+up", "vo+shift+up", 1), ("shift+down", "vo+shift+down", 1), ("shift+left", "vo+left", 1), ("shift+right", "vo+right", 1),
-        ("shift+[", "vo+left", 1), ("shift+]", "vo+right", 1), ("return", "vo+space", 1),
-        ("up", "vo+up", 1), ("down", "vo+down", 1), ("shift+.", "vo+l", 1), ("control+.", "vo+w", 1), (".", "vo+c", 1), ("left", "vo+left", 1), ("right", "vo+right", 1),
-        ("control+home", "vo+home", 1), ("control+end", "vo+end", 1), ("shift+a", "vo+a", 1),
-        ("[", "vo+shift+space", 1), ("]", "vo+shift+m", 1), ("shift+m", "vo+command+f5", 1), ("shift+n", "vo+shift+f5", 1),
-        ("f7", VoiceOverKeyPolicy.rotorKey, 1), ("control+f", "vo+f", 1), ("f3", "vo+g", 1), ("shift+f3", "vo+shift+g", 1),
-        ("g", "vo+g", 1), ("shift+g", "vo+shift+g", 1), ("w", "vo+w", 1), ("shift+p", "vo+p", 1),
-        ("e", "vo+command+e", 1), ("shift+e", "vo+command+shift+e", 1),
-        ("/", "vo+h", 2), ("shift+/", "vo+h", 2),
-        ("control+escape", "vo+shift+f11", 1), ("control+g", "vo+f8", 1), ("control+v", "vo+f8", 1),
-        ("shift+control+right", "vo+command+shift+right", 1), ("shift+control+left", "vo+command+shift+left", 1),
-        ("shift+control+up", "vo+command+shift+up", 1), ("shift+control+down", "vo+command+shift+down", 1),
-    ]
     /// A JAWS or Narrator table's aliases take the NVDA key's VoiceOver twin or post the plain key.
     /// Reading keys post their arrows from StyleKeymap.voiceOverStandIns. Built on the main thread
     /// as the layer starts (28 Oct 2026: JAWS keys where VoiceOver reads too).
@@ -442,7 +466,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     }
     static let chords: [Chord: Target] = {
         var d: [Chord: Target] = [:]
-        for (n, v, times) in chordTable { if let c = chord(n), let t = target(v, times: times) { d[c] = t } }
+        for (n, v, times) in StyleKeymap.nvdaChords { if let c = chord(n), let t = target(v, times: times) { d[c] = t } }
         return d
     }()
 
@@ -564,6 +588,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             return Unmanaged.passUnretained(event)
         }
         if event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker { return Unmanaged.passUnretained(event) }
+        capsTaps.observe(type, event)
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
@@ -637,9 +662,23 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             return Unmanaged.passUnretained(event)
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
+        if event.flags.contains(.maskAlphaShift), !capsPress.down,
+           CapsTypingState.removeUnexpectedLock(type, event: event, ownsCaps: settings.capsIsTurnOver, wantsOn: realCapsOn) {
+            setLock(false)
+            Log.io("keyboard: corrected an unexpected Caps Lock while typing")
+        }
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: isRepeat) }
+        if type == .keyDown, realCapsOn, settings.capsIsTurnOver, !capsPress.down,
+           !isRepeat, code != 57, !event.flags.contains(.maskAlphaShift), !IsSecureEventInputEnabled() {
+            let time = KeyboardEventTime.quartzNanoseconds(event.timestamp)
+            if CapsTypingState.released(at: time, after: capsStateTimestamp, flags: event.flags) {
+                realCapsOn = false
+                capsStateTimestamp = time
+                Log.io("keyboard: typing confirmed Caps Lock released")
+            }
+        }
         if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
             cancelLoneModifiers()
             delivery.apply(to: event)
@@ -659,7 +698,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         }
         let capsModifierDown = capsDown
             && (settings.capsIsTurnOver || capsPress.retainedFallback(settings: settings))
-        let readerModifierDown = capsModifierDown
+        var readerModifierDown = capsModifierDown
             || insert.held
         if type == .keyDown, code != 111, !settings.insertIsTurnOver || (code != 82 && code != 114) {
             layer?.lastClock = nil
@@ -767,10 +806,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         if !isRepeat { swallowedUps.remove(code) }
         let passingNext = passNext && !isRepeat
         if passingNext { passNext = false }
-        let shift = flags.contains(.maskShift), control = flags.contains(.maskControl)
-        let plain = !flags.contains(.maskCommand) && !flags.contains(.maskAlternate)
-        if flags.contains(Self.vo) {
-            // 11 Dec 2026: fresh native VoiceOver chords pass. A translated press keeps its release.
+        func nativeVoiceOverPress() -> Unmanaged<CGEvent>? {
             if isRepeat, swallowedUps.contains(code) { return nil }
             if !isRepeat {
                 updateVoiceOverMenu(for: Target(code: code, flags: flags), postedByLayer: false)
@@ -778,6 +814,19 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             return Unmanaged.passUnretained(event)
         }
+        // Control Option may itself be the NVDA key. Resolve it with the same command table as
+        // Caps Lock, falling back to the original VoiceOver chord if the layer has no binding.
+        let vo = flags.contains(Self.vo)
+        if vo {
+            guard settings.keyboardStyle == .nvda, settings.controlOptionIsTurnOver,
+                  !flags.contains(.maskCommand), !passingNext, !Keypad.codes.contains(code),
+                  !browseFocus.passesVoiceOverMenuKey(dismisses: false, renews: false)
+            else { return nativeVoiceOverPress() }
+            readerModifierDown = true
+        }
+        let shift = flags.contains(.maskShift), control = !vo && flags.contains(.maskControl)
+        let plain = vo || (!flags.contains(.maskCommand) && !flags.contains(.maskAlternate))
+        if isRepeat, swallowedUps.contains(code), !readerModifierDown { return nil }
         // 11 Dec 2026: a chooser takes plain typing and navigation, including the key that dismisses it.
         // Keep that entire physical press native even if browsing resumes before its repeat or release.
         if !readerModifierDown, plain || (code == Int64(kVK_Tab) && flags.contains(.maskAlternate)),
@@ -876,7 +925,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
                 return nil
             }
         }
-        if readerModifierDown, !control, !shift,
+        if readerModifierDown, !vo, !control, !shift,
            flags.contains(.maskCommand) != flags.contains(.maskAlternate),
            settings.keyboardStyle == .nvda || settings.keyboardStyle == .jaws {
             // 11 Dec 2026: keep owned NVDA chords from editing text or triggering app shortcuts.
@@ -928,6 +977,10 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             if settings.keyboardStyle == .nvda || settings.keyboardStyle == .jaws,
                performNVDAReaderCommand(c, desktop: settings.desktopLayout, isRepeat: isRepeat) { return nil }
             if let target = Self.chords[c] { post(target, source: source); return nil }
+            if vo {
+                swallowedUps.remove(code)
+                return nativeVoiceOverPress()
+            }
             if let code = source.codeForLog {
                 Log.io("NVDA keys where VoiceOver reads: key \(code) has no VoiceOver twin")
             }
@@ -1197,6 +1250,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     }
 
     private static let posting = DispatchQueue(label: "turnover.windowskeys.post")
+    private static let voiceCommands = DispatchQueue(label: "turnover.voiceover.commands")
     // 10 Dec 2026, the CoExist audit review: the posting queue owns the cache; the tap never reads preferences.
     private var appleScriptPreference: (enabled: Bool, expiresAt: ContinuousClock.Instant)?
 
@@ -1226,22 +1280,46 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         }
     }
 
-    private static func submitBrowseCommand(_ name: String, source: VoiceOverDispatch) {
+    private static func commanderEvent(_ name: String, target: NSAppleEventDescriptor) -> NSAppleEventDescriptor? {
         let receiver = NSAppleEventDescriptor.record()
         receiver.setDescriptor(.init(typeCode: OSType(cProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
         receiver.setDescriptor(.init(enumCode: OSType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
         receiver.setDescriptor(.init(typeCode: 0x636D6D64 /* cmmd */), forKeyword: AEKeyword(keyAEKeyData))
         receiver.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
-        guard let commander = receiver.coerce(toDescriptorType: DescType(typeObjectSpecifier)) else {
-            unavailable()
-            return
-        }
-        let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.VoiceOver")
+        guard let commander = receiver.coerce(toDescriptorType: DescType(typeObjectSpecifier)) else { return nil }
         let event = NSAppleEventDescriptor(eventClass: 0x564F4153 /* VOAS */, eventID: 0x70657243 /* perC */,
                                            targetDescriptor: target, returnID: AEReturnID(kAutoGenerateReturnID),
                                            transactionID: AETransactionID(kAnyTransactionID))
         event.setAttribute(commander, forKeyword: AEKeyword(keySubjectAttr))
         event.setParam(.init(string: name), forKeyword: AEKeyword(keyDirectObject))
+        return event
+    }
+
+    static func sendVoiceOverCommand(_ name: String, voice: pid_t, whileCurrent: @escaping @Sendable () -> Bool,
+                                     onSuccess: @escaping @MainActor () -> Void,
+                                     onFailure: @escaping @MainActor () -> Void) {
+        let expires = ContinuousClock.now + .milliseconds(450)
+        voiceCommands.async {
+            guard whileCurrent() else { return }
+            guard ContinuousClock.now < expires else {
+                onMain { if whileCurrent() { onFailure() } }
+                return
+            }
+            let target = NSAppleEventDescriptor(processIdentifier: voice)
+            if VoiceOverSettings.appleScriptEnabled() != false,
+               let event = commanderEvent(name, target: target), whileCurrent(),
+               let reply = try? event.sendEvent(options: [.waitForReply, .neverInteract, .dontRecord], timeout: 0.45),
+               (reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0) == 0 {
+                onMain { if whileCurrent() { onSuccess() } }
+                return
+            }
+            onMain { if whileCurrent() { onFailure() } }
+        }
+    }
+
+    private static func submitBrowseCommand(_ name: String, source: VoiceOverDispatch) {
+        let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.VoiceOver")
+        guard let event = commanderEvent(name, target: target) else { unavailable(); return }
         do {
             _ = try event.sendEvent(options: [.noReply, .neverInteract, .dontRecord], timeout: 1)
             Log.nvdaVoiceOverDispatch(physicalCode: source.codeForLog, route: "command", destination: name, isRepeat: source.isRepeat)
