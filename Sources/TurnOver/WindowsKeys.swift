@@ -103,7 +103,7 @@ nonisolated enum WindowsRemap {
 ///
 /// A tap at the head of the HID level, so it sees keys before VoiceOver does (the finding of 16 Oct 2026); chords
 /// are posted as a hand presses them, each modifier down in turn: VoiceOver ignored a key carrying the flags alone
-/// (Windy, 17 Oct 2026). Caps Lock's presses are read from the HID manager and the system's caps state kept off.
+/// (Windy, 17 Oct 2026). Caps Lock's presses are read from the HID manager. Two taps change the system's lock state.
 /// Where TurnOver reads, TurnOver's own key tap has the keys and this layer is stopped.
 nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks and key state belong to one worker; lifecycle transitions use lifecycle.lock
     static let shared = WindowsKeyLayer()
@@ -132,6 +132,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
     private var connect: io_connect_t { layer?.connect ?? 0 }
     private var capsDown = false
     private var capsPress = CapsPressState()
+    private var capsTaps = CapsTapPair()
     private var realCapsOn = false
     private var capsStateTimestamp: UInt64 = 0
     private var swallowedUps = Set<Int64>()
@@ -200,7 +201,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             }
             if mine.connect != 0 { IOServiceClose(mine.connect) }
             layer = nil
-            capsDown = false; capsPress = CapsPressState()
+            capsDown = false; capsPress = CapsPressState(); capsTaps = CapsTapPair()
             nativeToggle = .init()
             listReturn = .init()
             passNext = false
@@ -274,7 +275,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
         mine.manager = m
-        if connect != 0, IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &realCapsOn) == KERN_SUCCESS {
+        if let on = lockState() {
+            realCapsOn = CapsInitialState.resolve(systemOn: on)
+            if on != realCapsOn { Log.io("keyboard: stale system Caps Lock ignored at startup") }
             capsStateTimestamp = DispatchTime.now().uptimeNanoseconds
         }
     }
@@ -283,11 +286,13 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         guard let layer,
               isRequested(layer.generation) else { return }
         capsChanged(pressed: IOHIDValueGetIntegerValue(value) != 0,
-                    timestamp: KeyboardEventTime.nanoseconds(IOHIDValueGetTimeStamp(value)))
+                    timestamp: KeyboardEventTime.quartzNanoseconds(IOHIDValueGetTimeStamp(value)),
+                    standalone: CapsTapPair.allowsStandalonePress)
     }
 
-    func capsChanged(pressed: Bool, timestamp: UInt64) {
+    func capsChanged(pressed: Bool, timestamp: UInt64, standalone: Bool = true) {
         let settings = KeySettings.current
+        let edge = pressed != capsPress.down
         if pressed, !capsPress.down, settings.insertIsTurnOver, settings.capsIsTurnOver,
            let snapshot = CapsLockRecovery.current.value,
            snapshot.timestamp > capsStateTimestamp, snapshot.timestamp <= timestamp {
@@ -295,9 +300,49 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             capsStateTimestamp = snapshot.timestamp
         }
         let owned = capsPress.update(down: pressed, timestamp: timestamp, settings: settings)
-        if owned { capsStateTimestamp = max(capsStateTimestamp, timestamp) }
         capsDown = pressed && owned
-        if owned, connect != 0 { IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), KeySettings.current.insertIsTurnOver ? realCapsOn : false) }
+        guard owned else { capsTaps.interrupt(); return }
+        capsStateTimestamp = max(capsStateTimestamp, timestamp)
+        let toggled = edge && capsTaps.update(pressed: pressed, timestamp: timestamp, standalone: standalone)
+        if toggled { realCapsOn.toggle() }
+        if edge && !pressed && standalone && !toggled {
+            Log.io("keyboard: Caps released without toggle, keeping lock \(realCapsOn ? "on" : "off")")
+        }
+        setLock(realCapsOn)
+        if edge && !pressed { checkCapsRelease() }
+        if toggled {
+            Log.io("keyboard: double tap requested Caps Lock \(realCapsOn ? "on" : "off")")
+            Self.say(realCapsOn ? String(localized: "caps lock on", comment: "Spoken message")
+                                : String(localized: "caps lock off", comment: "Spoken message"))
+        }
+    }
+
+    private func checkCapsRelease() {
+        guard let generation = layer?.generation, connect != 0 else { return }
+        let request = capsStateTimestamp
+        let target = realCapsOn
+        CapsRelease.check(wantsOn: target) { [weak self] in
+            guard let self, self.isRequested(generation), KeySettings.current.capsIsTurnOver,
+                  !IsSecureEventInputEnabled(), self.realCapsOn == target,
+                  CapsRelease.needsRetry(request: request, latest: self.capsStateTimestamp,
+                                         held: self.capsPress.down, wantsOn: self.realCapsOn,
+                                         systemOn: self.lockState(),
+                                         hardware: CGEventSource.flagsState(.hidSystemState),
+                                         session: CGEventSource.flagsState(.combinedSessionState)) else { return }
+            self.setLock(target)
+            Log.io("keyboard: corrected late Caps Lock change to \(target ? "on" : "off")")
+        }
+    }
+
+    private func lockState() -> Bool? {
+        guard connect != 0 else { return nil }
+        var on = false
+        guard IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on) == KERN_SUCCESS else { return nil }
+        return on
+    }
+    private func setLock(_ on: Bool) {
+        guard connect != 0 else { return }
+        IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), on)
     }
 
     // MARK: The keys
@@ -564,6 +609,7 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             return Unmanaged.passUnretained(event)
         }
         if event.getIntegerValueField(.eventSourceUserData) == KeyboardHandler.marker { return Unmanaged.passUnretained(event) }
+        capsTaps.observe(type, event)
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
@@ -637,9 +683,23 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
             return Unmanaged.passUnretained(event)
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
+        if event.flags.contains(.maskAlphaShift), !capsPress.down,
+           CapsTypingState.removeUnexpectedLock(type, event: event, ownsCaps: settings.capsIsTurnOver, wantsOn: realCapsOn) {
+            setLock(false)
+            Log.io("keyboard: corrected an unexpected Caps Lock while typing")
+        }
         let flags = event.flags
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: isRepeat) }
+        if type == .keyDown, realCapsOn, settings.capsIsTurnOver, !capsPress.down,
+           !isRepeat, code != 57, !event.flags.contains(.maskAlphaShift), !IsSecureEventInputEnabled() {
+            let time = KeyboardEventTime.quartzNanoseconds(event.timestamp)
+            if CapsTypingState.released(at: time, after: capsStateTimestamp, flags: event.flags) {
+                realCapsOn = false
+                capsStateTimestamp = time
+                Log.io("keyboard: typing confirmed Caps Lock released")
+            }
+        }
         if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
             cancelLoneModifiers()
             delivery.apply(to: event)

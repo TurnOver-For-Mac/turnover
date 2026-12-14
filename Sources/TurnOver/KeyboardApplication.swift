@@ -64,6 +64,7 @@ extension KeyboardHandler {
             return queued ? nil : result
         }
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return Unmanaged.passUnretained(event) }
+        capsTaps.observe(type, event)
         if let continuation = KeypadApplicationDelivery.continuePromptKey(type, event) {
             cancelLoneModifiers()
             return continuation
