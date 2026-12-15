@@ -74,6 +74,67 @@ func activationFeedbackTests() {
         check(!AXHandler.driveAlertEnded(in: AXReplay.element(0)), "missing window data cannot switch apps")
     }
 
+    for scenario in ["removed late", "stays on page", "detached but still accessible", "removed after navigation"] {
+        test("browse VO-Space: \(scenario)") {
+            guard AXReplay.isAvailable else { return }
+            let address = "https://example.com/items"
+            let root = 4_510, source = 4_511, destination = 4_512
+            func load(buttonPresent: Bool, detached: Bool = false) {
+                var nodes: [AXFixture.Node] = [
+                    .init(id: root, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url(address),
+                                            "AXChildren": .elements(buttonPresent ? [source, destination] : [destination])]),
+                    .init(id: destination, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Next item"),
+                                                   "AXParent": .element(root)])
+                ]
+                if buttonPresent || detached {
+                    nodes.append(.init(id: source, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Remove"),
+                                                          "AXParent": .element(root)], actions: ["AXPress"]))
+                }
+                AXReplay.load(.init(app: "Public sample", bundle: "test.press-removal", recorded: "synthetic",
+                                    root: root, application: nil, focus: root, nodes: nodes))
+            }
+            let savedFocus = API.focusObject, savedAncestors = API.focusAncestors
+            let savedPage = API.focusTreeInterceptor, savedSink = Speech.sink
+            let savedKey = InputManager.lastKeyDownAt
+            defer {
+                API.setFocusObject(savedFocus, ancestors: savedAncestors, interceptor: savedPage)
+                BrowseModeHandler.shared.forget(pid: AXReplay.element(root).pid)
+                Speech.sink = savedSink
+                InputManager.lastKeyDownAt = savedKey
+                AXReplay.unload()
+            }
+            load(buttonPresent: true)
+            let webArea = AXReplay.element(root), button = AXReplay.element(source)
+            let page = BrowseModeHandler.shared.document(root: webArea)
+            waitForBuffer(page.buffer)
+            check(page.makeTextInfo(.all) is BufferTextInfo, "the reader speaks from the published copy")
+            page.announcedURL = address
+            guard let offset = page.buffer.offset(of: button) else { Harness.fail("a button in the copy"); return }
+            page.position = offset
+            API.setFocusObject(ObjectFactory.make(webArea), ancestors: [], interceptor: page)
+            var said: [String] = []
+            Speech.sink = { said.append($0) }
+            let plugin = VoiceOverKeysPlugin()
+            guard let gesture = KeyboardGesture(identifier: "kb:turnover+space"),
+                  let command = plugin.script(named: "vo_defaultAction") else { Harness.fail("the VO-Space command"); return }
+            command.handler(gesture)
+            expect(AXReplay.actions.map { $0.action }, ["AXPress"], "the actual button was pressed once")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.30))
+            expect(said, [], "the button is still there after earlier checks")
+            if scenario == "removed after navigation" {
+                InputManager.lastKeyDownAt = Date()
+                page.position = page.buffer.offset(of: AXReplay.element(destination)) ?? 0
+            }
+            let detached = scenario == "detached but still accessible"
+            if scenario != "stays on page" { load(buttonPresent: false, detached: detached) }
+            RunLoop.current.run(until: Date().addingTimeInterval(scenario == "stays on page" || detached ? 2.8 : 0.55))
+            waitForBuffer(page.buffer)
+            expect(said.filter { $0.contains("Next item") }.count, scenario == "removed late" || detached ? 1 : 0,
+                   "only a removal at the current reading position announces the destination, heard \(said)")
+            if scenario == "stays on page" { expect(said, ["pressed"], "an ordinary press has no new speech") }
+        }
+    }
+
     for scenario in ["silent button", "changed state", "later key", "focus departure", "new activation", "non-button"] {
         test("activation feedback integration: \(scenario)") {
             let savedFocus = API.focusObject, savedAncestors = API.focusAncestors

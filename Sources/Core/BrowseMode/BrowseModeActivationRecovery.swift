@@ -9,7 +9,7 @@ final class BrowseActivationRecovery {
     private let runner = AXWalkRunner<AXUIElement?>()
     private var generation = 0
 
-    func start(document: BrowseModeDocument, element: AXUIElement, name: String) {
+    func start(document: BrowseModeDocument, element: AXUIElement, name: String, readAfterRemoval: Bool) {
         generation += 1
         let operation = generation
         let page = document.pageGeneration
@@ -47,7 +47,7 @@ final class BrowseActivationRecovery {
             guard current(), Date() < deadline else { return false }
             guard !document.refreshIfNavigated() else { return false }
             pendingTarget = live
-            let started = document.press(nearestTo: live, deadline: deadline, valid: {
+            let started = document.press(nearestTo: live, readAfterRemoval: readAfterRemoval, deadline: deadline, valid: {
                 operation == self.generation && Date() < deadline && ScriptHandler.keysArrivedCount == keys && document.pageGeneration == page &&
                 document.bufferIntent == intent && API.focusTreeInterceptor === document &&
                 AXHandler.shared.activePid == root.pid && !document.passThrough
