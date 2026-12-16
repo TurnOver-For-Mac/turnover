@@ -5,19 +5,6 @@ import TurnOverCore
 import AXFixtures
 
 func mailMessageReadingTests() {
-    test("Mail unread key reads each changing child once and stops at three text fields") {
-        var reads: [Int] = []
-        let fields: [String?] = [nil, "Sender", nil, "Subject", "Time", "Preview"]
-        let key = MailUnread.textKey(Array(fields.indices)) { index in
-            defer { reads.append(index) }
-            return reads.contains(index) ? nil : fields[index]
-        }
-        expect(key, "Sender|Subject|Time")
-        expect(reads, [0, 1, 2, 3, 4])
-        expect(MailUnread.textKey([0, 1]) { _ in nil }, "")
-        expect(MailUnread.textKey(["Sender", "Subject"]) { $0 }, "Sender|Subject")
-    }
-
     func load(_ nodes: [AXFixture.Node]) {
         AXReplay.load(.init(app: "Mail public sample", bundle: "test.mail.message", recorded: "", root: 0, application: nil, focus: nil, nodes: nodes))
     }
@@ -97,43 +84,6 @@ func mailMessageReadingTests() {
         check(ahead.base(selected: a, now: 2).map { CFEqual($0, a) } == true, "a second later and Mail never moved: from where Mail is")
         let s1 = ahead.serial; ahead.readingAhead(a, now: 3)
         expect(ahead.serial, s1 + 1, "each row read ahead is counted")
-    }
-
-    test("Mail VoiceOver speech: only an expected arrow selection is left to VoiceOver") {
-        let a = AXReplay.element(1), b = AXReplay.element(2), c = AXReplay.element(3)
-        var rows = MailVoiceOverRows()
-        check(!rows.defersSelection(a, now: 1, allowsNativeSpeech: true), "ordinary selections are announced by TurnOver")
-        rows.expect(b, now: 2)
-        check(rows.defersSelection(b, now: 2.097, allowsNativeSpeech: true), "VoiceOver has the confirmed arrow selection")
-        check(rows.defersSelection(b, now: 2.15, allowsNativeSpeech: true), "a repeat confirmation is also quiet")
-        check(!rows.defersSelection(c, now: 2.2, allowsNativeSpeech: true), "an unexpected selection still speaks")
-        check(!rows.defersSelection(b, now: 2.3, allowsNativeSpeech: true), "the unexpected selection retired the expectation")
-    }
-
-    test("Mail VoiceOver speech: repeated arrows can confirm separately or as one selection change") {
-        let a = AXReplay.element(1), b = AXReplay.element(2), c = AXReplay.element(3)
-        var rows = MailVoiceOverRows()
-        rows.expect(b, now: 1)
-        expect(AXReplay.id(of: rows.base(selected: a, now: 1.03)), 2)
-        rows.expect(c, now: 1.03)
-        check(rows.defersSelection(b, now: 1.1, allowsNativeSpeech: true), "an intermediate confirmation stays quiet")
-        check(rows.defersSelection(c, now: 1.13, allowsNativeSpeech: true), "the final confirmation stays quiet")
-        rows.clear()
-        rows.expect(b, now: 2)
-        rows.expect(c, now: 2.03)
-        check(rows.defersSelection(c, now: 2.13, allowsNativeSpeech: true), "Mail can skip the intermediate confirmation")
-        check(!rows.defersSelection(b, now: 2.2, allowsNativeSpeech: true), "a later return to an earlier row is a new selection")
-    }
-
-    test("Mail VoiceOver speech: a lost speech session, another input or a stale prediction keeps TurnOver speech") {
-        let a = AXReplay.element(1), b = AXReplay.element(2)
-        var rows = MailVoiceOverRows()
-        rows.expect(b, now: 1)
-        check(!rows.defersSelection(b, now: 1.1, allowsNativeSpeech: false), "TurnOver handles the row when speech or input changed")
-        check(!rows.defersSelection(b, now: 1.2, allowsNativeSpeech: true), "the old prediction remains retired if VoiceOver returns")
-        rows.expect(b, now: 2)
-        expect(AXReplay.id(of: rows.base(selected: a, now: 2.6)), 1)
-        check(!rows.defersSelection(b, now: 3, allowsNativeSpeech: true), "a late change is handled normally")
     }
 
     test("Mail viewer window reported as a dialog is read as a window; real dialogs are not") {

@@ -3,33 +3,12 @@
 // (Config.Speech.voiceTunings), a natural voice as a Mac one (2 Nov 2026: "it should be all the same settings
 // wherever the voice comes from"; "rate, volume, and the eq should be specific to each voice").
 import Foundation
-import AVFoundation
-import TurnOverSpeech
 
 enum VoiceTunings {
-    static var assistive: (id: String, name: String) {
-        (AssistiveVoice.id, String(localized: "Siri", comment: "Voice using the Read & Speak Siri preference"))
-    }
-
-    static func name(for id: String) -> String? {
-        AssistiveVoice.selectionID(id) == AssistiveVoice.id ? assistive.name : AVSpeechSynthesisVoice(identifier: id)?.name
-    }
-
+    /// `id`: a Mac voice's identifier, or "external:" and a natural voice.
     static func switchTo(_ id: String) {
-        let old = KokoroVoice.speechVoiceID
-        let from = AssistiveVoice.selectionID(old)
-        let to = AssistiveVoice.selectionID(id)
-        let renderID = id == AssistiveVoice.id ? config.speech.siriRenderID : id
-        if to == AssistiveVoice.id, config.speech.voiceTunings[to] == nil {
-            config.speech.voiceTunings[to] = config.speech.voiceTunings[renderID]
-        }
-        config.speech.switchTuning(from: from, to: to)
-        if from == AssistiveVoice.id && from != to {
-            // Keep a profile or legacy Siri selection available after switching away.
-            config.speech.siriPreference = config.speech.siriRenderID
-        }
-        config.speech.siriImportNeedsChoice = false
-        KokoroVoice.choose(renderID)
+        config.speech.switchTuning(from: KokoroVoice.speechVoiceID, to: id)
+        KokoroVoice.choose(id)
         Speech.player.rate = config.speech.rate
         Speech.player.volume = Float(config.speech.volume) / 100
         Speech.player.eq = config.speech.eq

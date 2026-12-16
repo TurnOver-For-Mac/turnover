@@ -291,60 +291,46 @@ package final class FinderAppModule: AppModule {
     }
 
     private func arrowUnderQuickLook(_ g: KeyboardGesture) {
-        let keys = ScriptHandler.keysArrivedCount
-        let focus = API.focusObject
-        func superseded() -> Bool {
-            if ScriptHandler.isScriptWaiting || ScriptHandler.keysArrivedCount != keys { return true }
-            guard let focus, let current = API.focusObject else { return true }
-            return !focus.element.isSame(current.element)
-        }
-        // Finder still receives every arrow. Only the wait and its answer give way to newer input.
-        guard !superseded(), let view = Self.mainFileView(pid: pid) else { g.send(); return }
+        guard let view = Self.mainFileView(pid: pid) else { g.send(); return }
         let before = Self.firstSelected(in: view)
-        Log.io("finder: \(g.keyName) with the focus on a window (\(focus?.element.string(kAXSubroleAttribute) ?? "no subrole"), \(Log.words(String(focus?.element.string(kAXTitleAttribute)?.prefix(1) ?? "")))…); watching the file list")
+        let focus = API.focusObject
+        Log.io("finder: \(g.keyName) with the focus on a window (\(focus?.element.string(kAXSubroleAttribute) ?? "no subrole"), \(focus?.element.string(kAXTitleAttribute)?.prefix(1) ?? "")…); watching the file list")
         // On the first or last row, Up or Down cannot move the selection: said at once, without the 400 ms wait that
         // ended in silence (28 times in the owner's log, 17 Nov 2026). The key still goes on, for the system's own bump.
         if let end = Self.listEnd(of: view, key: g.keyName, modifiers: g.modifiers, selected: before) {
             g.send()
             Log.io("finder: at the \(end.log) of the list under Quick Look")
-            if !superseded() { Speech.speakMessage(end.said) }
+            Speech.speakMessage(end.said)
             return
         }
         g.send()
         var after = before
-        let moved = Poll.pumping(every: 0.02, limit: 0.4) {
-            if superseded() { return true }
-            after = Self.firstSelected(in: view)
-            return Self.selectionMoved(from: before, to: after)
-        }
-        guard !superseded() else { return }
+        let moved = Poll.pumping(every: 0.02, limit: 0.4) { after = Self.firstSelected(in: view); return Self.selectionMoved(from: before, to: after) }
         guard moved, let row = after else {
             Log.io("finder: the selection did not move within 400 ms of \(g.keyName)")
             // A list that was not known to be at its end before the key (rows still loading) may be known now.
-            if let end = Self.listEnd(of: view, key: g.keyName, modifiers: g.modifiers, selected: after), !superseded() {
-                Speech.speakMessage(end.said)
-            }
+            if let end = Self.listEnd(of: view, key: g.keyName, modifiers: g.modifiers, selected: after) { Speech.speakMessage(end.said) }
             return
         }
         let spoken = ObjectFactory.make(row)
         // A clip that plays by itself (audio or video, 17 Nov 2026, the owner): its name alone, and after a short clip has
         // played, so the name does not talk over it.
         let media = Self.mediaInfo(row: row)
-        guard !superseded() else { return }
         guard media.isMedia else { Speech.speakObject(spoken, reason: .focus); return }
         let keyAt = InputManager.lastKeyDownAt
-        let length = media.url.flatMap { Self.clipLength(of: $0, deadline: 0.25, superseded: superseded) }
-        guard !superseded(), InputManager.lastKeyDownAt == keyAt else { return }
+        let length = media.url.flatMap { Self.clipLength(of: $0, deadline: 0.25) }
+        // A newer key handled while the length was being read has its own name to say: this one is stale.
+        guard InputManager.lastKeyDownAt == keyAt else { return }
         guard let delay = Self.nameDelay(clipLength: length) else {
-            Log.io("finder: clip under Quick Look \"\(Log.words(String(spoken.name.prefix(1))))…\", length \(length.map { String(format: "%.2f s", $0) } ?? "not known in time"): name said at once")
+            Log.io("finder: clip under Quick Look \"\(String(spoken.name.prefix(1)))…\", length \(length.map { String(format: "%.2f s", $0) } ?? "not known in time"): name said at once")
             Speech.speakMessage(spoken.name)
             return
         }
-        Log.io("finder: clip under Quick Look \"\(Log.words(String(spoken.name.prefix(1))))…\", length \(String(format: "%.2f", length ?? 0)) s: name said in \(String(format: "%.2f", delay)) s")
+        Log.io("finder: clip under Quick Look \"\(String(spoken.name.prefix(1)))…\", length \(String(format: "%.2f", length ?? 0)) s: name said in \(String(format: "%.2f", delay)) s")
         let name = spoken.name
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
-            guard ScriptHandler.keysArrivedCount == keys, InputManager.lastKeyDownAt == keyAt, self.quickLookHasFocus(),
+            guard InputManager.lastKeyDownAt == keyAt, self.quickLookHasFocus(),
                   let now = Self.mainFileView(pid: self.pid).flatMap({ Self.firstSelected(in: $0) }), now.isSame(row) else {
                 Log.io("finder: the name waiting for the clip was dropped (a key, another selection or the focus moved)")
                 return
@@ -361,7 +347,7 @@ package final class FinderAppModule: AppModule {
     }
 
     /// The clip's length in seconds, read off the main thread; nil when not known within the deadline.
-    private static func clipLength(of url: URL, deadline: TimeInterval, superseded: () -> Bool) -> TimeInterval? {
+    private static func clipLength(of url: URL, deadline: TimeInterval) -> TimeInterval? {
         nonisolated final class Box: @unchecked Sendable {
             let lock = NSLock(); private var value: TimeInterval?; private var finished = false
             nonisolated func set(_ v: TimeInterval?) { lock.lock(); value = v; finished = true; lock.unlock() }
@@ -373,7 +359,7 @@ package final class FinderAppModule: AppModule {
             let seconds = d.map { CMTimeGetSeconds($0) }
             box.set(seconds.flatMap { $0.isFinite ? $0 : nil })
         }
-        _ = Poll.pumping(every: 0.01, limit: deadline) { superseded() || box.get().0 }
+        _ = Poll.pumping(every: 0.01, limit: deadline) { box.get().0 }
         return box.get().1
     }
 
@@ -412,7 +398,7 @@ package final class FinderAppModule: AppModule {
     package override func handleEvent(_ event: Event, next: () -> Void) {
         guard inQuickLookWindow(event.obj), let view = Self.mainFileView(pid: pid), let row = Self.firstSelected(in: view),
               Self.isMedia(row: row) else { super.handleEvent(event, next: next); return }
-        Log.io("finder: Quick Look is playing \"\(Log.words(String(ObjectFactory.make(row).name.prefix(1))))…\"; \(event.kind.rawValue) from its window not said")
+        Log.io("finder: Quick Look is playing \"\(String(ObjectFactory.make(row).name.prefix(1)))…\"; \(event.kind.rawValue) from its window not said")
     }
 
     /// Quick Look coming to the front says the selected file's name in place of "Quick Look, window" (17 Nov 2026).
@@ -421,7 +407,7 @@ package final class FinderAppModule: AppModule {
         guard Self.isQuickLookPanel(window) else { return nil }
         guard let view = Self.mainFileView(pid: pid), let row = Self.firstSelected(in: view) else { return nil }
         if Self.isMedia(row: row) {
-            Log.io("finder: Quick Look opened on a clip \"\(Log.words(String(ObjectFactory.make(row).name.prefix(1))))…\"; nothing said so the clip is heard")
+            Log.io("finder: Quick Look opened on a clip \"\(String(ObjectFactory.make(row).name.prefix(1)))…\"; nothing said so the clip is heard")
             return ""
         }
         let name = ObjectFactory.make(row).name
@@ -466,14 +452,14 @@ final class FinderItem: TurnOverObject {
             // its name, on the Desktop or among the mounted volumes. A symptom fix: why Finder gives no address there
             // is unknown, and the log keeps the cause in view.
             let found = Self.urlByName(of: element, name: name)
-            Log.io("finder: no file address for \"\(Log.words(String(name.prefix(1))))…\"; found by \(found?.route ?? "nothing")")
+            Log.io("finder: no file address for \"\(name.prefix(1))…\"; found by \(found?.route ?? "nothing")")
             url = found?.url
         }
         guard let url else {
             // Not found either: the kind from the name's extension, else "file".
             let ext = (name as NSString).pathExtension
             let guessed = ext.isEmpty ? nil : UTType(filenameExtension: ext)?.localizedDescription
-            Log.io("finder: kind from \(ext.isEmpty ? "no extension" : Log.words("." + ext)): \(guessed ?? "unknown")")
+            Log.io("finder: kind from \(ext.isEmpty ? "no extension" : "." + ext): \(guessed ?? "unknown")")
             return guessed ?? String(localized: "file", comment: "A file's kind, spoken after its name, when the Mac names no kind")
         }
         let v = try? url.resourceValues(forKeys: [.localizedTypeDescriptionKey, .isAliasFileKey, .isVolumeKey, .isPackageKey, .isDirectoryKey])

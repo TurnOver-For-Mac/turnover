@@ -1,10 +1,10 @@
 # NVDA keys: every key
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 14 Dec 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 11 Dec 2026), so it matches the build it came with. Don't edit it by hand.
 
-The NVDA keys style (the Windows style): NVDA's own keys, doing what they do in NVDA. **TurnOver** in a key means the NVDA key: Caps Lock, or Control and Option together. NVDA's Alt is the Mac's Command key, by position. Press **Caps Lock 1** to hear what each key does. Press **Command Control Comma**, then **Slash**, to list the keys that work where you are.
+The NVDA keys style (the Windows style): NVDA's own keys, doing what they do in NVDA. **TurnOver** in a key means the NVDA key: Caps Lock, or Control and Option together. NVDA's Alt is the Mac's Command key, by position. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
-Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See [The TurnOver layer](the-turnover-layer.html) for the other letters.
+Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see [The TurnOver layer](the-turnover-layer.html).
 
 Option-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.
 
@@ -41,26 +41,26 @@ Option-letter Windows shortcuts work when TurnOver confirms that focus is on a n
 | TurnOver Command K | Braille auto scroll on or off (NVDA+Alt+K) |
 | TurnOver Command L | Braille auto scroll faster (NVDA+Alt+L) |
 | TurnOver Command T | Braille mode; switches braille between following the cursors and showing speech (NVDA+Alt+T) |
-| TurnOver Control A | Braille shortcut (NVDA+Control+A: Select Braille Display settings) |
-| TurnOver Control B | Web pages shortcut (NVDA+Control+B: Browse Mode settings) |
+| TurnOver Control A | Opens TurnOver's Braille (NVDA+Control+A: Select Braille Display settings) |
+| TurnOver Control B | Opens TurnOver's Web pages (NVDA+Control+B: Browse Mode settings) |
 | TurnOver Control C | Saves the settings (NVDA+Control+C) |
-| TurnOver Control D | Documents shortcut (NVDA+Control+D: Document Formatting settings) |
+| TurnOver Control D | Opens TurnOver's Documents (NVDA+Control+D: Document Formatting settings) |
 | TurnOver Control End | Moves the review cursor to the bottom line (NVDA+Control+End) |
 | TurnOver Control F1 | Application and module; reports the application module and the application's name and version (NVDA+Control+F1) |
 | TurnOver Control F3 | Reloads the plugins (NVDA+Control+F3) |
-| TurnOver Control G | Settings shortcut (NVDA+Control+G: General settings) |
+| TurnOver Control G | Opens TurnOver's Settings (NVDA+Control+G: General settings) |
 | TurnOver Control Home | Moves the review cursor to the top line (NVDA+Control+Home) |
-| TurnOver Control K | Keyboard shortcut (NVDA+Control+K: Keyboard settings) |
-| TurnOver Control M | Settings shortcut (NVDA+Control+M: Mouse settings) |
-| TurnOver Control O | Item details shortcut (NVDA+Control+O: Object Presentation settings) |
+| TurnOver Control K | Opens TurnOver's Keyboard (NVDA+Control+K: Keyboard settings) |
+| TurnOver Control M | Opens TurnOver's Settings (NVDA+Control+M: Mouse settings) |
+| TurnOver Control O | Opens TurnOver's Item details (NVDA+Control+O: Object Presentation settings) |
 | TurnOver Control P | Configuration profiles: sets of speech, verbosity, web and braille settings, by hand or for an app (NVDA+Control+P) |
 | TurnOver Control Period | Reports the word at the review cursor; twice, spells it (NVDA+Control+Period) |
 | TurnOver Control R | Goes back to the settings last saved (NVDA+Control+R) |
-| TurnOver Control S | Speech shortcut (NVDA+Control+S: Select Synthesizer settings) |
+| TurnOver Control S | Opens TurnOver's Speech (NVDA+Control+S: Select Synthesizer settings) |
 | TurnOver Control Space | Back to the page; from something inside a page, back to the page in browse mode (NVDA+Control+Space) |
 | TurnOver Control T | Cycles what braille follows: automatically, the focus, or the review cursor (NVDA+Control+T) |
-| TurnOver Control U | Sounds shortcut (NVDA+Control+U: Audio settings) |
-| TurnOver Control V | Speech shortcut (NVDA+Control+V: Speech settings) |
+| TurnOver Control U | Opens TurnOver's Sounds (NVDA+Control+U: Audio settings) |
+| TurnOver Control V | Opens TurnOver's Speech (NVDA+Control+V: Speech settings) |
 | TurnOver Down arrow | Moves the review cursor to the next line (NVDA+Down Arrow, laptop) |
 | TurnOver Left bracket | Clicks the left mouse button where the pointer is (NVDA+Left Bracket) |
 | TurnOver Option End | Moves the review cursor to the end of the selection (NVDA+Alt+End) |
@@ -405,13 +405,13 @@ Keys an app's own support adds at the app level, in that app only; the keys abov
 | Command Shift D | Writing a message: Command Shift D sends it, and says so |
 | Command Shift N | Checks for new mail and says so |
 | Command Shift U | Marks the message read or unread, and says which |
-| Down arrow | In the message list: moves to and reads the next or previous message |
+| Down arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
 | Enter | Searching: Return searches, says how many results, and goes to them |
 | Escape | Reading a message: back to the message list (closes the message's own window) |
 | Option Command Apostrophe | Writing a message: decreases the quote level, and says it |
 | Shift Tab | From the message list: the mailbox list (Shift Tab) |
 | Tab | From the mailbox list: the message list (Tab) |
-| Up arrow | In the message list: moves to and reads the next or previous message |
+| Up arrow | In the message list: reads the next or previous message at once, without waiting for Mail |
 
 ## Maps
 

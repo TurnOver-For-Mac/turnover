@@ -26,33 +26,21 @@ extension KeyboardHandler {
         }
     }
 
-    /// Send a braille edit to the verified process. Recheck focus before each key down
-    /// and send its matching release to the same process.
-    @MainActor static func postBraille(_ edit: BrailleInput.Edit, to pid: pid_t, valid: @MainActor () -> Bool) -> Bool {
-        let source = CGEventSource(stateID: .hidSystemState)
-        func postPair(key: CGKeyCode, flags: CGEventFlags, text: [UInt16] = []) -> Bool {
-            guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
-                  let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false),
-                  valid() else { return false }
-            for event in [down, up] {
-                if !text.isEmpty {
-                    var units = text
-                    event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: &units)
-                }
-                event.flags = flags
-                event.setIntegerValueField(.eventSourceUserData, value: marker)
-                event.postToPid(pid)
+    /// Text typed as key events carrying the characters themselves (braille input), marked so the tap ignores them.
+    nonisolated static func postText(_ s: String) {
+        let src = CGEventSource(stateID: .hidSystemState)
+        for unit in s.utf16 {
+            for down in [true, false] {
+                guard let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down) else { continue }
+                var u = unit
+                e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u)
+                // No modifiers: the text rides on the A key, and a modifier the system still thought held went with
+                // it. Fn left over from an arrow key made "few" typed on the display Fn A, macOS's "focus the Dock"
+                // (7 Oct 2026).
+                e.flags = .maskNonCoalesced
+                e.setIntegerValueField(.eventSourceUserData, value: marker)
+                e.post(tap: .cghidEventTap)
             }
-            return true
-        }
-        switch edit {
-        case .text(let text):
-            for character in text {
-                guard postPair(key: 0, flags: .maskNonCoalesced, text: Array(String(character).utf16)) else { return false }
-            }
-            return true
-        case .key(let gesture):
-            return postPair(key: CGKeyCode(gesture.keyCode), flags: gesture.flags)
         }
     }
 
@@ -87,14 +75,14 @@ extension KeyboardHandler {
     /// NVDA's gesture.send: the key down and up, marked so the tap ignores them. `ordered`: marked so the tap counts
     /// the key and routes it (ScriptHandler.sendInOrder), and a typed character carries its own text, so a capital sent
     /// a moment after it was typed is still a capital whatever the hand now holds (16 Nov 2026, review).
-    nonisolated static func post(_ g: KeyboardGesture, ordered: Bool = false, destination: pid_t? = nil) {
+    nonisolated static func post(_ g: KeyboardGesture, ordered: Bool = false) {
         let src = CGEventSource(stateID: .hidSystemState)
         // Modifiers the hand still holds that the key sent must not carry (Control and Option under VO-Left, when the
         // key sent is a bare Left): Word asked the keyboard itself and saw them held, and did nothing with the arrow
         // (17 Oct 2026: "VO Left wasn't behaving"; the key driver, holding nothing, had it working). They are
         // lifted around the key and put back after, as events the tap lets through.
         let held = CGEventSource.flagsState(.hidSystemState)
-        let lift: [(CGEventFlags, Int64)] = destination != nil ? [] : [(.maskControl, 59), (.maskAlternate, 58), (.maskCommand, 55), (.maskShift, 56)].filter { held.contains($0.0) && !g.flags.contains($0.0) }
+        let lift: [(CGEventFlags, Int64)] = [(.maskControl, 59), (.maskAlternate, 58), (.maskCommand, 55), (.maskShift, 56)].filter { held.contains($0.0) && !g.flags.contains($0.0) }
         var state = held
         func modifier(_ code: Int64, down: Bool, flags: CGEventFlags) {
             guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: down) else { return }
@@ -104,12 +92,12 @@ extension KeyboardHandler {
             e.post(tap: .cghidEventTap)
         }
         for (f, code) in lift { state.remove(f); modifier(code, down: false, flags: state) }
-        let toApp = destination ?? (ordered ? nil : arrowTarget(code: Int64(g.keyCode), flags: g.flags))
+        let toApp = ordered ? nil : arrowTarget(code: Int64(g.keyCode), flags: g.flags)
         let text = Array(g.characters.utf16)
         // 11 Dec 2026: ordered switcher replay can carry a real Option character, as well as plain typing.
         let optionTypingChord = g.timestamp != 0 && !g.isTurnOverModifier &&
             WindowsSystemKeys.isOptionTypingChord(code: g.keyCode, flags: g.flags)
-        let ownText = (ordered || destination != nil) && (g.isTypingKeyForCaretFocus || optionTypingChord) && !text.isEmpty && text.count <= 8 &&
+        let ownText = ordered && (g.isTypingKeyForCaretFocus || optionTypingChord) && !text.isEmpty && text.count <= 8 &&
             !g.characters.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(g.keyCode), keyDown: down) else { continue }

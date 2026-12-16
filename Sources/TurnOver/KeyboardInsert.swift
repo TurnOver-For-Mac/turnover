@@ -5,7 +5,7 @@ import TurnOverCore
 extension KeyboardHandler {
     nonisolated func handleSleepingInsert(_ type: CGEventType, _ event: CGEvent, _ settings: KeySettings, allowCapture: Bool = true) -> Bool {
         let front = WindowsRemap.frontApp
-        let asleep = allowCapture && InputManager.isAsleep(front.pid) && !InputManager.isCapturing && !TurnOverMenu.anyOpen.value
+        let asleep = allowCapture && InputManager.isAsleep(bundle: front.bundle) && !InputManager.isCapturing && !TurnOverMenu.anyOpen.value
         let disposition = KeypadApplicationDelivery.routeSleeping(owner: ObjectIdentifier(self), type: type, event: event, asleep: asleep,
                                                                    enabled: allowCapture && settings.insertIsTurnOver && !InputManager.passNextKey,
                                                                    keypadEnabled: settings.keypadCommands, pid: front.pid)
@@ -13,7 +13,8 @@ extension KeyboardHandler {
         case .pass: return false
         case .consume: return true
         case .wake:
-            if let g = SleepInsertRouter.wakeGesture(event) { _ = ScriptHandler.askMain(g) }
+            let g = KeyboardGesture(keyCode: 6, modifiers: [.turnover, .shift], characters: "z", timestamp: 0, isRepeat: false, flags: .maskShift)
+            _ = ScriptHandler.askMain(g)
             return true
         }
     }
@@ -22,7 +23,7 @@ extension KeyboardHandler {
     nonisolated func handleInsert(_ type: CGEventType, _ event: CGEvent, _ settings: KeySettings) -> Bool {
         let enabled = settings.insertIsTurnOver
             && !InputManager.passNextKey
-            && !InputManager.isAsleep(WindowsRemap.frontApp.pid)
+            && !InputManager.isAsleep(bundle: WindowsRemap.front)
         let repeatKey = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         let decision = InsertModifier.handle(type, event: event, enabled: enabled, settings: settings)
         insertForEvent = decision.held

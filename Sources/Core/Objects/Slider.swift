@@ -25,8 +25,8 @@ open class Slider: TurnOverObject {
             g.send()
             if atLimit { Tones.edge(); return }
             _ = Poll.pumping(every: 0.02, limit: 0.4) { self.element.attr(kAXValueAttribute).map { "\($0)" } != before }
-            let now = self.element.string(kAXValueDescriptionAttribute).flatMap { $0.isEmpty ? nil : $0 } ?? self.element.attr(kAXValueAttribute).flatMap { v -> String? in
-                if let n = v as? NSNumber { return Self.numericControlSpeech(n) }
+            let now = self.element.string(kAXValueDescriptionAttribute).flatMap { $0.isEmpty ? nil : $0 } ?? self.element.attr(kAXValueAttribute).map { v -> String in
+                if let n = v as? NSNumber { let d = n.doubleValue; return d == d.rounded() ? String(Int(d)) : String(format: "%.1f", d) }
                 return "\(v)"
             }
             guard let now else { return }

@@ -4,11 +4,10 @@
 // own menu has them (Word, TextEdit); Calendar's event title found the word (TurnOver E) but its menu had none.
 // So TurnOver asks the Mac's spell checker itself: VO-Shift-M on a misspelled word (or just after one, as typed)
 // opens TurnOver's list: the guesses, then Learn spelling, Ignore, and the app's own menu. Choosing a guess puts it in
-// place of the word after verifying the field and selection, using a targeted accessibility edit.
+// place of the word: the word selected, then replaced through accessibility, or pasted where a field won't take that.
 // Word keeps its own menu (its corrections, its dictionary).
 import AppKit
 import ApplicationServices
-import TurnOverAX
 
 public enum SpellingCorrections {
     /// True when the caret is on a misspelled word and the list was offered.
@@ -17,8 +16,8 @@ public enum SpellingCorrections {
         if f.appModule.usesNativeSpellingMenu { return false }
         // A word selected (Command Semicolon selects the next misspelling): the word at the selection's start; the caret
         // is at its end, after it.
-        guard let initialSelection = try? f.makeTextInfo(.selection) else { return false }
-        let caret = initialSelection.isCollapsed ? info.start : initialSelection.start
+        let selection = try? f.makeTextInfo(.selection)
+        let caret = selection.flatMap { $0.isCollapsed ? nil : $0.start } ?? info.caretOffset() ?? info.start
         let n = info.storyLength()
         guard n > 0 else { return false }
         let lo = max(0, caret - 200), hi = min(n, caret + 200)
@@ -35,16 +34,10 @@ public enum SpellingCorrections {
         let guesses = checker.guesses(forWordRange: NSRange(location: 0, length: r.length), in: word, language: language, inSpellDocumentWithTag: 0) ?? []
         let start = lo + r.location, end = start + r.length
         Log.io("spelling: corrections offered (\(guesses.count))")
-        let target = CorrectionTarget(field: f.element, window: f.element.element(kAXWindowAttribute),
-                                      selection: NSRange(location: initialSelection.start, length: initialSelection.end - initialSelection.start),
-                                      range: NSRange(location: start, length: end - start), word: word, length: n)
-        var items = guesses.prefix(12).map { g in MenuItem(verbatim: g, .action { replace(target, with: g) }) }
+        var items = guesses.prefix(12).map { g in MenuItem(verbatim: g, .action { replace(info: info, element: f.element, start: start, end: end, with: g) }) }
         items.append(MenuItem("Learn spelling", .action { checker.learnWord(word); Speech.speakMessage(String(localized: "\(word) learnt", comment: "A word added to the dictionary")) }))
         items.append(MenuItem("Ignore", .action { checker.ignoreWord(word, inSpellDocumentWithTag: 0); Speech.speakMessage(String(localized: "ignored", comment: "Spoken message")) }))
-        items.append(MenuItem("The app's own menu", .action {
-            guard let info = currentInfo(for: target, focused: nativeFocus), selection(of: info) == target.selection else { return }
-            _ = GlobalCommands.contextMenuAtCaret()
-        }))
+        items.append(MenuItem("The app's own menu", .action { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { _ = GlobalCommands.contextMenuAtCaret() } }))
         TurnOverMenu.shared.openList(guesses.isEmpty ? "\(word), misspelled, no suggestions" : "\(word), misspelled", items: items)   // (both translatable: the list's title)
         return true
     }
@@ -67,88 +60,53 @@ public enum SpellingCorrections {
         return a <= b ? NSRange(location: a, length: b - a + 1) : nil
     }
 
-    package struct CorrectionTarget {
-        let field: AXUIElement
-        let window: AXUIElement?
-        let selection: NSRange
-        let range: NSRange
-        let word: String
-        let length: Int
-
-        package init(field: AXUIElement, window: AXUIElement?, selection: NSRange, range: NSRange, word: String, length: Int) {
-            self.field = field
-            self.window = window
-            self.selection = selection
-            self.range = range
-            self.word = word
-            self.length = length
+    /// The guess in place of the word, said once it's there.
+    static func replace(info: TextInfo, element: AXUIElement, start: Int, end: Int, with guess: String) {
+        info.setSelectionOffsets(start, end)
+        let length = (guess as NSString).length
+        let viaAX = element.set(kAXSelectedTextAttribute, guess as CFString) == .success
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            if viaAX, info.textRange(start, start + length) == guess {
+                info.setCaretOffset(start + length)
+                Speech.cancel(); Speech.speakMessage(guess)
+                return
+            }
+            // The field wouldn't take it that way (or said it did and didn't): read once more a moment later (a slow
+            // field's text catches up), then pasted over the selection, the clipboard put back after.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { pasteIfNeeded(info: info, start: start, end: end, length: length, guess: guess, viaAX: viaAX) }
         }
     }
 
-    package static func nativeFocus() -> AXUIElement? {
-        AXUIElementCreateSystemWide().element(kAXFocusedUIElementAttribute)
-    }
-
-    private static func currentInfo(for target: CorrectionTarget, focused: () -> AXUIElement?) -> TextInfo? {
-        guard let field = API.focusObject, field.isSameElement(as: target.field),
-              focused()?.isSame(target.field) == true else { return nil }
-        if let window = target.window, field.element.element(kAXWindowAttribute)?.isSame(window) != true { return nil }
-        return try? field.makeTextInfo(.selection)
-    }
-
-    private static func selection(of info: TextInfo) -> NSRange {
-        NSRange(location: info.start, length: info.end - info.start)
-    }
-
-    private static var correction: UUID?
-
-    /// Verify the target before changing its selection, and again before replacing through AXSelectedText.
-    package static func replace(_ target: CorrectionTarget, with guess: String,
-                                focused: @escaping () -> AXUIElement? = { SpellingCorrections.nativeFocus() }) {
-        func unavailable() {
-            Speech.speakMessage(String(localized: "couldn't put it in here; use the app's own menu", comment: "A spelling correction could not be verified"))
-        }
-        let request = UUID()
-        correction = request
-        let keys = ScriptHandler.keysArrivedCount
-        let start = target.range.location, end = NSMaxRange(target.range)
-        func originalIsPresent(_ info: TextInfo, selection expected: NSRange) -> Bool {
-            selection(of: info) == expected && info.storyLength() == target.length &&
-                info.textRange(start, end).utf16.elementsEqual(target.word.utf16)
-        }
-        guard let before = currentInfo(for: target, focused: focused), originalIsPresent(before, selection: target.selection) else {
-            unavailable()
+    private static func pasteIfNeeded(info: TextInfo, start: Int, end: Int, length: Int, guess: String, viaAX: Bool) {
+        if info.textRange(start, start + length) == guess { info.setCaretOffset(start + length); Speech.cancel(); Speech.speakMessage(guess); return }
+        let board = NSPasteboard.general
+        // Not over a password a manager has put there (marked concealed or transient): putting it back would
+        // undo the manager's clearing of it. The app's own menu instead.
+        let marked: Set<String> = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
+        if (board.types ?? []).contains(where: { marked.contains($0.rawValue) }) {
+            Log.io("spelling: not pasted (the clipboard holds a concealed item)")
+            Speech.speakMessage(String(localized: "couldn't put it in here; the app's own menu", comment: "Spoken message"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { _ = GlobalCommands.contextMenuAtCaret() }
             return
         }
-        before.setSelectionOffsets(start, end)
-        guard let selected = currentInfo(for: target, focused: focused), originalIsPresent(selected, selection: target.range),
-              let atCommit = currentInfo(for: target, focused: focused), selection(of: atCommit) == target.range,
-              ScriptHandler.keysArrivedCount == keys,
-              target.field.set(kAXSelectedTextAttribute, guess as CFString) == .success else {
-            unavailable()
-            return
+        Log.io("spelling: replaced by paste (accessibility \(viaAX ? "said yes, didn't" : "refused"))")
+        info.setSelectionOffsets(start, end)
+        let saved = board.pasteboardItems?.map { item in item.types.compactMap { t in item.data(forType: t).map { (t, $0) } } } ?? []
+        board.clearContents()
+        // Marked transient, so clipboard history apps leave it out.
+        board.setString(guess, forType: .string)
+        board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+        board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.AutoGeneratedType"))
+        let ours = board.changeCount
+        KeyboardGesture(identifier: "kb:command+v")?.send()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            // Put back only if nothing else has been copied since (a slow app's paste reads it by then).
+            if board.changeCount == ours {
+                board.clearContents()
+                let items = saved.map { pairs -> NSPasteboardItem in let i = NSPasteboardItem(); for (t, d) in pairs { i.setData(d, forType: t) }; return i }
+                if !items.isEmpty { board.writeObjects(items) }
+            }
+            Speech.cancel(); Speech.speakMessage(guess)
         }
-
-        let replacementLength = (guess as NSString).length
-        let replacement = NSRange(location: start, length: replacementLength)
-        let caretAfter = NSRange(location: NSMaxRange(replacement), length: 0)
-        func confirm(remaining: Bool) {
-            guard correction == request, ScriptHandler.keysArrivedCount == keys,
-                  let current = currentInfo(for: target, focused: focused) else { return }
-            let observed = selection(of: current)
-            guard observed == target.range || observed == replacement || observed == caretAfter else { return }
-            if current.storyLength() == target.length - target.range.length + replacementLength,
-               current.textRange(start, NSMaxRange(replacement)).utf16.elementsEqual(guess.utf16) {
-                // The application's native caret can move independently while AX catches up.
-                guard let verified = currentInfo(for: target, focused: focused), selection(of: verified) == observed,
-                      ScriptHandler.keysArrivedCount == keys else { return }
-                correction = nil
-                Speech.cancel()
-                Speech.speakMessage(guess)
-            } else if remaining {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { confirm(remaining: false) }
-            } else { correction = nil; unavailable() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { confirm(remaining: true) }
     }
 }

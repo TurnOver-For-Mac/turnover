@@ -74,35 +74,6 @@ func finderQuickLookTests() {
         API.setFocusObject(ObjectFactory.make(AXReplay.element(1)), ancestors: [])
         check(script?.isAvailable?() == false, "not available with the list itself focused: its own arrows speak")
     }
-    test("Finder Quick Look: a newer arrow ends the wait while both arrows reach Finder once") {
-        let sink = Speech.sink, poster = KeyboardGesture.poster
-        defer { Speech.sink = sink; KeyboardGesture.poster = poster; API.setFocusObject(nil, ancestors: []); AXReplay.unload() }
-        AXReplay.load(tree())
-        let module = FinderAppModule(pid: 900_009, bundleIdentifier: "com.apple.finder", appName: "Finder")
-        let script = module.script(named: "finder_quickLookArrows")
-        API.setFocusObject(ObjectFactory.make(AXReplay.element(9)), ancestors: [])
-        let down = KeyboardGesture(identifier: "kb:downArrow")!
-        let up = KeyboardGesture(identifier: "kb:upArrow")!
-        let sent = Locked<[String]>([])
-        var said: [String] = []
-        Speech.sink = { said.append($0) }
-        KeyboardGesture.poster = { gesture in
-            sent.lock.withLock { sent.unsafeValue.append(gesture.identifier) }
-            if gesture.identifier == down.identifier {
-                ScriptHandler.noteKeyArrived(up)
-            } else {
-                _ = AXReplay.element(1).set(kAXSelectedRowsAttribute, [AXReplay.element(2)] as CFArray)
-            }
-        }
-        let start = Date()
-        script?.handler(down)
-        check(Date().timeIntervalSince(start) < 0.2, "the newer arrow ends the wait without a 400 ms timeout")
-        expect(said, [], "the older arrow does not speak")
-        _ = AXReplay.element(1).set(kAXSelectedRowsAttribute, [AXReplay.element(3)] as CFArray)
-        script?.handler(up)
-        expect(sent.value, [down.identifier, up.identifier], "each arrow reaches Finder once, in order")
-        check(said.joined(separator: " ").contains("First file"), "the newer arrow reads the resulting file")
-    }
     test("Finder Quick Look: an audio or video file is said by its name alone, and its window says no more") {
         let sink = Speech.sink, poster = KeyboardGesture.poster
         defer { Speech.sink = sink; KeyboardGesture.poster = poster; API.setFocusObject(nil, ancestors: []); AXReplay.unload() }

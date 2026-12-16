@@ -16,25 +16,3 @@ package struct MenuLayerClaim: Equatable {
 
     package func listedKeys(in order: [String]) -> [String] { order.filter { keys.contains($0) } }
 }
-
-/// Both readers offer the same direct style choices. K remains an unlisted shortcut.
-package enum MenuLayerKeys {
-    package static let keyboardStyles: [String: KeyboardStyle] = [
-        "j": .jaws,
-        "v": .voiceOver,
-        "n": .nvda,
-    ]
-    package static let listOrder = ["m", "s", "j", "v", "n", "t", "d", "a", "w", "h", "i", "c", "g", "r", "e", "/"]
-
-    // Consult the installed plugins only when presenting a list. A direct N or J can still explain how to install it.
-    package static var availableOrder: [String] {
-        visibleKeys(installed: Set(KeyboardStylePlugin.allCases.filter(\.isAvailable).map(\.style)))
-    }
-
-    package static func visibleKeys(installed: Set<KeyboardStyle>) -> [String] {
-        listOrder.filter { key in
-            guard let style = keyboardStyles[key] else { return true }
-            return style == .voiceOver || installed.contains(style)
-        }
-    }
-}

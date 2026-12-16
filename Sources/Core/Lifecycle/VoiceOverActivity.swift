@@ -100,42 +100,6 @@ nonisolated public enum VoiceOverActivity {
         return (out, touchedNow, masksNow)
     }
 
-    package enum ChangeResult: Equatable {
-        case verified
-        case busy
-        case cancelled
-        case failed(String)
-
-        package func permitsUninstall(readerAvailable: Bool) -> Bool { self == .verified && readerAvailable }
-    }
-
-    /// Confirm from a fresh export. A dismissed import prompt can also mean Cancel.
-    package static func removalVerified(expected: Data, actual: Data, touched: [String]) -> Bool {
-        func profiles(_ data: Data) -> [[String: Any]]? {
-            guard let top = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
-                  let export = top["export"] as? [String: Any], export["default"] is [String: Any] else { return nil }
-            guard let profiles = export["allProfiles"] else { return [] }
-            return profiles as? [[String: Any]]
-        }
-        func name(_ profile: [String: Any]) -> String? {
-            (profile["profileInfo"] as? [String: Any])?["profileName"] as? String
-        }
-        guard let actual = profiles(actual), let expected = profiles(expected),
-              !actual.contains(where: { name($0) == profileName }) else { return false }
-        let changedKeys = Set(hushValues.keys).union([speechOffKey])
-        for original in expected where name(original).map(touched.contains) == true {
-            guard let observed = actual.first(where: { name($0) == name(original) }),
-                  let expectedInfo = original["profileInfo"] as? [String: Any],
-                  let observedInfo = observed["profileInfo"] as? [String: Any],
-                  (expectedInfo["profileMask"] as? NSNumber) == (observedInfo["profileMask"] as? NSNumber),
-                  let expectedValues = original["profileValues"] as? [String: Any],
-                  let observedValues = observed["profileValues"] as? [String: Any],
-                  NSDictionary(dictionary: expectedValues.filter { changedKeys.contains($0.key) })
-                    .isEqual(to: observedValues.filter { changedKeys.contains($0.key) }) else { return false }
-        }
-        return true
-    }
-
     /// Whether an archive holds TurnOver's Activity, and for which apps.
     public static func installedApps(in data: Data) -> [String]? {
         guard let top = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],

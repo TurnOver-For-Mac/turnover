@@ -46,12 +46,17 @@ public enum BuiltInModules {
         registerRecipeApps()
     }
 
-    /// Refresh the recipe layer without changing the registrations for built-in modules.
+    /// The apps described by recipes (chat, media): again whenever the recipes load.
+    /// The bundles registered from recipes last time: one gone (a plugin's view removed at a reload) is unregistered,
+    /// or its next launch made a ChatAppModule with no recipe and trapped (code review, 16 Oct 2026).
+    private static var fromRecipes: Set<String> = []
     public static func registerRecipeApps() {
-        var modules: [String: AppModule.Type] = [:]
-        for bundle in Recipes.bundles(kind: "media") { modules[bundle] = MediaAppModule.self }
-        for bundle in Recipes.bundles(kind: "chat") { modules[bundle] = ChatAppModule.self }
-        for bundle in Recipes.bundles(kind: "panes") { modules[bundle] = PanesAppModule.self }
-        AppModuleHandler.shared.replaceRecipeModules(modules)
+        let h = AppModuleHandler.shared
+        var now: Set<String> = []
+        for b in Recipes.bundles(kind: "media") { h.register(MediaAppModule.self, for: b); now.insert(b) }
+        for b in Recipes.bundles(kind: "chat") { h.register(ChatAppModule.self, for: b); now.insert(b) }
+        for b in Recipes.bundles(kind: "panes") { h.register(PanesAppModule.self, for: b); now.insert(b) }
+        for b in fromRecipes.subtracting(now) { h.unregister(bundleIdentifier: b); Log.info("recipes: \(b) has no recipe now; its module unregistered") }
+        fromRecipes = now
     }
 }

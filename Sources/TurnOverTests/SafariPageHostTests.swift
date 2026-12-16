@@ -120,45 +120,6 @@ func safariPageHostTests() {
         }
     }
 
-    test("web focus: reports coalesce only for the same process, page generation and element") {
-        AXReplay.load(.init(app: "Public tabs", bundle: "test.focus-tabs", recorded: "synthetic", root: 0, application: nil, focus: 0, nodes: [
-            .init(id: 0, attrs: ["AXRole": .string("AXWebArea")]), .init(id: 1, attrs: ["AXRole": .string("AXWebArea")]),
-        ]))
-        defer { AXReplay.unload() }
-        let tabA = NSObject(), tabB = NSObject(), first = Date()
-        @MainActor func report(_ target: Int, _ pid: pid_t, _ document: NSObject, generation: Int = 1, at: TimeInterval) -> AXHandler.WebFocusReport {
-            AXHandler.WebFocusReport(pid: pid, document: ObjectIdentifier(document), generation: generation,
-                                     target: AXReplay.element(target), at: first.addingTimeInterval(at))
-        }
-        let a = report(0, 42, tabA, at: 0)
-        check(report(0, 42, tabA, at: 0.1).repeats(a), "an actual repeat within the burst is coalesced")
-        check(!report(0, 42, tabA, at: 0.1).repeats(report(0, 41, tabA, at: 0)), "a background report cannot discard foreground focus")
-        check(!report(1, 42, tabA, at: 0.08).repeats(a), "equal timing in two web areas never conflates them")
-        check(!report(0, 42, tabB, at: 0.1).repeats(a), "another tab's document never reuses the suppression")
-        check(!report(0, 42, tabA, generation: 2, at: 0.1).repeats(a), "an updated document never reuses the suppression")
-    }
-
-    test("document navigation checks: a newer focused document gets its check once without later events") {
-        AXReplay.load(.init(app: "Public documents", bundle: "test.navigation-check", recorded: "synthetic", root: 0, application: nil, focus: 0, nodes: [
-            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("about:blank")]),
-            .init(id: 1, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("about:blank")]),
-        ]))
-        let a = BrowseModeDocument(webArea: AXReplay.element(0)), b = BrowseModeDocument(webArea: AXReplay.element(1))
-        let saved = (API.focusObject, API.focusAncestors, API.focusTreeInterceptor)
-        defer { API.setFocusObject(saved.0, ancestors: saved.1, interceptor: saved.2); AXReplay.unload() }
-        waitForBuffer(a.buffer); waitForBuffer(b.buffer)
-        var checked: [Int] = []
-        let handler = AXHandler.shared
-        API.setFocusObject(ObjectFactory.make(a.webArea), ancestors: [], interceptor: a)
-        handler.scheduleNavigationCheck(for: a, delay: 0.06) { _ in checked.append(0) }
-        API.setFocusObject(ObjectFactory.make(b.webArea), ancestors: [], interceptor: b)
-        handler.scheduleNavigationCheck(for: b, delay: 0.02) { _ in checked.append(1) }
-        handler.scheduleNavigationCheck(for: b, delay: 0.03) { _ in checked.append(1) }
-        waitUntil { !checked.isEmpty }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        expect(checked, [1], "the old document neither steals the timer nor publishes a check")
-    }
-
     test("Safari's page host is set aside only just after VO Space or Return on a link, in that window, outside pages and sheets") {
         withSafari(appFocus: 2) { pid in
             check(isHost(2, pid), "after VO Space on a link, the nameless group outside the page is the page host")

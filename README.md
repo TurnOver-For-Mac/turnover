@@ -2,11 +2,12 @@
 
 A free, open-source screen reader for the Mac, designed to work alongside VoiceOver.
 
-TurnOver handles reading and navigation in your apps while VoiceOver can speak in your usual voice.
-You can switch the reader for the app in front and TurnOver remembers your choice.
+When you use TurnOver alongside VoiceOver, TurnOver reads the apps you give it and VoiceOver reads the rest of
+the Mac. You can switch the reader for the app in front and TurnOver remembers your choice. TurnOver can also read
+the whole Mac on its own and bring VoiceOver back when you quit.
 
-TurnOver started with writing in Microsoft Word. VoiceOver shortcuts are the default. NVDA Keys and JAWS Keys
-are available as optional plugins. Laptop and full-size keyboards work with all three styles.
+TurnOver started with writing in Microsoft Word. It comes with VoiceOver, NVDA and JAWS keyboard styles that you
+can choose in the app.
 
 ## The deal: a spare-time project
 
@@ -36,16 +37,15 @@ apps, the keyboard styles and troubleshooting.
 
 The two keys to remember:
 
-- Press **Command Control Comma**, then M for the menu, J for JAWS keys, V for VoiceOver keys, or N for NVDA keys.
-  T switches the reader for this app, H opens the guides and C copies the last thing TurnOver said.
-  Choose Settings in the menu to open the Settings window. Press Command Control Comma, then Down Arrow to browse the commands.
+- **Command Control Comma** is the way in to everything: then M for the menu, S for settings, T to switch the app in
+  front between TurnOver and VoiceOver, H for help. Any other key lists the letters.
 - **Command Control Period** turns TurnOver off and on, from anywhere.
 
 ## Reporting a problem
 
 Use the [issue form](../../issues/new/choose). Say what you were doing, what happened and what you expected. TurnOver's
-menu has Send feedback under Tools, where you can mark a problem or save a report to attach. The log never keeps what
-you type, and you can choose whether the report includes what was read.
+menu has Send feedback, which saves a report you can attach; the log never keeps what you type, and you choose whether
+it keeps what was read.
 
 ## Building it yourself
 
@@ -86,17 +86,14 @@ app without speaking; TESTING.md has the rest.
 
 ## Where TurnOver stands
 
-The next release uses **CoExist** by default for new installations on macOS 14.2 or later. TurnOver handles
-ordinary apps. VoiceOver handles System Settings, VoiceOver Utility, the login and lock screens, and macOS
-security prompts TurnOver recognizes. When TurnOver reads, it uses VoiceOver's speech and follows its voice and
-language settings. TurnOver can speak on its own if VoiceOver speech is unavailable. Updating keeps your existing
-setup and app choices.
+Build 26 is planned to make **CoExist** the default for new installations on macOS 14.2 or later. The starting
+apps are Mail, Safari, Word, Messages, WhatsApp, Music, Podcasts, TV, App Store, Steam and Terminal. People
+updating from an earlier build can choose their setup when they update. To use TurnOver as the only reader,
+turn CoExist off under Screen reader behaviour in Settings.
 
-Press Command Control M to open the TurnOver menu. Choose Tools, then Open VoiceOver Voice Settings to change
-the voice. Press Command Control Slash to hand the app in front to VoiceOver or give it back to TurnOver.
-
-The [roadmap](PUBLIC-ROADMAP.md) covers keyboard styles, the plugin library and planned work.
-See the [project decisions](docs/DECISIONS.md) for the reader defaults and upgrade policy.
+The current CoExist setup uses TurnOver's own speech when TurnOver reads an app. A separate local trial lets
+VoiceOver speak the words TurnOver prepares. The [roadmap](PUBLIC-ROADMAP.md) covers that trial, future work on
+the built-in keyboard layouts and the paused plugin library.
 
 ## Finding your way around the code
 

@@ -14,19 +14,6 @@
 import Foundation
 
 nonisolated public enum HandOverSettle {
-    /// A delayed reader command belongs to one foreground visit and one choice of reader.
-    package struct Request: Equatable {
-        let activation: UInt64?
-        let visit: UInt64
-        let choice, selection: Int
-        package init(activation: UInt64?, visit: UInt64, choice: Int, selection: Int) {
-            self.activation = activation
-            self.visit = visit
-            self.choice = choice
-            self.selection = selection
-        }
-    }
-
     nonisolated public struct Standing: Equatable, Sendable {
         public var commandHeld: Bool            // Command is down: the switcher can still be open
         public var handOverUnderWay: Bool       // a hand-over has posted and not yet had its answer

@@ -39,7 +39,7 @@ nonisolated public struct PluginManifest: Codable {
     public var privacy: String?
     /// An open licence, as an SPDX name: "MIT" (the library's own), "Apache-2.0" …
     public var license: String?
-    /// A feature built into TurnOver that this plugin switches on (PluginPolicy.features).
+    /// A feature built into TurnOver that this plugin switches on: "games" (game speech) today (PluginPolicy.features).
     /// Acted on only for an official plugin installed from the library; anywhere else it does nothing. The code stays
     /// TurnOver's (closed); the plugin is how a tester chooses it (14 Oct 2026).
     public var provides: String?
@@ -547,14 +547,8 @@ public final class ProfileStore {
                 return LoadedPlugin(folder: folder, manifest: nil, profile: nil, error: first.description, modified: modified, warnings: problems.filter { !$0.isError }.map(\.description))
             }
             try profile.view?.validate()   // a view that names a shape TurnOver has no view for fails the plugin
-            if let refusal = KeyboardStylePlugin.refusal(manifest, profile: profile) {
-                return LoadedPlugin(folder: folder, manifest: nil, profile: nil, error: "refused: " + refusal, modified: modified)
-            }
-            if KeyboardStylePlugin(rawValue: manifest.id) != nil, fm.fileExists(atPath: jURL.path) {
-                return LoadedPlugin(folder: folder, manifest: nil, profile: nil, error: "refused: An official keyboard style plugin must contain no script file.", modified: modified)
-            }
             // What no plugin may do on any Mac fails it here, however it arrived: copied in, or edited in place.
-            if let why = (PluginPolicy.refusals(profile) + PluginPolicy.scriptRefusals(manifest, profile: profile)).first {
+            if let why = (PluginPolicy.refusals(profile) + PluginPolicy.scriptRefusals(manifest)).first {
                 return LoadedPlugin(folder: folder, manifest: nil, profile: nil, error: "refused: " + why, modified: modified)
             }
             // The script's text and the hash of the files, from the one read of each, so a receipt is for what was loaded.
@@ -597,8 +591,7 @@ public final class ProfileStore {
         try? fm.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         func subfolders(_ dir: URL) -> [URL] {
             ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
-                .filter { !$0.lastPathComponent.hasPrefix(".turnover-stage-") &&
-                    (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.sorted { $0.path < $1.path }
+                .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.sorted { $0.path < $1.path }
         }
         // The fixes people shared and the project accepted (Resources/fixes, copied into the app by build.sh; 7 Nov
         // 2026) first, then the person's own, which can add to or undo them.
@@ -813,11 +806,12 @@ final class ProfilesPlugin: GlobalPlugin {
         scriptNames.removeAll()
         for p in ProfileStore.shared.livePlugins {
             guard let m = p.manifest, let profile = p.profile else { continue }
-            for (i, rule) in (profile.keys ?? []).enumerated() where m.apps.contains(where: { Self.allows(rule, from: m, in: $0) }) {
+            for (i, rule) in (profile.keys ?? []).enumerated() {
                 let name = "plugin_\(m.id)_\(i)"
+                let apps = Set(m.apps)
                 let id = rule.key.hasPrefix("kb") ? rule.key : "kb:" + rule.key
-                script(name, rule.description, gestures: [id], category: m.name) { _ in Self.perform(rule, from: p) }
-                    .isAvailable = { API.focusPid.map { Self.allows(rule, from: m, in: ProfileStore.shared.bundle(of: $0)) } ?? false }
+                script(name, rule.description, gestures: [id], category: m.name) { g in Self.perform(rule, gesture: g) }
+                    .isAvailable = { API.focusPid.map { apps.contains(ProfileStore.shared.bundle(of: $0)) } ?? false }
                 scriptNames.append(name)
             }
         }
@@ -830,22 +824,8 @@ final class ProfilesPlugin: GlobalPlugin {
         return t.isEmpty ? Speech.objectPropertiesSpeech(ObjectFactory.make(e), reason: .query).joined(separator: ", ") : t
     }
 
-    nonisolated private static func allows(_ rule: KeyRule, from manifest: PluginManifest, in bundle: String) -> Bool {
-        guard manifest.apps.contains(bundle) else { return false }
-        return manifest.script == nil || PluginPolicy.allowsScriptAbilities([rule.action], in: bundle)
-    }
-
-    private static func perform(_ rule: KeyRule, from plugin: LoadedPlugin) {
-        guard let m = plugin.manifest, let pid = API.focusPid,
-              allows(rule, from: m, in: ProfileStore.shared.bundle(of: pid)),
-              ProfileStore.shared.livePlugins.contains(where: {
-                  $0.folder == plugin.folder && $0.modified == plugin.modified && $0.scriptHash == plugin.scriptHash && $0.error == nil
-              }) else { return }
-        @MainActor func stillAllowsActing(on element: AXUIElement? = nil) -> Bool {
-            guard m.script != nil else { return true }
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, API.focusPid == pid else { return false }
-            return (element == nil || element?.pid == pid) && allows(rule, from: m, in: ProfileStore.shared.bundle(of: pid))
-        }
+    static func perform(_ rule: KeyRule, gesture: KeyboardGesture) {
+        guard let pid = API.focusPid else { return }
         func target() -> AXUIElement? {
             guard let t = rule.target else { return nil }
             let e = ElementMatcher.findOne(t, pid: pid)
@@ -854,11 +834,11 @@ final class ProfilesPlugin: GlobalPlugin {
         }
         switch rule.action {
         case "press":
-            guard let e = target(), stillAllowsActing(on: e) else { return }
+            guard let e = target() else { return }
             let r = AXUIElementPerformAction(e, kAXPressAction as CFString)
             Log.io("plugin: press \(e.role) → \(r.rawValue)")
         case "focus":
-            guard let e = target(), stillAllowsActing(on: e) else { return }
+            guard let e = target() else { return }
             _ = e.set(kAXFocusedAttribute, kCFBooleanTrue)
             AXHandler.shared.refocus(pid: pid)
         case "read":
@@ -866,13 +846,9 @@ final class ProfilesPlugin: GlobalPlugin {
             Speech.speakMessage(readingText(of: e))
         case "menu":
             guard let path = rule.menu, !path.isEmpty else { return }
-            let item = MenuPath.find(path, pid: pid)
-            guard stillAllowsActing(on: item) else { return }
-            if item.map({ AXUIElementPerformAction($0, kAXPressAction as CFString) == .success }) != true {
-                Speech.speakMessage(String(localized: "menu item not found: \(path.joined(separator: ", "))", comment: "A plugin's menu item not found: %@ is its path"))
-            }
+            if !MenuPath.choose(path, pid: pid) { Speech.speakMessage(String(localized: "menu item not found: \(path.joined(separator: ", "))", comment: "A plugin's menu item not found: %@ is its path")) }
         case "keys":
-            if let k = rule.keys, let g = KeyboardGesture(identifier: "kb:" + k), stillAllowsActing() { g.send() }
+            if let k = rule.keys, let g = KeyboardGesture(identifier: "kb:" + k) { g.send() }
         case "say":
             break
         default:
@@ -889,10 +865,10 @@ final class ProfilesPlugin: GlobalPlugin {
         var out: [(letter: String?, title: String, key: String, run: @MainActor () -> Void)] = []
         for p in ProfileStore.shared.livePlugins {
             guard let m = p.manifest, p.error == nil, m.apps.contains(bundle) else { continue }
-            for rule in p.profile?.keys ?? [] where allows(rule, from: m, in: bundle) {
+            for rule in p.profile?.keys ?? [] {
                 let id = normalizeGestureIdentifier(rule.key.hasPrefix("kb:") ? rule.key : "kb:" + rule.key)
-                guard KeyboardGesture(identifier: id) != nil else { continue }
-                out.append((rule.letter?.lowercased(), rule.description, GlobalCommands.spoken(id), { perform(rule, from: p) }))
+                let g = KeyboardGesture(identifier: id)
+                out.append((rule.letter?.lowercased(), rule.description, GlobalCommands.spoken(id), { if let g { perform(rule, gesture: g) } }))
             }
         }
         return out

@@ -39,34 +39,6 @@ private final class IsolationTextInfo: TextInfo {
 }
 
 func wordModuleIsolationTests() {
-    test("Word comments keep structured text and require the original document and position") {
-        func snapshot(window: String, document: String, offset: String) -> WordCommentSnapshot? {
-            let row = NSAppleEventDescriptor.list(), rows = NSAppleEventDescriptor.list()
-            let result = NSAppleEventDescriptor.list()
-            for (i, field) in ["1", "Author\tname", "First\t123\nSecond line: 你好 👋", offset].enumerated() {
-                row.insert(NSAppleEventDescriptor(string: field), at: i + 1)
-            }
-            rows.insert(row, at: 1)
-            result.insert(NSAppleEventDescriptor(string: window), at: 1)
-            result.insert(NSAppleEventDescriptor(string: document), at: 2)
-            result.insert(rows, at: 3)
-            return WordCommentSnapshot.read(from: result)
-        }
-        guard let original = snapshot(window: "1", document: "A.docx", offset: "19"), let comment = original.comments.first,
-              let anotherDocument = snapshot(window: "1", document: "B.docx", offset: "19"),
-              let anotherWindow = snapshot(window: "2", document: "A.docx", offset: "19"),
-              let movedComment = snapshot(window: "1", document: "A.docx", offset: "20") else {
-            check(false, "valid structured result"); return
-        }
-        check(comment.author == "Author\tname" && comment.text == "First\t123\nSecond line: 你好 👋" && comment.start == 19,
-              "tab, new line, numeric fragment and Unicode remain in the right fields")
-        check(original.allowsSelection(of: comment, in: original), "the original comment remains selectable")
-        check(!original.allowsSelection(of: comment, in: anotherDocument), "a different document cannot receive the selection")
-        check(!original.allowsSelection(of: comment, in: anotherWindow), "a replacement window cannot receive the selection")
-        check(!original.allowsSelection(of: comment, in: movedComment), "a stale offset cannot receive the selection")
-        check(snapshot(window: "1", document: "A.docx", offset: "-1")?.comments.isEmpty == true, "negative offsets are rejected")
-    }
-
     func wordModule(pid: pid_t = 0) -> AppModule? {
         BuiltInModules.register()
         guard let type = AppModuleHandler.shared.moduleType(for: "com.microsoft.Word") else {

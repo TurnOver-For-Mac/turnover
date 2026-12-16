@@ -12,7 +12,6 @@ enum Pane: String, CaseIterable, Identifiable {
     case general = "General", speech = "Speech", sounds = "Sounds", braille = "Braille", keyboard = "Keyboard", trackpadMouse = "Trackpad and mouse", items = "Item details", webPages = "Web pages", documents = "Documents",
          recognition = "Screen recognition", otherApps = "Other apps' speech", readers = "Screen reader behaviour"
     var id: String { rawValue }
-
     /// As the sidebar shows it. (The raw value stays English: TurnOver asks for a section by it.)
     var title: String {
         switch self {
@@ -34,10 +33,10 @@ enum Pane: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @EnvironmentObject var model: Model
+    @State private var section: Pane? = .general
     var body: some View {
-        let usesTurnOverSpeech = model.connected && !model.usesVoiceOverSpeech
         NavigationSplitView {
-            List(Pane.allCases, selection: Binding(get: { model.section }, set: model.selectSection)) { s in Text(s.title).tag(s) }
+            List(Pane.allCases, selection: $section) { s in Text(s.title).tag(s) }
                 .navigationSplitViewColumnWidth(190)
                 .accessibilityLabel("Settings sections")
         } detail: {
@@ -46,7 +45,7 @@ struct ContentView: View {
             } else if !model.connected {
                 Text("Waiting for TurnOver. Start it with Command Control Period.").padding()
             } else {
-                switch model.section ?? .general {
+                switch section ?? .general {
                 case .general: GeneralView()
                 case .speech: SpeechView()
                 case .sounds: SoundsView()
@@ -63,53 +62,46 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 500)
-        .task(id: usesTurnOverSpeech) { @MainActor in
-            if usesTurnOverSpeech { VoiceLists.shared.refresh() }
+        .onReceive(model.$requestedSection) { requested in
+            guard let requested else { return }
+            section = requested
+            model.requestedSection = nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if usesTurnOverSpeech { VoiceLists.shared.refresh() }
-        }
-
     }
 }
 
-/// Load the voices in the background before opening Speech, and refresh when Settings comes to the front.
+/// The voices on the Mac, listed once and again each time the window comes to the front: listing and sorting them on
+/// every redraw made the window slow to answer accessibility questions, and the arrow keys in the sidebar waited half
+/// a second (22 Oct 2026). A voice installed or a language added while the window is open shows up on the next return.
 @MainActor
 final class VoiceLists: ObservableObject {
-    struct Catalog: Sendable {
-        let all: [AVSpeechSynthesisVoice]
-        let offered: [AVSpeechSynthesisVoice]
-        let rotorIDs: [String]
-        let labels: [String: String]
-    }
-
     static let shared = VoiceLists()
-    @Published private(set) var catalog: Catalog?
-    private var refreshTask: Task<Void, Never>?
+    @Published private(set) var all: [AVSpeechSynthesisVoice] = []
+    @Published private(set) var offered: [AVSpeechSynthesisVoice] = []
+    @Published private(set) var rotorCandidates: [AVSpeechSynthesisVoice] = []
+    private var observer: NSObjectProtocol?
 
-    private init() {}
-
-    func refresh() {
-        refreshTask?.cancel()
-        refreshTask = Task(priority: .userInitiated) { [weak self] in
-            guard let catalog = try? await Self.loadCatalog(), !Task.isCancelled else { return }
-            self?.catalog = catalog
+    private init() {
+        refresh()
+        observer = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
-    @concurrent nonisolated private static func loadCatalog() async throws -> Catalog {
-        try Task.checkCancellation()
+    /// A voice's label in the picker, made once per refresh rather than on every redraw.
+    private var labels: [String: String] = [:]
+    func label(for voice: AVSpeechSynthesisVoice) -> String { labels[voice.identifier] ?? voice.name }
+
+    func refresh() {
         let mine = Locale.preferredLanguages.map { String($0.prefix(2)) }
         let wanted = Set(mine + ["en"])
         let voices = AVSpeechSynthesisVoice.speechVoices()
-        try Task.checkCancellation()
+        all = voices
         // Not Apple's novelty voices (Bells, Bubbles, Zarvox and the rest, 15 of them: The owner, 2 Nov 2026, "a big list of
         // shit nonsense voices that apple like to ship"). A novelty voice already chosen stays selectable (voices).
-        let eligible = voices.filter {
-            !$0.voiceTraits.contains(.isNoveltyVoice) && wanted.contains(String($0.language.prefix(2)))
-        }
+        let real = voices.filter { !$0.voiceTraits.contains(.isNoveltyVoice) }
         // English and the Mac's own languages, the Mac's languages first and Eloquence before the rest.
-        let offered = eligible.sorted { a, b in
+        offered = real.filter { wanted.contains(String($0.language.prefix(2))) }.sorted { a, b in
             let la = mine.firstIndex(of: String(a.language.prefix(2))) ?? 99, lb = mine.firstIndex(of: String(b.language.prefix(2))) ?? 99
             if la != lb { return la < lb }
             let ea = a.identifier.contains("eloquence"), eb = b.identifier.contains("eloquence")
@@ -117,130 +109,59 @@ final class VoiceLists: ObservableObject {
             return a.name < b.name
         }
         // The voices of the Mac's own languages and English, as the rotor offers them.
-        let rotorIDs = eligible
+        rotorCandidates = real.filter { wanted.contains(String($0.language.prefix(2))) }
             .sorted { $0.name == $1.name ? $0.language < $1.language : $0.name < $1.name }
-            .map(\.identifier)
         var made: [String: String] = [:]
         for v in voices {
             let language = Locale.current.localizedString(forIdentifier: v.language) ?? v.language
             made[v.identifier] = v.quality == .premium ? String(localized: "\(v.name), \(language), premium", comment: "A voice: its name, language and quality")
                 : v.quality == .enhanced ? String(localized: "\(v.name), \(language), enhanced", comment: "A voice: its name, language and quality") : "\(v.name), \(language)"
         }
-        return Catalog(all: voices, offered: offered, rotorIDs: rotorIDs, labels: made)
+        labels = made
     }
 }
 
 struct SpeechView: View {
     @EnvironmentObject var model: Model
     @ObservedObject private var voiceLists = VoiceLists.shared
-    private var localVoiceStateReady: Bool { model.special("_speechVoice") is String }
     /// The voices offered, listed once (VoiceLists); a voice set earlier from outside the list stays selectable.
     private var voices: [AVSpeechSynthesisVoice] {
-        guard let catalog = voiceLists.catalog else { return [] }
         let current = model.get("speech", "voice") as? String ?? ""
-        if current.isEmpty || catalog.offered.contains(where: { $0.identifier == current }) { return catalog.offered }
-        return catalog.offered + catalog.all.filter { $0.identifier == current }
+        if voiceLists.offered.contains(where: { $0.identifier == current }) || current.isEmpty { return voiceLists.offered }
+        let extra = voiceLists.all.filter { $0.identifier == current }
+        return voiceLists.offered + extra
     }
-    private var assistiveVoice: (id: String, name: String)? {
-        guard let entry = model.special("_assistiveVoice") as? [String: String],
-              let id = entry["id"], let name = entry["name"] else { return nil }
-        return (id, name)
-    }
-    private var siriVoices: [(id: String, name: String)] {
-        ((model.special("_siriVoices") as? [[String: String]]) ?? []).compactMap { entry in
-            guard let id = entry["id"], let name = entry["name"] else { return nil }
-            return (id, name)
-        }
-    }
-    private var chosenVoice: String {
-        model.special("_speechVoice") as? String ?? (model.get("speech", "voice") as? String ?? "")
-    }
-    @State private var browsedVoice: String?
-    @State private var showSpeechControls = false
+    @State private var showRotor = false
     @State private var showLanguages = false
-    private func rotorMembership(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: { VoiceRotorSelection.includes(id, saved: rotorChosen) },
-            set: { included in
-                let updated = VoiceRotorSelection.setting(id, included: included, saved: rotorChosen, available: rotorAll)
-                model.set("speech", "rotorVoices", updated)
-            })
+    /// One voice's tick in the rotor's list, named outright: SwiftUI left such switches nameless here (2 Nov 2026).
+    private func rotorToggle(_ id: String, _ name: String) -> some View {
+        Toggle(name, isOn: Binding(
+            get: { rotorChosen.contains(id) },
+            set: { on in
+                var list = rotorChosen.filter { $0 != id }
+                if on { list.append(id) }
+                model.set("speech", "rotorVoices", list)
+            }))
+        .accessibilityLabel(name)
     }
-
-    private func useVoice(_ id: String) {
-        if id != chosenVoice || model.get("speech", "siriImportNeedsChoice") as? Bool == true {
-            model.setSpecial("_speechVoice", id)
-        }
+    /// The voice chosen above, in the rotor or not, without Tabbing through every voice's switch (2 Nov 2026:
+    /// "the menu and selection isn't great"). None ticked is every voice: so switching one off when none or only it is
+    /// ticked ticks all the others, and all of them ticked is none.
+    private func inRotor(_ id: String) -> some View {
+        let title = String(localized: "In the rotor", comment: "A switch in Speech settings, under Voice: the voice chosen there is one VO-Command-Shift steps through")
+        return Toggle(title, isOn: Binding(
+            get: { rotorChosen.isEmpty || rotorChosen.contains(id) },
+            set: { on in
+                let all = rotorAll
+                var list = rotorChosen.isEmpty ? all : rotorChosen
+                list.removeAll { $0 == id }
+                if on { list.append(id) }
+                if list.isEmpty { list = all.filter { $0 != id } }
+                if !all.isEmpty, Set(all).isSubset(of: list) { list = [] }
+                model.set("speech", "rotorVoices", list)
+            }))
+        .accessibilityLabel(title)
     }
-
-    private func voiceRow(_ id: String, _ name: String, canJoinRotor: Bool = true) -> some View {
-        let isSpeaking = id == chosenVoice
-        return HStack {
-            if canJoinRotor {
-                Toggle(name, isOn: rotorMembership(id))
-                    .toggleStyle(.checkbox)
-                    .accessibilityLabel(isSpeaking ? Text("\(name), current speaking voice") : Text(name))
-                    .accessibilityHint("Toggles inclusion in the voice rotor.")
-            } else {
-                Text(name)
-                    .accessibilityLabel(isSpeaking ? Text("\(name), current speaking voice") : Text(name))
-            }
-            Spacer()
-            if isSpeaking {
-                Text("Current speaking voice").foregroundStyle(.secondary).accessibilityHidden(true)
-            } else {
-                Button("Use for speech") { useVoice(id) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Use \(name) for speech")
-                    .accessibilityIdentifier("turnover.settings.useVoiceForSpeech")
-            }
-        }
-        .tag(id)
-    }
-
-    private var voiceBrowser: some View {
-        let showRows = voiceLists.catalog != nil && localVoiceStateReady
-        let rotorIDs = showRows ? Set(rotorAll) : []
-        let naturalVoices = showRows ? naturalEntries : []
-        return Section("Voices") {
-            Text("Use Up or Down to browse, Space to check a voice for the rotor, and Return to use that voice for speech.")
-                .font(.caption)
-            if rotorChosen.isEmpty {
-                Text("The voice rotor includes all voices.").font(.caption)
-            }
-            List(selection: $browsedVoice) {
-                if !naturalVoices.isEmpty {
-                    Section("Natural voices") {
-                        ForEach(naturalVoices, id: \.id) { voice in voiceRow(voice.id, voice.name) }
-                    }
-                }
-                Section("Mac voices") {
-                    if showRows, let assistiveVoice { voiceRow(assistiveVoice.id, assistiveVoice.name) }
-                    ForEach(showRows ? voices : [], id: \.identifier) { voice in
-                        let label = voiceLists.catalog?.labels[voice.identifier] ?? voice.name
-                        voiceRow(voice.identifier, label, canJoinRotor: rotorIDs.contains(voice.identifier))
-                    }
-                }
-            }
-            .frame(height: 220)
-            .accessibilityLabel("Voices")
-            .accessibilityHint("Use Up or Down to browse, Space to change rotor inclusion, and Return to use the selected voice for speech.")
-            .onChange(of: showRows, initial: true) { _, ready in
-                if ready { browsedVoice = chosenVoice }
-            }
-            .onKeyPress(keys: [.space, .return], phases: .down) { press in
-                guard showRows, press.modifiers.isEmpty, let id = browsedVoice else { return .ignored }
-                if press.key == .return {
-                    useVoice(id)
-                } else if rotorIDs.contains(id) {
-                    let membership = rotorMembership(id)
-                    membership.wrappedValue.toggle()
-                }
-                return .handled
-            }
-        }
-    }
-
     /// The natural voices as entries of the Voice list and the rotor ("external:…"), named by TurnOver.
     private var naturalEntries: [(id: String, name: String)] {
         ((model.special("_naturalVoiceEntries") as? [[String: Any]]) ?? []).compactMap { d in
@@ -266,11 +187,9 @@ struct SpeechView: View {
         }
     }
     private var rotorChosen: [String] { (model.state["speech"] as? [String: Any])?["rotorVoices"] as? [String] ?? [] }
+    private var rotorCandidates: [AVSpeechSynthesisVoice] { voiceLists.rotorCandidates }
     /// Every voice the rotor's list offers, the natural ones first.
-    private var rotorAll: [String] {
-        let assistiveIDs = assistiveVoice.map { [$0.id] } ?? []
-        return naturalEntries.map(\.id) + assistiveIDs + (voiceLists.catalog?.rotorIDs ?? [])
-    }
+    private var rotorAll: [String] { naturalEntries.map(\.id) + rotorCandidates.map(\.identifier) }
     private var outputDevices: [(uid: String, name: String)] {
         ((model.special("_outputDevices") as? [[String: Any]]) ?? []).compactMap { d in
             guard let uid = d["uid"] as? String, let name = d["name"] as? String else { return nil }
@@ -290,177 +209,120 @@ struct SpeechView: View {
         }
     }
     var body: some View {
-        let useVoiceOver = model.bool("speech", "useVoiceOver")
-        let usesVoiceOver = model.usesVoiceOverSpeech
         Form {
-            if model.special("_coexist") as? Bool == true {
-                Picker("Speak using", selection: useVoiceOver) {
-                    Text("VoiceOver").tag(true)
-                    Text("TurnOver").tag(false)
+            // The natural voices are in the same list (2 Nov 2026): one chosen speaks everything, and the Mac voice
+            // chosen before it stays underneath for other languages and raised capitals.
+            Picker("Voice", selection: Binding(
+                get: { model.special("_speechVoice") as? String ?? (model.get("speech", "voice") as? String ?? "") },
+                set: { v in model.setSpecial("_speechVoice", v) })) {
+                // Natural voices and the Mac's apart (2 Nov 2026).
+                if !naturalEntries.isEmpty {
+                    Section("Natural voices") { ForEach(naturalEntries, id: \.id) { Text($0.name).tag($0.id) } }
                 }
-            } else if CoexistAvailability.isSupported {
-                Text("To use VoiceOver for speech, turn on CoExist in Screen reader behaviour.").font(.caption)
+                Section("Mac voices") { ForEach(voices, id: \.identifier) { v in Text(voiceLists.label(for: v)).tag(v.identifier) } }
             }
-            if usesVoiceOver {
-                Button("Open VoiceOver Voice Settings") { model.setSpecial("_voiceOverVoiceSettings", true) }
-                    .accessibilityHint("Opens VoiceOver Utility. If needed, choose Speech from the View menu.")
-            } else {
-                voiceBrowser
-            }
-            if usesVoiceOver || (showSpeechControls && localVoiceStateReady) {
-                speechControls(useVoiceOver: usesVoiceOver)
-            }
-        }.formStyle(.grouped).navigationTitle("Speech")
-            .task(id: usesVoiceOver) {
-                guard !usesVoiceOver else {
-                    showSpeechControls = false
-                    return
-                }
-                // Keep the output picker and voice list available while the sidebar reports
-                // its selection to accessibility, then lay out the remaining controls.
-                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-                showSpeechControls = true
-                model.ask()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                if showSpeechControls && !usesVoiceOver { model.ask() }
-            }
-    }
-
-    @ViewBuilder private var siriVoiceMenu: some View {
-        let installed = siriVoices
-        let current = model.special("_siriCurrent") as? String
-        if installed.isEmpty {
-            Text("No installed Siri voices. Use Manage Siri voices to download one.")
-                .font(.caption)
-        } else {
-            Menu {
-                ForEach(installed, id: \.id) { voice in
-                    Button {
-                        model.setSpecial("_chooseSiri", voice.id)
-                    } label: {
-                        if voice.id == current {
-                            Label("\(voice.name), current", systemImage: "checkmark")
-                        } else {
-                            Text(voice.name)
-                        }
+            // Downloading and removing the natural voices, beside the Voice list they add to (6 Nov 2026: "an
+            // option, like in windows, to download natural voices"; "next to voice selection"; "a choice to remove").
+            // All 25 at once: the engine they share is most of the size.
+            if model.special("_kokoroAvailable") as? Bool == true {
+                if model.special("_naturalDownloaded") as? Bool == false {
+                    if model.special("_naturalDownloading") as? Bool == true {
+                        Text("Downloading the natural voices…")
+                    } else {
+                        Button("Download natural voices, about 170 MB") { model.setSpecial("_downloadNaturalVoices", true) }
+                            .accessibilityHint("25 English voices made on your Mac. They download once, from Hugging Face; nothing you read or type leaves your Mac.")
                     }
-                }
-            } label: {
-                if let selected = installed.first(where: { $0.id == current }) {
-                    Text(selected.name)
-                } else {
-                    Text("Choose a Siri voice")
+                } else if model.special("_naturalRemovable") as? Bool == true {
+                    Button("Remove natural voices") { model.setSpecial("_removeNaturalVoices", true) }
+                        .accessibilityHint("Deletes the downloaded natural voices, about 170 MB, and goes back to your Mac voice.")
                 }
             }
-        }
-    }
-
-    @ViewBuilder private var localVoiceControls: some View {
-        // Downloading and removing the natural voices, beside the Voice list they add to (6 Nov 2026: "an
-        // option, like in windows, to download natural voices"; "next to voice selection"; "a choice to remove").
-        // All 25 at once: the engine they share is most of the size.
-        if model.special("_kokoroAvailable") as? Bool == true {
-            if model.special("_naturalDownloaded") as? Bool == false {
-                if model.special("_naturalDownloading") as? Bool == true {
-                    Text("Downloading the natural voices…")
-                } else {
-                    Button("Download natural voices, about 170 MB") { model.setSpecial("_downloadNaturalVoices", true) }
-                        .accessibilityHint("25 English voices made on your Mac. They download once, from Hugging Face; nothing you read or type leaves your Mac.")
-                }
-            } else if model.special("_naturalRemovable") as? Bool == true {
-                Button("Remove natural voices") { model.setSpecial("_removeNaturalVoices", true) }
-                    .accessibilityHint("Deletes the downloaded natural voices, about 170 MB, and goes back to your Mac voice.")
+            let chosenVoice = model.special("_speechVoice") as? String ?? (model.get("speech", "voice") as? String ?? "")
+            // Not for a voice the list doesn't offer (another language's): it couldn't be switched off.
+            if rotorAll.contains(chosenVoice) { inRotor(chosenVoice) }
+            Slider(value: model.percent("speech", "rate"), in: 10...100, step: 5) { Text("Rate") }
+                .accessibilityValue("\(Int(model.percent("speech", "rate").wrappedValue)) percent")
+            Slider(value: model.percent("speech", "pitch"), in: 0...100, step: 5) { Text("Pitch") }
+                .accessibilityValue("\(Int(model.percent("speech", "pitch").wrappedValue)) percent")
+            Slider(value: model.number("speech", "volume"), in: 10...200, step: 10) { Text("Volume") }
+                .accessibilityValue("\(Int(model.number("speech", "volume").wrappedValue)) percent")
+            // The EQ, for every voice (2 Nov 2026); each voice keeps its own, with its rate and volume.
+            ForEach([("Bass", "bass"), ("Middle", "middle"), ("Treble", "treble")], id: \.1) { name, key in
+                let db = model.number("speech", key).wrappedValue
+                Slider(value: model.number("speech", key), in: -12...12, step: 1) { Text(eqName(name)) }
+                    .accessibilityValue(db == 0 ? "0" : String(localized: "\(String(format: "%+.0f", db)) decibels", comment: "An EQ slider's value"))
             }
-        }
-        if model.special("_showSiriVoiceMenu") as? Bool == true {
-            siriVoiceMenu
-            Text("Only one Siri voice can be selected at a time. TurnOver shares this choice with Read & Speak.")
-                .font(.caption)
-            if assistiveVoice?.id != chosenVoice {
-                Text("Select Siri in Voices to use it for TurnOver speech.").font(.caption)
+            Picker("Punctuation", selection: model.int("speech", "symbolLevel")) {
+                Text("None").tag(0); Text("Some").tag(1); Text("Most").tag(2); Text("All").tag(3)
             }
-        }
-        Button("Manage Siri voices") { model.setSpecial("_manageSiriVoices", true) }
-            .accessibilityHint("Opens the voice chooser in Read & Speak. If it doesn’t open, choose Show Detail beside System voice, then Voice.")
-        Slider(value: model.percent("speech", "rate"), in: 10...100, step: 5) { Text("Rate") }
-            .accessibilityValue("\(Int(model.percent("speech", "rate").wrappedValue)) percent")
-        Slider(value: model.percent("speech", "pitch"), in: 0...100, step: 5) { Text("Pitch") }
-            .accessibilityValue("\(Int(model.percent("speech", "pitch").wrappedValue)) percent")
-        Slider(value: model.number("speech", "volume"), in: 10...200, step: 10) { Text("Volume") }
-            .accessibilityValue("\(Int(model.number("speech", "volume").wrappedValue)) percent")
-        // The EQ, for every voice (2 Nov 2026); each voice keeps its own, with its rate and volume.
-        ForEach([("Bass", "bass"), ("Middle", "middle"), ("Treble", "treble")], id: \.1) { name, key in
-            let db = model.number("speech", key).wrappedValue
-            Slider(value: model.number("speech", key), in: -12...12, step: 1) { Text(eqName(name)) }
-                .accessibilityValue(db == 0 ? "0" : String(localized: "\(String(format: "%+.0f", db)) decibels", comment: "An EQ slider's value"))
-        }
-    }
-
-    @ViewBuilder private func speechControls(useVoiceOver: Bool) -> some View {
-        if !useVoiceOver { localVoiceControls }
-        Picker("Punctuation", selection: model.int("speech", "symbolLevel")) {
-            Text("None").tag(0); Text("Some").tag(1); Text("Most").tag(2); Text("All").tag(3)
-        }
-        if !useVoiceOver {
             Toggle("Switch language when text says it is in another", isOn: model.bool("speech", "autoLanguageSwitching"))
             Picker("Where speech plays", selection: model.string("speech", "outputDevice", "")) {
                 Text("The Mac's default output").tag("")
                 ForEach(outputDevices, id: \.uid) { d in Text(d.name).tag(d.uid) }
             }
-        }
-        // Sections and switches, not fold-outs: SwiftUI's DisclosureGroup offers accessibility no action to open it
-        // (measured 2 Nov 2026: pressed, it stayed shut), so its contents couldn't be reached by keyboard at all.
-        Section("Capitals") {
-            Toggle("Say cap before a capital", isOn: model.bool("speech", "sayCapForCapitals"))
-                .accessibilityLabel("Say cap before a capital")
-            if !useVoiceOver {
+            // Sections and switches, not fold-outs: SwiftUI's DisclosureGroup offers accessibility no action to open it
+            // (measured 2 Nov 2026: pressed, it stayed shut), so its contents couldn't be reached by keyboard at all.
+            Section("Capitals") {
+                Toggle("Say cap before a capital", isOn: model.bool("speech", "sayCapForCapitals"))
+                    .accessibilityLabel("Say cap before a capital")
                 Slider(value: model.number("speech", "capitalPitch"), in: 0...100, step: 10) { Text("Raise the pitch for a capital") }
                     .accessibilityValue(model.number("speech", "capitalPitch").wrappedValue == 0 ? String(localized: "off", comment: "A setting that is off")
                         : String(localized: "\(Int(model.number("speech", "capitalPitch").wrappedValue)) percent", comment: "A slider's value"))
             }
-        }
-        if !useVoiceOver { localLanguageAndReadingControls }
-    }
-
-    @ViewBuilder private var localLanguageAndReadingControls: some View {
-        Section("Deleted text") {
-            Slider(value: model.number("speech", "deletedPitch"), in: 0...50, step: 10) { Text("Lower the pitch for deleted text, instead of saying deleted") }
-                .accessibilityValue(model.number("speech", "deletedPitch").wrappedValue == 0 ? String(localized: "off", comment: "A setting that is off")
-                    : String(localized: "\(Int(model.number("speech", "deletedPitch").wrappedValue)) percent", comment: "A slider's value"))
-        }
-        // The speech rotor's own short list (18 Oct 2026): none ticked, every voice.
-        // Folded until opened: a picker per language is the costliest part of the pane to draw (23 Oct 2026).
-        Toggle("Show voices for other languages", isOn: $showLanguages).accessibilityLabel("Show voices for other languages")
-        if showLanguages {
-            if otherLanguages.isEmpty {
-                Text("No voices for other languages are installed.").font(.caption)
-            } else {
-                Text("Text marked as another language is read in that language's voice, when language switching is on.").font(.caption)
-                ForEach(otherLanguages, id: \.code) { language in
-                    OtherLanguageRow(language: language)
+            Section("Deleted text") {
+                Slider(value: model.number("speech", "deletedPitch"), in: 0...50, step: 10) { Text("Lower the pitch for deleted text, instead of saying deleted") }
+                    .accessibilityValue(model.number("speech", "deletedPitch").wrappedValue == 0 ? String(localized: "off", comment: "A setting that is off")
+                        : String(localized: "\(Int(model.number("speech", "deletedPitch").wrappedValue)) percent", comment: "A slider's value"))
+            }
+            // The speech rotor's own short list (18 Oct 2026): none ticked, every voice.
+            // Folded until opened: a picker per language is the costliest part of the pane to draw (23 Oct 2026).
+            Toggle("Show voices for other languages", isOn: $showLanguages).accessibilityLabel("Show voices for other languages")
+            if showLanguages {
+                if otherLanguages.isEmpty {
+                    Text("No voices for other languages are installed.").font(.caption)
+                } else {
+                    Text("Text marked as another language is read in that language's voice, when language switching is on.").font(.caption)
+                    ForEach(otherLanguages, id: \.code) { language in
+                        OtherLanguageRow(language: language)
+                    }
                 }
             }
-        }
-        // The natural voice (2 Nov 2026): chosen in Voice above for all speech, or here for say all only; its speed
-        // and EQ.
-        if model.special("_kokoroAvailable") as? Bool == true {
-            let mode = model.special("_kokoroMode") as? String ?? "off"
-            if model.special("_naturalDownloaded") as? Bool != false {
-                Section("Natural voice") {
-                    if mode == "everything" {
-                        Text("The voice above is a natural voice, so it speaks everything, with the rate, volume and EQ above. Other languages and raised capitals keep the Mac voice chosen before it, which also steps in if the natural voice is slow.").font(.caption)
-                    } else {
-                        Picker("Say all voice", selection: Binding(
-                            get: { mode == "reading" ? (model.special("_kokoroVoice") as? String ?? "") : "same" },
-                            set: { v in if v == "same" { model.setSpecial("_kokoroMode", "off") } else { model.setSpecial("_kokoroVoice", v); model.setSpecial("_kokoroMode", "reading") } })) {
-                            Text("Same as speech").tag("same")
-                            ForEach(natural, id: \.id) { Text($0.name).tag($0.id) }
+            // Folded away: the list is long by nature (every voice the rotor could step through).
+            let rotorTitle = rotorChosen.isEmpty ? String(localized: "Show the voices in the rotor: every voice", comment: "A switch in Speech settings")
+                : String(localized: "Show the voices in the rotor: \(String(rotorChosen.count)) chosen", comment: "A switch in Speech settings")
+            Toggle(rotorTitle, isOn: $showRotor).accessibilityLabel(rotorTitle)
+            if showRotor {
+                Section(String(localized: "Natural voices in the rotor", comment: "A group in Speech settings")) {
+                    Text(rotorChosen.isEmpty ? String(localized: "None ticked, VO-Command-Shift steps through every voice. Tick the ones you want.", comment: "Speech settings")
+                         : String(localized: "\(String(rotorChosen.count)) ticked for VO-Command-Shift.", comment: "Speech settings")).font(.caption)
+                    ForEach(naturalEntries, id: \.id) { v in rotorToggle(v.id, v.name) }
+                }
+                Section(String(localized: "Mac voices in the rotor", comment: "A group in Speech settings")) {
+                    ForEach(rotorCandidates, id: \.identifier) { v in
+                        rotorToggle(v.identifier, "\(v.name), \(Locale.current.localizedString(forIdentifier: v.language) ?? v.language)")
+                    }
+                }
+            }
+            // The natural voice (2 Nov 2026): chosen in Voice above for all speech, or here for say all only; its speed
+            // and EQ.
+            if model.special("_kokoroAvailable") as? Bool == true {
+                let mode = model.special("_kokoroMode") as? String ?? "off"
+                if model.special("_naturalDownloaded") as? Bool != false {
+                    Section("Natural voice") {
+                        if mode == "everything" {
+                            Text("The voice above is a natural voice, so it speaks everything, with the rate, volume and EQ above. Other languages and raised capitals keep the Mac voice chosen before it, which also steps in if the natural voice is slow.").font(.caption)
+                        } else {
+                            Picker("Say all voice", selection: Binding(
+                                get: { mode == "reading" ? (model.special("_kokoroVoice") as? String ?? "") : "same" },
+                                set: { v in if v == "same" { model.setSpecial("_kokoroMode", "off") } else { model.setSpecial("_kokoroVoice", v); model.setSpecial("_kokoroMode", "reading") } })) {
+                                Text("Same as speech").tag("same")
+                                ForEach(natural, id: \.id) { Text($0.name).tag($0.id) }
+                            }
                         }
                     }
                 }
             }
-        }
+        }.formStyle(.grouped).navigationTitle("Speech")
     }
 }
 
@@ -657,13 +519,6 @@ struct RecognitionView: View {
 
 struct OtherAppsView: View {
     @EnvironmentObject var model: Model
-    var body: some View {
-        Form { SpeechPermissions() }.formStyle(.grouped).navigationTitle("Other apps' speech")
-    }
-}
-
-struct SpeechPermissions: View {
-    @EnvironmentObject var model: Model
     private var apps: [(id: String, name: String, allowed: Bool)] {
         ((model.special("_speechPortApps") as? [[String: Any]]) ?? []).compactMap { d in
             guard let id = d["id"] as? String, let name = d["name"] as? String else { return nil }
@@ -671,23 +526,27 @@ struct SpeechPermissions: View {
         }
     }
     var body: some View {
-        Section("Steam") {
-            Toggle("Read Steam's Big Picture", isOn: model.bool("games", "readBigPictureChosen"))
-                .accessibilityLabel("Read Steam's Big Picture")
-                .accessibilityHint("Makes Steam open a debugging port on this Mac while it runs, which other programs here could use too.")
-            Text("Big Picture makes Steam open a debugging port on this Mac while it runs, which other programs here could use too. Off removes it. Steam needs restarting after this is turned on.").font(.caption)
-            Button("Restart Steam") { model.setSpecial("_restartSteam", true) }
-        }
-        if !apps.isEmpty {
-            Section("Apps allowed to request speech") {
+        Form {
+            // Steam's switch: every setting has a place in this window (21 Oct 2026), and Big Picture reading, off
+            // since it became a choice on 21 Oct, couldn't be found (the maintainer, 25 Oct 2026). Its Games item in the
+            // TurnOver menu's Tools went on 2 Nov 2026: game reading is always on. Saved in the settings file, so it
+            // holds across restarts.
+            Section("Steam") {
+                Toggle("Read Steam's Big Picture", isOn: model.bool("games", "readBigPictureChosen"))
+                    .accessibilityLabel("Read Steam's Big Picture")
+                    .accessibilityHint("Makes Steam open a debugging port on this Mac while it runs, which other programs here could use too.")
+                Text("Big Picture makes Steam open a debugging port on this Mac while it runs, which other programs here could use too. Off removes it. Steam needs restarting after this is turned on.").font(.caption)
+                Button("Restart Steam") { model.setSpecial("_restartSteam", true) }
+            }
+            if apps.isEmpty {
+                Text("No app has asked to speak through TurnOver yet. A game or another program can ask; it appears here, and you choose whether it may.").font(.caption)
+            } else {
                 ForEach(apps, id: \.id) { a in
                     Toggle(a.name, isOn: Binding(get: { a.allowed }, set: { on in model.setSpecial("_speechPortAllowed", ["id": a.id, "allowed": on]) }))
                 }
                 Text("Allowed: it can make TurnOver speak while it is the app in front.").font(.caption)
             }
-        } else {
-            Text("No app has asked to speak through TurnOver yet.").font(.caption)
-        }
+        }.formStyle(.grouped).navigationTitle("Other apps' speech")
     }
 }
 
@@ -775,23 +634,21 @@ struct ReadersView: View {
     }
     var body: some View {
         Form {
-            if !coexist.wrappedValue {
-                Section {
-                    // Named and described for accessibility explicitly: the long label came through empty, read as "switch, on"
-                    // with nothing said about what it does (25 Oct 2026), while the shorter one below was read.
-                    // One switch for the two readers swapping (25 Oct 2026: a second, for the quit alone, said the same by halves).
-                    Toggle("TurnOver and VoiceOver swap: one comes on as the other goes off", isOn: model.bool("applications", "swapWithVoiceOver"))
-                        .accessibilityLabel("TurnOver and VoiceOver swap: one comes on as the other goes off")
-                        .accessibilityHint("Off: each reader has its own switch and neither turns the other on or off; TurnOver is still quiet while VoiceOver is on.")
-                    Text("On: TurnOver turns VoiceOver off as it starts and on as it quits, comes on when VoiceOver turns off and steps aside when VoiceOver comes on. Off: each reader has its own switch and neither turns the other on or off, for VoiceOver reading inside a virtual machine such as Parallels. Either way one reader speaks at a time: while VoiceOver is on, TurnOver is quiet.").font(.caption)
-                }
+            Section {
+                // Named and described for accessibility explicitly: the long label came through empty, read as "switch, on"
+                // with nothing said about what it does (25 Oct 2026), while the shorter one below was read.
+                // One switch for the two readers swapping (25 Oct 2026: a second, for the quit alone, said the same by halves).
+                Toggle("TurnOver and VoiceOver swap: one comes on as the other goes off", isOn: model.bool("applications", "swapWithVoiceOver"))
+                    .accessibilityLabel("TurnOver and VoiceOver swap: one comes on as the other goes off")
+                    .accessibilityHint("Off: each reader has its own switch and neither turns the other on or off; TurnOver is still quiet while VoiceOver is on.")
+                Text("On: TurnOver turns VoiceOver off as it starts and on as it quits, comes on when VoiceOver turns off and steps aside when VoiceOver comes on. Off: each reader has its own switch and neither turns the other on or off, for VoiceOver reading inside a virtual machine such as Parallels. Either way one reader speaks at a time: while VoiceOver is on, TurnOver is quiet.").font(.caption)
             }
             // A plain section, not a disclosure group: the triangle took the focus but neither Return nor VO Space
             // opened it (28 Oct 2026: "I can't get into the experimental part").
             Section {
                 if CoexistAvailability.isSupported {
                     Toggle("CoExist: VoiceOver stays running alongside TurnOver", isOn: coexist)
-                    Text("Choose who speaks in Speech settings. VoiceOver handles password fields and system prompts. Changing CoExist restarts TurnOver. If macOS asks for audio permission while VoiceOver is muted, speech may stop.").font(.caption)
+                    Text("VoiceOver is kept quiet by an audio tap where TurnOver reads and keeps passwords and macOS's own prompts. Removed on 24 Oct 2026 and back as an experiment: it can leave a Mac silent if macOS asks for audio permission while VoiceOver is muted. Changing it restarts TurnOver.").font(.caption)
                 }
                 Toggle("Readers per app", isOn: model.bool("applications", "perAppReaders"))
                 Text("A list of apps for each reader, a mode (TurnOver in its apps, everywhere, or VoiceOver everywhere), and switching between the readers as you change apps. The list is under Tools in the TurnOver menu while this is on. Off, TurnOver reads everywhere while it is on.").font(.caption)
@@ -816,7 +673,7 @@ final class SettingsAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor private static var turnOverGoneChecks = 0
     func applicationDidFinishLaunching(_ notification: Notification) {
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // Escape with no modifier, outside a field being edited (there it cancels the edit) and with no menu open.
+            // Let Escape cancel field editing or dismiss a menu before closing the window.
             guard let window = NSApp.keyWindow,
                   SettingsEscape.closesWindow(keyCode: event.keyCode, modifiers: event.modifierFlags,
                     editing: window.firstResponder is NSText, menuOpen: NSApp.mainMenu?.highlightedItem != nil) else { return event }

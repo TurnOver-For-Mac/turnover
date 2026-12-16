@@ -115,16 +115,8 @@ extension AXHandler {
             return
         }
         // A system prompt (UserNotificationCenter's "wants access to control…") has a window but no focused window.
-        // An AX request can outlive the app switch and its VoiceOver session
-        // (Steam Helper to Steam). Do not read the previous window locally.
-        let nativeAtStart = Speech.voiceOverSession?.app == pid
-        func stillCurrent() -> Bool {
-            Self.activationStillCurrent(pid: pid, active: activePid, running: running,
-                nativeAtStart: nativeAtStart, front: nativeAtStart ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil)
-        }
         let firstWindow = appEl.element(kAXFocusedWindowAttribute) ?? appEl.elements(kAXWindowsAttribute).first
         took("first window")
-        guard stillCurrent() else { return }
         if let win = firstWindow {
             foregroundChanged(win, appName: app.localizedName)
             took("foreground")
@@ -136,9 +128,7 @@ extension AXHandler {
         // A switcher close can recover activation after the destination already reported real focus. Keep that
         // focus and its browse cursor. A provisional application object still needs the usual focus/window read.
         if !Self.keepsObservedActivationFocus(pid: pid, observed: observedFocus, current: API.focusObject, app: appEl) {
-            let focused = appEl.element(kAXFocusedUIElementAttribute)
-            guard stillCurrent() else { return }
-            if let focused { focusChanged(focused, pid: pid) }
+            if let focused = appEl.element(kAXFocusedUIElementAttribute) { focusChanged(focused, pid: pid) }
             else if let win = firstWindow { focusChanged(win, pid: pid) }
             else { waitForFirstWindow(pid: pid, name: app.localizedName, tries: 12) }
         }
@@ -146,11 +136,6 @@ extension AXHandler {
         if API.focusObject?.pid == pid, API.focusObject?.role == .window { settleFocus(pid: pid, tries: 6) }
         // A system prompt still open behind this app: said after the app, with the way back to it.
         SystemPrompts.shared.remindIfWaiting(activated: pid)
-    }
-
-    package static func activationStillCurrent(pid: pid_t, active: pid_t, running: Bool,
-                                               nativeAtStart: Bool, front: pid_t?) -> Bool {
-        running && active == pid && (!nativeAtStart || front == nil || front == pid)
     }
 
     package static func keepsObservedActivationFocus(pid: pid_t, observed: TurnOverObject?,
@@ -205,8 +190,6 @@ extension AXHandler {
 
     func appTerminated(_ pid: pid_t) {
         if let obs = observers.removeValue(forKey: pid) { removeSource(obs) }
-        notificationRegistration.removeValue(forKey: pid)
-        exhaustedNotificationRetries.remove(pid)
         ForeignChildren.forget(pid)
         AppModuleHandler.shared.remove(pid: pid)
         BrowseModeHandler.shared.forget(pid: pid)
@@ -234,13 +217,7 @@ extension AXHandler {
 
     /// Watch a process for notifications (also for status items whose menus TurnOver opens).
     public func observe(_ pid: pid_t) {
-        if let obs = observers[pid] {
-            // A suspended provider can take longer than the initial retry window.
-            if exhaustedNotificationRetries.remove(pid) != nil, let outcomes = notificationRegistration[pid] {
-                registerNotifications(pid: pid, obs: obs, names: Self.pendingNotifications(in: outcomes), delays: [1, 2, 4, 8])
-            }
-            return
-        }
+        guard observers[pid] == nil else { return }
         var obs: AXObserver?
         let created = AXObserverCreateWithInfoCallback(pid, { _, element, name, info, refcon in
             guard let refcon else { return }
@@ -248,66 +225,107 @@ extension AXHandler {
             handler.notification(name as String, element, info as? [String: Any])
         }, &obs)
         guard created == .success, let obs else { Log.error("observer for pid \(pid) failed: \(describeError(created))"); return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        // What VoiceOver sets: WebKit builds the page's accessibility tree only for a client that asks this way
+        // (and Chromium for AXManualAccessibility). Harmless where unsupported.
+        let t0 = Date()
+        _ = app.set("AXEnhancedUserInterface", kCFBooleanTrue)
+        _ = app.set("AXManualAccessibility", kCFBooleanTrue)
+        let setsMs = Int(Date().timeIntervalSince(t0) * 1000)
+        // The observer and the handler's pointer go to another thread: the accessibility client API takes them from
+        // any thread (as TurnOver's walks already do).
+        nonisolated(unsafe) let refcon = Unmanaged.passUnretained(self).toOpaque()
+        nonisolated(unsafe) let observer = obs
+        let names = Self.notifications
+        let register: @Sendable (ArraySlice<String>) -> [String] = { some in
+            some.filter { AXObserverAddNotification(observer, app, $0 as CFString, refcon) != .success }
+        }
+        // An application still starting refuses them all (Word, opened cold: no focus, sheet or caret news ever came,
+        // 2 Oct 2026). Ask again as it settles.
+        let settle: @MainActor @Sendable ([String]) -> Void = { [weak self] failed in
+            guard let self else { return }
+            if failed.count > names.count / 2 { self.retryNotifications(pid: pid, obs: obs, names: failed, delays: [1, 2, 4, 8]) }
+        }
+        // A slow app is signed up off the main thread: 27 questions to a Godot game in front held TurnOver for nearly
+        // 4 s each time it came forward (18 Oct 2026). Slow: the two questions above, or the first notification, took
+        // more than 30 ms (the questions alone missed it: an app can answer those at once and the sign-ups slowly).
+        // Its first moments' news may be missed; the focus is read as the app comes forward anyway.
+        let firstFailed = register(names.prefix(1))
+        let firstMs = Int(Date().timeIntervalSince(t0) * 1000) - setsMs
+        if Date().timeIntervalSince(t0) > 0.03 {
+            Log.info("pid \(pid): slow to answer (the two settings \(setsMs) ms, the first notification \(firstMs) ms); its notifications are asked for in the background")
+            DispatchQueue.global(qos: .userInitiated).async {
+                let failed = firstFailed + register(names.dropFirst())
+                DispatchQueue.main.async { MainActor.assumeIsolated { settle(failed) } }
+            }
+        } else {
+            settle(firstFailed + register(names.dropFirst()))
+        }
         let source = AXObserverGetRunLoopSource(obs)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, EventHandler.runLoopMode)
         observers[pid] = obs
-        registerNotifications(pid: pid, obs: obs, names: Self.notifications, delays: [1, 2, 4, 8], prepare: true)
         ForeignChildren.check(pid: pid)
+        Log.info("observing pid \(pid) (settings \(setsMs) ms, first notification \(firstMs) ms, in all \(Int(Date().timeIntervalSince(t0) * 1000)) ms)\(ForeignChildren.contains(pid) ? "; its windows list each other's elements (Qt Quick): filtered" : "")")
     }
 
-    package nonisolated static func pendingNotifications(in outcomes: [String: AXError]) -> [String] {
-        outcomes.compactMap { name, error in
-            switch error {
-            case .success, .notificationAlreadyRegistered, .notificationUnsupported: return nil
-            default: return name
-            }
-        }.sorted()
-    }
-
-    private func registerNotifications(pid: pid_t, obs: AXObserver, names: [String], delays: ArraySlice<Double>, prepare: Bool = false) {
-        guard !names.isEmpty else { return }
-        // The settings and every registration can block independently. An immediate first reply gives no
-        // information about how long the rest will take. The observer is installed before its worker starts.
-        // The worker retains the AX observer for each attempt. Its context points to the
-        // process-lifetime shared handler. Callbacks and observer identity checks run on main.
-        nonisolated(unsafe) let refcon = Unmanaged.passUnretained(self).toOpaque()
-        nonisolated(unsafe) let observer = obs
-        let register: @Sendable () -> [String: AXError] = {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 1.0)
-            if prepare {
-                _ = app.set("AXEnhancedUserInterface", kCFBooleanTrue)
-                _ = app.set("AXManualAccessibility", kCFBooleanTrue)
-            }
-            return Self.registrationOutcomes(for: names) { AXObserverAddNotification(observer, app, $0 as CFString, refcon) }
-        }
-        let settle: @MainActor @Sendable ([String: AXError]) -> Void = { [weak self] outcomes in
-            guard let self, let current = observers[pid], current === obs else { return }
-            notificationRegistration[pid, default: [:]].merge(outcomes) { _, latest in latest }
-            let pending = Self.pendingNotifications(in: outcomes)
-            Log.info("pid \(pid): \(names.count - pending.count) of \(names.count) notification registrations completed off the main thread")
-            guard !pending.isEmpty else { return }
-            guard let delay = delays.first else {
-                exhaustedNotificationRetries.insert(pid)
-                Log.info("pid \(pid): \(pending.count) notifications still refused; will retry on the next activation")
+    func retryNotifications(pid: pid_t, obs: AXObserver, names: [String], delays: [Double]) {
+        guard let delay = delays.first else {
+            // Not given up for good: an app held at launch by a system prompt (Audacity 4 asks for the microphone
+            // before it answers anything) was never heard from again (parts sweep, 14 Oct 2026). The observer goes,
+            // so the app's next activation watches it afresh.
+            // Only an app that took none of them: the Dock always refuses most (24 of 27) and never comes to the front,
+            // and dropping it silenced the Command Tab switcher (15 Oct 2026).
+            guard names.count >= Self.notifications.count else {
+                // The Dock always refuses most of them (24 of 27) and never comes to the front: what it is, not a
+                // fault, though it read as one in every log (13 and 14 Nov 2026). Any other app's refusal is an error.
+                if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.dock" {
+                    Log.info("pid \(pid), the Dock: \(names.count) notifications refused, as it always does; the rest kept")
+                } else if names.count <= Self.notifications.count / 2 {
+                    Log.info("pid \(pid): \(names.count) notifications not registered after the retries; the rest kept")
+                } else {
+                    Log.error("pid \(pid): \(names.count) notifications never registered; the rest kept")
+                }
                 return
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, let current = observers[pid], current === obs else { return }
-                registerNotifications(pid: pid, obs: obs, names: pending, delays: delays.dropFirst())
+            Log.error("pid \(pid): no notifications registered; trying again when it next comes to the front")
+            if let current = observers[pid], current === obs { removeSource(obs); observers[pid] = nil }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, let current = self.observers[pid], current === obs else { return }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 1.0)
+            // Asked off the main thread, as observe() asks a slow app: an app that refused them all as it came forward
+            // can go on answering slowly a second later. Asked here, Telegram Lite (a Qt app) held TurnOver for about
+            // 10 s, and the watchdog gave speech back to VoiceOver (twice in eight times it came forward, 27 Oct 2026).
+            // The observer and the handler's pointer go to another thread as in observe(): the accessibility client
+            // API takes them from any thread, and both outlive the retry (the handler is `AXHandler.shared`, and the
+            // closure holds the observer).
+            nonisolated(unsafe) let refcon = Unmanaged.passUnretained(self).toOpaque()
+            nonisolated(unsafe) let observer = obs
+            // A notification the app says it does not support is not asked for again: no retry changes that (Codex's
+            // review, 14 Nov 2026: only real failures are worth the retries).
+            let register: @Sendable ([String]) -> [String] = { some in
+                some.filter { n in
+                    let r = AXObserverAddNotification(observer, app, n as CFString, refcon)
+                    return r != .success && r != .notificationAlreadyRegistered && r != .notificationUnsupported
+                }
+            }
+            let started = Date()
+            let settle: @MainActor @Sendable ([String]) -> Void = { [weak self] still in
+                guard let self, let current = self.observers[pid], current === obs else { return }
+                Log.info("pid \(pid): \(names.count - still.count) of \(names.count) notifications registered on retry, in \(Int(Date().timeIntervalSince(started) * 1000)) ms off the main thread")
+                // Any that still failed, now that the unsupported ones are set aside: one missing focus notification
+                // matters (Codex's second review, 14 Nov 2026). The schedule stays bounded.
+                if !still.isEmpty { self.retryNotifications(pid: pid, obs: obs, names: still, delays: Array(delays.dropFirst())) }
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let still = register(names)
+                DispatchQueue.main.async { MainActor.assumeIsolated { settle(still) } }
             }
         }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let outcomes = register()
-            DispatchQueue.main.async { settle(outcomes) }
-        }
-    }
-
-    package nonisolated static func registrationOutcomes(for names: [String], register: (String) -> AXError) -> [String: AXError] {
-        var outcomes: [String: AXError] = [:]
-        for name in names { outcomes[name] = register(name) }
-        return outcomes
     }
 
     func removeSource(_ obs: AXObserver) {

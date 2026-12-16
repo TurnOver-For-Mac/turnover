@@ -172,8 +172,7 @@ import AppKit
             let why = f.why
             guard why != "cancelled" else { return }
             failed = why
-            // 11 Dec 2026 audit: a network error can name the request URL, including the search term.
-            Log.io("catalog (\(what)): \"\(Log.words(term))\" failed in \(ms) ms: \(Log.words(why))")
+            Log.io("catalog (\(what)): \"\(Log.words(term))\" failed in \(ms) ms: \(why)")
             fallBack(why)
         case .success(let list):
             entries = list; ready = true; index = 0

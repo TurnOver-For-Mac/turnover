@@ -5,11 +5,6 @@
 import Foundation
 
 nonisolated public enum LeadPolicy {
-    /// macOS owns these destinations whenever VoiceOver is available to read them.
-    public static func prefersVoiceOver(_ bundle: String) -> Bool {
-        bundle == "com.apple.systempreferences" || bundle == "com.apple.VoiceOverUtility"
-    }
-
     nonisolated public struct Inputs {
         public var gameLeads: Bool        // a game TurnOver reads (Steam, a bottle)
         public var pin: Bool?             // switched by hand for this app (the layer's T): on, off, or not touched
@@ -17,25 +12,19 @@ nonisolated public enum LeadPolicy {
         public var supported: Bool        // Edition.supports: the supported list, this Mac's extras, an app given to TurnOver
         public var inVoiceOverList: Bool  // given to VoiceOver under "everywhere"
         public var inLeadList: Bool       // in the Apps list
-        public var explicitlyWithVoiceOver: Bool  // a recorded off choice in selected-apps mode
-        public init(gameLeads: Bool, pin: Bool?, leadMode: String, supported: Bool, inVoiceOverList: Bool, inLeadList: Bool,
-                    explicitlyWithVoiceOver: Bool = false) {
+        public init(gameLeads: Bool, pin: Bool?, leadMode: String, supported: Bool, inVoiceOverList: Bool, inLeadList: Bool) {
             self.gameLeads = gameLeads; self.pin = pin; self.leadMode = leadMode
             self.supported = supported; self.inVoiceOverList = inVoiceOverList; self.inLeadList = inLeadList
-            self.explicitlyWithVoiceOver = explicitlyWithVoiceOver
         }
     }
 
     /// True: TurnOver leads. The rules, in order:
-    /// "VoiceOver everywhere" steps back from every app. Games are included unless explicitly given to VoiceOver.
+    /// "VoiceOver everywhere" steps back from every app. A game is TurnOver's while game speech is on.
     /// "TurnOver everywhere" takes every app but the ones given to VoiceOver. Otherwise an unsupported app is
     /// VoiceOver's unless switched on by hand; a supported one follows the hand switch, then the Apps list.
     public static func leads(_ i: Inputs) -> Bool {
         if i.leadMode == "voiceover" { return false }
-        if i.gameLeads {
-            let excluded = i.explicitlyWithVoiceOver || (i.leadMode == "everywhere" && i.inVoiceOverList)
-            return i.pin ?? !excluded
-        }
+        if i.gameLeads { return i.pin ?? true }
         if i.leadMode == "everywhere" { return i.pin ?? !i.inVoiceOverList }
         guard i.supported else { return i.pin ?? false }
         if let pin = i.pin { return pin }
@@ -43,7 +32,7 @@ nonisolated public enum LeadPolicy {
     }
 
     // 11 Dec 2026, macOS 27.2: Finder repeatedly took the front from Big Picture with VoiceOver muted.
-    // Keep both Steam processes in the game focus and helper admission rules even during the Activity trial.
+    // Steam and its helper need VoiceOver fully off, as do the games TurnOver leads.
     @MainActor private static let voiceOverOffApps: Set<String> = [Games.steamBundle, Games.steamHelperBundle]
 
     @MainActor package static func turnsVoiceOverOff(bundle: String) -> Bool {
@@ -53,16 +42,12 @@ nonisolated public enum LeadPolicy {
     /// The native change CoExist needs, independently of which reader already has the keys.
     /// An off chosen by the person stays theirs when they leave the game.
     @MainActor package static func coexistToggle(bundle: String, turnOverLeads: Bool,
-                                                voiceOverEnabled: Bool, offForApp: Bool,
-                                                steamActivity: Bool = false, usesVoiceOverSpeech: Bool = false) -> Bool? {
-        if usesVoiceOverSpeech || (steamActivity && voiceOverOffApps.contains(bundle)) {
-            // VoiceOver is the synthesizer even when TurnOver owns the keyboard.
-            return offForApp && !voiceOverEnabled ? true : nil
-        }
+                                                voiceOverEnabled: Bool, offForApp: Bool) -> Bool? {
         if turnOverLeads && turnsVoiceOverOff(bundle: bundle) {
             return voiceOverEnabled ? false : nil
         }
-        // The local player can stay on its own after a game.
+        // 11 Dec 2026: from Steam to an app TurnOver reads, bringing VoiceOver back gave its start announcement over
+        // TurnOver and a second reading of the app once it was muted again. VoiceOver returns only for an app it reads.
         return offForApp && !voiceOverEnabled && !turnOverLeads ? true : nil
     }
 }

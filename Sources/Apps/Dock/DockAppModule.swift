@@ -153,8 +153,8 @@ package enum AppSwitcherDiagnostics {
     /// gives nothing either way, so the line says both (Codex's review, 18 Nov 2026). On 18 Nov 2026 (07:32:54 to
     /// 07:33:01) the keys logged as "in the switcher" went to Safari, in front and not answering, after its activation.
     package static func line(key: String, selectedName: String?, process: String?, lastAnnounced: String?, items: Int? = nil) -> String {
-        let selected = selectedName.map(Log.words) ?? "unknown"
-        let announced = lastAnnounced.map(Log.words) ?? "nothing"
+        let selected = selectedName.map { "\"\($0)\"" } ?? "unknown"
+        let announced = lastAnnounced.map { "\"\($0)\"" } ?? "nothing"
         let listed = selectedName == nil ? items.map { $0 == 0 ? " (no apps could be read from the switcher: closed, or the Dock not answering)" : " (the switcher lists \($0) apps)" } ?? "" : ""
         return "switcher key \(key): selected \(selected)\(listed), \(process ?? "pid unknown"); last announced \(announced)"
     }

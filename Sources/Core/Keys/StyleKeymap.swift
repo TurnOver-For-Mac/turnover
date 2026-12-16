@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The optional NVDA and JAWS plugins own their maps. make-embedded.py compiles those same maps
-// into the signed reader for established users and the shared commands that JAWS inherits from
-// NVDA. The key thread never reads plugin files. User-defined keys still take precedence.
+// A keyboard style's own key table (docs/KEYBOARD-STYLES-PLAN.md, 19 Oct 2026): Narrator's and JAWS's keys, each naming one
+// of TurnOver's commands. VoiceOver keys and NVDA keys are the built-in gestures (the Mac and Windows styles as they
+// were); the newer styles are data over the same commands, embedded in the program (Resources/keymaps,
+// make-embedded.py). Looked up after the user's own keys and before everything else.
 //
 // A table: {"style": "jaws", "keys": {"kb:turnover+i": "reportCurrentLine", "kb:turnover+f6": "=kb:turnover+f7", ...},
 // "duringSayAll": {"kb:leftArrow": "jaws_sayAllBack", ...}}. Keys are written as gestures are ("turnover" for the
@@ -44,7 +45,7 @@ public enum StyleKeymap {
         let style = config.general.style
         guard style == .narrator || style == .jaws else { return nil }
         let t = table(for: style)
-        let sayAll = SayAll.localReaderIsRunning || SayAll.keyArrivedDuringSayAll.value
+        let sayAll = SayAll.isRunning || SayAll.keyArrivedDuringSayAll.value
         for id in UserGestures.identifiers(of: g) {
             let key = normalizeGestureIdentifier(id)
             if sayAll, let name = t.sayAll[key], let s = resolve(name) { return s }

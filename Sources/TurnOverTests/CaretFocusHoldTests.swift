@@ -124,8 +124,6 @@ func caretFocusHoldTests() {
             check(!AXReplay.actions.contains { $0.action == "AXPress" }, "Space did not press anything")
             focusEvent(3, page: page)
             check(page.passThrough, "the focus event is accepted and focus mode goes on")
-            let deadline = Date().addingTimeInterval(0.5)
-            while sent.value.count < 3, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.005)) }
             expect(sent.value, ["kb:x", "kb:backspace", "kb:space"], "the held keys are sent to the field in order")
             // Nothing is delivered twice: a second event for the field, and the request's whole lifetime.
             focusEvent(3, page: page)

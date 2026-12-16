@@ -1,20 +1,8 @@
 # Keyboard styles
 
-VoiceOver keys are built in. TurnOver works with laptop and full-size keyboards and keeps your current choice when you update.
-To use a number pad, open **Tools** in the TurnOver menu and set **Keyboard layout** to **Full-size**. On older setups, look under **Keys**. This choice is available with every style.
-
-To try another set of keys, you can install either plugin offline.
-
-1. Press **Command Control M**.
-2. Choose **Plugins**. On older setups, find it under **Tools**.
-3. Choose **Plugin library**.
-4. Choose **NVDA Keys** or **JAWS Keys**.
-5. Choose **Install** for that plugin. Your current keys still work.
-6. Choose **Use NVDA keys** or **Use JAWS keys** when you are ready to switch.
-
-To return to VoiceOver keys, press **Command Control Comma**, then **V**. After installing a plugin, use the same
-shortcut followed by **N** for NVDA or **J** for JAWS. Removing the active plugin through **Plugins** restores VoiceOver keys.
-While using a plugin's keys, open that plugin under **Plugins** and choose **NVDA shortcuts** or **JAWS shortcuts** to see what works in the current app.
+TurnOver speaks three screen readers' keys. Press Command Control Comma, then K, until you hear the one you want; the
+TurnOver menu, Settings, Keyboard, and the Settings window offer the same choice. The style changes which keys you
+press, never what TurnOver can do.
 
 ## VoiceOver keys (the Mac style)
 
@@ -60,6 +48,6 @@ For shortcuts that work while VoiceOver reads a CoExist app, see [NVDA and JAWS 
 ## In every style
 
 - TurnOver's own commands behind Command Control Comma never change with the style.
-- Keyboard help says what any key does without doing it. Press **VO K** with VoiceOver keys or **Caps Lock 1** with NVDA or JAWS keys.
+- Keyboard help (the TurnOver menu, Keys) says what any key does without doing it.
 - Command Control Comma, then Slash, lists every key that works where you are.
-- Saved custom keys work in every style. In the TurnOver menu, **Tools**, then **My own keys** lets you change or remove them if you have any. On older setups, look under **Keys**.
+- Your own keys (the TurnOver menu, Keys, My own keys) sit on top of any style.

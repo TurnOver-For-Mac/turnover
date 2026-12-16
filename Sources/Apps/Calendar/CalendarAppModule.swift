@@ -169,17 +169,16 @@ final class CalendarAppModule: AppModule {
 
     // MARK: Saving
 
-    struct BoxSummary { let title: String; let start: Date?; let allDay: Bool; let place: String? }
+    struct BoxSummary { let title: String; let start: Date?; let allDay: Bool }
 
     /// The event as the box has it: its title and when it starts.
     private func boxSummary(_ box: AXUIElement) -> BoxSummary {
         let titleField = Self.find(id: "title-field", in: box)
         var title = titleField?.string(kAXValueAttribute) ?? ""
         if title.isEmpty { title = titleField?.string(kAXPlaceholderValueAttribute) ?? "New Event" }
-        let place = Self.find(id: "location-field", in: box)?.string(kAXValueAttribute)
         let allDay = (Self.find(id: "allday-checkbox", in: box)?.attr(kAXValueAttribute) as? NSNumber)?.boolValue
         if let start = Self.find(id: "start-datepicker", in: box)?.attr(kAXValueAttribute) as? Date {
-            return BoxSummary(title: title, start: start, allDay: allDay ?? false, place: place)
+            return BoxSummary(title: title, start: start, allDay: allDay ?? false)
         }
         // Not opened: the date button says "2 Nov 2026 13:00 – 14:00", or "19 Apr 2027" for a day.
         let button = Self.find(id: "date-time-button", in: box)
@@ -189,11 +188,11 @@ final class CalendarAppModule: AppModule {
         for locale in [Locale.current, Locale(identifier: "en_GB")] {
             for (format, day) in [("d MMM yyyy HH:mm", false), ("d MMM yyyy", true)] {
                 let f = DateFormatter(); f.locale = locale; f.dateFormat = format
-                if let d = f.date(from: first) { return BoxSummary(title: title, start: d, allDay: allDay ?? day, place: place) }
+                if let d = f.date(from: first) { return BoxSummary(title: title, start: d, allDay: allDay ?? day) }
             }
         }
         if !words.isEmpty { Log.io("calendar: the box's date wasn't understood (\(words.count) characters)") }
-        return BoxSummary(title: title, start: nil, allDay: allDay ?? false, place: place)
+        return BoxSummary(title: title, start: nil, allDay: allDay ?? false)
     }
 
     /// Done: the title takes the focus and Return saves, as Calendar's own Return in the title does.
@@ -237,12 +236,12 @@ final class CalendarAppModule: AppModule {
             }
             Speech.cancel()
             Speech.speakMessage(words)
-            if let d = summary.start { self.goTo(d, title: summary.title, place: summary.place) }
+            if let d = summary.start { self.goTo(d, title: summary.title) }
         }
     }
 
     /// The view turned to the day (a page at a time, up to three years), the reading on it and on the event titled so.
-    private func goTo(_ date: Date, title: String, place: String?) {
+    private func goTo(_ date: Date, title: String) {
         let day = Calendar.current.startOfDay(for: date)
         var tries = 0
         let started = Date()
@@ -254,13 +253,11 @@ final class CalendarAppModule: AppModule {
         }
         guard let shown = dayShowing(day) else { Log.io("calendar: the saved event's day not reached"); return }
         current = shown.date
-        // 11 Dec 2026 audit: Calendar can return a different list on the next AX read.
-        let list = events(shown)
-        eventIndex = Self.savedEventIndex(in: list, title: title, place: place)
+        eventIndex = title.isEmpty ? nil : events(shown).firstIndex { Self.brief($0).contains(title) }
         lastOwnMove = Date()
         // Calendar's focus put there too, so the view's keys (Up, Down, Return) work at once: after the box it was on
         // the window, and Down did nothing (driver, 18 Oct 2026).
-        let target = eventIndex.map { list[$0] } ?? shown.element
+        let target = eventIndex.map { events(shown)[$0] } ?? shown.element
         if target.set(kAXFocusedAttribute, kCFBooleanTrue) != .success { _ = shown.element.set(kAXFocusedAttribute, kCFBooleanTrue) }
         // Calendar posts no focus change for it: TurnOver's own focus follows (said nothing: lastOwnMove).
         AXHandler.shared.focusChanged(target, pid: pid)
@@ -558,10 +555,8 @@ final class CalendarAppModule: AppModule {
     }
 
     private func openEvent(_ g: KeyboardGesture) {
-        guard let day = dayShowing(current), let i = eventIndex else { g.send(); return }
-        let list = events(day)
-        guard list.indices.contains(i) else { g.send(); return }
-        let e = list[i]
+        guard let day = dayShowing(current), let i = eventIndex, i < events(day).count else { g.send(); return }
+        let e = events(day)[i]
         Tones.press()
         opened = .waiting
         lastOwnMove = Date()
@@ -570,54 +565,16 @@ final class CalendarAppModule: AppModule {
 
     // MARK: Words
 
-    private static let timedDescription = try? NSRegularExpression(pattern: #"^(.*)\. Starts on .+? at (\d{1,2}[:.]\d{2}) and ends at (\d{1,2}[:.]\d{2})\.?$"#)
-    private static let allDayDescription = try? NSRegularExpression(pattern: #"^(.*)\. [^.]+, All-Day\.?$"#)
-
-    private static func savedEventIndex(in events: [AXUIElement], title: String, place: String?) -> Int? {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return nil }
-        var untitledRows: [Int] = []
-        var exactTitle: Int?
-        // 12 Dec 2026: the same description heading can be a longer title or a title followed by its place.
-        // Prefer Calendar's explicit titles and leave focus on the day if the best available match is ambiguous.
-        for (index, event) in events.enumerated() {
-            let explicitTitle = event.string(kAXTitleAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if explicitTitle == title {
-                guard exactTitle == nil else { return nil }
-                exactTitle = index
-            } else if explicitTitle.isEmpty {
-                untitledRows.append(index)
-            }
-        }
-        if let exactTitle { return exactTitle }
-
-        let place = place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let headingWithPlace = place.isEmpty ? title : "\(title), \(place)"
-        let matchingHeadings = untitledRows.filter { index in
-            let heading = descriptionHeading(events[index])
-            return heading == title || heading == headingWithPlace
-        }
-        return matchingHeadings.count == 1 ? matchingHeadings.first : nil
-    }
-
-    private static func descriptionHeading(_ e: AXUIElement) -> String {
-        let description = (e.string(kAXDescriptionAttribute) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) as NSString
-        let range = NSRange(location: 0, length: description.length)
-        let timed = timedDescription?.firstMatch(in: description as String, range: range)
-        let match = timed ?? allDayDescription?.firstMatch(in: description as String, range: range)
-        // For other sentence shapes, the whole description must match. Splitting on punctuation can cut the title.
-        return match.map { description.substring(with: $0.range(at: 1)) } ?? (description as String)
-    }
-
     /// An event in a few words, the time first: "14:00 to 15:00, Team meeting, Room 2"; "all day, Holiday".
     /// Calendar's own sentence when it isn't one of the two shapes it uses (another language, a multi-day event).
     static func brief(_ e: AXUIElement) -> String {
         let d = (e.string(kAXDescriptionAttribute) ?? "").trimmingCharacters(in: .whitespaces)
         let ns = d as NSString
-        if let m = timedDescription?.firstMatch(in: d, range: NSRange(location: 0, length: ns.length)) {
+        if let re = try? NSRegularExpression(pattern: #"^(.*)\. Starts on .+? at (\d{1,2}[:.]\d{2}) and ends at (\d{1,2}[:.]\d{2})\.?$"#),
+           let m = re.firstMatch(in: d, range: NSRange(location: 0, length: ns.length)) {
             return "\(ns.substring(with: m.range(at: 2))) to \(ns.substring(with: m.range(at: 3))), \(ns.substring(with: m.range(at: 1)))"
         }
-        if let m = allDayDescription?.firstMatch(in: d, range: NSRange(location: 0, length: ns.length)) {
+        if let re = try? NSRegularExpression(pattern: #"^(.*)\. [^.]+, All-Day\.?$"#), let m = re.firstMatch(in: d, range: NSRange(location: 0, length: ns.length)) {
             return "all day, \(ns.substring(with: m.range(at: 1)))"
         }
         return d

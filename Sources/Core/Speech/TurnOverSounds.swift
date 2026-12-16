@@ -38,7 +38,7 @@ public enum TurnOverSounds {
     public static func play(_ name: String, volume: Float = 0.8, exempt: Bool = false, why: String = #function) -> Bool {
         // With VoiceOver's sounds chosen only an exempt caller plays (Tones.exempt's list); the others are TurnOver's inventions.
         guard Tones.chosen || exempt else { return false }
-        if let probe = Tones.outputProbe { probe("sound " + name, volume); return true }
+        if let probe = Tones.outputProbe { probe("sound " + name); return true }
         guard names.contains(name), let folder else { return false }
         guard let p = cache.player(name) else {
             if cache.hasFailed(name) { return false }

@@ -19,25 +19,6 @@ nonisolated public struct KeySettings: Sendable {
     public var keypadCommands = true
     public var multiPressTimeoutMs = 500
     public var sayCapForCapitals = true
-    package var useVoiceOverSpeech = false
-    private(set) var insertWakeKeys: Set<String> = ["kb:turnover+shift+z"]
-
-    /// Compute the keys on main. The keyboard worker only compares identifiers.
-    @MainActor static func wakeKeys() -> Set<String> {
-        let defaults = Set(InputManager.sleepBindings.map(normalizeGestureIdentifier))
-        let custom = config.keyboard.userGestures.filter { $0.value == "script:sleepMode" }.map(\.key)
-        var keys = Set<String>()
-        for id in InputManager.sleepBindings + custom {
-            guard let gesture = KeyboardGesture(identifier: id), gesture.isTurnOverModifier,
-                  !UserGestures.isProtected(gesture) else { continue }
-            if let target = UserGestures.target(for: gesture) {
-                if target == .script("sleepMode") { keys.insert(gesture.identifier) }
-            } else if !defaults.isDisjoint(with: gesture.identifiers.map(normalizeGestureIdentifier)) {
-                keys.insert(gesture.identifier)
-            }
-        }
-        return keys
-    }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _current = KeySettings()   // under `lock`
@@ -53,12 +34,11 @@ nonisolated public struct KeySettings: Sendable {
 
     /// Take the values from `config`. Main thread.
     @MainActor public static func refresh() {
-        var s = KeySettings(capsIsTurnOver: config.general.capsIsTurnOver, controlOptionIsTurnOver: config.general.controlOptionIsTurnOver,
+        let s = KeySettings(capsIsTurnOver: config.general.capsIsTurnOver, controlOptionIsTurnOver: config.general.controlOptionIsTurnOver,
                             insertIsTurnOver: config.general.insertIsTurnOver, windowsKeys: config.general.windowsKeys, keyboardStyle: config.general.style, desktopLayout: config.keyboard.layout == "desktop", speakCommandKeys: config.keyboard.speakCommandKeys,
                             optionCommander: config.keyboard.optionCommander, numpadCommander: config.keyboard.numpadCommander,
                             keypadCommands: config.keyboard.keypadCommands, multiPressTimeoutMs: config.keyboard.multiPressTimeoutMs,
-                            sayCapForCapitals: config.speech.sayCapForCapitals, useVoiceOverSpeech: config.speech.useVoiceOver)
-        s.insertWakeKeys = wakeKeys()
+                            sayCapForCapitals: config.speech.sayCapForCapitals)
         lock.lock(); _current = s; lock.unlock()
     }
 }

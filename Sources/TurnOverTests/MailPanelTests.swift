@@ -5,18 +5,6 @@ import Foundation
 import TurnOverCore
 
 func mailPanelTests() {
-    test("Mail search waits for a result from the original request and viewer") {
-        let request = MailAppModule.SearchRequest(keyCount: 2, priorTitle: "Search, 3 results", deadline: 4)
-        check(!request.canContinue(keyCount: 2, sameOrigin: false, now: 1), "switching viewers retires the search")
-        check(!request.canContinue(keyCount: 3, sameOrigin: true, now: 1), "a second search retires the earlier request")
-        check(request.result(in: "Search, 3 results") == nil, "old results do not complete the request")
-        check(request.result(in: "Searching") == nil, "a pending search is not empty")
-        check(request.canContinue(keyCount: 2, sameOrigin: true, now: 3.5), "a late result can still arrive")
-        check(request.result(in: "Search, 1 result") == "1 result", "the changed title can report a result")
-        check(request.result(in: "Search, 0 results") == "0 results", "an explicit zero is valid")
-        check(!request.canContinue(keyCount: 2, sameOrigin: true, now: 4), "the wait is bounded")
-    }
-
     test("Mail: the Open and Save panel's file list is not Mail's mailbox list") {
         let service = MailAppModule.panelServiceBundle
         // The panel's outline as it arrived through Mail's observer: its application ancestor is the panel service.

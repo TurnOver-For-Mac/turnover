@@ -18,8 +18,6 @@ import TurnOverAX
 public final class AXHandler {
     public static let shared = AXHandler()
     var observers: [pid_t: AXObserver] = [:]
-    var notificationRegistration: [pid_t: [String: AXError]] = [:]
-    var exhaustedNotificationRetries: Set<pid_t> = []
     var workspaceTokens: [NSObjectProtocol] = []
     public var activePid: pid_t = 0   // (settable: the tests play an application)
     /// The game being put back in front and until when other apps' arrivals pass in silence (holdForGame).
@@ -41,10 +39,10 @@ public final class AXHandler {
     let driveAlertFocusRead = AXWalkRunner<DriveAlertFocus?>()
     /// Where the focus was before it rested a moment on a nameless group (FocusChanges.present).
     var beforeNamelessStop: (ancestors: [TurnOverObject], focus: TurnOverObject?, at: Date)?
-    var lastGainFocus: (AXUIElement, Date, pid_t)?
+    var lastGainFocus: (AXUIElement, Date)?
     /// When the browser last reported a focus move; a hidden child that TurnOver announces by itself does not count.
     var lastBrowserFocusNewsAt = Date.distantPast
-    var lastWebAreaFocus: WebFocusReport?
+    var lastWebAreaFocus = Date.distantPast
     var webAreaFocusSkipped = 0
     var running = false
 
@@ -178,17 +176,11 @@ public final class AXHandler {
     public func stop() {
         guard running else { return }
         running = false
-        notificationCheck?.cancel()
-        notificationCheck = nil
         SystemPrompts.shared.stop()
         workspaceTokens.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         workspaceTokens.removeAll()
         for (_, obs) in observers { removeSource(obs) }
         observers.removeAll()
-        notificationRegistration.removeAll()
-        exhaustedNotificationRetries.removeAll()
-        lastWebAreaFocus = nil
-        pendingNavigationCheck = nil
         API.setFocusObject(nil, ancestors: [])
         API.setForegroundObject(nil)
         focusWindow = nil
@@ -210,7 +202,7 @@ public final class AXHandler {
     public var agentFacts: (bundle: @MainActor (pid_t) -> String?, windowOnScreen: @MainActor (pid_t) -> Bool) = (
         bundle: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
         windowOnScreen: { AXHandler.hasWindowOnScreen($0) })
-    var pendingNavigationCheck: NavigationCheck?
+    var navigationCheckPending = false
     /// When the last open menu closed, and in which process (menu-to-menu moves pass through no menu at all).
     var lastMenuClosed: (pid_t, Date)?
     var menuGapRecheckPending = false

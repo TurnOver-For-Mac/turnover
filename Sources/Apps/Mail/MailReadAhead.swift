@@ -54,35 +54,3 @@ nonisolated package struct MailReadAhead {
 
     package mutating func clear() { row = nil; ownReadingPending = false }
 }
-
-/// Confirmations for arrows sent to Mail while its native VoiceOver speech is available.
-nonisolated package struct MailVoiceOverRows {
-    private var expected: [(row: AXUIElement, at: Double)] = []
-    private static let confirmWindow = 0.7
-
-    package init() {}
-
-    package func base(selected: AXUIElement, now: Double) -> AXUIElement {
-        if let last = expected.last, now - last.at < MailReadAhead.chainWindow { return last.row }
-        return selected
-    }
-
-    package mutating func expect(_ row: AXUIElement, now: Double) {
-        expected.removeAll { now - $0.at >= Self.confirmWindow }
-        expected.append((row, now))
-    }
-
-    package mutating func defersSelection(_ row: AXUIElement, now: Double, allowsNativeSpeech: @autoclosure () -> Bool) -> Bool {
-        guard !expected.isEmpty else { return false }
-        guard allowsNativeSpeech(),
-              let match = expected.firstIndex(where: { now - $0.at < Self.confirmWindow && CFEqual(row, $0.row) }) else {
-            clear()
-            return false
-        }
-        // Mail can report each move or just the last of several. Keep this match for duplicate notifications.
-        expected.removeFirst(match)
-        return true
-    }
-
-    package mutating func clear() { expected.removeAll() }
-}

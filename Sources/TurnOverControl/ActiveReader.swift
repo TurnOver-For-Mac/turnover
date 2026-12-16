@@ -10,22 +10,6 @@ public enum ActiveReader {
     public static let published = "com.turnover.reader"
     public static let developer = "com.turnover.reader.developer"
 
-    package struct RemovalPlan {
-        package let readerID: String
-        package let helperID: String?
-        package let remainingEdition: String?
-        package var keepsSharedData: Bool { remainingEdition != nil }
-        package var resetIDs: [String] { [readerID] + (helperID.map { [$0] } ?? []) }
-
-        package init?(readerID: String?, embeddedHelperID: String?, installedReaders: Set<String>) {
-            guard let readerID, [ActiveReader.published, ActiveReader.developer].contains(readerID) else { return nil }
-            self.readerID = readerID
-            let peer = ActiveReader.other(than: readerID)
-            remainingEdition = installedReaders.contains(peer) ? peer : nil
-            helperID = remainingEdition == nil ? embeddedHelperID : nil
-        }
-    }
-
     /// ~/Library/Application Support/TurnOver/active-reader: one line, a bundle identifier.
     static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

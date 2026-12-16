@@ -1,50 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Foundation
-import ApplicationServices
 import TurnOverCore
-import AXFixtures
 
 func menuWrapTests() {
-    test("menus: binding Control F2 to Open Menus still reaches the built-in action") {
-        let assignments = config.keyboard.userGestures, pass = InputManager.onPassThrough
-        defer { config.keyboard.userGestures = assignments; InputManager.onPassThrough = pass }
-        config.keyboard.userGestures[normalizeGestureIdentifier("kb:control+f2")] = "script:openMenus"
-        let plugin = MenuNavigationPlugin()
-        expect(GlobalCommands.builtInMenuAction(in: [plugin])?.name, "menuBar_activate")
-        check(GlobalCommands.builtInMenuAction(in: []) == nil, "no lookup through the user's assignment")
-    }
-    test("web menu: shrinking, reordering and reinserting preserve the spoken item") {
-        AXReplay.load(.init(app: "Public menu", bundle: "test.web-menu", recorded: "synthetic", root: 0, application: nil, focus: 1,
-                            nodes: [.init(id: 0, attrs: ["AXRole": .string("AXMenu"), "AXChildren": .elements([1, 2, 3, 4, 5])])] +
-                            (1...5).map { .init(id: $0, attrs: ["AXRole": .string("AXMenuItem"), "AXTitle": .string("Choice \($0)"),
-                                                              "AXParent": .element(0)], actions: ["AXPress"]) }))
-        let sink = Speech.sink, pass = InputManager.onPassThrough
-        var words: [String] = []
-        Speech.sink = { words.append($0) }
-        defer {
-            API.setFocusObject(nil, ancestors: [])
-            AXReplay.unload()
-            Speech.sink = sink
-            InputManager.onPassThrough = pass
-        }
-        let plugin = MenuNavigationPlugin(), opened = Date()
-        @MainActor func key(_ name: String, _ items: [Int]) {
-            plugin.webMenuKey(name, menu: AXReplay.element(0), openedAt: opened, items: items.map { AXReplay.element($0) },
-                              focused: { nil }) { check(false, "the menu key must not escape to the app") }
-        }
-        key("end", [1, 2, 3, 4, 5])
-        key("upArrow", [1, 2])
-        check(words.last?.contains("Choice 2") == true, "Up reads the last surviving choice after the list shrinks")
-        key("enter", [2, 1])
-        expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [2], "reordering keeps the selected identity")
-        key("end", [1, 2, 3])
-        key("enter", [])
-        key("enter", [3, 4])
-        check(words.last?.contains("Choice 3") == true, "reinserted items are announced before a press")
-        expect(AXReplay.actions.filter { $0.action == "AXPress" }.count, 1)
-        key("enter", [4, 3])
-        expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [2, 3])
-    }
     test("menu wrap: Down lands on the first item that can be stopped on, Up on the last") {
         // Options, a separator, Open, Force Quit (as the Dock's menu).
         let flags = [true, false, true, true]

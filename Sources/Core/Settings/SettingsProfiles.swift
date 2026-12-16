@@ -33,8 +33,7 @@ public enum SettingsProfiles {
     }
     struct Profile: Codable { var name: String; var apps: [String]; var settings: Sections }
 
-    // Profile activation and import undo run on main. Only this type may update the name.
-    nonisolated(unsafe) private(set) static var activeName: String?
+    nonisolated(unsafe) private static var activeName: String?        // main thread only
     nonisolated(unsafe) private static var activeByApp = false
     /// The normal settings' sections while a profile is on.
     nonisolated(unsafe) private static var normal: Sections?
@@ -57,26 +56,13 @@ public enum SettingsProfiles {
 
     // MARK: Saving (Config.save calls this)
 
-    /// The normal settings and, when a profile is active, the data needed to commit or roll back its change.
-    struct StorageUpdate {
-        let url: URL
-        let previous: Data
-        let next: Data
-    }
-
-    static func forSaving(_ live: Config) throws -> (normal: Config, profile: StorageUpdate?) {
-        guard let name = activeName, let normal else { return (live, nil) }
-        let url = file(name)
-        let previous = try Data(contentsOf: url)
-        var profile = try JSONDecoder().decode(Profile.self, from: previous)
-        guard profile.name == name else { throw CocoaError(.fileReadCorruptFile) }
-        profile.settings = Sections(of: live)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let next = try encoder.encode(profile)
+    /// What settings.json should hold: with a profile on, the normal sections; the live ones go to the profile.
+    static func forSaving(_ live: Config) -> Config {
+        guard let name = activeName, let normal else { return live }
+        if var p = all().first(where: { $0.name == name }) { p.settings = Sections(of: live); write(p) }
         var out = live
         normal.apply(to: &out)
-        return (out, next == previous ? nil : StorageUpdate(url: url, previous: previous, next: next))
+        return out
     }
 
     // MARK: Switching
@@ -85,7 +71,8 @@ public enum SettingsProfiles {
         guard let p = all().first(where: { $0.name == name }) else { return }
         if activeName == nil { normal = Sections(of: config) }
         activeName = name; activeByApp = byApp
-        applyProfile(p.settings)
+        var c = config; p.settings.apply(to: &c); config = c
+        applyLive()
         Log.info("profiles: \(name) on\(byApp ? " (its app is in front)" : "")")
     }
 
@@ -93,24 +80,13 @@ public enum SettingsProfiles {
         guard activeName != nil, let normal else { return }
         Log.info("profiles: \(activeName ?? "") off")
         activeName = nil; activeByApp = false
+        var c = config; normal.apply(to: &c); config = c
         Self.normal = nil
-        applyProfile(normal)
-    }
-
-    private static func applyProfile(_ sections: Sections) {
-        var next = config
-        let previousSpeechOutput = next.speech.useVoiceOver
-        sections.apply(to: &next)
-        config = next
-        applyLive(previousSpeechOutput: previousSpeechOutput)
-        if previousSpeechOutput != next.speech.useVoiceOver,
-           !NSRunningApplication.runningApplications(withBundleIdentifier: "com.turnover.settings").isEmpty {
-            SettingsBridge.sendState()
-        }
+        applyLive()
     }
 
     /// The speech player and braille follow the settings just put in place.
-    static func applyLive(previousSpeechOutput: Bool) {
+    static func applyLive() {
         Speech.player.rate = config.speech.rate
         Speech.player.volume = Float(config.speech.volume) / 100
         Speech.player.pitch = config.speech.pitchMultiplier
@@ -119,11 +95,6 @@ public enum SettingsProfiles {
         Ducking.apply()
         Braille.refreshSoon()
         MouseTracking.refresh()
-        let useVoiceOver = config.speech.useVoiceOver
-        if previousSpeechOutput != useVoiceOver {
-            KeySettings.refresh()
-            SettingsBridge.onSpeechOutputChanged?(useVoiceOver)
-        }
     }
 
     // MARK: Apps

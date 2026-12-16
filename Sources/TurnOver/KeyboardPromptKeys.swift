@@ -19,7 +19,7 @@ extension KeyboardHandler {
         guard SystemPrompts.dropsHeldReturn(keyCode: code, isRepeat: true,
                                            plain: event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]).isEmpty,
                                            frontBundle: front),
-              !InputManager.isAsleep(WindowsRemap.frontApp.pid) else { return false }
+              !InputManager.isAsleep(bundle: front) else { return false }
         if InputManager.directPid != nil, !InputManager.isCapturing, !TurnOverMenu.anyOpen.value { return false }
         return !(capsDown && capsAllowed(KeySettings.current)) && !InsertModifier.snapshot().isHeld
     }

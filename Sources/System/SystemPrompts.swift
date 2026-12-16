@@ -305,12 +305,7 @@ public final class SystemPrompts {
     /// "could take over in higher security dialogues, which keeps TurnOver more secure"): TurnOver neither reads them
     /// nor takes their keys. The app is told when the first opens (true) and the last closes (false), and steps aside.
     public var onPromptChange: ((Bool) -> Void)?
-    public private(set) var ownsPromptsForVoiceOver = false
-    private var readerMonitorGeneration = 0
-    private var readerMonitoring = false
-    private var voiceOverAvailable: () -> Bool = { false }
-    private var wantsOwnershipCheck: () -> Bool = { false }
-    public var handsToVoiceOver: Bool { Coexist.on && voiceOverAvailable() && onPromptChange != nil }
+    public var handsToVoiceOver: Bool { Coexist.on && NSWorkspace.shared.isVoiceOverEnabled && onPromptChange != nil }
     /// The prompts open now, with their first line: a prompt read once while the user was away stayed open with
     /// nothing pointing to it (Command Tab and the application chooser left it out; the keychain's password prompt
     /// at build 18's publish, 14 Oct 2026, was found only by turning VoiceOver on).
@@ -360,40 +355,27 @@ public final class SystemPrompts {
 
     package init() {}
 
-    public func watchOwnership(voiceOverAvailable: @escaping () -> Bool,
-                               whileRelevant: @escaping () -> Bool, onChange: @escaping (Bool) -> Void) {
-        self.voiceOverAvailable = voiceOverAvailable
-        wantsOwnershipCheck = whileRelevant
-        onPromptChange = onChange
-        startTimer()
-    }
-
-    private func startTimer() {
-        guard timer == nil else { return }
+    package func start() {
+        // The agents start when first needed and may go again: look twice a second (a list of running
+        // applications and, for an agent that is running, its windows: cheap).
+        if timer != nil { stop() }   // One timer, however many hand-overs; they piled up, 8 Oct 2026.
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
     }
 
-    package func start() {
-        readerMonitorGeneration += 1
-        readerMonitoring = true
-        startTimer()
-    }
-
     package func stop() {
+        // 10 Dec 2026: a prompt may already have queued its hint for the next pause.
         Hints.cancel()
-        readerMonitorGeneration += 1
-        readerMonitoring = false
-        // Ownership must outlive TurnOver's keyboard and AX observers.
-        guard onPromptChange == nil else { return }
         timer?.invalidate()
         timer = nil
         unansweredLooks.removeAll()
         unansweredAt = -.infinity
     }
 
+    // 10 Dec 2026, issue 475: a delayed prompt action belongs to the monitoring run that queued it.
+    // Its timer is invalidated when VoiceOver takes over, even if TurnOver has since started a new run.
     package func monitoringCheck() -> @MainActor () -> Bool {
-        let generation = readerMonitorGeneration
-        return { [weak self] in self?.readerMonitoring == true && self?.readerMonitorGeneration == generation }
+        let timer = self.timer
+        return { timer?.isValid == true }
     }
 
     /// Remember the lock without asking any agent for its windows while VoiceOver leads (10 Dec 2026, issue 475).
@@ -403,12 +385,6 @@ public final class SystemPrompts {
     }
 
     private func check() {
-        let nativeOwnership = handsToVoiceOver
-        guard readerMonitoring || ownsPromptsForVoiceOver || (nativeOwnership && wantsOwnershipCheck()) else { return }
-        if nativeOwnership {
-            updateScreenLock(now: ProcessInfo.processInfo.systemUptime)
-            guard !continuity.locked else { return }
-        }
         var windows: [(AXUIElement, pid_t)] = []
         // An agent that does not answer has not closed its prompts: a question that timed out looked like every one of
         // them closing, and each was read again as new when the agent answered (a review, 26 Nov 2026).
@@ -416,7 +392,7 @@ public final class SystemPrompts {
         for bundle in Self.agents {
             for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundle) {
                 let pid = app.processIdentifier
-                if readerMonitoring && !handsToVoiceOver { AXHandler.shared.observe(pid) }
+                AXHandler.shared.observe(pid)
                 let ax = AXUIElementCreateApplication(pid)
                 AXUIElementSetMessagingTimeout(ax, 0.5)
                 let (value, error) = ax.attrError(kAXWindowsAttribute)
@@ -424,24 +400,10 @@ public final class SystemPrompts {
                 else if !Self.answered(error) { unanswered.insert(pid) }
             }
         }
+        // But not for ever: after three seconds without an answer its prompts count as closed, as they did at once before.
         unansweredLooks = unansweredLooks.filter { unanswered.contains($0.key) }
         for pid in unanswered { unansweredLooks[pid, default: 0] += 1 }
-        // Keep a stalled prompt while its agent still has a visible window.
-        // After repeated failures, a missing on-screen window also counts as dismissal.
-        let stalled = unanswered.filter { (unansweredLooks[$0] ?? 0) >= Self.unansweredLooksLimit }
-        if !stalled.isEmpty {
-            if nativeOwnership {
-                if let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
-                    let visible = Set(windows.compactMap { window -> pid_t? in
-                        guard (window[kCGWindowAlpha as String] as? Double ?? 0) > 0 else { return nil }
-                        return window[kCGWindowOwnerPID as String] as? pid_t
-                    })
-                    unanswered.subtract(stalled.subtracting(visible))
-                }
-            } else {
-                unanswered.subtract(stalled)
-            }
-        }
+        unanswered = unanswered.filter { (unansweredLooks[$0] ?? 0) < Self.unansweredLooksLimit }
         let now = ProcessInfo.processInfo.systemUptime
         // After a handover for lock, any windows we first find missing on return may have gone during lock.
         // Park them before observing unlock so the same prompts can regain their reminder history (10 Dec 2026).
@@ -455,25 +417,16 @@ public final class SystemPrompts {
         if wasLocked { updateScreenLock(now: now) }
         // Housekeeping only: which parked prompts have run out of time, and the reminder history that goes with them.
         _ = continuity.discardExpired(open: shown.map(\.id), now: now)
-        if handsToVoiceOver || ownsPromptsForVoiceOver {
-            // Scan the entire batch before releasing control. Another prompt may
-            // have opened in the same scan that removed the previous one.
-            if handsToVoiceOver {
-                for (window, pid) in windows where !shown.contains(where: { $0.window.isSame(window) }) {
-                    let appearance = continuity.appear(pid: pid, lines: nil, now: now)
-                    shown.append(OpenPrompt(window: window, pid: pid, id: appearance.id, text: nil))
-                }
+        // The last prompt has gone: the focus goes back at once, as it always did. Holding this until a parked prompt
+        // ran out of time (the 10 seconds it is given for a lock to follow) left the focus unread for 10 seconds after
+        // every ordinary close, then read it out of nowhere (a review, 26 Nov 2026). A lock is usually reported after
+        // the windows have gone, so this runs then too, as it did before.
+        if !disappeared.isEmpty, shown.isEmpty {
+            if handsToVoiceOver { onPromptChange?(false) }
+            if !continuity.locked, let front = NSWorkspace.shared.frontmostApplication {
+                Log.io("system prompt closed; focus back to \(front.localizedName ?? "?")")
+                AXHandler.shared.refocus(pid: front.processIdentifier)
             }
-            let owns = handsToVoiceOver && !shown.isEmpty
-            if owns != ownsPromptsForVoiceOver {
-                ownsPromptsForVoiceOver = owns
-                onPromptChange?(owns)
-            }
-            if handsToVoiceOver || !readerMonitoring { return }
-        }
-        if !disappeared.isEmpty, shown.isEmpty, !continuity.locked,
-           let front = NSWorkspace.shared.frontmostApplication {
-            AXHandler.shared.refocus(pid: front.processIdentifier)
         }
         guard !continuity.locked else { return }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -519,7 +472,9 @@ public final class SystemPrompts {
     /// `hasKeyboard`: the prompt's agent is the application in front and this is the window its keys go to. Another
     /// window of the same agent does not have it (a review, 26 Nov 2026).
     private func show(_ window: AXUIElement, pid: pid_t, now: TimeInterval, hasKeyboard: Bool, agentInFront: Bool) {
-        let text = readPrompt(window, pid: pid)
+        let first = shown.isEmpty
+        let voiceOver = handsToVoiceOver
+        let text = voiceOver ? nil : readPrompt(window, pid: pid)
         let appearance = continuity.appear(pid: pid, lines: text?.matchingLines, now: now)
         var prompt = OpenPrompt(window: window, pid: pid, id: appearance.id, text: text)
         // The same prompt back after a lock keeps its reminder history, and behind another application it is not read
@@ -532,7 +487,13 @@ public final class SystemPrompts {
             Log.io("system prompt from pid \(pid): the same one back after a lock; not read again")
             return
         }
-        if !Self.readsNewPromptAtOnce(agentInFront: agentInFront, hasKeyboard: hasKeyboard) {
+        if voiceOver {
+            shown.append(prompt)
+            // The prompt can open without the keyboard. Give it to VoiceOver and step aside.
+            Log.io("system prompt from pid \(pid): VoiceOver's")
+            if first { onPromptChange?(true) }
+            if let f = AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute) { giveKeyboard(to: f) }
+        } else if !Self.readsNewPromptAtOnce(agentInFront: agentInFront, hasKeyboard: hasKeyboard) {
             // The person is in another of this agent's prompts. Read over it, this one's words were heard with that
             // one's button in hand, and it was not read again when its turn came.
             shown.append(prompt)

@@ -186,9 +186,9 @@ public final class BrailleDisplays {
     }
 
     /// TurnOver hands back: close every display, so VoiceOver can take it.
-    public func stop(exiting: Bool = false) {
+    public func stop() {
         lookAgain?.invalidate(); lookAgain = nil
-        if let a = apple { Braille.detach(a); a.close(exiting: exiting); apple = nil }
+        if let a = apple { Braille.detach(a); a.close(); apple = nil }
         stopOwn()
     }
 

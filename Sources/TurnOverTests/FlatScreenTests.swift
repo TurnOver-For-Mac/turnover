@@ -116,14 +116,6 @@ private final class FlatTestRig {
 }
 
 func flatScreenTests() {
-    test("App Store scan diagnostics: tile and row names are masked") {
-        let name = "Public sample app"
-        let point = CGPoint(x: 20, y: 40)
-        let tile = FlatScreen.Tile(name: name, label: name, point: point, bar: 0)
-        expect(FlatScreen.scanTileNames([tile]), "(16 characters)")
-        expect(FlatView.scanRowNames([name: point]), "(17 characters)@20,40")
-    }
-
     test("flat screen: a delayed scan reply cannot replace a later page") {
         let rig = FlatTestRig(), gate = FlatReadGate()
         defer { gate.release.signal(); rig.view.end() }

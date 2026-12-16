@@ -19,16 +19,14 @@ TurnOver does not ask for Full Disk Access.
 
 ## What leaves your Mac
 
-TurnOver uses the following services.
+TurnOver connects to these places by itself:
 
 - **Its update site**, `doll-eye.github.io/turnover-updates`, to check for a new build. Nothing about you or what you
-  do is included in the update request.
-- **The plugin library** on the same update site, when you choose **Browse plugins**. TurnOver checks the signed list periodically if you have an unmodified app profile installed from the library. Your app list stays on your Mac. Updates are your choice. A withdrawn library profile is moved to a dated folder in TurnOver's Application Support folder.
-- **GitHub** serves the separate Natural Voices app when you choose to download it. The service sees the file requested and your connection address. VoiceOver sends speech to the voice provider on your Mac only when you use one of its voices.
+  do is sent: it only fetches that file.
 - **Apple's public catalog search**, `itunes.apple.com`, when you search in the App Store, Music or Podcasts. The
   words you searched for and your Mac's region go to Apple, as the app sends them to Apple anyway; TurnOver reads the
   answers as a plain list.
-- **Hugging Face**, `huggingface.co`, for the older TurnOver speech engine, on the first local voice download, TurnOver's voice helper
+- **Hugging Face**, `huggingface.co`, once, the first time you choose a natural voice: TurnOver's voice helper
   downloads the voice, about 170 MB, and keeps it on your Mac. Nothing you read or type is sent; after that the
   natural voices need no connection.
 
@@ -42,8 +40,8 @@ Everything else happens on your Mac:
 
 Things you choose to send, and see before they go:
 
-- **Send feedback** under Tools in the TurnOver menu saves a report and opens TurnOver's problem form on GitHub
-  in your browser. You write the report yourself and can choose whether to attach the file.
+- **Send feedback** saves a report on your Desktop and opens TurnOver's problem form on GitHub in your browser. You
+  write the report yourself, and attach the file only if you choose to; TurnOver never sends anything on its own.
   Reports on GitHub are public.
 - **Ask for this app to be tuned** opens the request form on GitHub, filled in with how the app is built (kinds of
   item and counts, never what is in it), for you to post.
@@ -51,7 +49,8 @@ Things you choose to send, and see before they go:
 ### Check it yourself
 
 You don't have to take our word for it. Install a firewall that shows every connection, such as LuLu (free, from
-objective-see.org) or Little Snitch, and use TurnOver as usual. You can check which connections follow a search or a plugin download.
+objective-see.org) or Little Snitch, and use TurnOver as usual. You will see TurnOver contact its update site, and
+nothing else.
 
 ## What TurnOver keeps
 
@@ -83,8 +82,7 @@ settings file can be changed by programs running as you; a script you give a key
 An app can ask TurnOver to speak for it (a game, for example), through a port on this Mac only. TurnOver works out
 for itself which program is asking (from the Mac's own records, not from what the app says), and the first time asks
 you, by name, whether you trust it. An app you allow is heard only while it is the app in front, and it can do nothing
-but speak. To revoke permission, press **Command Control M**, then choose **Help**, **Privacy and permissions**,
-and **Apps that speak through TurnOver**. On older setups, choose **Settings**, then **Other apps’ speech**.
+but speak: no settings, no keys. Settings, Apps that speak through TurnOver, lists them and changes your answer.
 
 ## Passwords and security prompts
 
@@ -114,5 +112,5 @@ We'll say so here and in What's new.
 
 ## Questions
 
-Ask on TurnOver's GitHub page (github.com/TurnOver-For-Mac/turnover), from the TurnOver menu under Tools, Send feedback. Something that
+Ask on TurnOver's GitHub page (github.com/TurnOver-For-Mac/turnover), from the TurnOver menu, Send feedback. Something that
 could expose what a person reads or types is best reported privately, through the repository's Security tab.
