@@ -433,24 +433,6 @@ func scriptPlatformTests() {
         } else { check(false, "a text option asks") }
     }
 
-    test("script platform: a whole-bounded number option displays huge and fractional values") {
-        let options = #"[{"id":"level","label":"Level","kind":"number","min":-1e30,"max":1e30,"default":1e25}]"#
-        guard let (plugins, _, _) = start(PMac(), load(["options": options])) else { return }
-        defer { plugins.terminate() }
-        guard let item = plugins.optionItems(forPlugin: "script-test").first,
-              case let .number(get, set, _, _, _, format) = item.kind else {
-            check(false, "the plugin has a number menu item")
-            return
-        }
-        expect(Double(format(get())), 1e25, "the default can be above Int.max")
-        set(-1e25)
-        expect(Double(format(get())), -1e25, "the current value can be below Int.min")
-        set(3.5)
-        expect(format(get()), "3.5", "whole bounds allow a fractional value")
-        set(3)
-        expect(format(get()), "3", "ordinary integers keep the existing display")
-    }
-
     test("script platform: options reach a script that was paused, and the author's labels cannot carry markup into the menu") {
         let mac = PMac()
         let script = commandStub + "turnover.command('readResult', async function () { await turnover.storage.set('level', turnover.options.get('level')); });\n"

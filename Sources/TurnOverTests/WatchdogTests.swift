@@ -23,23 +23,6 @@ func watchdogTests() {
         check(!bypass, "keys resume when readiness permits")
     }
 
-    test("watchdog: a blocked diagnostic writer cannot hold a recovery claim") {
-        let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
-        defer { release.signal() }
-        WatchdogHeartbeat.diagnose {
-            started.signal()
-            _ = release.wait(timeout: .now() + 2)
-        }
-        check(started.wait(timeout: .now() + 1) == .success, "the diagnostic writer is blocked")
-        let watch = WatchdogHeartbeat(now: time(0))
-        var bypass = false
-        expect(watch.claim(at: time(5), coexist: true) { bypass = true }, .trip(stuckFor: 5, sleeping: false))
-        WatchdogHeartbeat.diagnose {}
-        check(bypass, "the keys have been released")
-        expect(watch.claim(at: time(27), coexist: true) {}, .relaunch(stuckFor: 27))
-        expect(watch.claim(at: time(28), coexist: true) {}, nil)
-    }
-
     test("watchdog: a continuing hang respects sleep and claims each recovery action once") {
         let watch = WatchdogHeartbeat(now: time(0))
         watch.active = true
@@ -57,30 +40,6 @@ func watchdogTests() {
             Harness.fail("a committed relaunch keeps the keys released")
         }), "a committed relaunch prevents recovery")
         expect(claim(60), nil)
-    }
-
-    test("watchdog: main and speech recovery can only claim one relaunch") {
-        let mainFirst = WatchdogHeartbeat(now: time(0))
-        expect(mainFirst.claim(at: time(5), coexist: true) {}, .trip(stuckFor: 5, sleeping: false))
-        expect(mainFirst.claim(at: time(26), coexist: true) {}, .relaunch(stuckFor: 26))
-        check(!mainFirst.claimSpeechRelaunch(), "speech recovery cannot launch a second copy")
-
-        let speechFirst = WatchdogHeartbeat(now: time(0))
-        expect(speechFirst.claim(at: time(5), coexist: true) {}, .trip(stuckFor: 5, sleeping: false))
-        check(speechFirst.claimSpeechRelaunch(), "speech recovery can launch while the main watchdog waits")
-        expect(speechFirst.claim(at: time(26), coexist: true) {}, nil)
-        check(!speechFirst.claimSpeechRelaunch(), "a second speech recovery cannot launch a copy either")
-    }
-
-    test("watchdog: speech recovery during readiness check keeps the keys released") {
-        let watch = WatchdogHeartbeat(now: time(0))
-        expect(watch.claim(at: time(5), coexist: true) {}, .trip(stuckFor: 5, sleeping: false))
-        var wroteBypass = false
-        watch.beat(at: time(6), recoveryBypass: {
-            check(watch.claimSpeechRelaunch(), "speech recovery claims the restart while readiness is checked")
-            return false
-        }, setBypass: { _ in wroteBypass = true })
-        check(!wroteBypass, "an earlier heartbeat cannot take the keys back after the restart is committed")
     }
 
     test("watchdog: trip and recovery write bypass while holding the heartbeat lock") {

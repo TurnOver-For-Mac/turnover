@@ -26,10 +26,10 @@ func appSwitcherDiagnosticsTests() {
               "a URL that matches nothing is not replaced by a name match")
     }
 
-    test("app switcher diagnostics: the line masks the selected and last announced names") {
+    test("app switcher diagnostics: the line puts the selection beside the name last announced") {
         let line = AppSwitcherDiagnostics.line(key: "kb:command+q", selectedName: "Public Two", process: "pid 202 by its URL",
                                                lastAnnounced: "Public One")
-        expect(line, "switcher key kb:command+q: selected (10 characters), pid 202 by its URL; last announced (10 characters)")
+        expect(line, "switcher key kb:command+q: selected \"Public Two\", pid 202 by its URL; last announced \"Public One\"")
         let unknown = AppSwitcherDiagnostics.line(key: "kb:command+q", selectedName: nil, process: nil, lastAnnounced: nil)
         expect(unknown, "switcher key kb:command+q: selected unknown, pid unknown; last announced nothing")
     }
@@ -37,11 +37,11 @@ func appSwitcherDiagnosticsTests() {
     // 18 Nov 2026, 07:32:56: "selected unknown" for five keys, the switcher already closed with Safari's activation.
     test("app switcher diagnostics: nothing selected says how many apps could be read, and no more than that") {
         let closed = AppSwitcherDiagnostics.line(key: "kb:escape", selectedName: nil, process: nil, lastAnnounced: "Safari", items: 0)
-        expect(closed, "switcher key kb:escape: selected unknown (no apps could be read from the switcher: closed, or the Dock not answering), pid unknown; last announced (6 characters)")
+        expect(closed, "switcher key kb:escape: selected unknown (no apps could be read from the switcher: closed, or the Dock not answering), pid unknown; last announced \"Safari\"")
         let open = AppSwitcherDiagnostics.line(key: "kb:escape", selectedName: nil, process: nil, lastAnnounced: "Safari", items: 7)
-        expect(open, "switcher key kb:escape: selected unknown (the switcher lists 7 apps), pid unknown; last announced (6 characters)")
+        expect(open, "switcher key kb:escape: selected unknown (the switcher lists 7 apps), pid unknown; last announced \"Safari\"")
         let chosen = AppSwitcherDiagnostics.line(key: "kb:command+q", selectedName: "Mail", process: "pid 1 by its name", lastAnnounced: "Mail", items: 7)
-        expect(chosen, "switcher key kb:command+q: selected (4 characters), pid 1 by its name; last announced (4 characters)")
+        expect(chosen, "switcher key kb:command+q: selected \"Mail\", pid 1 by its name; last announced \"Mail\"")
     }
 
     // Review, 16 Nov 2026: the Dock sends a selection for every Tab, so the name last announced follows it; and Tab and

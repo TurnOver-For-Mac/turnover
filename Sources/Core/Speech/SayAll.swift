@@ -5,7 +5,6 @@
 // caret where the reading was.
 import Foundation
 import ApplicationServices
-import AppKit
 
 public enum SayAll {
     /// The containers the last chunk from the reading view was in, so that a chunk in a table says only what changed,
@@ -25,8 +24,7 @@ public enum SayAll {
     private static var stopPoint: (obj: TurnOverObject, offset: Int, webRange: BufferTextInfo?)?
     private static var firstChunk = true
     private static var generation = 0
-    package static var localReaderIsRunning: Bool { runningLock.lock(); defer { runningLock.unlock() }; return running }
-    public static var isRunning: Bool { localReaderIsRunning || nativeRequest != nil }
+    public static var isRunning: Bool { runningLock.lock(); defer { runningLock.unlock() }; return running }
     /// Set on the keyboard thread as each key arrives: whether say all was reading when it was pressed. The key stops
     /// say all (on main) before its command is looked up, so a style's say-all keys (JAWS: Left and Right go back and
     /// on, Page Up and Down change the speed) ask this instead of isRunning.
@@ -35,159 +33,8 @@ public enum SayAll {
     private static var sayAllRate: Float?
     private static var continuing = false
 
-    /// Native continuous reading outside Safari starts at VoiceOver’s own cursor.
-    package static var readWithVoiceOver: ((@escaping @Sendable () -> Bool, @escaping (Bool) -> Void) -> Void)?
-    // The commander acknowledges the request but exposes neither word position nor
-    // an end notification. Bound our claim, even if the reply never arrives.
-    nonisolated private static let nativeID = Locked<UUID?>(nil)
-    private static var nativeRequest: UUID? {
-        get { nativeID.value }
-        set { nativeID.value = newValue }
-    }
-    package private(set) static var nativeAccepted = false
-    package static func finishNativeReading() {
-        let source = nativeRequest?.uuidString
-        nativeRequest = nil
-        nativeAccepted = false
-        // Discard only our queued text. Playback already accepted belongs to VoiceOver.
-        if let source { Speech.voiceOverSession?.cancel(source: source) }
-    }
-    private static func expire(_ request: UUID, after seconds: Double, accepted: Bool) {
-        onMain(after: seconds) {
-            guard nativeRequest == request, nativeAccepted == accepted else { return }
-            finishNativeReading()
-        }
-    }
-
-    private static func safariBrowsePage(for object: TurnOverObject) -> BrowseModeDocument? {
-        guard let document = API.focusTreeInterceptor, !document.passThrough,
-              object.isSameElement(as: document.webArea),
-              VoiceOverSpeak.frontPid() == document.webArea.pid,
-              NSRunningApplication(processIdentifier: document.webArea.pid)?.bundleIdentifier == "com.apple.Safari"
-        else { return nil }
-        return document
-    }
-
-    private static func mouseDowns() -> [UInt32] {
-        [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown].map {
-            CGEventSource.counterForEventType(.combinedSessionState, eventType: $0)
-        }
-    }
-
-    package static func readFromCursor() {
-        if Speech.usesVoiceOverVoice, let document = API.focusTreeInterceptor,
-           let page = safariBrowsePage(for: document.rootObject) {
-            startPageReading(page, from: page.makeTextInfo(.caret) as? BufferTextInfo)
-            return
-        }
-        if startVoiceOverReading() { return }
-        guard let obj = API.caretObject else { return }
-        readText(from: obj)
-    }
-
-    // A request can wait for the next part of the page, but must not outlive
-    // the page, an intervening gesture or a switch to another reader.
-    package static func startPageReading(_ page: BrowseModeDocument, from range: BufferTextInfo?) {
-        stop()
-        guard Speech.usesVoiceOverVoice, !Speech.isPrivateNow,
-              Speech.mode == .talk || Speech.mode == .onDemand else { return }
-        guard Speech.voiceOverReady, let range else { Tones.edge(); return }
-        let request = UUID(), keys = ScriptHandler.keysArrivedCount, clicks = mouseDowns()
-        let pageID = page.pageGeneration
-        nativeRequest = request
-        expire(request, after: 12, accepted: false)
-
-        // VoiceOver reports acceptance only. Separate lines would interrupt one
-        // another. Send the suffix once and never infer a word or a finish time.
-        func sendWhenReady() {
-            guard nativeRequest == request else { return }
-            guard API.focusTreeInterceptor === page, pageID == page.pageGeneration, !page.passThrough,
-                  page.webArea.pid == VoiceOverSpeak.frontPid(), range.obj.isSameElement(as: page.webArea),
-                  Speech.usesVoiceOverVoice, Speech.voiceOverReady, !Speech.isPrivateNow,
-                  Speech.mode == .talk || Speech.mode == .onDemand,
-                  ScriptHandler.keysArrivedCount == keys, mouseDowns() == clicks,
-                  range.followReadingOn() else { finishNativeReading(); return }
-            let buffer = page.buffer
-            if buffer.isLoading {
-                onMain(after: 0.05) { sendWhenReady() }
-                return
-            }
-            if buffer.canReadOn {
-                let revision = buffer.revision
-                buffer.buildMore { _ in
-                    guard nativeRequest == request else { return }
-                    guard revision != buffer.revision else { finishNativeReading(); Tones.edge(); return }
-                    onMain { sendWhenReady() }
-                }
-                return
-            }
-            let text = Speech.cleaned(range.textRange(range.start, range.storyLength()))
-            guard !text.isEmpty else {
-                finishNativeReading()
-                Speech.speakOnly(String(localized: "end of document", comment: "Spoken message"))
-                return
-            }
-            let sent = Speech.voiceOverOutput?(text, request.uuidString, { ok in
-                onMain { acknowledge(request, accepted: ok) }
-            })
-            if sent != true { acknowledge(request, accepted: false) }
-        }
-        sendWhenReady()
-    }
-
-    private static func acknowledge(_ request: UUID, accepted: Bool) {
-        guard nativeRequest == request else { return }
-        guard accepted, Speech.voiceOverReady else {
-            finishNativeReading()
-            if Speech.voiceOverReady { Tones.edge() }
-            return
-        }
-        nativeAccepted = true
-        expire(request, after: 4, accepted: true)
-    }
-
-    private static func startVoiceOverReading() -> Bool {
-        guard Speech.usesVoiceOverVoice else { return false }
-        stop()
-        guard !Speech.isPrivateNow, Speech.mode == .talk || Speech.mode == .onDemand else { return true }
-        guard Speech.voiceOverReady, let readWithVoiceOver else { Tones.edge(); return true }
-        let request = UUID()
-        nativeRequest = request
-        expire(request, after: 1.5, accepted: false)
-        readWithVoiceOver({ nativeID.value == request }) { ok in
-            acknowledge(request, accepted: ok)
-        }
-        return true
-    }
-
-    // An explicit review range cannot be converted into the VoiceOver cursor.
-    // Never start from an unrelated position or manufacture progress callbacks.
-    private static func declinePositionedRead() -> Bool {
-        guard Speech.usesVoiceOverVoice else { return false }
-        stop()
-        guard !Speech.isPrivateNow, Speech.mode == .talk || Speech.mode == .onDemand else { return true }
-        if Speech.voiceOverReady {
-            Speech.speakMessage(String(localized: "Read All with VoiceOver starts at the VoiceOver cursor. It cannot start at this position.", comment: "Positioned reading unavailable"))
-        } else { Tones.edge() }
-        return true
-    }
-
+    /// NVDA: readText with CURSOR.CARET.
     public static func readText(from obj: TurnOverObject) {
-        // Automatic reading of the current page starts at the reader's cursor.
-        // An explicit review position still needs the positioned path below.
-        if Speech.usesVoiceOverVoice {
-            if let page = safariBrowsePage(for: obj) {
-                startPageReading(page, from: page.makeTextInfo(.caret) as? BufferTextInfo)
-                return
-            }
-            guard obj.pid == VoiceOverSpeak.frontPid(),
-                  obj.isSameElement(as: API.caretObject) || obj.isSameElement(as: API.focusTreeInterceptor?.rootObject) else {
-                _ = declinePositionedRead()
-                return
-            }
-            _ = startVoiceOverReading()
-            return
-        }
         guard let info = try? obj.makeTextInfo(.caret) else { stop(); Speech.speakMessage(String(localized: "no text", comment: "Spoken message")); return }
         readText(info: info)
     }
@@ -197,13 +44,6 @@ public enum SayAll {
     private static var lineReached: ((TextInfo) -> Void)?
 
     public static func readText(info: TextInfo, lineReached reached: ((TextInfo) -> Void)? = nil) {
-        if Speech.usesVoiceOverVoice, let range = info as? BufferTextInfo,
-           let page = safariBrowsePage(for: range.obj) {
-            // Honour the review start. No per-line callback is possible with this voice.
-            startPageReading(page, from: range.copy())
-            return
-        }
-        if declinePositionedRead() { return }
         stop()
         // A new say all reads at the usual speed; one carried on by the say-all keys keeps the speed they set.
         if !continuing, sayAllRate != nil { sayAllRate = nil; Speech.player.rate = config.speech.rate }
@@ -337,7 +177,7 @@ public enum SayAll {
     /// Asked just before a key cancels speech: where in the story the reading had got to, by how far through the
     /// part being heard the voice was (the speech player's progress), back to the start of that word.
     public static func noteStopPoint() {
-        guard localReaderIsRunning else { stopPoint = nil; return }
+        guard isRunning else { stopPoint = nil; return }
         let progress = Speech.player?.progressOfCurrent()
         Log.io("say all: stop point: hearing \(hearing.map { "\($0.start)-\($0.end)" } ?? "none"), progress \(progress.map { String(format: "%.2f", $0) } ?? "none")")
         guard lineReached == nil, let h = hearing, let p = progress else { stopPoint = nil; return }
@@ -354,7 +194,6 @@ public enum SayAll {
     }
 
     public static func stop(byGesture: Bool = false) {
-        finishNativeReading()
         guard reader != nil else { return }
         generation += 1
         reader = nil

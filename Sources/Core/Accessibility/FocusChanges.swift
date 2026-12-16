@@ -447,8 +447,7 @@ extension AXHandler {
     func ruleReportedTwice(_ target: AXUIElement, _ pid: pid_t, _ element: AXUIElement) -> FocusVerdict {
         // (SwiftUI hands over two references for one control: System Settings' switches were each read twice,
         // 10 Oct 2026. The same role in the same place on screen is the same control.)
-        if let (last, at, origin) = lastGainFocus, origin == pid, Date().timeIntervalSince(at) < 0.5,
-           last.isSame(target) || (target.role != "AXWebArea" && Self.sameControl(last, target)) {
+        if let (last, at) = lastGainFocus, Date().timeIntervalSince(at) < 0.5, last.isSame(target) || Self.sameControl(last, target) {
             Log.debug("focus reported twice for the same element; ignored")
             return .ignore
         }
@@ -891,7 +890,7 @@ extension AXHandler {
             lastEntered = (a.element, Date())
             EventHandler.queue(Event(.focusEntered, a))
         }
-        lastGainFocus = (target, Date(), pid)
+        lastGainFocus = (target, Date())
         // Into a document from outside it (another app, the window around the page): its focus event is told, as NVDA's
         // tree interceptor is (_enteringFromOutside).
         interceptor?.focusFromOutside = fromOutside

@@ -53,8 +53,7 @@ New output is read as it arrives; your own typing isn't read twice. TurnOver Up 
 
 ## Steam
 
-On setups with a Settings window, you can turn on **Read Steam’s Big Picture** in **Other apps’ speech**, then choose
-**Restart Steam**. Reading Big Picture opens a debugging port while Steam runs, which other programs on your Mac
-could use. If you already enabled it and now use VoiceOver speech with per-app switching, open the TurnOver menu and
-choose **Help**, then **Privacy and permissions** to turn it off and restart Steam. Games that request speech through
-TurnOver can speak without the debugging port.
+Steam's Big Picture is read as you move, once you turn it on: Settings, Other apps' speech, Read Steam's Big Picture, then Restart Steam there. It's
+off to begin with because reading it makes Steam open a debugging port on your Mac while Steam runs, which other
+programs on the same Mac could use too; turning it off, or uninstalling TurnOver, removes that again. Games that
+support it speak through TurnOver without any of this.

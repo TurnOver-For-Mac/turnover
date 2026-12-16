@@ -130,14 +130,14 @@ extension VoiceOverKeysPlugin {
             guard !items.isEmpty else { Speech.speakMessage(String(localized: "no notifications", comment: "Spoken message")); return }
             TurnOverMenu.shared.openList("Notifications", items: items)
         }
-        // 2. VO-V: verbosity. (Handing over: Command Control Slash.)
+        // 2. VO-V: verbosity. (Handing over: Command Control Shift T.)
         add("verbosity", String(localized: "Verbosity: punctuation, item details and hints (VO-V)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+v"]) { _ in TurnOverMenu.shared.openVerbosity() }
         // 3. VO-Shift-K: the Option key Commander. (The keyboard style: Command Control K.)
         add("optionCommander", String(localized: "Option key Commander on or off: right Option with a letter runs a command (VO-Shift-K)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+k"]) { _ in
             config.keyboard.optionCommander.toggle(); config.save(); KeySettings.refresh()
             Speech.speakMessage(config.keyboard.optionCommander ? String(localized: "Option key commander on", comment: "Spoken message") : String(localized: "Option key commander off", comment: "Spoken message"))
         }
-        // 4. VO-Shift-J: the input method or autocorrect panel.
+        // 4. VO-Shift-J: the input method or autocorrect panel. (The "that was wrong" mark: Command Control J.)
         add("inputPanel", String(localized: "Jumps to the input method or autocorrect panel (VO-Shift-J)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+j"]) { _ in
             guard let panel = Self.inputPanel() else { Speech.speakMessage(String(localized: "no input method or autocorrect panel", comment: "Spoken message")); return }
             ObjectNavigator.shared.moveTo(panel)
@@ -186,8 +186,9 @@ extension VoiceOverKeysPlugin {
         add("rotorNextItem", String(localized: "The next item of the rotor's kind (VO-Command-Down)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+downArrow"]) { g in QuickRotor.move(forward: true, gesture: g) }
         add("rotorPreviousItem", String(localized: "The previous item of the rotor's kind (VO-Command-Up)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+command+upArrow"]) { g in QuickRotor.move(forward: false, gesture: g) }
         // 10, 11. VoiceOver Utility and the Tutorial.
-        // VoiceOver Utility itself (18 Oct 2026: "vo f8 needs to be returned to opening voiceover utility").
-        add("utility", String(localized: "Opens VoiceOver Utility (VO-F8)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+f8"]) { _ in
+        // VoiceOver Utility itself (18 Oct 2026: "vo f8 needs to be returned to opening voiceover utility");
+        // TurnOver's settings are Command Control Comma, S.
+        add("utility", String(localized: "VoiceOver Utility (VO-F8); TurnOver's own settings are Command Control Comma, S", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+f8"]) { _ in
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.VoiceOverUtility") { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) }
             else { TurnOverMenu.shared.openSettings() }
         }

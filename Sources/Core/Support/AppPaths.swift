@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where TurnOver keeps its files. The app had an older name until 3 Oct 2026 (see `oldName`): the first time
 // TurnOver runs, the old folders (settings, reading positions, logs, plugins) are moved to TurnOver's names.
-import Darwin
 import Foundation
 
 nonisolated public enum AppPaths {
@@ -31,7 +30,7 @@ nonisolated public enum AppPaths {
 
     /// Move the old folder's contents into the new one, item by item (the new folder may already exist: an
     /// installer's restart flag made it before TurnOver first ran, 3 Oct 2026). What is already there stays.
-    package static func migrate(from old: URL, to new: URL) {
+    private static func migrate(from old: URL, to new: URL) {
         let fm = FileManager.default
         guard old.standardizedFileURL.path != new.standardizedFileURL.path, fm.fileExists(atPath: old.path) else { return }
         if !fm.fileExists(atPath: new.path) { try? fm.moveItem(at: old, to: new); return }
@@ -42,17 +41,9 @@ nonisolated public enum AppPaths {
                 for f in (try? fm.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? [] {
                     try? fm.moveItem(at: f, to: dest.appendingPathComponent(f.lastPathComponent))
                 }
-                removeEmptyDirectory(item)
             }
         }
-        removeEmptyDirectory(old)
-    }
-
-    private static func removeEmptyDirectory(_ directory: URL) {
-        // A collision or failed move leaves the original in place. rmdir also refuses
-        // a directory that gains a new file between moving the items and cleanup.
-        directory.withUnsafeFileSystemRepresentation { path in
-            if let path { _ = rmdir(path) }
-        }
+        try? fm.removeItem(at: old.appendingPathComponent("logs"))
+        if ((try? fm.contentsOfDirectory(atPath: old.path)) ?? []).isEmpty { try? fm.removeItem(at: old) }
     }
 }

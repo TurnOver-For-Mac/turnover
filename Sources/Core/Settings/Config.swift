@@ -4,7 +4,6 @@
 // ~/Library/Application Support/TurnOver/settings.json
 import Foundation
 import AVFoundation
-import TurnOverSpeech
 
 public enum SymbolLevel: Int, Codable, CaseIterable {
     case none = 0, some, most, all
@@ -38,30 +37,8 @@ public enum TypingEcho: Int, Codable, CaseIterable {
 
 public struct Config: Codable {
     public struct Speech: Codable {
-        /// Use VoiceOver for TurnOver's announcements when VoiceOver is available.
-        public var useVoiceOver = false
         /// Reed for an English Mac; elsewhere the system language's own voice (code review, 16 Oct 2026, item 33).
         public var voice = Speech.defaultVoice
-        /// Which language TurnOver's Siri entry asks Read & Speak to render, even while another voice is in use.
-        var siriPreference: String?
-        // An imported Siri voice needs a manual choice because TurnOver cannot use VoiceOver's identifier.
-        var siriImportNeedsChoice = false
-
-        package func showsSiriVoiceMenu(activeVoice: String) -> Bool {
-            siriImportNeedsChoice || AssistiveVoice.selectionID(activeVoice) == AssistiveVoice.id
-        }
-
-        package var siriRenderID: String {
-            // A legacy or profile-supplied active Siri voice already specifies its language.
-            if AssistiveVoice.selectionID(voice) != voice { return voice }
-            return siriPreference ?? AssistiveVoice.id
-        }
-        package mutating func rememberSiri(_ id: String) {
-            guard AssistiveVoice.selectionID(id) == AssistiveVoice.id else { return }
-            siriPreference = id
-            siriImportNeedsChoice = false
-            if AssistiveVoice.selectionID(voice) == AssistiveVoice.id { voice = id }
-        }
         nonisolated static let defaultVoice: String = {
             if AVSpeechSynthesisVoice.currentLanguageCode().hasPrefix("en") { return "com.apple.eloquence.en-GB.Reed" }
             return AVSpeechSynthesisVoice(language: nil)?.identifier ?? "com.apple.eloquence.en-GB.Reed"
@@ -97,10 +74,6 @@ public struct Config: Codable {
         /// The voices the speech rotor (VO-Command-Shift, voice) steps through, by identifier; empty, every voice of the
         /// Mac's languages (18 Oct 2026: "just Alex and Eddy… rather than wading through all the novelty ones").
         public var rotorVoices: [String] = []
-        var rotorSelection: [String] {
-            var seen = Set<String>()
-            return rotorVoices.map(AssistiveVoice.selectionID).filter { seen.insert($0).inserted }
-        }
         /// Bass, middle and treble in decibels, -12 to 12, for the voice in use (SpeechEQ; 2 Nov 2026).
         public var bass = 0.0, middle = 0.0, treble = 0.0
         /// Each voice's own rate, volume and EQ, by voice (a Mac voice's identifier, or "external:" and a natural
@@ -120,18 +93,10 @@ public struct Config: Codable {
         }
         public init() {}
         // Each field falls back to its default, so a setting added later never resets the voice and rate.
-        enum Keys: String, CodingKey { case useVoiceOver, voice, siriPreference, siriImportNeedsChoice, rate, symbolLevel, sayCapForCapitals, volume, autoLanguageSwitching, languageVoices, languageRates, outputDevice, capitalPitch, deletedPitch, ducking, pitch, rotorVoices, bass, middle, treble, voiceTunings }
+        enum Keys: String, CodingKey { case voice, rate, symbolLevel, sayCapForCapitals, volume, autoLanguageSwitching, languageVoices, languageRates, outputDevice, capitalPitch, deletedPitch, ducking, pitch, rotorVoices, bass, middle, treble, voiceTunings }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
-            useVoiceOver = (try? c.decodeIfPresent(Bool.self, forKey: .useVoiceOver)) ?? useVoiceOver
             voice = (try? c.decodeIfPresent(String.self, forKey: .voice)) ?? voice
-            if let id = try? c.decodeIfPresent(String.self, forKey: .siriPreference),
-               AssistiveVoice.selectionID(id) == AssistiveVoice.id {
-                siriPreference = id
-            } else if AssistiveVoice.selectionID(voice) != voice {
-                siriPreference = voice
-            }
-            siriImportNeedsChoice = (try? c.decodeIfPresent(Bool.self, forKey: .siriImportNeedsChoice)) ?? siriImportNeedsChoice
             rate = (try? c.decodeIfPresent(Float.self, forKey: .rate)) ?? rate
             symbolLevel = (try? c.decodeIfPresent(SymbolLevel.self, forKey: .symbolLevel)) ?? symbolLevel
             sayCapForCapitals = (try? c.decodeIfPresent(Bool.self, forKey: .sayCapForCapitals)) ?? sayCapForCapitals
@@ -145,7 +110,6 @@ public struct Config: Codable {
             pitch = (try? c.decodeIfPresent(Float.self, forKey: .pitch)) ?? pitch
             ducking = (try? c.decodeIfPresent(String.self, forKey: .ducking)) ?? ducking
             rotorVoices = (try? c.decodeIfPresent([String].self, forKey: .rotorVoices)) ?? rotorVoices
-            rotorVoices = rotorSelection
             bass = (try? c.decodeIfPresent(Double.self, forKey: .bass)) ?? bass
             middle = (try? c.decodeIfPresent(Double.self, forKey: .middle)) ?? middle
             treble = (try? c.decodeIfPresent(Double.self, forKey: .treble)) ?? treble
@@ -153,15 +117,12 @@ public struct Config: Codable {
         }
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
-            try c.encode(useVoiceOver, forKey: .useVoiceOver)
             try c.encode(voice, forKey: .voice); try c.encode(rate, forKey: .rate); try c.encode(symbolLevel, forKey: .symbolLevel)
-            try c.encodeIfPresent(siriPreference, forKey: .siriPreference)
-            if siriImportNeedsChoice { try c.encode(siriImportNeedsChoice, forKey: .siriImportNeedsChoice) }
             try c.encode(sayCapForCapitals, forKey: .sayCapForCapitals); try c.encode(volume, forKey: .volume)
             try c.encode(autoLanguageSwitching, forKey: .autoLanguageSwitching); try c.encode(languageVoices, forKey: .languageVoices)
             try c.encode(languageRates, forKey: .languageRates); try c.encode(outputDevice, forKey: .outputDevice)
             try c.encode(capitalPitch, forKey: .capitalPitch); try c.encode(deletedPitch, forKey: .deletedPitch); try c.encode(ducking, forKey: .ducking); try c.encode(pitch, forKey: .pitch)
-            try c.encode(rotorSelection, forKey: .rotorVoices)
+            try c.encode(rotorVoices, forKey: .rotorVoices)
             try c.encode(bass, forKey: .bass); try c.encode(middle, forKey: .middle); try c.encode(treble, forKey: .treble)
             try c.encode(voiceTunings, forKey: .voiceTunings)
         }
@@ -308,12 +269,10 @@ public struct Config: Codable {
         /// leadBundles), "everywhere" (TurnOver in every app but voiceOverBundles), "voiceover" (VoiceOver everywhere,
         /// TurnOver still running). Command Control Comma, A cycles them. Each mode keeps its own list.
         /// TurnOver everywhere by default (19 Oct 2026): VoiceOver keeps security, and any app can go back to
-        /// it with Command Control Slash. A settings file that already has a mode keeps it.
+        /// it with Command Control Shift T. A settings file that already has a mode keeps it.
         public var leadMode = "everywhere"
         /// The apps VoiceOver keeps when TurnOver reads everywhere.
         public var voiceOverBundles: [String] = []
-        /// Explicit choices in Apps mode. Older lists omit both unoffered apps and apps given back to VoiceOver.
-        public var voiceOverBundlesInAppsMode: [String] = []
         /// Direct apps (18 Oct 2026: "like a direct touch sort of thing"): every key goes straight to the app,
         /// VoiceOver never sees it, and TurnOver says nothing; for a game that speaks for itself. By bundle identifier,
         /// or "process:<name>" for a program without one (a Godot game run from Terminal). Command Control Comma, D.
@@ -342,19 +301,14 @@ public struct Config: Codable {
         public var handsOverAtLaunch: Bool { !perAppReaders || automaticHandOver }
         /// Whether the saved lists give `bundle` to TurnOver in the current mode (not pins or games: LeadWatcher).
         public func listedForTurnOver(_ bundle: String) -> Bool {
-            guard !LeadPolicy.prefersVoiceOver(bundle) else { return false }
             switch effectiveLeadMode {
             case "voiceover": return false
             case "everywhere": return !effectiveVoiceOverBundles.contains(bundle)
-            default: return leadBundles.contains(bundle) && !explicitlyWithVoiceOver(bundle)
+            default: return leadBundles.contains(bundle)
             }
-        }
-        public func explicitlyWithVoiceOver(_ bundle: String) -> Bool {
-            effectiveLeadMode == "apps" && voiceOverBundlesInAppsMode.contains(bundle)
         }
         /// Saves `bundle` as TurnOver's or VoiceOver's in the current mode's own list (none in VoiceOver everywhere).
         public mutating func give(_ bundle: String, toTurnOver: Bool) {
-            guard !LeadPolicy.prefersVoiceOver(bundle) else { return }
             switch leadMode {
             case "voiceover": return
             case "everywhere":
@@ -362,16 +316,14 @@ public struct Config: Codable {
                 if !toTurnOver { voiceOverBundles.append(bundle) }
             default:
                 leadBundles.removeAll { $0 == bundle }
-                voiceOverBundlesInAppsMode.removeAll { $0 == bundle }
                 if toTurnOver { leadBundles.append(bundle) }
-                else { voiceOverBundlesInAppsMode.append(bundle) }
             }
         }
         public static func leadModeName(_ m: String) -> String {
             m == "everywhere" ? String(localized: "TurnOver everywhere", comment: "Who reads: a mode")
                 : m == "voiceover" ? String(localized: "VoiceOver everywhere", comment: "Who reads: a mode") : String(localized: "TurnOver in its apps", comment: "Who reads: a mode")
         }
-        enum Keys: String, CodingKey { case leadBundles, leadEverywhereElse, automaticHandOver, leadMode, voiceOverBundles, voiceOverBundlesInAppsMode, directApps, perAppReaders, swapWithVoiceOver }
+        enum Keys: String, CodingKey { case leadBundles, leadEverywhereElse, automaticHandOver, leadMode, voiceOverBundles, directApps, perAppReaders, swapWithVoiceOver }
         // Each field falls back on its own: a new field must never wipe the list of apps TurnOver leads in (8 Oct 2026).
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -380,7 +332,6 @@ public struct Config: Codable {
             leadEverywhereElse = (try? c.decodeIfPresent(Bool.self, forKey: .leadEverywhereElse)) ?? d.leadEverywhereElse
             automaticHandOver = (try? c.decodeIfPresent(Bool.self, forKey: .automaticHandOver)) ?? d.automaticHandOver
             voiceOverBundles = (try? c.decodeIfPresent([String].self, forKey: .voiceOverBundles)) ?? []
-            voiceOverBundlesInAppsMode = (try? c.decodeIfPresent([String].self, forKey: .voiceOverBundlesInAppsMode)) ?? []
             directApps = (try? c.decodeIfPresent([String].self, forKey: .directApps)) ?? []
             if let m = try? c.decodeIfPresent(String.self, forKey: .leadMode) {
                 leadMode = Applications.leadModes.contains(m) ? m : "apps"
@@ -673,7 +624,7 @@ public struct Config: Codable {
 
     /// A copy a day in settings-history (the first of each day; the last 7 days kept): a bad write noticed late, after
     /// restarts, can still be undone (the code review, 13 Oct 2026).
-    static func keepDailyCopy(_ data: Data, beside url: URL) {
+    static func keepDailyCopy(_ data: Data) {
         let dir = url.deletingLastPathComponent().appendingPathComponent("settings-history", isDirectory: true)
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         let today = dir.appendingPathComponent("settings-\(f.string(from: Date())).json")
@@ -688,97 +639,45 @@ public struct Config: Codable {
     /// The onboarding defaults are only used when there is no settings file (10 Dec 2026, build 26).
     public static func load(initial: Config = Config()) -> Config {
         loaded = true
-        return load(from: url, initial: initial, persists: persists)
-    }
-
-    package static func load(from location: URL, initial: Config, persists: Bool) -> Config {
-        let initialSettings: Config
-        do {
-            if let data = try currentBytes(at: location) {
-                if let saved = try? JSONDecoder().decode(Config.self, from: data) {
-                    if persists { keepDailyCopy(data, beside: location) }
-                    return saved
-                }
-                initialSettings = Config()
-            } else { initialSettings = initial }
-        } catch {
-            Log.warning("settings: couldn't read the original; left it in place: \(error.localizedDescription)")
-            return Config()
+        if let data = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(Config.self, from: data) {
+            if persists { keepDailyCopy(data) }
+            return s
         }
-        if persists {
-            do { try write(initialSettings, to: location) }
-            catch { Log.warning("settings: replacement failed: \(error.localizedDescription)") }
+        // A file that won't decode is kept beside the new one, never just overwritten (8 Oct 2026). Only TurnOver
+        // itself does this: a tool built from older code may simply not read newer settings, and must leave them be
+        // (code review, 13 Oct). Each copy is dated, so a second failure doesn't replace the first.
+        var settings = initial
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard persists else { Log.warning("settings: can't be read by this tool; left as they are"); return Config() }
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
+            let broken = url.deletingLastPathComponent().appendingPathComponent("settings-broken-\(f.string(from: Date())).json")
+            try? FileManager.default.copyItem(at: url, to: broken)
+            Log.warning("settings: couldn't be read; kept as \(broken.lastPathComponent), starting from the defaults")
+            settings = Config()
         }
-        return initialSettings
-    }
-
-    private static func currentBytes(at location: URL) throws -> Data? {
-        do { return try Data(contentsOf: location) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
-            // An unreadable file (including a broken link) isn't a first launch.
-            do { _ = try FileManager.default.attributesOfItem(atPath: location.path) }
-            catch let attributesError as NSError where attributesError.domain == NSCocoaErrorDomain &&
-                [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains(attributesError.code) { return nil }
-            throw error
-        }
-    }
-
-    package static func write(_ settings: Config, to location: URL, recoveryURL: (() -> URL)? = nil) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(settings)
-        let directory = location.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        if let old = try currentBytes(at: location), old != data {
-            if (try? JSONDecoder().decode(Config.self, from: old)) == nil {
-                let preserved = recoveryURL?() ?? directory.appendingPathComponent("settings-broken-\(UUID().uuidString).json")
-                try old.write(to: preserved, options: .withoutOverwriting)
-                guard try Data(contentsOf: preserved) == old else { throw CocoaError(.fileReadCorruptFile) }
-                Log.warning("settings: couldn't decode the original; preserved as \(preserved.lastPathComponent)")
-            } else {
-                let previous = directory.appendingPathComponent("settings-previous.json")
-                try old.write(to: previous, options: .atomic)
-                guard try Data(contentsOf: previous) == old else { throw CocoaError(.fileReadCorruptFile) }
-            }
-        }
-        try data.write(to: location, options: .atomic)
-        guard try Data(contentsOf: location) == data else { throw CocoaError(.fileReadCorruptFile) }
-        keepDailyCopy(data, beside: location)
+        settings.save()
+        return settings
     }
 
     public func save() {
-        // Preserve the dispatch used by existing callers that save using a captured value.
+        // On the main thread only: the settings profiles' state is the main actor's, and a save from elsewhere read
+        // it torn (a code review, 14 Oct 2026).
         guard Thread.isMainThread else { let copy = self; DispatchQueue.main.async { copy.save() }; return }
-        _ = saveVerified()
-    }
-
-    @discardableResult
-    func saveVerified() -> Bool {
-        guard Config.loaded, Config.persists else {
-            Log.warning("settings: not saved: only TurnOver itself writes them (this is a tool or a test)")
-            return false
+        guard Config.loaded, Config.persists else { Log.warning("settings: not saved: only TurnOver itself writes them (this is a tool or a test)"); return }
+        try? FileManager.default.createDirectory(at: Config.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        // With a settings profile on, its sections go into the profile; settings.json keeps the normal ones.
+        if let data = try? encoder.encode(SettingsProfiles.forSaving(self)) {
+            // What was there before each change is kept as settings-previous.json, so one bad write can be undone.
+            if let old = try? Data(contentsOf: Config.url), old != data {
+                try? old.write(to: Config.url.deletingLastPathComponent().appendingPathComponent("settings-previous.json"), options: .atomic)
+            }
+            do { try data.write(to: Config.url, options: .atomic) }
+            catch { Log.warning("settings: not saved: \(error.localizedDescription)") }
+            Config.keepDailyCopy(data)
         }
-        defer { KeySettings.refresh() }
-        do {
-            let payload = try SettingsProfiles.forSaving(self)
-            if let profile = payload.profile {
-                do {
-                    try profile.next.write(to: profile.url, options: .atomic)
-                    guard try Data(contentsOf: profile.url) == profile.next else { throw CocoaError(.fileReadCorruptFile) }
-                    try Config.write(payload.normal, to: Config.url)
-                } catch {
-                    do { try profile.previous.write(to: profile.url, options: .atomic) }
-                    catch { Log.error("settings: profile rollback failed: \(error.localizedDescription)") }
-                    throw error
-                }
-            } else { try Config.write(payload.normal, to: Config.url) }
-            return true
-        } catch {
-            Log.warning("settings: not saved: \(error.localizedDescription)")
-            return false
-        }
+        if Thread.isMainThread { KeySettings.refresh() } else { DispatchQueue.main.async { KeySettings.refresh() } }
     }
-
 }
 
 /// The live configuration (NVDA: config.conf). Written on the main thread; read from any (the script lookup

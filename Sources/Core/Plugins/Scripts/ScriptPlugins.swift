@@ -603,11 +603,7 @@ package final class ScriptPlugins: GlobalPlugin {
                 let whole = lo == lo.rounded() && hi == hi.rounded()
                 return MenuItem(verbatim: option.label, .number(get: { if case .number(let n) = current() { return n }; return lo }, set: { set(.number($0)) },
                                                                 step: whole ? 1 : Swift.max((hi - lo) / 20, 0.001), min: lo, max: hi,
-                                                                format: { value in
-                    guard whole else { return String(format: "%g", value) }
-                    // 11 Dec 2026 audit: whole bounds can exceed Int, and still allow fractional values.
-                    return Int(exactly: value).map { String($0) } ?? String(value)
-                }), hint: by)
+                                                                format: { whole ? String(Int($0)) : String(format: "%g", $0) }), hint: by)
             default:
                 return MenuItem(verbatim: option.label, .action { [weak self] in
                     guard let self else { return }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreGraphics
 import Carbon.HIToolbox
-import Foundation
 
 nonisolated public enum VoiceOverKeyPolicy {
     // 10 Dec 2026, the CoExist audit review: modifier changes during a press must keep the original routing.
@@ -18,89 +17,6 @@ nonisolated public enum VoiceOverKeyPolicy {
             guard type == .keyDown else { return false }
             if !isRepeat { held = isToggle }
             return held
-        }
-    }
-
-    nonisolated package enum SpeechArrow: Int64, Sendable {
-        case previous = 123, next = 124, lower = 125, raise = 126
-
-        package static let modifiers: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand, .maskShift]
-
-        package var command: String {
-            switch self {
-            case .previous: "open previous speech attribute guide"
-            case .next: "open next speech attribute guide"
-            case .lower: "select next option down in speech attribute guide"
-            case .raise: "select next option up in speech attribute guide"
-            }
-        }
-    }
-
-    nonisolated package struct SpeechControls {
-        private enum Press {
-            case command, verbosityNavigation
-        }
-
-        private static let voiceOverModifiers: CGEventFlags = [.maskControl, .maskAlternate]
-        private static let modifierMask: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand, .maskShift, .maskSecondaryFn]
-
-        private var held: [Int64: Press] = [:]
-        private var lastVerbosityActivity: TimeInterval?
-
-        package init() {}
-
-        package mutating func passes(_ type: CGEventType, code: Int64, flags: CGEventFlags,
-                                     isRepeat: Bool, enabled: Bool,
-                                     nativeArrowsDuringSetup: @autoclosure () -> Bool = false,
-                                     now: TimeInterval) -> Bool {
-            // VoiceOver owns the rotor. Limit how long we assume it is still open.
-            if !enabled || lastVerbosityActivity.map({ now - $0 >= 20 }) == true {
-                lastVerbosityActivity = nil
-            }
-
-            if type == .keyUp { return held.removeValue(forKey: code) != nil }
-            guard type == .keyDown else { return false }
-            if isRepeat {
-                guard let press = held[code] else { return false }
-                if press == .verbosityNavigation, lastVerbosityActivity != nil {
-                    lastVerbosityActivity = now
-                }
-                return true
-            }
-            // A fresh down starts a new press even if the tap missed the previous release.
-            held.removeValue(forKey: code)
-            let modifiers = flags.intersection(Self.modifierMask)
-            let isArrow = SpeechArrow(rawValue: code) != nil
-            if isArrow, modifiers.subtracting(.maskSecondaryFn) == SpeechArrow.modifiers,
-               enabled || nativeArrowsDuringSetup() {
-                lastVerbosityActivity = nil
-                held[code] = .command
-                return true
-            }
-            guard enabled else { return false }
-
-            if code == Int64(kVK_ANSI_V), modifiers == Self.voiceOverModifiers {
-                lastVerbosityActivity = lastVerbosityActivity == nil ? now : nil
-                held[code] = .command
-                return true
-            }
-            guard lastVerbosityActivity != nil else { return false }
-
-            if isArrow, modifiers.subtracting(.maskSecondaryFn).isEmpty {
-                lastVerbosityActivity = now
-                held[code] = .verbosityNavigation
-                return true
-            }
-
-            lastVerbosityActivity = nil
-            switch (code, modifiers) {
-            case (Int64(kVK_Space), []), (Int64(kVK_Return), []), (Int64(kVK_Escape), []),
-                 (Int64(kVK_Tab), .maskSecondaryFn):
-                held[code] = .command
-                return true
-            default:
-                return false
-            }
         }
     }
 

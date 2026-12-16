@@ -72,13 +72,13 @@ public enum MenuBarOwner {
     }
 }
 
-package final class MenuNavigationPlugin: GlobalPlugin {
+final class MenuNavigationPlugin: GlobalPlugin {
     static var menuBarPid: pid_t = 0
     private var lastItem: AXUIElement?
     private var lastSpoken: (AXUIElement, Date)?
     private var typed = "", typedAt = Date.distantPast
 
-    package required init() {
+    required init() {
         super.init()
         let cat = "Menus"
         for key in ["upArrow", "downArrow", "leftArrow", "rightArrow", "home", "end", "pageUp", "pageDown"] {
@@ -102,7 +102,7 @@ package final class MenuNavigationPlugin: GlobalPlugin {
         InputManager.onPassThrough = { [weak self] g in self?.passedThrough(g) }
     }
 
-    package override func script(for gesture: KeyboardGesture) -> Script? {
+    override func script(for gesture: KeyboardGesture) -> Script? {
         // On the menu bar's titles (Mac style): the bar's own keys, by the usual lookup.
         if Self.heldBar != nil, let s = super.script(for: gesture), s.name.hasPrefix("menuBar_") { return s }
         let key = gesture.keyName
@@ -141,60 +141,44 @@ package final class MenuNavigationPlugin: GlobalPlugin {
         return out
     }
     private var webMenu: AXUIElement?
-    private var webMenuOpenedAt = Date.distantPast
-    private var webItem: AXUIElement?
+    private var webIndex = 0
 
     private func webMenu(_ g: KeyboardGesture) {
         guard let menu = AXHandler.shared.openMenus.last else { g.send(); return }
-        let openedAt = AXHandler.shared.menuOpenedAt
-        webMenuKey(g.keyName, menu: menu, openedAt: openedAt, items: Self.webMenuItems(menu), focused: {
-            AXUIElementCreateApplication(menu.pid).element(kAXFocusedUIElementAttribute)
-        }) { g.send() }
-    }
-
-    package func webMenuKey(_ key: String, menu: AXUIElement, openedAt: Date, items: [AXUIElement],
-                    focused: () -> AXUIElement?, passThrough: () -> Void) {
-        if webMenu?.isSame(menu) != true || webMenuOpenedAt != openedAt {
+        let items = Self.webMenuItems(menu)
+        guard !items.isEmpty else { g.send(); return }
+        if webMenu.map({ !$0.isSame(menu) }) ?? true {
+            // A menu new to us: start on the item the page has focused or checked, else before the first.
             webMenu = menu
-            webMenuOpenedAt = openedAt
-            webItem = focused()
+            let focused = AXUIElementCreateApplication(menu.pid).element(kAXFocusedUIElementAttribute)
+            webIndex = items.firstIndex { i in focused.map { i.isSame($0) } ?? false } ?? -1
         }
-        guard !items.isEmpty else { webItem = nil; Tones.edge(); return }
-
-        let current = webItem.flatMap { selected in items.firstIndex { $0.isSame(selected) } }
         let n = items.count
-        let index: Int
-        switch key {
-        case "downArrow": index = current.map { ($0 + 1) % n } ?? 0
-        case "upArrow": index = current.map { $0 == 0 ? n - 1 : $0 - 1 } ?? n - 1
-        case "home": index = 0
-        case "end": index = n - 1
+        switch g.keyName {
+        case "downArrow": webIndex = (webIndex + 1) % n
+        case "upArrow": webIndex = webIndex <= 0 ? n - 1 : webIndex - 1
+        case "home": webIndex = 0
+        case "end": webIndex = n - 1
         default:
-            // If the previously spoken item disappeared, read a fresh choice before a key can press it.
-            if let current {
-                let item = items[current]
-                if key == "rightArrow", item.elements(kAXChildrenAttribute).first(where: { $0.role == "AXMenu" }) == nil,
-                   (item.attr("AXHasPopup") as? Bool) != true, item.string("AXPopupValue") == nil {
-                    Tones.edge(); return
-                }
-                let r = AXUIElementPerformAction(item, kAXPressAction as CFString)
-                Log.io("web menu: press \"\(Log.words(item.string(kAXTitleAttribute) ?? ""))\" → \(describeError(r))")
-                if r == .success { Tones.press(); webMenu = nil }
-                else if focused()?.isSame(item) == true { passThrough() }
-                else { Tones.edge() }
-                return
+            let i = max(0, min(webIndex, n - 1))
+            let item = items[i]
+            if g.keyName == "rightArrow", item.elements(kAXChildrenAttribute).first(where: { $0.role == "AXMenu" }) == nil,
+               (item.attr("AXHasPopup") as? Bool) != true, item.string("AXPopupValue") == nil {
+                Tones.edge(); return
             }
-            index = 0
+            let r = AXUIElementPerformAction(item, kAXPressAction as CFString)
+            Log.io("web menu: press \"\(Log.words(item.string(kAXTitleAttribute) ?? ""))\" → \(describeError(r))")
+            if r == .success { Tones.press(); webMenu = nil } else { g.send() }
+            return
         }
-        let item = items[index]
-        webItem = item
+        let item = items[webIndex]
         _ = item.set(kAXFocusedAttribute, kCFBooleanTrue)   // the page's own highlight follows, where it can
         let obj = ObjectFactory.make(item)
         API.setFocusObject(obj, ancestors: API.focusAncestors)
         lastSpoken = (item, Date())
         // Its place among all the items: the groups made every item "1 of 1".
         var parts = Speech.objectPropertiesSpeech(obj, reason: .focus).filter { !Phrases.isPosition($0) }
-        parts.append(Phrases.position(index + 1, of: n))
+        parts.append(Phrases.position(webIndex + 1, of: n))
         Speech.cancel()
         Speech.speakMessage(Speech.joined(parts))
     }
@@ -751,7 +735,7 @@ package final class MenuNavigationPlugin: GlobalPlugin {
     private var settlingSelection: AXUIElement?
     private var settleScheduled = false
 
-    package override func handleEvent(_ event: Event, next: () -> Void) {
+    override func handleEvent(_ event: Event, next: () -> Void) {
         // A real move of the focus lets go of the held bar, silently; the event is then handled as always (issue 353).
         if Self.heldBar != nil,
            MenuBarOwner.letsGoOfBar(event.kind, isWhereItCameFrom: event.kind == .gainFocus && event.obj.isSameElement(as: Self.cameFrom)) {

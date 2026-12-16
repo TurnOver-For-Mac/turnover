@@ -59,25 +59,23 @@ public enum InputManager {
     /// NVDA's sleep mode (NVDA+Shift+Z, Windows style): for these processes TurnOver says nothing and passes every key
     /// on, but the one that wakes it (12 Oct 2026). Not saved: as NVDA, until pressed again or TurnOver quits.
     nonisolated(unsafe) private static var _asleep: Set<pid_t> = []        // under `lock`
+    nonisolated(unsafe) private static var _asleepBundles: Set<String> = []  // under `lock`: the key tap knows the front app by bundle
     nonisolated public static func isAsleep(_ pid: pid_t) -> Bool {
-        guard KeySettings.current.windowsKeys, pid > 0 else { return false }
+        guard KeySettings.current.windowsKeys else { return false }
         lock.lock(); defer { lock.unlock() }; return _asleep.contains(pid)
     }
-
-    /// A sleeping instance has a single lifetime, including for the keyboard tap.
-    package static func forgetSleep(_ pid: pid_t) {
-        lock.lock(); defer { lock.unlock() }
-        _asleep.remove(pid)
+    nonisolated public static func isAsleep(bundle: String) -> Bool {
+        guard KeySettings.current.windowsKeys, !bundle.isEmpty else { return false }
+        lock.lock(); defer { lock.unlock() }; return _asleepBundles.contains(bundle)
     }
-
+    /// True when the process is now asleep.
     public static func toggleSleep(_ pid: pid_t) -> Bool {
-        guard pid > 0 else { return false }
+        let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
         lock.lock(); defer { lock.unlock() }
-        if _asleep.remove(pid) != nil { return false }
-        _asleep.insert(pid)
-        return true
+        if _asleep.remove(pid) != nil { _asleepBundles.remove(bundle); return false }
+        _asleep.insert(pid); _asleepBundles.insert(bundle); return true
     }
-    static let sleepBindings = ["kb:turnover+shift+z", "kb(desktop):turnover+shift+s"]
+    static let sleepKey = normalizeGestureIdentifier("kb:turnover+shift+z")
 
     /// The app in front when it is a direct app (Config.Applications.directApps): its keys go to it alone, straight
     /// from the key tap, and nothing of it is said. Set by the lead watcher as apps come forward; read on the keyboard
@@ -133,8 +131,7 @@ public enum InputManager {
         // which key it goes on as is asked then.
         if !taken, ScriptHandler.keysMustWaitTheirTurn {
             Log.io("input \(gesture.logDescription()) sent on behind the keys TurnOver is still sending")
-            ScriptHandler.queueInOrder(gesture, lookUp: false, notes: false, masked: false, mayGoOnAsAnother: ordinary,
-                                       allowsFocusMovement: isMovementKey(gesture))
+            ScriptHandler.queueInOrder(gesture, lookUp: false, notes: false, masked: false, mayGoOnAsAnother: ordinary)
             return true
         }
         if !taken, ordinary {
@@ -145,16 +142,6 @@ public enum InputManager {
             }
         }
         return taken
-    }
-
-    /// Movement can continue across focus changes caused by earlier keys in the lane. Other physical keys
-    /// keep the focus where they were typed.
-    private static func isMovementKey(_ gesture: KeyboardGesture) -> Bool {
-        guard gesture.modifiers.subtracting(.shift).isEmpty else { return false }
-        switch gesture.keyName {
-        case "tab", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "pageUp", "pageDown": return true
-        default: return false
-        }
     }
 
     private static func decideKeyDown(_ gesture: KeyboardGesture) -> Bool {
@@ -188,7 +175,7 @@ public enum InputManager {
         // buffer): "Higgs", Escape, then "en." was echoed as "Higgsen".
         let endsWord = !typing && gesture.keyName != "backspace"
         let saysWord = ["enter", "numpadEnter", "tab"].contains(gesture.keyName) && gesture.modifiers.isEmpty
-        SayAll.keyArrivedDuringSayAll.value = SayAll.localReaderIsRunning
+        SayAll.keyArrivedDuringSayAll.value = SayAll.isRunning
         // Set by the lookup below, which runs before this block does (17 Nov 2026).
         let sparesSpeech = Locked(false)
         DispatchQueue.main.async {
@@ -230,8 +217,7 @@ public enum InputManager {
         // What the user types is never written down: a password typed where TurnOver thought a password field was
         // went into the log character by character (5 Oct 2026), and every e-mail typed was there too. A typed key
         // is logged as just that; a key that runs a script (browse mode's single letters) by its name.
-        let masksKey = script?.masksKeyInLog == true || API.focusObject?.role == .passwordEdit
-        Log.io("input \(gesture.logDescription(commandName: script?.name, secure: masksKey))")
+        Log.io("input \(gesture.logDescription(commandName: script?.name, secure: API.focusObject?.role == .passwordEdit))")
 
         // Never type into one place while saying another. TurnOver had put its focus on a system dialog's password
         // field ("Password, password edit") while macOS left the keyboard in Mail: the password went into an e-mail
@@ -285,11 +271,11 @@ public enum InputManager {
         // Sleep mode: the app has the key, but only after TurnOver's own screens above (its menu opened over a sleeping
         // app could not be closed, the code review, 12 Oct 2026).
         if let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, isAsleep(front),
-           script?.name != "sleepMode" {
+           !gesture.identifiers.map(normalizeGestureIdentifier).contains(sleepKey) {
             return false
         }
 
-        if KeySettings.current.speakCommandKeys, script?.masksKeyInLog != true, gesture.shouldReportAsCommand {
+        if KeySettings.current.speakCommandKeys, gesture.shouldReportAsCommand {
             DispatchQueue.main.async { Speech.speakMessage(gesture.displayName) }
         }
 
@@ -332,10 +318,9 @@ public enum InputManager {
     /// NVDA: _handleInputHelp — the key's name, then what it does.
     private static var lastHelpEscape = Date.distantPast
     public static func handleInputHelp(_ gesture: KeyboardGesture, script: Script?) {
-        // Escape twice leaves input help (6 Oct 2026), as do the keyboard help shortcuts.
+        // Escape twice leaves input help (6 Oct 2026), as well as TurnOver 1.
         if gesture.keyName == "escape", gesture.modifiers.isEmpty {
-            guard !gesture.isRepeat else { return }
-            if Date().timeIntervalSince(lastHelpEscape) < 0.8 { toggleInputHelp(); return }
+            if Date().timeIntervalSince(lastHelpEscape) < 0.8 { lastHelpEscape = .distantPast; toggleInputHelp(); return }
             lastHelpEscape = Date()
             Speech.speakMessage(String(localized: "escape; press again to leave input help", comment: "Spoken message"))
             return
@@ -346,7 +331,6 @@ public enum InputManager {
     }
 
     public static func toggleInputHelp() {
-        lastHelpEscape = .distantPast
         isInputHelpActive.toggle()
         onInputHelpChanged?(isInputHelpActive)
         Speech.speakMessage(isInputHelpActive ? String(localized: "input help on", comment: "Spoken message") : String(localized: "input help off", comment: "Spoken message"))

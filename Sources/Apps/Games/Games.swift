@@ -232,8 +232,7 @@ public enum Games {
             Log.io("games (\(source)): a line dropped, no game in front (\(front.bundleIdentifier ?? "?"))")
             return
         }
-        // Friends' names and chat can appear here (code review, 16 Oct 2026).
-        Log.io("games (\(source)): \(Log.words(String(t.prefix(160))))")
+        if Speech.logsWords { Log.io("games (\(source)): \(t.prefix(160))") } else { Log.io("games (\(source)): [\(t.count) characters]") }   // friends' names and chat (code review, 16 Oct 2026)
         if interrupting { Speech.cancel() }
         Speech.speakNews(t)
     }

@@ -13,10 +13,6 @@ extension ExcelAppModule {
     nonisolated private static let queue = DispatchQueue(label: "turnover.excelscript", qos: .userInitiated)
 
     nonisolated static func run(_ body: String) -> String? {
-        runScript(body)?.stringValue
-    }
-
-    nonisolated private static func runScript(_ body: String) -> NSAppleEventDescriptor? {
         var error: NSDictionary?
         let r = NSAppleScript(source: "with timeout of 60 seconds\ntell application \"Microsoft Excel\"\n\(body)\nend tell\nend timeout")?.executeAndReturnError(&error)
         if let error {
@@ -26,7 +22,7 @@ extension ExcelAppModule {
             }
             return nil
         }
-        return r
+        return r?.stringValue
     }
 
     func declareNVDAKeys() {
@@ -48,14 +44,13 @@ extension ExcelAppModule {
             Self.queue.async {
                 let sheets = (Self.run("return name of every worksheet of active workbook as list") ?? "")
                 let sheetList = Self.run("set out to \"\"\nrepeat with s in (every worksheet of active workbook)\nset out to out & name of s & linefeed\nend repeat\nreturn out") ?? sheets
-                let notes = ExcelNote.read(from: Self.runScript("""
-                    set out to {}
+                let notes = Self.run("""
+                    set out to ""
                     repeat with c in (every Excel comment of active sheet)
-                        set cellAddress to (get address of (parent of c) without row absolute and column absolute)
-                        set end of out to {cellAddress, (Excel comment text c)}
+                        set out to out & (get address of (parent of c) without row absolute and column absolute) & tab & (Excel comment text c) & linefeed
                     end repeat
                     return out
-                    """))
+                    """) ?? ""
                 onMain {
                     var items: [MenuItem] = []
                     for name in sheetList.components(separatedBy: .newlines) where !name.isEmpty {
@@ -63,9 +58,11 @@ extension ExcelAppModule {
                             Self.queue.async { _ = Self.run("activate object worksheet \"\(name.replacingOccurrences(of: "\"", with: "\\\""))\" of active workbook") }
                         }))
                     }
-                    for note in notes {
-                        items.append(MenuItem("Note at \(note.address): \(note.text)", .action {
-                            Self.queue.async { _ = Self.run(note.selectionScript) }
+                    for line in notes.components(separatedBy: .newlines) where !line.isEmpty {
+                        let parts = line.components(separatedBy: "\t")
+                        let address = parts[0], text = parts.dropFirst().joined(separator: " ")
+                        items.append(MenuItem("Note at \(address): \(text)", .action {
+                            Self.queue.async { _ = Self.run("select range \"\(address)\" of active sheet") }
                         }))
                     }
                     if items.isEmpty { Speech.speakMessage(String(localized: "no sheets or notes found", comment: "Spoken message")); return }
@@ -108,26 +105,5 @@ extension ExcelAppModule {
             }
         }
         next(row, column)
-    }
-}
-
-nonisolated package struct ExcelNote: Sendable {
-    package let address: String
-    package let text: String
-
-    // 11 Dec 2026 audit: note text can contain tabs and newlines, so return each address and note as a pair.
-    package static func read(from result: NSAppleEventDescriptor?) -> [Self] {
-        guard let result else { return [] }
-        return (0..<result.numberOfItems).compactMap { index in
-            guard let pair = result.atIndex(index + 1), pair.numberOfItems == 2,
-                  let address = pair.atIndex(1)?.stringValue, !address.isEmpty,
-                  let text = pair.atIndex(2)?.stringValue else { return nil }
-            return Self(address: address, text: text)
-        }
-    }
-
-    package var selectionScript: String {
-        let escaped = address.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        return "select range \"\(escaped)\" of active sheet"
     }
 }

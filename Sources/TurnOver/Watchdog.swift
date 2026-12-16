@@ -10,7 +10,6 @@
 import Foundation
 import AppKit
 import TurnOverCore
-import TurnOverControl
 import TurnOverSpeech
 
 final class Watchdog: Sendable {
@@ -66,7 +65,7 @@ final class Watchdog: Sendable {
         let beat = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
             heartbeat.beat(at: Date(), recoveryBypass: {
-                WatchdogHeartbeat.diagnose { Log.error("watchdog: the main thread is back") }
+                Log.error("watchdog: the main thread is back")
                 return MainActor.assumeIsolated { Coexist.on && !self.mayResumeKeys() }
             }, setBypass: { KeyboardHandler.bypass = $0 })
         }
@@ -82,7 +81,6 @@ final class Watchdog: Sendable {
         t.start()
     }
 
-    // Never wait for the writer on the heartbeat thread, even on the sleeping path.
     nonisolated private func check() {
         let coexist = Coexist.on
         var endedHelper = false
@@ -96,12 +94,12 @@ final class Watchdog: Sendable {
             HandOver.bringVoiceOverBack("watchdog: still stuck after the wake")
             return
         case .waitForWake:
-            WatchdogHeartbeat.diagnose { Log.error("watchdog: still stuck, but the Mac is asleep, locked or just awake; no relaunch yet") }
+            Log.error("watchdog: still stuck, but the Mac is asleep, locked or just awake; no relaunch yet")
             return
         case .relaunch(let stuck):
             relaunch(stuckFor: stuck)
         case .trip(let stuck, let sleeping):
-            if endedHelper { WatchdogHeartbeat.diagnose { Log.error("VoiceOver quiet: helper ended by the watchdog (TurnOver stuck); VoiceOver heard") } }
+            if endedHelper { Log.error("VoiceOver quiet: helper ended by the watchdog (TurnOver stuck); VoiceOver heard") }
             reportTrip(stuck: stuck, sleeping: sleeping, coexist: coexist)
         }
     }
@@ -110,10 +108,9 @@ final class Watchdog: Sendable {
         // The Mac asleep, locked or just awake: the beat stopped because the Mac did, not TurnOver. Keys through, but
         // VoiceOver left as it is and nothing announced. Each wake said "TurnOver is not responding" in the
         // system's voice, several copies over each other (22 Oct 2026), while TurnOver was simply waking.
-        WatchdogHeartbeat.diagnose {
-            Log.error("watchdog: the main thread has not run for \(Int(stuck)) s\(sleeping ? " (the Mac asleep, locked or just awake)" : ""); letting keys through\(sleeping ? "" : " and turning VoiceOver back on")")
-            Log.error("watchdog: the main thread last began \(Core.mainWorkDescription())")
-        }
+        Log.error("watchdog: the main thread has not run for \(Int(stuck)) s\(sleeping ? " (the Mac asleep, locked or just awake)" : ""); letting keys through\(sleeping ? "" : " and turning VoiceOver back on")")
+        // What it was in (17 Nov 2026: two 6 s stalls on 16 Nov left no trace of their cause).
+        Log.error("watchdog: the main thread last began \(Core.mainWorkDescription())")
         // Coexisting: VoiceOver's sound back first, since the tap silencing it would otherwise outlive a hang (18 Oct
         // 2026), and the warning in the system's own voice, the only one left.
         if coexist {
@@ -133,16 +130,10 @@ final class Watchdog: Sendable {
     /// never make recovery depend on it finishing (#155, 28 Oct 2026).
     nonisolated private static let warning = RecoveryWarning()
     nonisolated static func sayOutside(_ text: String) {
-        if Coexist.on && KeySettings.current.useVoiceOverSpeech {
-            DispatchQueue.global(qos: .userInitiated).async {
-                if !VoiceOverOutput.announce(text) { warning.say(text) }
-            }
-        } else {
-            warning.say(text)
-        }
+        warning.say(text)
     }
     nonisolated static func waitForSaying() {
-        if !warning.wait() { WatchdogHeartbeat.diagnose { Log.error("speech: the recovery warning exceeded two seconds; continuing recovery") } }
+        if !warning.wait() { Log.error("speech: the recovery warning exceeded two seconds; continuing recovery") }
     }
 
     /// The speech queue stuck (SpeechPlayer.onQueueStuck): told with the system's voice, which needs nothing of
@@ -160,7 +151,7 @@ final class Watchdog: Sendable {
         let seconds = stall.seconds, old = stall.player
         let began = Date().addingTimeInterval(-seconds)
         guard !graceCovers(stallBegan: began) else { return false }
-        if inGrace { WatchdogHeartbeat.diagnose { Log.info("speech: the speech queue stuck \(Int(seconds)) s ago, after the Mac woke; a fresh speech player now") } }
+        if inGrace { Log.info("speech: the speech queue stuck \(Int(seconds)) s ago, after the Mac woke; a fresh speech player now") }
         let attempt = SpeechRecoveryAttempt<SpeechPlayer>()
         // Audio teardown can block as well: rejected candidates leave both main and this recovery watcher free.
         defer { attempt.expire(); attempt.discardOffThread() }
@@ -177,9 +168,9 @@ final class Watchdog: Sendable {
                     Speech.player = fresh
                     fresh.carryUnheard(from: old)   // what was asked while the old queue was stuck is said, not lost (27 Nov 2026)
                     old.retire()   // 22 Nov 2026, issue 350: kept alive for good, and its audio shut down on its own queue once that is free; this returns at once. Not in Speech.player's didSet: tests swap players back.
-                    WatchdogHeartbeat.diagnose { Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place") }
+                    Log.error("speech: the speech queue was stuck for \(Int(seconds)) s; a fresh speech player in its place")
                 } }
-            } catch { WatchdogHeartbeat.diagnose { Log.error("speech: no fresh speech player (\(error)); restarting TurnOver") } }
+            } catch { Log.error("speech: no fresh speech player (\(error)); restarting TurnOver") }
         }
         builder.name = "turnover.speech.rebuild"
         builder.start()
@@ -188,21 +179,20 @@ final class Watchdog: Sendable {
         attempt.expire()   // a builder or queued main callback finishing after this cannot install
         guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
         guard !inGrace else { return false }
-        WatchdogHeartbeat.diagnose { Log.error("speech: the speech queue has not run for \(Int(seconds)) s; restarting TurnOver") }
+        Log.error("speech: the speech queue has not run for \(Int(seconds)) s; restarting TurnOver")
         Self.sayOutside(String(localized: "TurnOver's voice stopped. Restarting TurnOver.", comment: "Spoken message"))
         Self.waitForSaying()
         // The queue or reader choice can change while the warning is being said. Do not restart a recovered
         // reader or restart during a new sleep/lock grace (#155, 28 Oct 2026).
         guard stall.isStillStalled, SpeechPlayer.current === old else { return true }
         guard !inGrace else { return false }
-        guard heartbeat.claimSpeechRelaunch() else { return true }
         try? FileManager.default.createDirectory(at: AppPaths.file("restarting").deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: AppPaths.file("restarting").path, contents: nil)
         relaunch(stuckFor: seconds)
     }
 
     nonisolated private func relaunch(stuckFor: TimeInterval) -> Never {
-        WatchdogHeartbeat.diagnose { Log.error("watchdog: still stuck after \(Int(stuckFor)) s; relaunching TurnOver") }
+        Log.error("watchdog: still stuck after \(Int(stuckFor)) s; relaunching TurnOver")
         // The new TurnOver is told which process it replaces, and ends it if it's still here; this one leaves with
         // _exit, which runs no exit handlers (an audio call in one hung, and the old TurnOver lived on beside the new:
         // a tester's echo of copies, 20 Oct 2026).

@@ -144,7 +144,7 @@ nonisolated package struct WebBufferCollection: Sendable {
             if subrole == "AXSecureTextField" {
                 let safe: Set<String> = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                     kAXHelpAttribute, kAXParentAttribute, kAXWindowAttribute, kAXEnabledAttribute, kAXFocusedAttribute,
-                    kAXPositionAttribute, kAXSizeAttribute, kAXIdentifierAttribute, "AXDOMIdentifier", kAXTitleUIElementAttribute, "AXRequired"]
+                    kAXPositionAttribute, kAXSizeAttribute, kAXIdentifierAttribute, kAXTitleUIElementAttribute, "AXRequired"]
                 wanted = wanted.filter { safe.contains($0) }
             }
             let batch = element.attributesResult(wanted)

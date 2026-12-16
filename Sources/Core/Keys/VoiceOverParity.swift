@@ -15,9 +15,12 @@ extension VoiceOverKeysPlugin {
 
         // MARK: Help (VO-H, VO-H-H, VO-Shift-F)
         add("helpMenu", String(localized: "The help menu; pressed twice, the commands (VO-H, VO-H-H)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+h"]) { g in
-            guard !g.isRepeat else { return }
             if count() > 0 { TurnOverMenu.shared.close(); GlobalCommands.openShortcutsList(); return }
-            TurnOverMenu.shared.openVoiceOverHelp(findCommands: Self.findCommandsMenu)
+            TurnOverMenu.shared.openList("Help", items: [
+                MenuItem("Commands", .action { GlobalCommands.openShortcutsList() }),
+                MenuItem("Keyboard help", .action { InputManager.toggleInputHelp() }),
+                MenuItem("Find commands", .action { Self.findCommandsMenu() }),
+            ])
         }
         add("findCommandsMenu", String(localized: "The find commands: bold, headings, links… (VO-Shift-F)", comment: "A command, as the key list and keyboard help say it"), ["kb:turnover+shift+f"]) { _ in Self.findCommandsMenu() }
 

@@ -6,15 +6,12 @@ import TurnOverAX
 import AXFixtures
 import os
 
-private func activationPage(live: Bool, near: Bool = false, tail: Int = 0, duplicate: Bool = false, nativeFocus: Int = 0,
-                            newOrder: [Int]? = nil, duplicateIdentifier: Bool = false,
-                            duplicateLabel: String = "Yes, delete them") -> AXFixture {
+private func activationPage(live: Bool, near: Bool = false, tail: Int = 0, duplicate: Bool = false, nativeFocus: Int = 0) -> AXFixture {
     let fillers = Array(100..<3300)
     let button = live ? 20 : 10
     var children = near ? [2] + fillers : fillers + [button]
     if tail > 0 { children = [button] + Array(fillers.prefix(tail)) }
     if duplicate { children.append(30) }
-    if let newOrder { children = newOrder }
     var nodes: [AXFixture.Node] = [
         .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/activation"), "AXChildren": .elements(children), "AXParent": .element(1)]),
         .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXFocusedUIElement": .element(nativeFocus)]),
@@ -23,19 +20,17 @@ private func activationPage(live: Bool, near: Bool = false, tail: Int = 0, dupli
     nodes += fillers.map { .init(id: $0, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Public older message \($0)"), "AXParent": .element(0)]) }
     if live {
         nodes += [
-            .init(id: 20, attrs: ["AXRole": .string("AXButton"), "AXIdentifier": .string("public-answer-delete"), "AXParent": .element(near ? 2 : 0), "AXChildren": .elements([21])], actions: ["AXPress"]),
+            .init(id: 20, attrs: ["AXRole": .string("AXButton"), "AXParent": .element(near ? 2 : 0), "AXChildren": .elements([21])], actions: ["AXPress"]),
             .init(id: 21, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(20), "AXChildren": .elements([22])]),
             .init(id: 22, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(21), "AXChildren": .elements([23, 24])]),
             .init(id: 23, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Yes, delete"), "AXParent": .element(22)]),
             .init(id: 24, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("them"), "AXParent": .element(22)]),
         ]
     } else {
-        nodes.append(.init(id: 10, attrs: ["AXRole": .string("AXButton"), "AXIdentifier": .string("public-answer-delete"), "AXTitle": .string("Yes, delete them"), "AXParent": .element(near ? 2 : 0)], actions: ["AXPress"]))
+        nodes.append(.init(id: 10, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Yes, delete them"), "AXParent": .element(near ? 2 : 0)], actions: ["AXPress"]))
     }
-    if duplicate || duplicateIdentifier {
-        var attributes: [String: AXFixture.Value] = ["AXRole": .string("AXButton"), "AXTitle": .string(duplicateLabel), "AXParent": .element(0)]
-        if duplicateIdentifier { attributes["AXIdentifier"] = .string("public-answer-delete") }
-        nodes.append(.init(id: 30, attrs: attributes, actions: ["AXPress"]))
+    if duplicate {
+        nodes.append(.init(id: 30, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Yes, delete them"), "AXParent": .element(0)], actions: ["AXPress"]))
     }
     return .init(app: "Public activation trial", bundle: "test.activation", recorded: "synthetic", root: 0, application: 1, focus: 0, nodes: nodes)
 }
@@ -130,10 +125,9 @@ func activationRecoveryTests() {
                 if let previousType { AppModuleHandler.shared.register(previousType, for: moduleID) }
                 else { AppModuleHandler.shared.unregister(bundleIdentifier: moduleID) }
             }
+            let revision = page.buffer.revision
             pressDeadButton(page, vo: true)
             spinUntil { AXReplay.sets.contains { $0.id == 20 && $0.attribute == kAXFocusedAttribute } }
-            // A fresh copy may be needed to identify the control before requesting native focus.
-            let revision = page.buffer.revision
             awaitQuiet()
             check(AXReplay.sets.contains { $0.id == 20 && $0.attribute == kAXFocusedAttribute }, "Claude's keyboard path requested the recovered button")
             expect(sent.value, [], "no Return before native focus confirms")
@@ -146,9 +140,7 @@ func activationRecoveryTests() {
         }
     }
     test("activation recovery: Claude keyboard deadline reports failure and never presses late") {
-        // Keep the target in a small container so the shared deadline is spent waiting for
-        // native focus. The tests above already exercise recovering through a long page.
-        withActivationPage(longDeadline: false, tail: 12) { page, words in
+        withActivationPage(longDeadline: false) { page, words in
             let moduleID = "pid.900020"
             let previousType = AppModuleHandler.shared.moduleType(for: moduleID)
             let previousPoster = KeyboardGesture.poster
@@ -179,7 +171,7 @@ func activationRecoveryTests() {
             expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [20], "dead element's cached parent takes priority")
         }
     }
-    test("activation recovery: one fresh-copy retry resolves a stable identifier at its rebuilt position") {
+    test("activation recovery: one fresh-copy retry resolves the same name nearest the old position") {
         let reads = OSAllocatedUnfairLock(initialState: 0)
         withActivationPage(tail: 700, collect: { root, focus, request in
             reads.withLock { $0 += 1 }
@@ -193,32 +185,11 @@ func activationRecoveryTests() {
             check(!words().contains("nothing to activate"), "fresh-copy success completes the press")
         }
     }
-    test("activation recovery: repeated labels follow a stable control through reordering") {
+    test("activation recovery: repeated labels use the old position rather than the last matching button") {
         withActivationPage(tail: 100, duplicate: true) { page, _ in
-            AXReplay.load(activationPage(live: true, duplicate: true, newOrder: [30, 101, 20]))
             pressDeadButton(page)
             awaitRecovery { !pressed().isEmpty }
-            expect(pressed(), [20], "the button at the old offset belongs to another choice")
-        }
-    }
-    test("activation recovery: a missing target cannot press a same-name control at its old offset") {
-        withActivationPage(tail: 100, duplicate: true) { page, words in
-            AXReplay.load(activationPage(live: true, duplicate: true, newOrder: [30, 101]))
-            pressDeadButton(page)
-            awaitRecovery { words().contains("nothing to activate") }
-            expect(pressed(), [], "the old element ID is not in the page, and the name alone is insufficient")
-        }
-    }
-    for label in ["Yes, delete them", "Keep the items"] {
-        test("activation recovery: a duplicated identifier cannot authorize a press when the other label is \(label)") {
-            withActivationPage(tail: 12) { page, words in
-                AXReplay.load(activationPage(live: true, newOrder: [20, 101, 30], duplicateIdentifier: true,
-                                             duplicateLabel: label))
-                pressDeadButton(page)
-                awaitRecovery { !pressed().isEmpty || words().contains("nothing to activate") }
-                expect(pressed(), [], "neither replacement can be identified as the original control")
-                check(words().contains("nothing to activate"), "ambiguity is reported as a failed recovery")
-            }
+            expect(AXReplay.actions.filter { $0.action == "AXPress" }.map(\.id), [20], "the distant identical button is never pressed")
         }
     }
     test("activation recovery: app departure rejects a result even before the focus interceptor catches up") {

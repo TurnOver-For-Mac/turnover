@@ -65,7 +65,7 @@ private func withClaudeProgress(overrideSpeechBusy: Bool = true, _ body: (Claude
     module.progressNow = { trial.now }
     if overrideSpeechBusy { module.progressSpeechBusy = { trial.speechBusy } }
     module.progressScheduler = { delay, callback in
-        expect(delay, 0.5, "held progress is checked promptly")
+        expect(delay, 0.5, "quiet is checked promptly even after the ceiling")
         trial.callbacks.append(callback)
     }
     defer {
@@ -336,12 +336,14 @@ func progressOutputTests() {
         expect(ClaudeProgressReadiness.decision(keyQuietFor: 1.5, speechBusy: false), .release)
     }
 
-    test("Claude progress: a 20-second-old line is spoken once when keys go quiet") {
+    test("Claude progress: ceiling retains a real event until speech and keys are quiet, once") {
         withClaudeProgress { trial, module in
             trial.event(2, module: module)
             expect(trial.forwarded, 0, "busy speech holds the production live-region event")
-            trial.poll(after: 18.5)
-            check(trial.said.isEmpty, "busy speech holds the line")
+            trial.poll(after: 59)
+            trial.poll(after: 1)
+            check(trial.said.isEmpty, "the ceiling cannot interrupt reading")
+            check(module.progressHeldSince(session: "https://example.com/progress-a") != nil, "the line survives its ceiling")
             trial.speechBusy = false
             InputManager.lastKeyDownAt = trial.now
             trial.poll(after: 1)
@@ -354,74 +356,48 @@ func progressOutputTests() {
         }
     }
 
-    test("Claude progress: a line exactly 30 seconds old can still be spoken") {
+    test("Claude progress: speech becoming idle exactly at the ceiling releases the notice") {
         withClaudeProgress { trial, module in
             trial.event(2, module: module)
-            trial.poll(after: 29)
+            trial.poll(after: 59)
             trial.speechBusy = false
             trial.poll(after: 1)
             expect(trial.said, ["Public task Alpha progress"])
-            check(trial.callbacks.isEmpty, "the polling chain ends after delivery")
+            check(trial.callbacks.isEmpty, "the deadline neither drops the notice nor schedules another release")
         }
     }
 
-    test("Claude progress: stale words are dropped and logged even while Claude is inactive") {
-        withClaudeProgress { trial, module in
-            let savedObserver = Log.observer, savedLevel = Log.level
-            let drops = Locked<[String]>([])
-            Log.level = .io
-            Log.observer = { line in
-                if line.hasPrefix("claude: a held progress line is dropped") { drops.value.append(line) }
-            }
-            defer { Log.observer = savedObserver; Log.level = savedLevel }
-
-            trial.event(2, module: module)
-            trial.poll(after: 20)
-            trial.event(2, module: module)
-            let claudePid = AXHandler.shared.activePid
-            AXHandler.shared.activePid = 0
-            trial.poll(after: 11)
-            check(module.progressHeldSince(session: "https://example.com/progress-a") == nil, "repeating the words did not renew their age")
-            expect(drops.value, ["claude: a held progress line is dropped, 31 s old (conversation …(6 characters))"])
-            check(trial.callbacks.isEmpty, "the polling chain ends after the drop")
-            AXHandler.shared.activePid = claudePid
-            trial.speechBusy = false
-            trial.poll(after: 0.5)
-            check(trial.said.isEmpty, "the expired line is never spoken")
-        }
-    }
-
-    test("Claude progress: new words in the same conversation restart the age limit") {
+    test("Claude progress: a newer same-conversation line replaces the waiting line without resetting its clock") {
         withClaudeProgress { trial, module in
             trial.event(2, module: module)
             let first = module.progressHeldSince(session: "https://example.com/progress-a")
-            trial.poll(after: 20)
+            trial.poll(after: 61)
             trial.event(4, module: module)
-            expect(module.progressHeldSince(session: "https://example.com/progress-a"), first, "the first hold time is still recorded")
+            expect(module.progressHeldSince(session: "https://example.com/progress-a"), first)
             expect(trial.callbacks.count, 1, "replacement does not start a second polling chain")
             trial.speechBusy = false
-            trial.poll(after: 20)
+            trial.poll(after: 0.5)
             expect(trial.said, ["Public task Gamma progress"], "only the newest notice is delivered")
         }
     }
 
-    test("Claude progress: returning to a conversation drops its 31-second-old line") {
+    test("Claude progress: conversation B gets its own clock after A waits 59 seconds, and A survives returning") {
         withClaudeProgress { trial, module in
             trial.event(2, module: module)
             let firstA = module.progressHeldSince(session: "https://example.com/progress-a")
-            trial.poll(after: 30)
+            trial.poll(after: 59)
             trial.load("https://example.com/progress-b")
             trial.event(3, module: module)
             expect(module.progressHeldSince(session: "https://example.com/progress-b"), trial.now, "B starts its own hold")
             expect(module.progressHeldSince(session: "https://example.com/progress-a"), firstA, "A keeps its own clock")
+            trial.poll(after: 1)
             trial.speechBusy = false
             trial.poll(after: 0.5)
             expect(trial.said, ["Public task Beta progress"], "only the current conversation speaks")
             trial.load("https://example.com/progress-a")
             trial.poll(after: 0.5)
-            expect(trial.said, ["Public task Beta progress"], "A is too old when its conversation opens")
-            check(module.progressHeldSince(session: "https://example.com/progress-a") == nil, "A is removed from the queue")
-            check(trial.callbacks.isEmpty, "the polling chain ends")
+            expect(trial.said, ["Public task Beta progress", "Public task Alpha progress"], "A was retained beyond its ceiling")
+            check(trial.callbacks.isEmpty, "all notices delivered once")
         }
     }
 
@@ -457,7 +433,7 @@ func progressOutputTests() {
                     .init(id: 2, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(changedText)]),
                 ])))
                 trial.speechBusy = false
-                trial.poll(after: 20)
+                trial.poll(after: 61)
                 expect(trial.said, [original], "the event's original words survive provider churn")
                 trial.poll(after: 1)
                 expect(trial.said.count, 1, "the saved notice is released once")

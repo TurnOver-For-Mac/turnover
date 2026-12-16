@@ -21,8 +21,8 @@ Command Option Escape lists the running apps: choose one, then force quit it, as
 
 ## Sending feedback
 
-- When something goes wrong, press **Command Control Comma**, then **M**. Choose **Tools**, **Send feedback**, then **Mark a problem**.
-- When you're ready, return to **Tools**, **Send feedback**, and choose a report to save. TurnOver's problem form
+- The moment something goes wrong: **Command Control Comma, J** marks it, and you carry on.
+- When you're ready: the TurnOver menu, Send feedback. A report is saved to your Desktop, and TurnOver's problem form
   opens on GitHub with your build and Mac filled in. Say in a sentence what you were doing and what you expected, and
   drag the report in if you like. Reports on GitHub are public: choose the report without what TurnOver said if
   anything private was on screen.

@@ -15,19 +15,9 @@ nonisolated package enum PluginArchive {
 
     /// Returns the plugin and its temporary folder. Every failed check removes the temporary folder.
     package static func unpack(_ data: Data, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws -> (folder: URL, tmp: URL) {
-        try unpack(data, in: temporaryDirectory, voices: false)
-    }
-
-    /// Only the dedicated, signed VoiceOver provider gets the larger budget.
-    static func unpackVoices(_ data: Data) throws -> (folder: URL, tmp: URL) {
-        try unpack(data, in: FileManager.default.temporaryDirectory, voices: true)
-    }
-
-    private static func unpack(_ data: Data, in temporaryDirectory: URL, voices: Bool) throws -> (folder: URL, tmp: URL) {
-        let limit = voices ? 320 * 1024 * 1024 : maxExpandedBytes
         let fm = FileManager.default
         let tmp = temporaryDirectory.appendingPathComponent("turnover-plugin-\(UUID().uuidString)")
-        try fm.createDirectory(at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         do {
             let zip = tmp.appendingPathComponent("p.zip"), out = tmp.appendingPathComponent("unpacked")
             try data.write(to: zip)
@@ -37,13 +27,6 @@ nonisolated package enum PluginArchive {
             guard entries.count <= maxEntries else { throw failure("it holds more than 256 archive entries") }
             for name in entries where name.hasPrefix("/") || name.hasPrefix("..") || name.split(separator: "/").contains("..") {
                 throw failure("it holds a path outside its folder")
-            }
-            if voices {
-                let paths = entries.map { String($0).lowercased() }
-                guard Set(paths).count == paths.count, entries.allSatisfy({ name in
-                    name.hasPrefix(NaturalVoices.appName + "/") && !name.contains("\\") &&
-                        !name.contains("//") && !name.split(separator: "/").contains(".")
-                }) else { throw failure("unexpected files in the voice download") }
             }
             // Suppress headers and totals so every row describes an entry. The fifth field's leading B/T
             // marks encryption; unzip -P "" still decrypts empty-password ZIPs (review of #127, 27 Oct 2026).
@@ -60,7 +43,7 @@ nonisolated package enum PluginArchive {
             // Count actual decompressed bytes before writing files. On macOS 27.0.1, ZIPs with understated size
             // fields passed both zipinfo and unzip -t, and ditto wrote the larger payload (27 Oct 2026).
             // -p also verifies CRCs; its output is counted and discarded a chunk at a time.
-            _ = try run("unzip", ["-p", "-P", "", zip.path], limit: limit, capture: false)
+            _ = try run("unzip", ["-p", "-P", "", zip.path], limit: maxExpandedBytes, capture: false)
             // Use the same reader for validation and extraction: ditto extracted local entries missing from
             // the central directory that zipinfo and unzip inspected (27 Oct 2026, macOS 27.0.1).
             // -^ preserves names as ditto did; silently stripping controls can merge distinct fixture paths.
@@ -82,19 +65,13 @@ nonisolated package enum PluginArchive {
                     throw failure("it holds something other than plain files")
                 }
                 if value.isRegularFile == true {
-                    guard let size = value.fileSize, size >= 0, size <= limit - total else {
-                        throw failure("it expands beyond \(limit / 1024 / 1024) MiB")
+                    guard let size = value.fileSize, size >= 0, size <= maxExpandedBytes - total else {
+                        throw failure("it expands beyond 16 MiB")
                     }
                     total += size
                 }
             }
             if let enumerationError { throw enumerationError }
-            if voices {
-                guard try fm.contentsOfDirectory(atPath: out.path) == [NaturalVoices.appName] else {
-                    throw failure("unexpected contents in the voice download")
-                }
-                return (out.appendingPathComponent(NaturalVoices.appName, isDirectory: true), tmp)
-            }
             // The library's index tool omits the enclosing folder; a ZIP made by hand may include it.
             func hasManifest(_ url: URL) -> Bool { fm.fileExists(atPath: url.appendingPathComponent("manifest.json").path) }
             guard let folder = hasManifest(out) ? out
@@ -147,7 +124,7 @@ nonisolated package enum PluginArchive {
             if n < 0 && (errno == EINTR || errno == EAGAIN) { continue }
             guard n > 0 else { throw failure("it couldn't be inspected") }
             guard n <= limit - count else {
-                throw failure(capture ? "its archive listing is too large" : limit == 0 ? "it couldn't be unpacked" : "it expands beyond \(limit / 1024 / 1024) MiB")
+                throw failure(capture ? "its archive listing is too large" : limit == 0 ? "it couldn't be unpacked" : "it expands beyond 16 MiB")
             }
             count += n
             if capture { result.append(contentsOf: chunk.prefix(n)) }

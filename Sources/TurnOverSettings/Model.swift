@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
-import AppKit
 import TurnOverControl
 
 @MainActor
@@ -12,28 +11,9 @@ final class Model: ObservableObject {
     @Published var turnedAway = false
     private var refusals = 0
     private var opened = Date()
-    @Published private(set) var section: Pane? = .general
-    private var navigation = SettingsNavigation()
-
-    var usesVoiceOverSpeech: Bool {
-        special("_coexist") as? Bool == true && get("speech", "useVoiceOver") as? Bool == true
-    }
-
-    func selectSection(_ pane: Pane?) {
-        guard pane != section else { return }
-        navigation.selected()
-        section = pane
-    }
-
-    private func navigate(_ fields: [String: Any]) {
-        guard let request = SettingsNavigation.Request(fields) else { return }
-        let decision = navigation.receive(request)
-        guard decision != .alreadySeen else { return }
-        connection?.send(["op": "shown", "request": String(request.id)])
-        guard decision == .open, let pane = Pane(rawValue: request.section) else { return }
-        section = pane
-    }
-
+    /// A section TurnOver asked the window to show (a settings key pressed): with the first state, or on its own
+    /// while the window is open. The sidebar follows it and then clears it.
+    @Published var requestedSection: Pane?
     private var connection: ControlClient.Connection?
 
     init() {
@@ -46,13 +26,14 @@ final class Model: ObservableObject {
         opened = Date()
         connection = ControlClient.Connection(received: { [weak self] message in
             self?.refusals = 0
-            if message["op"] as? String == "show" {
-                self?.navigate(message)
+            if message["op"] as? String == "show", let name = message["section"] as? String {
+                self?.requestedSection = Pane(rawValue: name)
                 return
             }
             guard message["op"] as? String == "state", let json = message["json"] as? String, let data = json.data(using: .utf8),
                   let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-            self?.receiveState(dict)
+            self?.state = dict; self?.connected = true
+            if let name = dict["_showSection"] as? String { self?.requestedSection = Pane(rawValue: name) }
         }, ended: { [weak self] in
             guard let self else { return }
             if !connected, Date().timeIntervalSince(opened) < 1 { refusals += 1 }
@@ -60,16 +41,6 @@ final class Model: ObservableObject {
             retry()
         })
         if let connection { connection.send(["op": "subscribe"]) } else { retry() }
-    }
-
-    private func receiveState(_ state: [String: Any]) {
-        if state["_directControls"] as? Bool == true {
-            NSApp.terminate(nil)
-            return
-        }
-        self.state = state
-        connected = true
-        if let fields = state["_navigation"] as? [String: Any] { navigate(fields) }
     }
 
     private func retry() {

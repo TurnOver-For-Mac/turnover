@@ -19,12 +19,12 @@ package final class MailAppModule: AppModule {
             guard let self, let f = API.focusObject?.element else { g.send(); return }
             self.composeMove(forward: false, from: f, g)
         }.isAvailable = { Self.place.hasPrefix("compose:") }
-        // Up and Down in the message list: TurnOver can read ahead when it supplies the row announcement.
-        script("mail_readAhead", "In the message list: moves to and reads the next or previous message",
+        // Up and Down in the message list: the row is read before Mail has moved to it (MailReadAhead.swift).
+        script("mail_readAhead", "In the message list: reads the next or previous message at once, without waiting for Mail",
                gestures: ["kb:downArrow", "kb:upArrow"], category: "Mail") { [weak self] g in
             guard let self else { g.send(); return }
             self.readAhead(g)
-        }.isAvailable = { Self.place == "messages" && (Self.readsAhead || KeySettings.current.useVoiceOverSpeech) }
+        }.isAvailable = { Self.place == "messages" && Self.readsAhead }
         script("mail_toMailboxes", String(localized: "From the message list: the mailbox list (Shift Tab)", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:shift+tab"], category: "Mail") { [weak self] g in
             guard let self, let f = API.focusObject?.element else { g.send(); return }
             self.focusList("mailboxes", from: f)
@@ -33,7 +33,14 @@ package final class MailAppModule: AppModule {
         // toolbar (8 Oct 2026). Say how many results, and go to them.
         script("mail_submitSearch", String(localized: "Searching: Return searches, says how many results, and goes to them", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:enter"], category: "Mail") { [weak self] g in
             guard let self else { g.send(); return }
-            self.submitSearch(g)
+            g.send()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                guard let self else { return }
+                let title = AXUIElementCreateApplication(self.pid).element(kAXFocusedWindowAttribute)?.string(kAXTitleAttribute) ?? ""
+                if let r = title.range(of: #"\d[\d,]* results?"#, options: .regularExpression) { Speech.speakMessage(String(title[r])) }
+                else if title.lowercased().contains("search") { Speech.speakMessage(String(localized: "no results", comment: "Spoken message")) }
+                if let f = API.focusObject?.element { self.focusList("messages", from: f) }
+            }
         }.isAvailable = {
             // Not the Open and Save panel's own search field (17 Nov 2026): Return there is the panel's.
             guard Self.isInMailsOwnContent else { return false }
@@ -111,11 +118,10 @@ package final class MailAppModule: AppModule {
     static let composeOrder = ["Mail.toField", "Mail.ccField", "Mail.bccField", "Mail.replyToField", "Mail.subjectField",
                                "popup_priority", "popup_from", "popup_signature", "body"]
 
-    /// `defaults write com.turnover.reader mailReadAhead -bool false` turns TurnOver's reading ahead off: it then
-    /// reads when Mail reports its selection, as it did until 10 Nov 2026.
+    /// `defaults write com.turnover.reader mailReadAhead -bool false` turns reading ahead off: the list is then read
+    /// when Mail reports its selection, as it was until 10 Nov 2026.
     nonisolated static var readsAhead: Bool { UserDefaults.standard.object(forKey: "mailReadAhead") as? Bool ?? true }
     private var ahead = MailReadAhead()
-    private var voiceOverRows = MailVoiceOverRows()
 
     /// 30 Nov 2026 (issue 412, a JAWS user's "Messages Automatically Read" switched off): whether a message starts being
     /// read when it opens, in its own window or in the viewer. On unless the person turns it off in Mail's section of the
@@ -168,25 +174,10 @@ package final class MailAppModule: AppModule {
         guard let table, table.string(kAXDescriptionAttribute) == "messages" else { listsOwn(g); return }
         let selected = table.elements(kAXSelectedRowsAttribute)
         let now = ProcessInfo.processInfo.systemUptime
-        let voiceOverReady = Self.isMessageArrow(g.identifier) && Speech.voiceOverReady
-        if !voiceOverReady { voiceOverRows.clear() }
         // Nothing selected, or several: the list's own rules. At the top or bottom there is no next row: its edge.
-        guard let current = selected.first, selected.count == 1 else {
-            ahead.clear(); voiceOverRows.clear(); listsOwn(g); return
-        }
-        let from = voiceOverReady ? voiceOverRows.base(selected: current, now: now) : ahead.base(selected: current, now: now) ?? current
-        guard voiceOverReady || Self.readsAhead,
+        guard selected.count == 1, let from = ahead.base(selected: selected.first, now: now),
               let next = ObjectNavigator.neighbourRow(of: from, in: table, offset: g.keyName == "downArrow" ? 1 : -1) else {
             ahead.clear(); listsOwn(g); return
-        }
-        // 13 Dec 2026: TurnOver spoke through VoiceOver a median of 97 ms before Mail confirmed each row. VoiceOver
-        // could then announce Mail's move itself and cut into that reading. Let it handle the row from the start.
-        if voiceOverReady {
-            ahead.clear()
-            voiceOverRows.expect(next, now: now)
-            Log.io("mail: leaving the message list arrow announcement to VoiceOver")
-            g.send()
-            return
         }
         let serial = ahead.readingAhead(next, now: now)
         Log.io("mail: reading the \(g.keyName == "downArrow" ? "next" : "previous") row ahead of Mail")
@@ -204,10 +195,6 @@ package final class MailAppModule: AppModule {
             self.ahead.clear()
             EventHandler.queue(Event(.selection, ObjectFactory.make(actual)))
         }
-    }
-
-    private static func isMessageArrow(_ key: String) -> Bool {
-        key == "kb:upArrow" || key == "kb:downArrow"
     }
 
     /// The bundle of the system service that draws every app's Open and Save panels.
@@ -338,74 +325,7 @@ package final class MailAppModule: AppModule {
         }
     }
 
-    nonisolated package struct SearchRequest: Sendable {
-        let keyCount: Int
-        let priorTitle: String
-        let deadline: TimeInterval
-
-        package init(keyCount: Int, priorTitle: String, deadline: TimeInterval) {
-            self.keyCount = keyCount
-            self.priorTitle = priorTitle
-            self.deadline = deadline
-        }
-
-        package func canContinue(keyCount: Int, sameOrigin: Bool, now: TimeInterval) -> Bool {
-            sameOrigin && self.keyCount == keyCount && now < deadline
-        }
-
-        package func result(in title: String) -> String? {
-            guard title != priorTitle,
-                  let match = title.range(of: #"\b\d[\d,]* results?\b"#, options: .regularExpression) else { return nil }
-            return String(title[match])
-        }
-    }
-
-    private var searchOrigin: (id: UUID, field: AXUIElement)?
-
-    private func submitSearch(_ gesture: KeyboardGesture) {
-        searchOrigin = nil
-        let app = AXUIElementCreateApplication(pid)
-        guard let field = API.focusObject?.element,
-              let query = field.string(kAXValueAttribute),
-              let viewer = SettingsPanePlugin.windowOf(field),
-              let title = viewer.string(kAXTitleAttribute) else { gesture.send(); return }
-        let request = SearchRequest(keyCount: ScriptHandler.keysArrivedCount, priorTitle: title,
-                                    deadline: ProcessInfo.processInfo.systemUptime + 4)
-        let id = UUID()
-        let keyDown = InputManager.lastKeyDownAt
-        searchOrigin = (id, field)
-        gesture.send()
-        @MainActor func originIsCurrent() -> Bool {
-            guard self.searchOrigin?.id == id, InputManager.lastKeyDownAt == keyDown,
-                  request.canContinue(keyCount: ScriptHandler.keysArrivedCount, sameOrigin: true,
-                                      now: ProcessInfo.processInfo.systemUptime) else { return false }
-            let sameOrigin = NSWorkspace.shared.frontmostApplication?.processIdentifier == self.pid
-                && app.element(kAXFocusedWindowAttribute)?.isSame(viewer) == true
-                && app.element(kAXFocusedUIElementAttribute)?.isSame(field) == true
-                && API.focusObject?.element.isSame(field) == true
-                && field.string(kAXValueAttribute) == query
-            return request.canContinue(keyCount: ScriptHandler.keysArrivedCount, sameOrigin: sameOrigin,
-                                       now: ProcessInfo.processInfo.systemUptime)
-        }
-        @MainActor func poll(previousTitle: String?) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                guard originIsCurrent() else {
-                    if self.searchOrigin?.id == id { self.searchOrigin = nil }
-                    return
-                }
-                let title = viewer.string(kAXTitleAttribute)
-                if let title, title == previousTitle, let count = request.result(in: title) {
-                    self.focusList("messages", from: viewer, searchResult: count, stillCurrent: originIsCurrent)
-                    if self.searchOrigin?.id == id { self.searchOrigin = nil }
-                    return
-                }
-                poll(previousTitle: title)
-            }
-        }
-        poll(previousTitle: nil)
-    }
-
-    private func focusList(_ wanted: String, from: AXUIElement, searchResult: String? = nil, stillCurrent: @MainActor () -> Bool = { true }) {
+    private func focusList(_ wanted: String, from: AXUIElement) {
         guard let w = from.role == "AXWindow" ? from : SettingsPanePlugin.windowOf(from) else { return }
         var queue = [w]; var seen = 0; var target: AXUIElement?
         while !queue.isEmpty, seen < 400, target == nil {
@@ -415,16 +335,8 @@ package final class MailAppModule: AppModule {
             if e.role == "AXToolbar" { continue }
             queue.append(contentsOf: e.elements(kAXChildrenAttribute))
         }
-        guard stillCurrent() else { return }
-        if let searchResult { Speech.speakMessage(searchResult) }
-        guard let t = target else {
-            if searchResult == nil { Tones.edge() }
-            return
-        }
-        guard stillCurrent() else { return }
+        guard let t = target else { Tones.edge(); return }
         _ = t.set(kAXFocusedAttribute, kCFBooleanTrue)
-        // An observed search speaks and moves only while the original field has focus.
-        guard searchResult == nil else { return }
         // Mail reports the move itself, and that is read; only if it stays quiet does TurnOver read the list.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
             guard let self, let f = API.focusObject?.element else { return }
@@ -448,24 +360,10 @@ package final class MailAppModule: AppModule {
     }
 
     package override func handleEvent(_ event: Event, next: () -> Void) {
-        if let origin = searchOrigin,
-           event.kind == .foreground || (event.kind == .gainFocus && !event.obj.element.isSame(origin.field)) {
-            searchOrigin = nil
-        }
         // After Command Shift D: "sent" before the window and focus behind the compose window are read.
         if Self.sending != nil, [.foreground, .gainFocus].contains(event.kind) { Self.saySentIfGone() }
         if event.kind == .gainFocus { notePlace(event.obj.element) }
-        if event.kind == .gainFocus { ahead.clear(); voiceOverRows.clear() }
-        if event.kind == .selection,
-           voiceOverRows.defersSelection(event.obj.element, now: ProcessInfo.processInfo.systemUptime,
-                                         allowsNativeSpeech: Speech.voiceOverReady
-                                             && Self.place == "messages"
-                                             && Self.isMessageArrow(InputManager.lastKeyIdentifier)
-                                             && TurnOverObject.selectionNote == nil) {
-            Log.io("mail: Mail confirmed a row left to VoiceOver")
-            if let table = event.obj.element.element(kAXParentAttribute) { MailUnread.snapshot(table) }
-            return
-        }
+        if event.kind == .gainFocus { ahead.clear() }
         // Mail's own news of a row already read ahead: not read again. Its unread note is still taken.
         if event.kind == .selection, ahead.row != nil, !ahead.admits(event.obj.element, now: ProcessInfo.processInfo.systemUptime) {
             Log.io("mail: Mail confirmed the row read ahead")
@@ -661,7 +559,7 @@ final class MailMessageBody: EditableWebArea {
 }
 
 /// Which messages near the selection were unread, by sender, subject and time.
-package enum MailUnread {
+enum MailUnread {
     nonisolated(unsafe) private static var unread = Set<String>()   // under `lock`
     nonisolated private static let lock = NSLock()
     private static let queue = DispatchQueue(label: "turnover.mail.unread")
@@ -669,20 +567,7 @@ package enum MailUnread {
     nonisolated static func key(_ row: AXUIElement) -> String {
         let cell = row.elements(kAXChildrenAttribute).first ?? row
         // The texts (sender, subject, time); the images before them come and go (unread, replied).
-        return textKey(cell.elements(kAXChildrenAttribute)) { $0.string(kAXValueAttribute) }
-    }
-
-    // Mail can change a value between two AX reads. On 11 Dec 2026 lazy compactMap followed
-    // by prefix trapped while computing its indices. Read each child at most once.
-    nonisolated package static func textKey<Child>(_ children: [Child], value: (Child) -> String?) -> String {
-        var fields: [String] = []
-        for child in children {
-            if let text = value(child) {
-                fields.append(text)
-                if fields.count == 3 { break }
-            }
-        }
-        return fields.joined(separator: "|")
+        return cell.elements(kAXChildrenAttribute).lazy.compactMap { $0.string(kAXValueAttribute) }.prefix(3).joined(separator: "|")
     }
 
     static func wasUnread(_ row: AXUIElement) -> Bool {

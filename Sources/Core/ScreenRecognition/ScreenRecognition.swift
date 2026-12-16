@@ -51,8 +51,6 @@ public final class ScreenRecognition {
     }
 
     private var result: Result?
-    private var actionSource: (target: Target, image: CGImage, version: UUID)?
-    private var actionRequest: UUID?
     private var caret = 0
     private var working = false
     private var pass = 0   // each recognition's number: a pass overtaken by a second press is not shown
@@ -96,7 +94,7 @@ public final class ScreenRecognition {
             if self?.working == true, self?.pass == id { Speech.speakMessage(String(localized: "recognising", comment: "Spoken message")) }
         }
         Task.detached(priority: .userInitiated) {
-            let (outcome, image) = await Self.read(target)
+            let outcome = await Self.run(target)
             await MainActor.run {
                 guard id == self.pass else { return }   // pressed again for the controls
                 self.working = false
@@ -109,7 +107,6 @@ public final class ScreenRecognition {
                 case .success(let r):
                     Log.io("screen recognition: \(r.rows.count) rows, \(r.items.count) pieces of text, \(r.text.length) characters in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
                     self.show(r, reopen: reopen, keepRow: keepRow, controls: false)
-                    if r.text.length > 0, let image { self.setActionSource(target, image) }
                 }
             }
         }
@@ -142,7 +139,6 @@ public final class ScreenRecognition {
             }
             let d = await ScreenInterface.detect(image, frame: target.frame)
             let r = Self.interfaceResult(d.elements, title: target.title, pid: target.pid, window: target.frame)
-            let sourceVersion = UUID()
             await MainActor.run {
                 guard id == self.pass else { return }
                 self.working = false
@@ -150,19 +146,17 @@ public final class ScreenRecognition {
                 Log.io("screen interface: \(d.elements.count) elements in \(Int(Date().timeIntervalSince(started) * 1000)) ms (\(d.note))")
                 for e in d.elements.prefix(60) { Log.io("screen interface:   \(e.kind.rawValue) \"\(Log.words(e.label.prefix(40).description))\" at \(Int(e.rect.midX)),\(Int(e.rect.midY)) (\(e.from))") }
                 self.show(r, reopen: reopen, keepRow: keepRow, controls: true)
-                if r.text.length > 0 { self.setActionSource(target, image, version: sourceVersion) }
             }
             // The model's kinds and icons, merged in quietly once they come (46 s and nothing on 3 Nov 2026, when the
             // result waited for them); not after another press, or once the result has closed.
             let refined = await ScreenInterface.refine(d.elements, image: image, frame: target.frame, within: 3)
             await MainActor.run {
                 // Not over a refresh that has shown a newer screen meanwhile (a review, 3 Nov 2026).
-                guard id == self.pass, self.isOpen, self.showingInterface, self.actionSource?.version == sourceVersion, self.stillInFront(target) else { return }
+                guard id == self.pass, self.isOpen, self.showingInterface, self.result?.text == r.text, self.stillInFront(target) else { return }
                 Log.io("screen interface: \(refined.note)")
                 guard refined.elements != d.elements else { return }
                 for e in refined.elements where e.from == "model" { Log.io("screen interface:   \(e.kind.rawValue) \"\(Log.words(e.label.prefix(40).description))\" at \(Int(e.rect.midX)),\(Int(e.rect.midY)) (model)") }
                 self.merge(Self.interfaceResult(refined.elements, title: target.title, pid: target.pid, window: target.frame))
-                self.setActionSource(target, image)
             }
         }
     }
@@ -241,8 +235,6 @@ public final class ScreenRecognition {
         Braille.refreshSoon()
         if !silently { Speech.speakMessage(String(localized: "closed recognition", comment: "Spoken message")) }
         finished()
-        actionSource = nil
-        actionRequest = nil
         result = nil   // the screen's text isn't kept once the view is closed (code review, 14 Oct 2026)
     }
 
@@ -376,53 +368,26 @@ public final class ScreenRecognition {
         return (near.isEmpty ? words : near).min { abs($0.range.location - caret) < abs($1.range.location - caret) }?.rect
     }
 
-    private func setActionSource(_ target: Target, _ image: CGImage, version: UUID = UUID()) {
-        actionSource = (target, image, version)
-    }
-
-    private func refreshChangedTarget() {
-        Speech.speakMessage(String(localized: "the target has changed; recognising again", comment: "Screen recognition needs a fresh target before clicking"))
-        if showingInterface { recognizeInterface() } else { recognize() }
-    }
-
     private func click(_ kind: Click) {
-        guard let rect = targetRect() else { Speech.speakMessage(String(localized: "nothing to click", comment: "Spoken message")); return }
+        guard let r = result, let rect = targetRect() else { Speech.speakMessage(String(localized: "nothing to click", comment: "Spoken message")); return }
         let point = CGPoint(x: rect.midX, y: rect.midY)
-        guard !working, let source = actionSource, Self.isCurrent(source.target, point: point) else {
-            refreshChangedTarget()
-            return
+        // The window must still be where it was read: a click elsewhere would land on something else.
+        if let now = Self.windowFrame(pid: r.pid), abs(now.minX - r.window.minX) > 4 || abs(now.minY - r.window.minY) > 4 {
+            Speech.speakMessage(String(localized: "the window has moved; recognising again", comment: "Spoken message"))
+            recognize(); return
         }
-        let request = UUID(), position = caret, keys = ScriptHandler.keysArrivedCount
-        let deadline = Date().addingTimeInterval(1)
-        actionRequest = request
-        Task.detached(priority: .userInitiated) {
-            let fresh = try? await Self.capture(source.target)
-            let unchanged = fresh.map { Self.sameTargetPixels(source.image, $0, rect: rect, frame: source.target.frame) } ?? false
-            await MainActor.run {
-                guard self.actionRequest == request, self.actionSource?.version == source.version,
-                      self.caret == position, ScriptHandler.keysArrivedCount == keys, !self.working else { return }
-                self.actionRequest = nil
-                guard unchanged, Date() < deadline, Self.isCurrent(source.target, point: point) else {
-                    self.refreshChangedTarget()
-                    return
-                }
-                self.performClick(kind, at: point, target: source.target)
-            }
-        }
-    }
-
-    private func performClick(_ kind: Click, at point: CGPoint, target: Target) {
         Log.io("screen recognition: \(kind) at \(Int(point.x)), \(Int(point.y))")
+        NSRunningApplication(processIdentifier: r.pid)?.activate()
         let home = CGEvent(source: nil)?.location
-        if kind == .hover {
-            Mouse.move(to: point)
+        Mouse.move(to: point)
+        switch kind {
+        case .hover:
             Speech.speakMessage(String(localized: "mouse moved here", comment: "Spoken message"))
             return
+        case .left: Mouse.click(at: point, button: .left, count: 1)
+        case .double: Mouse.click(at: point, button: .left, count: 2)
+        case .right: Mouse.click(at: point, button: .right, count: 1)
         }
-        let clicked = Mouse.click(at: point, button: kind == .right ? .right : .left, count: kind == .double ? 2 : 1) {
-            Self.isCurrent(target, point: point)
-        }
-        guard clicked else { refreshChangedTarget(); return }
         // NVDA puts the mouse back after the click; a right-click's menu stays where it opened.
         if kind != .right, let home { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { Mouse.move(to: home) } }
         Speech.speakMessage(kind == .right ? String(localized: "right clicked", comment: "Spoken message") : kind == .double ? String(localized: "double clicked", comment: "Spoken message") : String(localized: "clicked", comment: "Spoken message"))
@@ -466,26 +431,6 @@ public final class ScreenRecognition {
         }
     }
 
-    package nonisolated static func sameTargetPixels(_ old: CGImage, _ new: CGImage, rect: CGRect, frame: CGRect) -> Bool {
-        guard !frame.isEmpty, !rect.isEmpty, frame.contains(rect),
-              old.width == new.width, old.height == new.height else { return false }
-        let sx = CGFloat(old.width) / frame.width, sy = CGFloat(old.height) / frame.height
-        let crop = CGRect(x: (rect.minX - frame.minX) * sx, y: (rect.minY - frame.minY) * sy,
-                          width: rect.width * sx, height: rect.height * sy).integral
-        func pixels(_ image: CGImage) -> Data? {
-            guard let portion = image.cropping(to: crop),
-                  let bitmap = CGContext(data: nil, width: portion.width, height: portion.height, bitsPerComponent: 8,
-                                         bytesPerRow: portion.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-                  let bytes = bitmap.data else { return nil }
-            bitmap.setBlendMode(.copy)
-            bitmap.draw(portion, in: CGRect(x: 0, y: 0, width: portion.width, height: portion.height))
-            return Data(bytes: bytes, count: bitmap.bytesPerRow * bitmap.height)
-        }
-        guard let before = pixels(old), let now = pixels(new) else { return false }
-        return before == now
-    }
-
     /// Whether two small pictures of the window differ: more than one part in five hundred by a visible amount. One
     /// new line of text in a big window is about one in three hundred; a caret or a clock's seconds far less.
     package nonisolated static func differs(_ a: CGImage, _ b: CGImage) -> Bool {
@@ -504,25 +449,20 @@ public final class ScreenRecognition {
         let id = pass
         let controls = showingInterface
         Task.detached(priority: .utility) {
-            var outcome = Outcome.failure("")
-            var actionImage: CGImage?
+            var outcome = await Outcome.failure("")
             if controls, #available(macOS 26.0, *) {
                 if let image = try? await Self.capture(target) {
                     let d = await ScreenInterface.detect(image, frame: target.frame)
-                    actionImage = image
                     outcome = .success(Self.interfaceResult(d.elements, title: target.title, pid: target.pid, window: target.frame))
                 }
             } else {
-                (outcome, actionImage) = await Self.read(target)
+                outcome = await Self.run(target)
             }
-            let image = actionImage
             await MainActor.run {
                 guard id == self.pass else { return }   // pressed twice meanwhile: the controls have the result
                 self.working = false
-                guard self.isOpen, self.stillInFront(target), case .success(let r) = outcome, r.text.length > 0,
-                      let image else { return }
+                guard self.isOpen, case .success(let r) = outcome, r.text.length > 0 else { return }
                 self.replaceQuietly(r, old: old)
-                self.setActionSource(target, image)
             }
         }
     }
@@ -606,79 +546,20 @@ public final class ScreenRecognition {
         }
     }
 
-    /// The captured AX window is an immutable identity handle. Workers use the copied
-    /// geometry and window number. The live target is checked again before a click.
-    nonisolated public struct Target: @unchecked Sendable {
-        public let pid: pid_t
-        public let frame: CGRect
-        public let title: String
-        let axWindow: AXUIElement?
-        let windowID: CGWindowID?
-
-        init(pid: pid_t, frame: CGRect, title: String, axWindow: AXUIElement? = nil, windowID: CGWindowID? = nil) {
-            self.pid = pid
-            self.frame = frame
-            self.title = title
-            self.axWindow = axWindow
-            self.windowID = windowID
-        }
-    }
-
-    nonisolated package struct Window: Equatable, Sendable {
-        package let id: CGWindowID
-        package let pid: pid_t
-        package let bounds: CGRect
-
-        package init(id: CGWindowID, pid: pid_t, bounds: CGRect) {
-            self.id = id
-            self.pid = pid
-            self.bounds = bounds
-        }
-    }
+    nonisolated public struct Target: @unchecked Sendable { public let pid: pid_t; public let frame: CGRect; public let title: String }
 
     /// The front app's focused window, in screen points (top left origin, as accessibility and CGEvent use).
     public static func target(pid: pid_t? = nil) -> Target? {
         guard let pid = pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         let app = AXUIElementCreateApplication(pid)
-        let focused = app.element(kAXFocusedWindowAttribute)
-        guard let w = focused ?? app.element(kAXMainWindowAttribute), let f = TurnOverObject.frame(w),
+        guard let w = app.element(kAXFocusedWindowAttribute) ?? app.element(kAXMainWindowAttribute), let f = TurnOverObject.frame(w),
               f.width > 20, f.height > 20 else {
-            // Parallels and full-screen games can be read from their visible pixels without a focused AX window.
+            // No window accessibility reports: the app's own largest window on screen (Parallels Desktop's virtual
+            // machine has one; the whole display was read instead, with the windows behind it, 2 Nov 2026), else the
+            // main display (a full-screen game).
             return Target(pid: pid, frame: shownWindowFrame(pid: pid) ?? CGDisplayBounds(CGMainDisplayID()), title: NSRunningApplication(processIdentifier: pid)?.localizedName ?? "")
         }
-        // A capture must be tied to one window. Identical owner and bounds alone are ambiguous.
-        let matches = screenWindows().filter { $0.layer == 0 && $0.window.pid == pid && $0.window.bounds == f }
-        let windowID = matches.count == 1 ? matches.first?.window.id : nil
-        return Target(pid: pid, frame: f, title: w.string(kAXTitleAttribute) ?? "", axWindow: focused, windowID: windowID)
-    }
-
-    private static func isCurrent(_ captured: Target, point: CGPoint) -> Bool {
-        guard let id = captured.windowID, let window = captured.axWindow,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == captured.pid,
-              let now = target(pid: captured.pid), now.axWindow?.isSame(window) == true,
-              let newID = now.windowID else { return false }
-        let covering = screenWindows().first { $0.window.bounds.contains(point) }?.window
-        return canPoint(at: point, captured: Window(id: id, pid: captured.pid, bounds: captured.frame),
-                        focused: Window(id: newID, pid: now.pid, bounds: now.frame), covering: covering,
-                        frontPid: NSWorkspace.shared.frontmostApplication?.processIdentifier)
-    }
-
-    nonisolated package static func canPoint(at point: CGPoint, captured: Window, focused: Window?,
-                                             covering: Window?, frontPid: pid_t?) -> Bool {
-        frontPid == captured.pid && focused == captured && covering == captured && captured.bounds.contains(point)
-    }
-
-    nonisolated static func screenWindows() -> [(window: Window, layer: Int)] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
-        return list.compactMap { w in
-            guard let id = (w[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-                  let pid = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue,
-                  let alpha = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha > 0,
-                  let bounds = w[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: bounds), !rect.isEmpty else { return nil }
-            return (Window(id: id, pid: pid, bounds: rect), layer)
-        }
+        return Target(pid: pid, frame: f, title: w.string(kAXTitleAttribute) ?? "")
     }
 
     /// The app's front ordinary window on screen, from the window server, for an app whose windows accessibility
@@ -695,23 +576,25 @@ public final class ScreenRecognition {
         return nil
     }
 
+    static func windowFrame(pid: pid_t) -> CGRect? {
+        let app = AXUIElementCreateApplication(pid)
+        // The window server's, for an app with no window accessibility can see, so a click still checks it hasn't moved.
+        return (app.element(kAXFocusedWindowAttribute) ?? app.element(kAXMainWindowAttribute)).flatMap { TurnOverObject.frame($0) } ?? shownWindowFrame(pid: pid)
+    }
+
     public enum Outcome { case success(Result), failure(String) }
 
     /// Off the main thread, whoever calls it: Vision's recognition can take seconds (14.7 s on 20 Oct 2026), and run on
     /// the main actor (the target's default isolation) it froze TurnOver until the watchdog restarted it, again with
     /// each auto-refresh. The capture and the layout are quick and stay on the main actor.
     @concurrent public nonisolated static func run(_ t: Target) async -> Outcome {
-        await read(t).0
-    }
-
-    @concurrent private nonisolated static func read(_ t: Target) async -> (Outcome, CGImage?) {
         let image: CGImage
-        do { image = try await capture(t) } catch { return (.failure("could not see the window: \(error.localizedDescription)"), nil) }
+        do { image = try await capture(t) } catch { return .failure("could not see the window: \(error.localizedDescription)") }
         let lines: [(String, CGRect, [(String, CGRect)])]
         let started = Date()
-        do { lines = try recognizeLines(image, frame: t.frame) } catch { return (.failure("recognition failed: \(error.localizedDescription)"), nil) }
+        do { lines = try recognizeLines(image, frame: t.frame) } catch { return .failure("recognition failed: \(error.localizedDescription)") }
         Log.io("screen recognition: Vision took \(Int(Date().timeIntervalSince(started) * 1000)) ms, main thread \(Thread.isMainThread ? "BLOCKED" : "free")")
-        return (.success(layout(lines, title: t.title, pid: t.pid, window: t.frame)), image)
+        return .success(layout(lines, title: t.title, pid: t.pid, window: t.frame))
     }
 
     /// The window's pixels at the screen's full resolution, through ScreenCaptureKit (the only way left on macOS 15
@@ -729,13 +612,6 @@ public final class ScreenRecognition {
             config.width = max(1, Int(s.width * scale * k)); config.height = max(1, Int(s.height * scale * k))
         }
         let windows = content.windows.filter { $0.owningApplication?.processID == t.pid && $0.isOnScreen && $0.windowLayer == 0 }
-        if let id = t.windowID {
-            guard let window = windows.first(where: { $0.windowID == id && $0.frame == t.frame }) else {
-                throw NSError(domain: "TurnOver", code: 1, userInfo: [NSLocalizedDescriptionKey: "window changed"])
-            }
-            size(window.frame.size)
-            return try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: config)
-        }
         if let w = windows.min(by: { distance($0.frame, t.frame) < distance($1.frame, t.frame) }), distance(w.frame, t.frame) < 40 {
             size(w.frame.size)
             return try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: config)
@@ -946,13 +822,11 @@ public enum Mouse {
     /// As a hand clicks: the pointer there first and a moment to be noticed, then the button held for a moment. A
     /// 12 ms tap straight after the move was ignored by Bambu Studio's dialog (wxWidgets), while a click with 80 ms
     /// before it and 60 ms held pressed its OK (28 Oct 2026).
-    @discardableResult
-    public static func click(at p: CGPoint, button: CGMouseButton, count: Int, valid: () -> Bool = { true }) -> Bool {
+    public static func click(at p: CGPoint, button: CGMouseButton, count: Int) {
         let (down, up): (CGEventType, CGEventType) = button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
         move(to: p)
         usleep(80_000)
         for n in 1...max(1, count) {
-            guard valid() else { return false }
             for type in [down, up] {
                 guard let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: button) else { continue }
                 e.setIntegerValueField(.mouseEventClickState, value: Int64(n))
@@ -960,7 +834,6 @@ public enum Mouse {
                 usleep(type == down ? 60_000 : 40_000)
             }
         }
-        return true
     }
 }
 

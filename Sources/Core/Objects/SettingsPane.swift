@@ -43,23 +43,23 @@ public final class SettingsPanePlugin: GlobalPlugin {
     static var trapZones: [AXUIElement] = []
     private static var _inTrapZone = false
     /// The focus is a button, and Return would press the window's default button instead.
-    private static var buttonNeedingDirectPress: AXUIElement? {
-        guard let f = API.focusObject, f.role == .button, f.axRole == "AXButton" else { return nil }
+    static var returnWouldMissFocus: Bool {
+        guard let f = API.focusObject, f.role == .button, f.axRole == "AXButton" else { return false }
         let e = f.element
         // The sheet or window holding the button, nearest first: a sheet's default is the sheet's, not its window's.
         // Claude's "Claude is still working" alert is a sheet on the main window: Return on "Quit anyway" went to
         // Claude, which pressed Cancel (7 Oct 2026).
         var p = e.element(kAXParentAttribute); var hops = 0
         while let x = p, hops < 30 {
-            if let def = x.element(kAXDefaultButtonAttribute) { return CFEqual(def, e) ? nil : e }
+            if let def = x.element(kAXDefaultButtonAttribute) { return !CFEqual(def, e) }
             let modal = x.role == "AXSheet" || ["AXDialog", "AXSystemDialog"].contains(x.string(kAXSubroleAttribute) ?? "")
-            if modal { return e }   // an alert that doesn't say which is its default: the button you're on
+            if modal { return true }   // an alert that doesn't say which is its default: the button you're on
             if x.role == "AXWindow" { break }
             p = x.element(kAXParentAttribute); hops += 1
         }
         guard let window = e.element(kAXWindowAttribute) ?? e.element(kAXTopLevelUIElementAttribute),
-              let def = window.element(kAXDefaultButtonAttribute) else { return nil }
-        return CFEqual(def, e) ? nil : e
+              let def = window.element(kAXDefaultButtonAttribute) else { return false }
+        return !CFEqual(def, e)
     }
 
     static var inTrapZone: Bool { lock.lock(); defer { lock.unlock() }; return _inTrapZone }
@@ -186,20 +186,12 @@ public final class SettingsPanePlugin: GlobalPlugin {
         // Return on a focused button presses that button, as on Windows. A Mac alert sends Return to its default button
         // whatever has the focus: a tester tabbed to "Open System Settings", heard it, pressed Return, and the alert's
         // default, Deny, was pressed instead (7 Oct 2026). Only where the window's default is another button.
-        script("dialog_pressFocused", String(localized: "On a button in a window with a different default button: presses the button you are on", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:enter", "kb:numpadEnter"], category: "Settings") { _ in
-            // Once intercepted, Return must not reach the dialog's default button.
-            guard let b = Self.buttonNeedingDirectPress else {
-                Speech.speakMessage(String(localized: "Could not press the button", comment: "Return in a dialog failed"))
-                return
-            }
+        script("dialog_pressFocused", String(localized: "On a button in a window with a different default button: presses the button you are on", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:enter", "kb:numpadEnter"], category: "Settings") { g in
+            guard let b = API.focusObject?.element else { g.send(); return }
             let r = AXUIElementPerformAction(b, kAXPressAction as CFString)
             Log.io("Return on a focused button that is not the default: pressed it → \(r.rawValue)")
-            if r == .success {
-                SystemPrompts.checkPress(of: b, name: ObjectFactory.make(b).name)
-            } else {
-                Speech.speakMessage(String(localized: "Could not press the button", comment: "Return in a dialog failed"))
-            }
-        }.isAvailable = { Self.buttonNeedingDirectPress != nil }
+            if r != .success { g.send() } else { SystemPrompts.checkPress(of: b, name: ObjectFactory.make(b).name) }
+        }.isAvailable = { Self.returnWouldMissFocus }
         script("settings_pressHeld", String(localized: "In a settings pane: presses the control TurnOver is holding", comment: "A command, as the key list and keyboard help say it"), gestures: ["kb:space", "kb:enter"], category: "Settings") { [weak self] g in self?.pressHeld(g) }.isAvailable = { Self.holdingVirtual }
     }
 

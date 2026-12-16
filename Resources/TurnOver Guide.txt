@@ -2,33 +2,35 @@ TurnOver: the guide
 
 HOW TO USE TURNOVER
 
-On a new setup with macOS 14.2 or later, VoiceOver speaks and handles braille. TurnOver adds navigation in selected apps.
-Your VoiceOver voice stays with you as you move between apps. Existing setups can keep their earlier reader and keyboard choices.
-
+TurnOver is a screen reader for the Mac: a second choice beside VoiceOver, not an add-on to it. While TurnOver is on,
+it reads everything, with its own voice and the keys you already know, password fields and macOS's own prompts
+included, and VoiceOver is off. Turn TurnOver off and VoiceOver comes back. If you'd rather VoiceOver kept some apps,
+it can: see Keeping some apps with VoiceOver, below.
 This page is the short tour. Each section links to the guide that goes into detail.
 
 Three things to remember
 
-1. Press Command Control Comma, then M for the TurnOver menu or H for these guides. Press Command Control Comma, then Down Arrow to browse the commands.
-   Command Control M also opens the menu.
+1. Command Control Comma is the way in to everything TurnOver: press it, hear "TurnOver", then a letter. M is the
+   TurnOver menu, S the Settings window, K the keyboard style, H these guides. Any other key reads the list.
+   Command Control M opens the menu in one press. The menu is short: This app, Settings, Keys, Tools, Help,
+   Support TurnOver, Quit. Every setting lives in the Settings window, in sections down the side.
 2. Command Control Period turns TurnOver off and on, from anywhere. Off, VoiceOver reads as usual.
-3. Press Command Control Slash to change who navigates the current app. TurnOver remembers your choice.
+3. If TurnOver ever stops responding, VoiceOver comes on within a few seconds and TurnOver starts again.
 
 Everything else is the keys of the screen reader you already know. See The TurnOver layer.
 
 Keeping some apps with VoiceOver
 
 If VoiceOver reads an app better for you, it can keep that app while TurnOver reads the rest. In the app, press
-Command Control Slash: VoiceOver takes it over, and TurnOver remembers your choice. The same key gives it back
+Command Control Shift T: VoiceOver takes it over, and TurnOver remembers your choice. The same key gives it back
 to TurnOver.
 
-Choose Apps TurnOver reads in the TurnOver menu to review your choices.
-On older setups, look under Tools. See TurnOver and VoiceOver.
+The first press turns on Readers per app (Settings, Screen reader behaviour). The list of VoiceOver's apps is
+under Tools in the TurnOver menu. More in TurnOver and VoiceOver.
 
 Choose your keys
 
-VoiceOver keys are built in. Find NVDA Keys and JAWS Keys under Plugins, then Plugin library.
-See Keyboard styles for how to install one. Press Command Control Comma, then V to return to VoiceOver keys.
+TurnOver speaks three screen readers' keys. Press Command Control Comma, then K, until you hear the one you want:
 
 - VoiceOver keys (the Mac style). Every key. VO is Control and Option together (or Caps
   Lock); VO arrows move, VO Space presses, VO Shift Down goes into things, VO U is the rotor.
@@ -52,7 +54,7 @@ The apps
 TurnOver reads every app. For the ones people use most, it adds keys and reading of its own: Mail, Messages and
 WhatsApp, Word and Excel, Safari, Music, Podcasts, Calendar, Pages, Numbers, Keynote, Terminal, Steam and more.
 Each app's own keys are listed at the end of the key pages, and described in The apps. An app that
-VoiceOver does better can stay VoiceOver's: Command Control Slash.
+VoiceOver does better can stay VoiceOver's: Command Control Shift T.
 
 When something isn't read well
 
@@ -60,12 +62,12 @@ When something isn't read well
   Mac nothing about their windows.
 - Plugins teach TurnOver an app: its names for things, its keys, what to read. Anyone can write one, as data, no
   programming needed, and share it. See Plugins.
-- Give the app to VoiceOver with Command Control Slash.
+- Give the app to VoiceOver with Command Control Shift T.
 
 Help and problems
 
-- Keyboard help reads what each key does. With VoiceOver keys, press VO K.
-- Commands Help lists the keys that work where you are. With VoiceOver keys, hold VO and press H twice. In any style, press Command Control Comma, then Slash.
+- Keyboard help: the TurnOver menu, Keys, then keyboard help: every key says what it does without doing it.
+- Every shortcut here: Command Control Comma, then Slash: the keys that work where you are, in a list.
 - Something wrong: Troubleshooting and feedback. Reports go through GitHub,
   where everyone can see and help with them.
 - What TurnOver does with your data: Privacy and security.
@@ -81,32 +83,30 @@ the apps you use every day more simply than VoiceOver does. It runs on macOS 14 
 
 Installing
 
-1. Move TurnOver to your Applications folder and open it. You can try four shortcuts before setting up permissions.
+1. Move TurnOver to your Applications folder and open it. A welcome message explains what it needs.
 2. Turn TurnOver on in System Settings, Privacy and Security, under Accessibility (called Device Control and
    Data Access on macOS 27) and under Input Monitoring. macOS asks for the first; if it doesn't ask for the
    second, TurnOver tells you where it is.
-3. To use VoiceOver speech, open VoiceOver Utility, choose General and enable Allow VoiceOver to be controlled with AppleScript if it is off.
 
 Starting and stopping
 
-- Command Control Period turns TurnOver on or off. VoiceOver stays on when it provides speech.
-- Command Control Slash changes who navigates the current app.
-- To open TurnOver at login, press Command Control M, choose Tools, then turn on Open TurnOver at login. On older setups, choose Settings, then General.
+- Command Control Period starts TurnOver, or stops it, from anywhere. A rising chime means on, a falling one off.
+  While TurnOver is on it reads everything, password fields and macOS's own prompts included, and VoiceOver is off.
+  When TurnOver stops, VoiceOver comes back.
+- Command Control Shift T keeps the app in front with VoiceOver, or gives it back to TurnOver, and remembers it.
+- To start TurnOver when you log in: the TurnOver menu, Settings, Starting, Open TurnOver at login.
 
 The first five minutes
 
-TurnOver offers the same four exercises the first time you open this version, whether you’re new or upgrading. To replay it, press Command Control M, choose Help, then Practise the shortcuts. VoiceOver reads the tour. Practising keeps your app and keyboard choices as they are.
-
-1. In Safari, try moving between headings. Press Command Control Slash to compare navigation with VoiceOver alone.
-2. With VoiceOver keys, press VO K to try keyboard help.
-3. Press Command Control M to open the TurnOver menu.
-4. Choose Apps TurnOver reads to review which apps use TurnOver.
-5. For VoiceOver’s voice settings, choose Tools, then Open VoiceOver Voice Settings.
-6. To adapt an app, choose Plugins in the TurnOver menu. On older setups, look under Tools.
+- Press Command Control Comma. TurnOver says "TurnOver": press M for the TurnOver menu. Up and Down move,
+  Right or Return opens, Escape closes.
+- Press Command Control Comma twice to hear every letter you can press after it.
+- Your VoiceOver voice, speed and verbosity can come with you: the TurnOver menu, Settings, Copy VoiceOver settings, then Copy. Revert, beside it, puts back what you had before.
 
 Updates
 
-TurnOver checks once a day. When there is a new build it says so and asks whether to install it. To check now, choose Help in the TurnOver menu, then Updates, then Check for updates. The same submenu has What's new, which opens the list of changes in Safari.
+TurnOver checks once a day. When there is a new build it says so and asks whether to install it. The TurnOver menu,
+About and updates, Updates checks now; What's new lists every build's changes.
 
 
 THE TURNOVER LAYER
@@ -118,51 +118,43 @@ The letters
 
   Letter: What it does
   M: The TurnOver menu
-  S: Apps TurnOver reads, or the Settings window on older setups
-  T: Switches the app in front between TurnOver and VoiceOver, and remembers it (also straight away: Command Control Slash)
+  S: The Settings window: every setting, sections down the side
+  T: Switches the app in front between TurnOver and VoiceOver, and remembers it (also straight away: Command Control Shift T)
   D: Direct: every key goes straight to the app in front and neither TurnOver nor VoiceOver says anything there, for a game or app that speaks for itself. Command shortcuts (Command Tab, Command Q) still work. D again to leave; remembered
   A: Who reads: TurnOver in its apps, TurnOver everywhere, or VoiceOver everywhere
   W: Requests TurnOver support for the app in front
-  J: Switches to JAWS keys when the JAWS Keys plugin is installed
-  V: Switches to VoiceOver keys
-  N: Switches to NVDA keys when the NVDA Keys plugin is installed
+  V: Copies your VoiceOver settings: voice, speed, pitch, verbosity
+  K: Goes round the keyboard styles: VoiceOver keys, NVDA keys, JAWS keys
+  J: "That was wrong": marks this moment for your next feedback report
   H: This guide
   I: Describes the picture under TurnOver's cursor
-  C: Copies the last thing TurnOver said to the clipboard
+  C: Copies the last thing TurnOver said
   G: Trackpad gesture control on or off (experimental)
   R: Screen recognition: reads a window from the screen itself
   Slash: Every shortcut that works where you are, in a list; Return runs one
 
-Press Command Control Comma, then Down Arrow to browse the commands. Press Return to run one. Escape, or three seconds with no letter, cancels.
-
-Practise the shortcuts
-
-Command Control M opens the TurnOver menu. Choose Help, then Practise the shortcuts. TurnOver offers this guided practice once to new and upgrading users. You can replay it from the same menu. VoiceOver reads the tour. Practising leaves your app and keyboard choices alone.
-
-In the practice, press Command Control M to browse a safe menu with Up and Down Arrow. Press Escape to move on. Press Command Control Comma to open the TurnOver layer, then Down Arrow to explore its list. Press Escape to continue.
-
-Press Command Control Full Stop (Period) twice to practise turning TurnOver off and back on everywhere. Press Command Control Slash twice to practise giving one app to VoiceOver, then back to TurnOver. The examples include falling and rising sounds.
-
-Outside a practice list or overlay, Escape leaves the tour. Outside practice, Command Control Slash switches the current app's reader and remembers your choice.
+Any other key says the list again. Escape, or three seconds with no letter, cancels.
 
 Command Control Period
 
-A single press turns TurnOver off or on everywhere. A small helper called TurnOver Key listens for it from login.
+A single press starts or stops TurnOver from anywhere, even if TurnOver has stopped answering: a small helper,
+TurnOver Key, listens for it from login.
 
 The TurnOver menu
 
-- This app controls who reads the app in front and lists that app’s commands.
-- Apps TurnOver reads chooses which apps use TurnOver. On older setups, look for Settings and the app list under Tools.
-- Plugins opens the library and the controls for installed plugins.
-- Tools opens VoiceOver’s voice settings, lets you choose a keyboard layout and controls whether TurnOver opens at login. Send feedback and force quit are also here. Older setups have Copy VoiceOver settings here and a separate Keys menu.
-- Help opens the guides and includes About TurnOver, updates, and Privacy and permissions on setups that use VoiceOver speech and switch readers by app.
+- This app: who reads the app in front, and that app's own commands. Apps whose support is new say
+  "experimental support".
+- Settings: speech (with the say all voice), keyboard, braille, documents, web pages, sounds, and Experimental.
+- Apps: which apps TurnOver reads.
+- Keys: every shortcut, keyboard help, and your own keys.
+- Send feedback, About and updates, Quit.
 
 In the menu, Right or Return opens a submenu or changes a setting; on a number (rate, volume) Left turns it down.
 Settings that restart TurnOver change only with Return.
 
 Sounds
 
-On older setups that have the Settings window, Sounds includes Whose sounds and lets you add sounds of your own.
+In Settings, Sounds, "Whose sounds" chooses between VoiceOver's sounds and TurnOver's own. You can also add sounds of your own.
 
 A sound set is a folder with one audio file for each thing TurnOver can sound, such as a boundary, pressing an item, a menu opening or a page finishing loading. The file's name, without its ending, says which event it is for, for example `boundary.wav`. Wav, aiff, aif, caf, m4a and mp3 files all work.
 
@@ -267,30 +259,17 @@ New output is read as it arrives; your own typing isn't read twice. TurnOver Up 
 
 Steam
 
-On setups with a Settings window, you can turn on Read Steam’s Big Picture in Other apps’ speech, then choose
-Restart Steam. Reading Big Picture opens a debugging port while Steam runs, which other programs on your Mac
-could use. If you already enabled it and now use VoiceOver speech with per-app switching, open the TurnOver menu and
-choose Help, then Privacy and permissions to turn it off and restart Steam. Games that request speech through
-TurnOver can speak without the debugging port.
+Steam's Big Picture is read as you move, once you turn it on: Settings, Other apps' speech, Read Steam's Big Picture, then Restart Steam there. It's
+off to begin with because reading it makes Steam open a debugging port on your Mac while Steam runs, which other
+programs on the same Mac could use too; turning it off, or uninstalling TurnOver, removes that again. Games that
+support it speak through TurnOver without any of this.
 
 
 KEYBOARD STYLES
 
-VoiceOver keys are built in. TurnOver works with laptop and full-size keyboards and keeps your current choice when you update.
-To use a number pad, open Tools in the TurnOver menu and set Keyboard layout to Full-size. On older setups, look under Keys. This choice is available with every style.
-
-To try another set of keys, you can install either plugin offline.
-
-1. Press Command Control M.
-2. Choose Plugins. On older setups, find it under Tools.
-3. Choose Plugin library.
-4. Choose NVDA Keys or JAWS Keys.
-5. Choose Install for that plugin. Your current keys still work.
-6. Choose Use NVDA keys or Use JAWS keys when you are ready to switch.
-
-To return to VoiceOver keys, press Command Control Comma, then V. After installing a plugin, use the same
-shortcut followed by N for NVDA or J for JAWS. Removing the active plugin through Plugins restores VoiceOver keys.
-While using a plugin's keys, open that plugin under Plugins and choose NVDA shortcuts or JAWS shortcuts to see what works in the current app.
+TurnOver speaks three screen readers' keys. Press Command Control Comma, then K, until you hear the one you want; the
+TurnOver menu, Settings, Keyboard, and the Settings window offer the same choice. The style changes which keys you
+press, never what TurnOver can do.
 
 VoiceOver keys (the Mac style)
 
@@ -336,27 +315,18 @@ For shortcuts that work while VoiceOver reads a CoExist app, see NVDA and JAWS k
 In every style
 
 - TurnOver's own commands behind Command Control Comma never change with the style.
-- Keyboard help says what any key does without doing it. Press VO K with VoiceOver keys or Caps Lock 1 with NVDA or JAWS keys.
+- Keyboard help (the TurnOver menu, Keys) says what any key does without doing it.
 - Command Control Comma, then Slash, lists every key that works where you are.
-- Saved custom keys work in every style. In the TurnOver menu, Tools, then My own keys lets you change or remove them if you have any. On older setups, look under Keys.
+- Your own keys (the TurnOver menu, Keys, My own keys) sit on top of any style.
 
 
 TURNOVER AND VOICEOVER
 
-When VoiceOver speaks
+TurnOver is a second screen reader for the Mac, a choice beside VoiceOver. One reader speaks at a time, as on every
+other computer: while TurnOver is on, it reads everything and VoiceOver is off; turn TurnOver off and VoiceOver is
+back. You choose which you use, and how often you switch.
 
-On a new setup from macOS 14.2, VoiceOver stays on. Press Command Control M and choose Apps TurnOver reads to choose where TurnOver adds navigation.
-Switch an app off there to give it back to VoiceOver. Command Control Slash does the same thing in the current app.
-To choose a voice, open the TurnOver menu, then choose Tools and Open VoiceOver Voice Settings. VoiceOver Utility also has Detect Languages. TurnOver sends plain text to VoiceOver, so a page’s language
-tag cannot force a voice change. Short words and mixed languages can sound different from reading with VoiceOver alone.
-
-For continuous reading in Safari, TurnOver sends text from the browse position. In other apps VoiceOver starts
-at its own cursor. Press Control to stop. A braille display follows VoiceOver and may differ from TurnOver’s review position.
-
-If you lose speech, press Command Control Period to quit TurnOver. If VoiceOver is off, start it with Command F5.
-Check that VoiceOver can speak on its own before restarting TurnOver.
-
-Earlier setups with separate speech
+What to expect
 
 - Command Control Period turns TurnOver off and on, from anywhere. TurnOver turns VoiceOver off as it starts and
   back on as it quits, so you are never without speech.
@@ -369,10 +339,13 @@ Earlier setups with separate speech
 Keeping some apps with VoiceOver
 
 If VoiceOver reads an app better for you, it can keep that app while TurnOver reads the rest. In the app, press
-Command Control Slash: VoiceOver takes it over, and TurnOver remembers your choice next time. The same key gives
-it back to TurnOver. On older setups, the first press turns on Readers per app. You can turn it off again under Settings, Screen reader behaviour.
+Command Control Shift T: VoiceOver takes it over, and TurnOver remembers your choice next time. The same key gives
+it back to TurnOver. The first press turns on Readers per app, in Settings, Screen reader behaviour, where you can
+turn it off again.
 
-On older setups, the app list is under Tools. With Readers per app on, press Command Control Comma, then A to cycle through TurnOver in its apps, TurnOver everywhere, and VoiceOver everywhere.
+The list of VoiceOver's apps is under Tools in the TurnOver menu, where you can also remove one. With Readers per app
+on you can also choose a mode: TurnOver everywhere except your VoiceOver apps (the usual one), TurnOver only in its
+own apps, or VoiceOver everywhere.
 
 The swap
 
@@ -380,10 +353,18 @@ Settings, Screen reader behaviour, TurnOver and VoiceOver swap is on unless you 
 on as the other goes off. Off, each has its own switch and neither turns the other on or off, which is for VoiceOver
 reading inside a virtual machine such as Parallels. Either way, while VoiceOver is on, TurnOver is quiet.
 
-CoExist with TurnOver’s own voice
+CoExist (experimental)
 
-Older settings can keep both readers running with separate voices. In that mode, TurnOver needs permission to quiet
-VoiceOver in the apps it reads. Standard VoiceOver speech skips this step. Direct Input can still need audio access.
+CoExist is an older way of working, kept as an experiment and off unless you turn it on (Settings, Screen reader
+behaviour, Experimental). Changing it restarts TurnOver. It needs macOS 14.2 or later; on earlier versions TurnOver works
+the usual way.
+
+Who reads what
+
+With CoExist on, VoiceOver stays on all the time. TurnOver reads the apps given to it, and VoiceOver reads the rest.
+In an app TurnOver reads, VoiceOver is silenced at the sound level so you hear one voice; in every other app VoiceOver
+speaks as it always does. Which apps TurnOver reads depends on the mode you choose (see Keeping some apps with
+VoiceOver). Command Control Shift T changes the reader for the app in front.
 
 Braille
 
@@ -401,11 +382,14 @@ for audio permission while VoiceOver is muted, you may hear nothing.
 
 The TurnOver menu
 
-Where VoiceOver reads, press Command Control M to open TurnOver’s menu. Press Command Control Comma, then S for Apps TurnOver reads or, on earlier setups with separate speech, the Settings window. Press Command Control Comma, then Down Arrow to browse the commands. TurnOver hands control back when the menu closes.
+Where VoiceOver reads, press Command Control Comma and then M to open TurnOver's menu. The same layer has S
+for settings, T for the reader, D for Direct and A for the reading mode; any other key reads you the list. Some of
+its commands, such as the menu, borrow TurnOver for a moment and then hand back. An app's own plugin commands are not
+in the list where VoiceOver reads.
 
 NVDA and JAWS keys where VoiceOver reads
 
-On setups with the Settings window, open Keyboard and turn on NVDA and JAWS keys where VoiceOver reads too. Use the reader key with N in NVDA style, or with Control Shift J in JAWS style, to open TurnOver’s menu. VoiceOver continues to speak in the app.
+In Settings, under Keyboard, turn on NVDA and JAWS keys where VoiceOver reads too. Use the reader key with N in NVDA style, or with Control Shift J in JAWS style, to open TurnOver’s menu. VoiceOver continues to speak in the app.
 
 - Switch apps. Option Tab opens the application chooser. With VoiceOver leading, choose an app in VoiceOver’s Application Chooser. For the Mac app switcher, hold Command, press Tab until you reach the app you want, then release Command. Add Shift while holding Command to go backwards.
 - Edit text. Control C copies, Control X cuts, Control V pastes, Control Z undoes, and Control A selects all in ordinary editors. Control with Left or Right moves by word. Your usual Command shortcuts also work. Terminal keeps its Control keys. Browsers and Excel keep their own Home and End behaviour.
@@ -456,8 +440,8 @@ Command Option Escape lists the running apps: choose one, then force quit it, as
 
 Sending feedback
 
-- When something goes wrong, press Command Control Comma, then M. Choose Tools, Send feedback, then Mark a problem.
-- When you're ready, return to Tools, Send feedback, and choose a report to save. TurnOver's problem form
+- The moment something goes wrong: Command Control Comma, J marks it, and you carry on.
+- When you're ready: the TurnOver menu, Send feedback. A report is saved to your Desktop, and TurnOver's problem form
   opens on GitHub with your build and Mac filled in. Say in a sentence what you were doing and what you expected, and
   drag the report in if you like. Reports on GitHub are public: choose the report without what TurnOver said if
   anything private was on screen.
@@ -494,16 +478,14 @@ TurnOver does not ask for Full Disk Access.
 
 What leaves your Mac
 
-TurnOver uses the following services.
+TurnOver connects to these places by itself:
 
 - Its update site, `doll-eye.github.io/turnover-updates`, to check for a new build. Nothing about you or what you
-  do is included in the update request.
-- The plugin library on the same update site, when you choose Browse plugins. TurnOver checks the signed list periodically if you have an unmodified app profile installed from the library. Your app list stays on your Mac. Updates are your choice. A withdrawn library profile is moved to a dated folder in TurnOver's Application Support folder.
-- GitHub serves the separate Natural Voices app when you choose to download it. The service sees the file requested and your connection address. VoiceOver sends speech to the voice provider on your Mac only when you use one of its voices.
+  do is sent: it only fetches that file.
 - Apple's public catalog search, `itunes.apple.com`, when you search in the App Store, Music or Podcasts. The
   words you searched for and your Mac's region go to Apple, as the app sends them to Apple anyway; TurnOver reads the
   answers as a plain list.
-- Hugging Face, `huggingface.co`, for the older TurnOver speech engine, on the first local voice download, TurnOver's voice helper
+- Hugging Face, `huggingface.co`, once, the first time you choose a natural voice: TurnOver's voice helper
   downloads the voice, about 170 MB, and keeps it on your Mac. Nothing you read or type is sent; after that the
   natural voices need no connection.
 
@@ -517,8 +499,8 @@ Everything else happens on your Mac:
 
 Things you choose to send, and see before they go:
 
-- Send feedback under Tools in the TurnOver menu saves a report and opens TurnOver's problem form on GitHub
-  in your browser. You write the report yourself and can choose whether to attach the file.
+- Send feedback saves a report on your Desktop and opens TurnOver's problem form on GitHub in your browser. You
+  write the report yourself, and attach the file only if you choose to; TurnOver never sends anything on its own.
   Reports on GitHub are public.
 - Ask for this app to be tuned opens the request form on GitHub, filled in with how the app is built (kinds of
   item and counts, never what is in it), for you to post.
@@ -526,7 +508,8 @@ Things you choose to send, and see before they go:
 Check it yourself
 
 You don't have to take our word for it. Install a firewall that shows every connection, such as LuLu (free, from
-objective-see.org) or Little Snitch, and use TurnOver as usual. You can check which connections follow a search or a plugin download.
+objective-see.org) or Little Snitch, and use TurnOver as usual. You will see TurnOver contact its update site, and
+nothing else.
 
 What TurnOver keeps
 
@@ -558,8 +541,7 @@ Apps that speak through TurnOver
 An app can ask TurnOver to speak for it (a game, for example), through a port on this Mac only. TurnOver works out
 for itself which program is asking (from the Mac's own records, not from what the app says), and the first time asks
 you, by name, whether you trust it. An app you allow is heard only while it is the app in front, and it can do nothing
-but speak. To revoke permission, press Command Control M, then choose Help, Privacy and permissions,
-and Apps that speak through TurnOver. On older setups, choose Settings, then Other apps’ speech.
+but speak: no settings, no keys. Settings, Apps that speak through TurnOver, lists them and changes your answer.
 
 Passwords and security prompts
 
@@ -589,17 +571,17 @@ We'll say so here and in What's new.
 
 Questions
 
-Ask on TurnOver's GitHub page (github.com/TurnOver-For-Mac/turnover), from the TurnOver menu under Tools, Send feedback. Something that
+Ask on TurnOver's GitHub page (github.com/TurnOver-For-Mac/turnover), from the TurnOver menu, Send feedback. Something that
 could expose what a person reads or types is best reported privately, through the repository's Security tab.
 
 
 VOICEOVER KEYS: EVERY KEY
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 14 Dec 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 3 Nov 2026), so it matches the build it came with. Don't edit it by hand.
 
-The VoiceOver keys style (the Mac style): VoiceOver's own keys, doing what they do in VoiceOver. TurnOver in a key means the TurnOver key: Control and Option together (VO), or Caps Lock. Keys VoiceOver has that aren't listed here go to VoiceOver as usual where VoiceOver reads, and do nothing special where TurnOver reads. Press VO K to hear what each key does. Press Command Control Comma, then Slash, to list the keys that work where you are.
+The VoiceOver keys style (the Mac style): VoiceOver's own keys, doing what they do in VoiceOver. TurnOver in a key means the TurnOver key: Control and Option together (VO), or Caps Lock. Keys VoiceOver has that aren't listed here go to VoiceOver as usual where VoiceOver reads, and do nothing special where TurnOver reads. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
-Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See The TurnOver layer for the other letters.
+Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see The TurnOver layer.
 
 TurnOver
 
@@ -635,7 +617,7 @@ VoiceOver keys
   TurnOver F5: The item under the mouse pointer; twice, where the pointer is on the screen; three times, in the window (VO-F5)
   TurnOver F6: Reads the selected item (VO-F6)
   TurnOver F7: The date and time; twice, the battery; three times, the network (VO-F7, VO-F7-F7, VO-F7-F7-F7)
-  TurnOver F8: Opens VoiceOver Utility (VO-F8)
+  TurnOver F8: VoiceOver Utility (VO-F8); TurnOver's own settings are Command Control Comma, S
   TurnOver Grave: Moves the window with the arrow keys; Escape stops (VO-Grave Accent)
   TurnOver H: The help menu; pressed twice, the commands (VO-H, VO-H-H)
   TurnOver Home: In text, the start of the text; elsewhere the first item in the group (VO-Home)
@@ -645,6 +627,7 @@ VoiceOver keys
   TurnOver L: Reads the line (VO-L)
   TurnOver M: The application's menus (VO-M); pressed twice, the status menus (VO-M-M)
   TurnOver N: The notifications heard lately (VO-N)
+  TurnOver NumpadClear: NumPad Commander on or off: the keypad runs VoiceOver's commands (VO-Clear)
   TurnOver O: Opens Notification Centre and goes to its first notification; again closes it (VO-O)
   TurnOver P: Reads the paragraph (VO-P)
   TurnOver Q: Browse mode on or off: single-letter navigation (VO-Q)
@@ -713,7 +696,6 @@ VoiceOver keys
   TurnOver Down arrow: Next line in text; elsewhere the item below (VO-Down)
   TurnOver Left arrow: Previous item (VO-Left)
   TurnOver Left bracket: The previous part of the window (VO-Left Bracket)
-  TurnOver Numpad clear: NumPad Commander on or off: the keypad runs VoiceOver's commands (VO-Clear)
   TurnOver Right arrow: Next item (VO-Right)
   TurnOver Right bracket: The next part of the window: sidebar, toolbar, content (VO-Right Bracket)
   TurnOver Shift 0: Sets or removes hot spot 0 (VO-Shift-0)
@@ -929,36 +911,7 @@ Calendar
 Claude
 
   Key: What it does
-  Command 1: Switches to a recent or new Claude conversation
-  Command 2: Switches to a recent or new Claude conversation
-  Command 3: Switches to a recent or new Claude conversation
-  Command 4: Switches to a recent or new Claude conversation
-  Command 5: Switches to a recent or new Claude conversation
-  Command 6: Switches to a recent or new Claude conversation
-  Command 7: Switches to a recent or new Claude conversation
-  Command 8: Switches to a recent or new Claude conversation
-  Command 9: Switches to a recent or new Claude conversation
-  Command N: Switches to a recent or new Claude conversation
-  Down arrow: Reads the selected Claude command
-  Enter: Chooses a Claude menu item
-  Numpad enter: Confirms a Claude session deletion
-  Space: Chooses a Claude menu item
   TurnOver Shift R: Reads Claude's latest reply
-  Up arrow: Reads the selected Claude command
-
-Codex
-
-  Key: What it does
-  Control 1: Switches to a numbered Codex chat
-  Control 2: Switches to a numbered Codex chat
-  Control 3: Switches to a numbered Codex chat
-  Control 4: Switches to a numbered Codex chat
-  Control 5: Switches to a numbered Codex chat
-  Control 6: Switches to a numbered Codex chat
-  Control 7: Switches to a numbered Codex chat
-  Control 8: Switches to a numbered Codex chat
-  Control 9: Switches to a numbered Codex chat
-  TurnOver Shift R: Reads the latest Codex reply
 
 Contacts
 
@@ -990,23 +943,22 @@ Discord
   Tab: On to the next part, in the screen's order: sections, conversations, messages, the message box
   Up arrow: Previous message or conversation
 
+Excel
+
+  Key: What it does
+  TurnOver Option C: Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C)
+
 Finder
 
   Key: What it does
-  Backspace: Goes to the enclosing folder (Windows: Backspace)
   Command Down arrow: Opens the selected item (Command Down); a folder is asked for again if Finder ignored it
   Command Up arrow: Goes to the enclosing folder (Command Up); asked for again if Finder ignored it
-  Delete: Moves the selection to the Bin (Windows: Delete)
-  Down arrow: With Quick Look open, an arrow says the file the selection moved to
   Enter: Opens the selected item, as in Windows Explorer (Windows style; on a Mac, Command Down)
   F2: Renames the selected item: F2, as in Windows Explorer, or Shift Return (Windows style)
-  Left arrow: With Quick Look open, an arrow says the file the selection moved to
   Numpad enter: Opens the selected item, as in Windows Explorer (Windows style; on a Mac, Command Down)
-  Right arrow: With Quick Look open, an arrow says the file the selection moved to
   Shift Enter: Renames the selected item: F2, as in Windows Explorer, or Shift Return (Windows style)
   Shift Tab: To the sidebar; from the toolbar's first button, Shift Tab goes back to the sidebar
   Tab: From the files, Tab goes to the sidebar
-  Up arrow: With Quick Look open, an arrow says the file the selection moved to
 
 Freeform
 
@@ -1047,13 +999,11 @@ Mail
   Command Shift D: Writing a message: Command Shift D sends it, and says so
   Command Shift N: Checks for new mail and says so
   Command Shift U: Marks the message read or unread, and says which
-  Down arrow: In the message list: moves to and reads the next or previous message
   Enter: Searching: Return searches, says how many results, and goes to them
   Escape: Reading a message: back to the message list (closes the message's own window)
   Option Command Apostrophe: Writing a message: decreases the quote level, and says it
   Shift Tab: From the message list: the mailbox list (Shift Tab)
   Tab: From the mailbox list: the message list (Tab)
-  Up arrow: In the message list: moves to and reads the next or previous message
 
 Maps
 
@@ -1084,18 +1034,6 @@ Messages
   Shift Tab: Back to the previous part
   Tab: On to the next part, in the screen's order: sections, conversations, messages, the message box
   Up arrow: Previous message or conversation
-
-Microsoft Excel
-
-  Key: What it does
-  TurnOver Option C: Reports the cell's note; twice, shows it to read line by line (NVDA+Alt+C)
-
-Microsoft Word
-
-  Key: What it does
-  Escape: In the ribbon, sidebar, status bar or toolbar: back to the document
-  Shift Tab: In a sheet: the previous control, its buttons included
-  Tab: In a sheet: the next control, its buttons included
 
 Music
 
@@ -1143,10 +1081,6 @@ Music
 Notes
 
   Key: What it does
-  Command 0: Changes the Notes view and reads the focus
-  Command 1: Changes the Notes view and reads the focus
-  Command 2: Changes the Notes view and reads the focus
-  Command 3: Changes the Notes view and reads the focus
   Control Command 1: Straight to Folders
   Control Command 2: Straight to Notes list
   Control Command 3: Straight to Note
@@ -1258,15 +1192,7 @@ Shortcuts
   Key: What it does
   Escape: From the describe box to reading the folders and shortcuts, from the top
 
-Spotify
-
-  Key: What it does
-  Command Down arrow: Sends Spotify's volume down shortcut and says quieter
-  Command Left arrow: Sends Spotify's previous track shortcut and says previous track
-  Command Right arrow: Sends Spotify's next track shortcut and says next track
-  Command Up arrow: Sends Spotify's volume up shortcut and says louder
-
-Spotlight
+Siri
 
   Key: What it does
   Shift Tab: In Spotlight: the previous control, the microphone included
@@ -1352,28 +1278,21 @@ WhatsApp
   Tab: On to the next part, in the screen's order: sections, conversations, messages, the message box
   Up arrow: Previous message or conversation
 
-Zoom
+Word
 
   Key: What it does
-  Command Shift 2: Says who is speaking in the meeting
-  Command Shift A: Mutes or unmutes your microphone in the meeting, and says which
-  Command Shift V: Starts or stops your video in the meeting, and says which
-  Option Command 4: Sends a reaction in the meeting, and says it
-  Option Command 5: Sends a reaction in the meeting, and says it
-  Option Command 6: Sends a reaction in the meeting, and says it
-  Option Command 7: Sends a reaction in the meeting, and says it
-  Option Command 8: Sends a reaction in the meeting, and says it
-  Option Command 9: Sends a reaction in the meeting, and says it
-  Option Y: Raises or lowers your hand in the meeting, and says which
+  Escape: In the ribbon, sidebar, status bar or toolbar: back to the document
+  Shift Tab: In a sheet: the previous control, its buttons included
+  Tab: In a sheet: the next control, its buttons included
 
 
 NVDA KEYS: EVERY KEY
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 14 Dec 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 11 Dec 2026), so it matches the build it came with. Don't edit it by hand.
 
-The NVDA keys style (the Windows style): NVDA's own keys, doing what they do in NVDA. TurnOver in a key means the NVDA key: Caps Lock, or Control and Option together. NVDA's Alt is the Mac's Command key, by position. Press Caps Lock 1 to hear what each key does. Press Command Control Comma, then Slash, to list the keys that work where you are.
+The NVDA keys style (the Windows style): NVDA's own keys, doing what they do in NVDA. TurnOver in a key means the NVDA key: Caps Lock, or Control and Option together. NVDA's Alt is the Mac's Command key, by position. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
-Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See The TurnOver layer for the other letters.
+Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see The TurnOver layer.
 
 Option-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.
 
@@ -1408,26 +1327,26 @@ NVDA keys
   TurnOver Command K: Braille auto scroll on or off (NVDA+Alt+K)
   TurnOver Command L: Braille auto scroll faster (NVDA+Alt+L)
   TurnOver Command T: Braille mode; switches braille between following the cursors and showing speech (NVDA+Alt+T)
-  TurnOver Control A: Braille shortcut (NVDA+Control+A: Select Braille Display settings)
-  TurnOver Control B: Web pages shortcut (NVDA+Control+B: Browse Mode settings)
+  TurnOver Control A: Opens TurnOver's Braille (NVDA+Control+A: Select Braille Display settings)
+  TurnOver Control B: Opens TurnOver's Web pages (NVDA+Control+B: Browse Mode settings)
   TurnOver Control C: Saves the settings (NVDA+Control+C)
-  TurnOver Control D: Documents shortcut (NVDA+Control+D: Document Formatting settings)
+  TurnOver Control D: Opens TurnOver's Documents (NVDA+Control+D: Document Formatting settings)
   TurnOver Control End: Moves the review cursor to the bottom line (NVDA+Control+End)
   TurnOver Control F1: Application and module; reports the application module and the application's name and version (NVDA+Control+F1)
   TurnOver Control F3: Reloads the plugins (NVDA+Control+F3)
-  TurnOver Control G: Settings shortcut (NVDA+Control+G: General settings)
+  TurnOver Control G: Opens TurnOver's Settings (NVDA+Control+G: General settings)
   TurnOver Control Home: Moves the review cursor to the top line (NVDA+Control+Home)
-  TurnOver Control K: Keyboard shortcut (NVDA+Control+K: Keyboard settings)
-  TurnOver Control M: Settings shortcut (NVDA+Control+M: Mouse settings)
-  TurnOver Control O: Item details shortcut (NVDA+Control+O: Object Presentation settings)
+  TurnOver Control K: Opens TurnOver's Keyboard (NVDA+Control+K: Keyboard settings)
+  TurnOver Control M: Opens TurnOver's Settings (NVDA+Control+M: Mouse settings)
+  TurnOver Control O: Opens TurnOver's Item details (NVDA+Control+O: Object Presentation settings)
   TurnOver Control P: Configuration profiles: sets of speech, verbosity, web and braille settings, by hand or for an app (NVDA+Control+P)
   TurnOver Control Period: Reports the word at the review cursor; twice, spells it (NVDA+Control+Period)
   TurnOver Control R: Goes back to the settings last saved (NVDA+Control+R)
-  TurnOver Control S: Speech shortcut (NVDA+Control+S: Select Synthesizer settings)
+  TurnOver Control S: Opens TurnOver's Speech (NVDA+Control+S: Select Synthesizer settings)
   TurnOver Control Space: Back to the page; from something inside a page, back to the page in browse mode (NVDA+Control+Space)
   TurnOver Control T: Cycles what braille follows: automatically, the focus, or the review cursor (NVDA+Control+T)
-  TurnOver Control U: Sounds shortcut (NVDA+Control+U: Audio settings)
-  TurnOver Control V: Speech shortcut (NVDA+Control+V: Speech settings)
+  TurnOver Control U: Opens TurnOver's Sounds (NVDA+Control+U: Audio settings)
+  TurnOver Control V: Opens TurnOver's Speech (NVDA+Control+V: Speech settings)
   TurnOver Down arrow: Moves the review cursor to the next line (NVDA+Down Arrow, laptop)
   TurnOver Left bracket: Clicks the left mouse button where the pointer is (NVDA+Left Bracket)
   TurnOver Option End: Moves the review cursor to the end of the selection (NVDA+Alt+End)
@@ -1753,13 +1672,13 @@ Mail
   Command Shift D: Writing a message: Command Shift D sends it, and says so
   Command Shift N: Checks for new mail and says so
   Command Shift U: Marks the message read or unread, and says which
-  Down arrow: In the message list: moves to and reads the next or previous message
+  Down arrow: In the message list: reads the next or previous message at once, without waiting for Mail
   Enter: Searching: Return searches, says how many results, and goes to them
   Escape: Reading a message: back to the message list (closes the message's own window)
   Option Command Apostrophe: Writing a message: decreases the quote level, and says it
   Shift Tab: From the message list: the mailbox list (Shift Tab)
   Tab: From the mailbox list: the message list (Tab)
-  Up arrow: In the message list: moves to and reads the next or previous message
+  Up arrow: In the message list: reads the next or previous message at once, without waiting for Mail
 
 Maps
 
@@ -2085,11 +2004,11 @@ Zoom
 
 JAWS KEYS: EVERY KEY
 
-This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 14 Dec 2026), so it matches the build it came with. Don't edit it by hand.
+This page is made from TurnOver's own command tables (`turnover-coretest --keys-reference`, 11 Dec 2026), so it matches the build it came with. Don't edit it by hand.
 
-The JAWS keys style: JAWS's laptop layout. TurnOver in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the NVDA keys page lists the rest. Press Caps Lock 1 to hear what each key does. Press Command Control Comma, then Slash, to list the keys that work where you are.
+The JAWS keys style: JAWS's laptop layout. TurnOver in a key means the JAWS key: Caps Lock, or Control and Option together. Only the keys that differ from NVDA's are JAWS's own; every other key is NVDA's, so the NVDA keys page lists the rest. Keyboard help (the TurnOver menu, Keys) says what any key does without doing it; Command Control Comma, then Slash, lists the keys that work where you are.
 
-Press Command Control Comma, then V for VoiceOver keys. Install NVDA Keys or JAWS Keys from Plugins, Plugin library before using N or J. See The TurnOver layer for the other letters.
+Switch styles with Command Control Comma, then K. TurnOver's own commands behind Command Control Comma are the same in every style: see The TurnOver layer.
 
 Option-letter Windows shortcuts work when TurnOver confirms that focus is on a noneditable item.
 
@@ -2097,7 +2016,7 @@ JAWS keys
 
   Key: What it does
   TurnOver 3: The next key goes to the application untouched (NVDA+F2)
-  TurnOver 6: Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6)
+  TurnOver 6: Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)
   TurnOver 8: Clicks the left mouse button where the pointer is (NVDA+Left Bracket)
   TurnOver 9: Clicks the right mouse button where the pointer is (NVDA+Right Bracket)
   TurnOver Apostrophe: Move focus here; moves the keyboard focus to the item object navigation is on
@@ -2107,7 +2026,7 @@ JAWS keys
   TurnOver F1: Reads the item's help tag (VO-Shift-H)
   TurnOver F10: Application chooser; lists every application with a window, system alerts too, to switch to (Windows: Windows+Tab, Task View)
   TurnOver F11: Status menus; lists the status menus at the right of the menu bar, TurnOver's own item last (Windows: Windows+B)
-  TurnOver F2: Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6)
+  TurnOver F2: Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)
   TurnOver F3: Finds the next match of the last search (VO-G; NVDA+F3)
   TurnOver F4: Quits TurnOver
   TurnOver F5: Form fields list; lists the page's form fields and buttons; Enter goes there. In Word and Excel, their elements list (JAWS: Insert+F5)
@@ -2128,7 +2047,7 @@ JAWS keys
   TurnOver S: Turns reporting of dynamic content changes on or off
   TurnOver Semicolon: Brings object navigation back to the focus
   TurnOver U: Moves to the previous line and reads it, as Up Arrow does (JAWS: Caps Lock U)
-  TurnOver V: Opens Apps TurnOver reads or the Settings window (JAWS: Insert+F2, Insert+6)
+  TurnOver V: Opens TurnOver's settings in its menu (JAWS: Insert+F2, Insert+6)
   TurnOver Y: Reads the previous sentence (VO-Command-Page Up)
   TurnOver Z: Switches between browse mode and focus mode in a document
   TurnOver Control F1: Open the log; writes the navigator object's details to the log and opens the log (NVDA+F1)
@@ -2178,20 +2097,20 @@ NVDA keys
   TurnOver Command K: Braille auto scroll on or off (NVDA+Alt+K)
   TurnOver Command L: Braille auto scroll faster (NVDA+Alt+L)
   TurnOver Command T: Braille mode; switches braille between following the cursors and showing speech (NVDA+Alt+T)
-  TurnOver Control A: Braille shortcut (NVDA+Control+A: Select Braille Display settings)
-  TurnOver Control B: Web pages shortcut (NVDA+Control+B: Browse Mode settings)
+  TurnOver Control A: Opens TurnOver's Braille (NVDA+Control+A: Select Braille Display settings)
+  TurnOver Control B: Opens TurnOver's Web pages (NVDA+Control+B: Browse Mode settings)
   TurnOver Control C: Saves the settings (NVDA+Control+C)
-  TurnOver Control D: Documents shortcut (NVDA+Control+D: Document Formatting settings)
+  TurnOver Control D: Opens TurnOver's Documents (NVDA+Control+D: Document Formatting settings)
   TurnOver Control End: Moves the review cursor to the bottom line (NVDA+Control+End)
   TurnOver Control F3: Reloads the plugins (NVDA+Control+F3)
-  TurnOver Control G: Settings shortcut (NVDA+Control+G: General settings)
+  TurnOver Control G: Opens TurnOver's Settings (NVDA+Control+G: General settings)
   TurnOver Control Home: Moves the review cursor to the top line (NVDA+Control+Home)
-  TurnOver Control K: Keyboard shortcut (NVDA+Control+K: Keyboard settings)
-  TurnOver Control M: Settings shortcut (NVDA+Control+M: Mouse settings)
+  TurnOver Control K: Opens TurnOver's Keyboard (NVDA+Control+K: Keyboard settings)
+  TurnOver Control M: Opens TurnOver's Settings (NVDA+Control+M: Mouse settings)
   TurnOver Control P: Configuration profiles: sets of speech, verbosity, web and braille settings, by hand or for an app (NVDA+Control+P)
   TurnOver Control Period: Reports the word at the review cursor; twice, spells it (NVDA+Control+Period)
   TurnOver Control R: Goes back to the settings last saved (NVDA+Control+R)
-  TurnOver Control S: Speech shortcut (NVDA+Control+S: Select Synthesizer settings)
+  TurnOver Control S: Opens TurnOver's Speech (NVDA+Control+S: Select Synthesizer settings)
   TurnOver Control Space: Back to the page; from something inside a page, back to the page in browse mode (NVDA+Control+Space)
   TurnOver Control T: Cycles what braille follows: automatically, the focus, or the review cursor (NVDA+Control+T)
   TurnOver Down arrow: Moves the review cursor to the next line (NVDA+Down Arrow, laptop)
@@ -2514,13 +2433,13 @@ Mail
   Command Shift D: Writing a message: Command Shift D sends it, and says so
   Command Shift N: Checks for new mail and says so
   Command Shift U: Marks the message read or unread, and says which
-  Down arrow: In the message list: moves to and reads the next or previous message
+  Down arrow: In the message list: reads the next or previous message at once, without waiting for Mail
   Enter: Searching: Return searches, says how many results, and goes to them
   Escape: Reading a message: back to the message list (closes the message's own window)
   Option Command Apostrophe: Writing a message: decreases the quote level, and says it
   Shift Tab: From the message list: the mailbox list (Shift Tab)
   Tab: From the mailbox list: the message list (Tab)
-  Up arrow: In the message list: moves to and reads the next or previous message
+  Up arrow: In the message list: reads the next or previous message at once, without waiting for Mail
 
 Maps
 
@@ -2840,37 +2759,22 @@ Zoom
 
 PLUGINS
 
-A plugin can label controls, add commands and decide which changes to announce. Start with an app profile.
-It uses JSON files and needs no programming. If you have enabled optional scripts, review the permissions before approving one.
-
-Press Command Control M, then choose Plugins. In older setups choose Tools, then Plugins.
+A plugin teaches TurnOver an app: what to call its controls, which keys do what, what to read when something
+changes, and what to keep quiet. Plugins are written as data, not code: a folder with a manifest and a few JSON
+files. That means no programming, nothing a plugin can do behind your back, and anyone can read one before
+installing it.
 
 Using one
 
 - Fixes that come with TurnOver: ones people shared and the project accepted. They're simply there, and listed in
   the plugins menu as "comes with TurnOver".
-- Plugin library offers NVDA Keys and JAWS Keys offline. Keyboard styles explains how to install and use each one.
+- The plugin library (the TurnOver menu, Tools, Plugins, Plugin library) is paused for now.
 - Install from a folder or the clipboard, in the same menu, for one someone sent you.
-- If a plugin provides controls, open its name under Plugins to use them.
 - Reload plugins after editing one.
-
-Finding a download
-
-1. Open Plugins in the TurnOver menu.
-2. Choose Plugin library.
-3. Choose Browse plugins. TurnOver brings updates and plugins for apps on this Mac near the top.
-4. Open a plugin. About and instructions tells you who made it and how to use it.
-5. Press Return on Install or Update when you are ready. Escape cancels the download.
-
-An app profile takes effect without restarting TurnOver. To remove one, open its name in Plugins and choose Remove. The folder goes to the Trash. TurnOver leaves profiles you installed yourself or edited in place alone.
-
-Natural Voices is an optional download for VoiceOver on Apple silicon with macOS 15 or later. It adds 25 English voices. After the download is verified, choose Add Natural Voices to VoiceOver to install the voice app in your Applications folder. You choose the voice in VoiceOver Utility under Speech. Your current voice stays selected until you change it.
-
-If you already have the voice app, Verify download checks a new copy without replacing yours. To remove the voice app, first select a different voice in VoiceOver Utility. Then move TurnOver Phonon Voice Trial from your Applications folder to the Trash.
 
 Making one
 
-1. Switch to the app and open Plugins in the TurnOver menu.
+1. Switch to the app, then the TurnOver menu, Tools, Plugins.
 2. Choose Write a plugin for this app yourself: TurnOver makes a starter folder with the guide, a snapshot of the
    app's window and its menus, so you can see what the app calls things.
 3. Or choose Make a plugin with an AI: TurnOver gives it the window's labels, text and menus and its own log, with
@@ -2886,12 +2790,12 @@ The quickest way is a fix made in TurnOver itself (VO-Slash with VoiceOver keys,
 choose Share my changes on GitHub in its list. TurnOver copies the fix and opens a short form. Fixes the project
 accepts come with TurnOver for everyone. Helping TurnOver read your apps has the steps.
 
-You can also submit an app profile for review. The TurnOver plugin repository has the submission guide and current library status.
+The plugin library is paused for now (since October 2026): shared fixes reach people with TurnOver itself instead.
 
-Shared controls
+What a plugin can't do
 
-Leave speech, keyboard recovery and secure fields to the reader. Use Open the plugin guide for the profile format.
-Try a new profile in a test window without private information. Choose Reload plugins after making changes.
+Run code, reach the internet, read anything in an app it doesn't name, or change TurnOver's settings. Those limits
+are the point: a screen reader sees everything on your screen, and a plugin shouldn't widen that.
 
 
 HELPING TURNOVER READ YOUR APPS

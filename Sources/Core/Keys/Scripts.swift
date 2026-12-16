@@ -20,14 +20,6 @@ public final class Script {
     public var bypassInputHelp = false
     /// NVDA's resumeSayAllMode: Say All continues after this script if it was running.
     public var resumesSayAll = false
-    /// A script that delivers typing keeps the typed key out of diagnostics.
-    package var masksKeyInLog = false
-    /// Admit an input once its script has been chosen for queued or immediate execution.
-    package var onKeyQueued: ((KeyboardGesture) -> Void)?
-    /// Retire input reserved at queue time if the queued script is refused.
-    package var onKeyDropped: (() -> Void)?
-    /// A script that forwards a native key can keep later native input behind it from the moment it is queued.
-    package var keepsInputInOrder = false
     public private(set) weak var owner: ScriptableObject?
     /// A setting that switches this script off (Windows keys): when false the gesture is not taken at all.
     public var isAvailable: (() -> Bool)?

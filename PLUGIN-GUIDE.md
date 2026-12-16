@@ -6,7 +6,7 @@ and follow the steps there.
 
 A plugin can make an application work better with TurnOver, a screen reader for the Mac. An **app profile**
 uses two JSON files to describe reading rules, labels and keys. Profiles can act only in the apps they name.
-The format and developer tools are in the public source. Public submissions are paused.
+The format and developer tools are in the public source. The plugin library and its submission route are paused.
 
 ## Try an app profile with TextEdit
 
@@ -463,31 +463,18 @@ from the clipboard" again within 20 seconds, or `turnover-plugin install --confi
 
 ## Library status
 
-The plugin library offers NVDA Keys and JAWS Keys offline. Both are optional data packages in the
-signed app. Open Plugins, then Plugin library to install one. Choose Use to change styles.
-Laptop and full-size layouts work with every style. Find Keyboard layout under Tools when using VoiceOver
-speech, or under Keys in the full menu.
+The [plugin library](https://github.com/TurnOver-For-Mac/turnover-plugins) and new submissions are paused.
+The following archive limits describe the installer in the source.
 
-The source packages live in `plugins/nvda-keys` and `plugins/jaws-keys`. The build generates the reader's
-key tables and expected file digests from these packages. The two keyboard IDs and their
-`provides` values are reserved. Only a matching install from the library enables a new style
-selection. A folder install cannot register arbitrary global keyboard hooks. Existing saved
-styles continue to work after an upgrade. For app-specific shortcuts use the profile rules above.
+Library ZIPs may contain at most **256 entries**, including directory entries, and **16 MiB (16,777,216 bytes)**
+of uncompressed content in total. The installer counts the actual decompressed bytes before extracting files;
+the compressed download size and the ZIP's stated sizes do not establish this limit. Keep profiles and sample
+fixtures within these limits. Archives with encrypted entries (even with an empty password), unsafe paths,
+symbolic links, unreadable content or failed checks are refused, and their temporary files are removed. Archive
+inspection also limits each listing to 1 MiB and each inspection or extraction command to 30 seconds.
 
-Under **Plugin library**, **Browse plugins** loads the signed catalogue when a listing is published.
-Public submissions to the [plugin catalogue repository](https://github.com/TurnOver-For-Mac/turnover-plugins)
-are paused. The [submission guide](https://github.com/TurnOver-For-Mac/turnover-plugins/blob/main/CONTRIBUTING.md)
-covers review, authorship and the listing check. Only maintainers assign a level. You can share an independent
-profile as a folder and install it through the Plugins menu or with `turnover-plugin install`.
-
-A library profile contains exactly two regular files, `manifest.json` and `profile.json`. Its ZIP is limited to 4 MiB.
-The downloader verifies the signed list, expiry, sequence, size, checksum, app scope, abilities and listing policy.
-A matching receipt and unmodified files are required for an update or withdrawal. An update must have a higher
-version and the same owner. Profile downloads cannot include scripts, special features or keyboard maps.
-
-Natural Voices is the single supported official speech provider. It uses its own GitHub release asset and checks
-for the signed host app, extension and helper. It never goes in a profile folder. Only the user's explicit choice
-installs the companion app. VoiceOver remains responsible for voice and language selection.
+Keep plugin content in ordinary files. Finder ZIPs are supported, but macOS metadata is unpacked as AppleDouble
+sidecar files rather than restored as Finder attributes or resource forks.
 
 ## Scripts
 

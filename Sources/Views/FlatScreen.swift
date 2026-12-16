@@ -253,12 +253,8 @@ public final class FlatScreen {
             let ra = Int(a.origin.y / 80), rb = Int(b.origin.y / 80)
             return ra != rb ? ra < rb : a.origin.x < b.origin.x
         }.map { $0.tile }
-        Log.io("flat screen \(name): \(hits) hits in \(Int(Date().timeIntervalSince(start) * 1000)) ms, \(ordered.count) tiles: \(Self.scanTileNames(ordered))")
+        Log.io("flat screen \(name): \(hits) hits in \(Int(Date().timeIntervalSince(start) * 1000)) ms, \(ordered.count) tiles: \(ordered.map { $0.name.prefix(16) }.joined(separator: " | ").prefix(240))")
         return ordered
-    }
-
-    nonisolated package static func scanTileNames(_ tiles: [Tile]) -> String {
-        Log.words(String(tiles.map { $0.name.prefix(16) }.joined(separator: " | ").prefix(240)))
     }
 
     /// How far one screen moves the scroll bar.

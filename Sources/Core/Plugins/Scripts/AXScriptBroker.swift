@@ -146,7 +146,8 @@ package final class AXScriptBroker: ScriptBroker {
     /// The apps no script may reach, whatever its manifest says (docs/PLUGIN-SCRIPTS-PLAN.md, "Details settled"):
     /// compared without regard to case, against the bundle identifier of the app that really owns the item.
     nonisolated package static func isForbiddenApp(_ bundle: String) -> Bool {
-        PluginPolicy.scriptForbiddenReason(bundle) != nil
+        let b = bundle.lowercased()
+        return b == "com.turnover" || b.hasPrefix("com.turnover.") || PluginPolicy.scriptForbiddenApps.keys.contains { $0.lowercased() == b }
     }
 
     /// Whether this plugin may deal with the process: one of its named apps, decided as ProfilesPlugin decides which
@@ -172,7 +173,7 @@ package final class AXScriptBroker: ScriptBroker {
     private func requireMayAct(_ element: AXUIElement? = nil) throws {
         try requireFront()
         let pids = [env.frontPid(), env.macFrontPid(), element?.pid].compactMap { $0 }
-        if pids.contains(where: { !PluginPolicy.allowsScriptAbilities(PluginPolicy.actingAbilities, in: env.bundle($0)) }) {
+        if pids.contains(where: { PluginPolicy.isClosedApp(env.bundle($0)) }) {
             throw ScriptBrokerError.refused(String(localized: "In this app a plugin can only read and speak. It can never press, type or choose anything there.", comment: "Said to a plugin author when a script asks to act in a closed app such as Terminal"))
         }
     }

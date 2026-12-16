@@ -21,10 +21,6 @@ DEVID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID A
 IDENTITY="${TURNOVER_IDENTITY:-${DEVID:--}}"
 # One app, named "TurnOver". The marker is checked in every slice of the core below (code review, 16 Oct 2026).
 APPNAME="TurnOver"
-if [ -n "$TURNOVER_LIBRARY_PREVIEW" ] && { [ "$TURNOVER_STRIP" = 1 ] || [ "$TURNOVER_UNIVERSAL" = 1 ]; }; then
-  echo "A plugin library preview is for local developer builds only."
-  exit 2
-fi
 SWIFTFLAGS=""
 # --no-install: build, test and assemble only. --fast: for the edit, build, try loop; see CONF below.
 NOINSTALL=0; FAST=0
@@ -242,20 +238,6 @@ cp PLUGIN-GUIDE.md "$APP/Contents/Resources/PLUGIN-GUIDE.md"
 # The script author's guide: the brief for finishing a converted NVDA add-on gives it to the AI beside the draft.
 cp docs/PLUGIN-SCRIPTS.md "$APP/Contents/Resources/PLUGIN-SCRIPTS.md"
 rm -rf "$APP/Contents/Resources/plugin-schema"; cp -R Resources/plugin-schema "$APP/Contents/Resources/plugin-schema"
-# Available offline in Plugin library. Only an explicit install puts them in the user's plugins folder.
-for id in nvda-keys jaws-keys; do
-  folder="$APP/Contents/Resources/optional-plugins/$id"
-  mkdir -p "$folder"
-  cp "plugins/$id/manifest.json" "plugins/$id/profile.json" "plugins/$id/keymap.json" "$folder/"
-done
-# An opt-in, offline copy for trying a signed catalogue before publication. Never
-# carry it across builds. Only the public key and downloadable files go in the app.
-preview="$APP/Contents/Resources/plugin-preview"
-rm -rf "$preview"
-if [ -n "$TURNOVER_LIBRARY_PREVIEW" ]; then
-  mkdir -p "$preview"
-  cp "$TURNOVER_LIBRARY_PREVIEW/index.signed.json" "$TURNOVER_LIBRARY_PREVIEW"/*.zip "$preview/"
-fi
 # The fixes people shared and the project accepted (Resources/fixes, 7 Nov 2026): loaded for everyone (ProfileStore).
 rm -rf "$APP/Contents/Resources/fixes"; [ -d Resources/fixes ] && cp -R Resources/fixes "$APP/Contents/Resources/fixes"
 # Left by older builds: the beta guide (the guides replaced it) and the listings (built into the program now,
@@ -293,16 +275,6 @@ if [ "$APPNAME" != "TurnOver" ]; then
 fi
 # A build not stripped for release is a developer's build: only it honours the developer switches (Edition.isDevBuild).
 [ "$TURNOVER_STRIP" = 1 ] || /usr/libexec/PlistBuddy -c "Add :TODevBuild bool true" "$APP/Contents/Info.plist"
-if [ -n "$TURNOVER_LIBRARY_PREVIEW" ]; then
-  key=$(cat "$TURNOVER_LIBRARY_PREVIEW/preview.pub")
-  [[ "$key" =~ ^[a-zA-Z0-9+/]{43}=$ ]] || { echo "Invalid library preview key"; exit 2; }
-  /usr/libexec/PlistBuddy -c "Add :TOPluginPreviewKey string $key" "$APP/Contents/Info.plist"
-  # Keep large optional voice assets out of the reader even for local trials.
-  if [ -d "$TURNOVER_LIBRARY_PREVIEW/../releases" ]; then
-    releases=$(cd "$TURNOVER_LIBRARY_PREVIEW/../releases" && pwd -P)
-    plutil -insert TOPluginPreviewReleases -string "$releases" "$APP/Contents/Info.plist"
-  fi
-fi
 # A development build (installed here) takes no updates: a published build would replace the work in progress.
 [ "$NOINSTALL" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist" 2>/dev/null || true   # gone already from a developer build
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -388,23 +360,17 @@ if [ "$NOINSTALL" != 1 ]; then
     echo "the new bundle is incomplete or unsigned; the installed TurnOver is untouched"; exit 1
   fi
   pkill -x turnover 2>/dev/null || true
+  # TurnOver Key: launchd names it by its bundle identifier, not its executable. TurnOver starts the new one.
+  pkill -x turnover-key 2>/dev/null || true
   # A Settings window left open from the copy being replaced: the new TurnOver turns it away (its signature is checked
   # against files no longer there) and it shows TurnOver as off until reopened (issue 77; again on 25 Oct 2026).
   pkill -x turnover-settings 2>/dev/null || true
+  # Not for a developer build beside the published TurnOver: the published copy's helper answers the key for both.
+  if [ "$DEVELOPER" != 1 ] || [ ! -d "/Applications/TurnOver.app" ]; then pkill -f "com.turnover.key" 2>/dev/null || true; fi
   pkill -x turnover 2>/dev/null || true
   sleep 0.5
   rm -rf "$INSTALL"
   ditto "$APP" "$INSTALL"
-  # Stopping the login item before ditto lets launchd start the old helper
-  # again. On 14 Dec 2026 that copy quit the reader during shortcut practice.
-  # Refresh the owning job only after the replacement is in place. Startup
-  # also checks the running image, including for updates outside this script.
-  if [ "$DEVELOPER" != 1 ] || [ ! -d "/Applications/TurnOver.app" ]; then
-    KEY_JOB="gui/$(id -u)/com.turnover.key"
-    if launchctl print "$KEY_JOB" >/dev/null 2>&1; then
-      launchctl kickstart -k "$KEY_JOB" || echo "TurnOver Key: startup will retry the refresh" >&2
-    fi
-  fi
   # Launch Services can still think the just-replaced bundle has no executable ("cannot be opened because its
   # executable is missing", twice on 8 Oct 2026, with the file plainly there): try by path, then again a moment later.
   sleep 1

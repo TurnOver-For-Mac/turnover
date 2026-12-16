@@ -1061,25 +1061,14 @@ func claudeNavigationTests() {
     test("Claude navigation: a message just sent reorders Recents; the fresh row is the destination") {
         withConversationTest(recents: ["Public first", "Old conversation", "Public third"]) { page, module, sent in
             let savedSink = Speech.sink
-            let savedObserver = Log.observer, savedLevel = Log.level
-            let switchLines = Locked<[String]>([])
             var said: [String] = []
             Speech.sink = { said.append($0) }
-            Log.level = .io
-            Log.observer = { line in
-                if line.hasPrefix("claude: switch target read fresh:") || line.hasPrefix("claude: switch skips the title ") {
-                    switchLines.lock.withLock { switchLines.unsafeValue.append(line) }
-                }
-            }
-            defer { Speech.sink = savedSink; Log.observer = savedObserver; Log.level = savedLevel }
+            defer { Speech.sink = savedSink }
             let fresh = ["Old conversation", "Public first", "Public third"]
             AXReplay.load(conversationPage("Old conversation", address: "https://example.com/old", recents: fresh))
             let key = KeyboardGesture(identifier: "kb:command+2")!
             module.script(for: key)?.handler(key)
-            waitForConversation { switchLines.value.count >= 2 }
-            check(switchLines.value.contains("claude: switch target read fresh: (12 characters)"), "the recent title is masked")
-            check(switchLines.value.contains("claude: switch skips the title (16 characters)"), "the current page title is masked")
-            check(switchLines.value.allSatisfy { !$0.contains("Public first") && !$0.contains("Old conversation") }, "no conversation title reaches the logger")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
             expect(said, [], "the stale row 2 (the open conversation) is not said")
             AXReplay.load(conversationPage("Public first", address: "https://example.com/first", recents: fresh))
             waitForConversation { said.contains("Public first") }

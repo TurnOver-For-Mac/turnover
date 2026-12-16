@@ -93,14 +93,10 @@ public enum PluginMaker {
         return ProfileStore.folder.appendingPathComponent("my-" + String(safe), isDirectory: true)
     }
 
-    static func load(bundle: String, appName: String) -> (PluginManifest, Profile)? {
+    static func load(bundle: String, appName: String) -> (PluginManifest, Profile) {
         let dir = folder(for: bundle)
-        do {
-            if let (m, p) = try existing(at: dir) { return (m, p) }
-        } catch {
-            Speech.speakMessage(String(localized: "Could not read your existing changes: \(error.localizedDescription)", comment: "Plugin Maker"))
-            return nil
-        }
+        let loaded = ProfileStore.load(folder: dir)
+        if let m = loaded.manifest, let p = loaded.profile { return (m, p) }
         let safe = String(bundle.map { $0.isLetter || $0.isNumber ? $0 : "-" })
         var m = PluginManifest(id: "my-" + safe, name: "My changes for \(appName)", version: "1", author: NSFullUserName(),
                                description: "Made in TurnOver with its fix list.", apps: [bundle])
@@ -108,49 +104,16 @@ public enum PluginMaker {
         return (m, Profile(labels: nil, keys: nil, watch: nil, silence: nil, view: nil))
     }
 
-    package static func existing(at folder: URL) throws -> (PluginManifest, Profile)? {
-        do { _ = try FileManager.default.attributesOfItem(atPath: folder.path) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) { return nil }
-        let plugin = ProfileStore.load(folder: folder)
-        guard let manifest = plugin.manifest, let profile = plugin.profile, manifest.script == nil else {
-            throw PluginChecker.installError(plugin.error ?? "This folder does not contain an editable profile.")
-        }
-        return (manifest, profile)
-    }
-
     static func save(_ m: PluginManifest, _ p: Profile, bundle: String) -> Bool {
         let dir = folder(for: bundle)
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
-            try save(m, p, at: dir) { destination in
-                ProfileStore.shared.reload(force: true, quiet: true)
-                return ProfileStore.shared.plugins.first { $0.folder.path == destination.path }
-            }
-        } catch {
-            ProfileStore.shared.reload(force: true, quiet: true)
-            Log.error("plugin maker: could not save: \(error)")
-            Speech.speakMessage(String(localized: "Could not save the change: \(error.localizedDescription)", comment: "Plugin Maker"))
-            return false
-        }
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try enc.encode(m).write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
+            try enc.encode(p).write(to: dir.appendingPathComponent("profile.json"), options: .atomic)
+        } catch { Log.error("plugin maker: could not save: \(error)"); Speech.speakMessage(String(localized: "Could not save the change", comment: "Spoken message")); return false }
+        ProfileStore.shared.reload(force: true, quiet: true)
         return true
-    }
-
-    package static func save(_ manifest: PluginManifest, _ profile: Profile, at destination: URL,
-                     reload: (URL) -> LoadedPlugin?) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let manifestData = try encoder.encode(manifest)
-        let profileData = try encoder.encode(profile)
-        func verify(_ plugin: LoadedPlugin?) throws {
-            guard let plugin, let parsedManifest = plugin.manifest, let parsedProfile = plugin.profile,
-                  try encoder.encode(parsedManifest) == manifestData, try encoder.encode(parsedProfile) == profileData else {
-                throw PluginChecker.installError(plugin?.error ?? "TurnOver did not load the saved profile.")
-            }
-        }
-        try PluginChecker.replacePlugin(at: destination) { stage in
-            try manifestData.write(to: stage.appendingPathComponent("manifest.json"), options: .atomic)
-            try profileData.write(to: stage.appendingPathComponent("profile.json"), options: .atomic)
-            try verify(ProfileStore.load(folder: stage))
-        } verify: { try verify(reload($0)) }
     }
 
     /// The changes made this session, newest last, for Undo: the app and the change as it was written.
@@ -161,7 +124,7 @@ public enum PluginMaker {
     /// The apps whose sharing has been pointed out this session.
     private static var toldHowToShare: Set<String> = []
     static func add(_ kind: String, bundle: String, appName: String, change: (inout Profile) -> Data) -> Bool {
-        guard let (m, p0) = load(bundle: bundle, appName: appName) else { return false }
+        let (m, p0) = load(bundle: bundle, appName: appName)
         var p = p0
         let json = change(&p)
         guard save(m, p, bundle: bundle) else { return false }
@@ -179,7 +142,7 @@ public enum PluginMaker {
 
     /// Remove a change (the last one equal to `json` of that kind).
     static func remove(kind: String, json: Data, bundle: String, appName: String) -> Bool {
-        guard let (m, p0) = load(bundle: bundle, appName: appName) else { return false }
+        let (m, p0) = load(bundle: bundle, appName: appName)
         var p = p0
         func drop<T: Encodable>(_ list: inout [T]?) -> Bool {
             guard var l = list, let i = l.lastIndex(where: { encode($0) == json }) else { return false }
@@ -257,10 +220,9 @@ public enum PluginMaker {
         let obj = ObjectFactory.make(e)
         let name = obj.name.isEmpty ? obj.role.displayString : obj.name
         TurnOverMenu.captureKey(prompt: "Press the key for \(name). Use the TurnOver key, Command, Control or Option with it") { g in
-            if let reason = PluginPolicy.triggerRefusals(g.identifier).first {
-                Speech.speakMessage(reason)
-                return
-            }
+            // A plain letter, digit or the like would type in the app: it needs a modifier, or to be a function key.
+            let fkey = g.keyName.hasPrefix("f") && Int(g.keyName.dropFirst()) != nil
+            guard !g.modifiers.isEmpty || fkey else { Speech.speakMessage(String(localized: "\(g.displayName) on its own types in \(appName). Not given; try again with a modifier", comment: "A key that types can't be given: %1$@ is the key, %2$@ the app")); return }
             if let s = ScriptHandler.findScript(for: g), !s.name.hasPrefix("plugin_") {
                 Speech.speakMessage(String(localized: "\(g.displayName) already does: \(s.description). Not given; choose another key", comment: "A key already taken: %1$@ is the key, %2$@ its command")); return
             }
@@ -309,7 +271,7 @@ public enum PluginMaker {
     }
 
     static func listChanges(bundle: String, appName: String) {
-        guard let (_, p) = load(bundle: bundle, appName: appName) else { return }
+        let (_, p) = load(bundle: bundle, appName: appName)
         func words(_ m: ElementMatch) -> String {
             let what = Role.from(axRole: m.role ?? "", subrole: nil).displayString
             let by = m.identifier ?? m.title ?? m.description ?? m.help ?? "unnamed"

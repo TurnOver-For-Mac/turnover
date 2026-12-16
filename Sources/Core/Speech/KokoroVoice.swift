@@ -58,7 +58,7 @@ public enum KokoroVoice {
         downloading = false
         if let p = process { removing = true; kill(p.pid, SIGTERM) }
         try? FileManager.default.removeItem(at: modelFolder)
-        let mac = VoiceTunings.name(for: config.speech.voice) ?? String(localized: "its voice", comment: "TurnOver's voice, when it has no name")
+        let mac = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.name ?? String(localized: "its voice", comment: "TurnOver's voice, when it has no name")
         Speech.speakMessage(String(localized: "Natural voices removed. TurnOver speaks with \(mac).", comment: "Said when the natural voices are removed: %@ is the Mac voice"))
         SettingsBridge.sendState()
     }
@@ -99,7 +99,6 @@ public enum KokoroVoice {
     /// sample was cancelled and only the menu was heard, in the Mac voice).
     public static func preview(_ v: String, text: String? = nil) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            guard !Speech.usesVoiceOverVoice else { return }
             Speech.player.speak(text ?? "This is \(displayName(v).components(separatedBy: ",")[0]). The harbour opens at nine.", interrupt: true, voice: "external:" + v)
         }
     }

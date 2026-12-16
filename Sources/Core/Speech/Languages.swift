@@ -7,7 +7,6 @@
 import Foundation
 import AVFoundation
 import NaturalLanguage
-import TurnOverSpeech
 
 public enum Languages {
     /// "ar-SA" → "ar".
@@ -22,9 +21,9 @@ public enum Languages {
     public static func voice(for language: String?) -> String? {
         guard config.speech.autoLanguageSwitching, let language, !language.isEmpty else { return nil }
         let wanted = base(language)
-        guard !wanted.isEmpty, let current = AssistiveVoice.resolve(config.speech.voice) else { return nil }
+        guard !wanted.isEmpty, let current = AVSpeechSynthesisVoice(identifier: config.speech.voice) else { return nil }
         if base(current.language) == wanted { return nil }
-        if let id = config.speech.languageVoices[wanted], AssistiveVoice.resolve(id) != nil { return id }
+        if let id = config.speech.languageVoices[wanted], AVSpeechSynthesisVoice(identifier: id) != nil { return id }
         lock.lock(); defer { lock.unlock() }
         if let known = chosen[language] { return known }
         let pick = best(for: language)?.identifier
@@ -41,7 +40,7 @@ public enum Languages {
     /// (an Arabic paragraph under an English voice, English under an Arabic voice). Same-script languages (French in
     /// an English page) are left to the page's own marking: guessing those misfires on names and short phrases.
     public static func detectUnmarked(_ text: String) -> String? {
-        guard config.speech.autoLanguageSwitching, let main = AssistiveVoice.resolve(config.speech.voice)?.language else { return nil }
+        guard config.speech.autoLanguageSwitching, let main = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.language else { return nil }
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         let latin = letters.filter { $0.value <= 0x024F || (0x1E00...0x1EFF).contains($0.value) }.count
         let mainIsLatin = !nonLatin.contains(base(main))
@@ -83,7 +82,7 @@ public enum Languages {
     }
 
     private static var mainIsLatin: Bool {
-        guard let main = AssistiveVoice.resolve(config.speech.voice)?.language else { return false }
+        guard let main = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.language else { return false }
         return !nonLatin.contains(base(main))
     }
 
@@ -148,7 +147,7 @@ public enum Languages {
         guard let script else { return nil }
         // The text's own marking wins when it names a language of that script (Persian or Urdu over "ar").
         if let marked, nonLatin.contains(base(marked)) { return marked }
-        guard let main = AssistiveVoice.resolve(config.speech.voice)?.language, base(main) != script else { return nil }
+        guard let main = AVSpeechSynthesisVoice(identifier: config.speech.voice)?.language, base(main) != script else { return nil }
         // An ideograph is Chinese, Japanese or Korean alike: a reader whose voice is one of those keeps their voice.
         if script == "zh", ["zh", "ja", "ko"].contains(base(main)) { return nil }
         return script
@@ -197,7 +196,7 @@ public enum Languages {
 
     /// Every language with an installed voice, other than the current voice's, as (code, name in English), by name.
     public static func otherLanguages(from all: [AVSpeechSynthesisVoice]? = nil) -> [(code: String, name: String)] {
-        let current = AssistiveVoice.resolve(config.speech.voice).map { base($0.language) }
+        let current = AVSpeechSynthesisVoice(identifier: config.speech.voice).map { base($0.language) }
         var seen = Set<String>()
         var out: [(String, String)] = []
         for v in all ?? AVSpeechSynthesisVoice.speechVoices() {

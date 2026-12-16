@@ -83,14 +83,8 @@ extension ScriptAbilities {
     /// the script share one approval, so a script cannot reach past its abilities by leaving the work to a key in
     /// profile.json (docs/PLUGIN-SCRIPTS-PLAN.md, "Approval").
     public static func effective(for plugin: LoadedPlugin) -> Set<ScriptAbility> {
-        effective(manifest: plugin.manifest, profile: plugin.profile)
-    }
-
-    nonisolated static func effective(manifest: PluginManifest?, profile: Profile?) -> Set<ScriptAbility> {
-        var names = Set(manifest?.abilities ?? [])
-        if let profile {
-            // A recipe can move focus as part of its navigation.
-            if profile.view != nil { names.insert("focus") }
+        var names = Set(plugin.manifest?.abilities ?? [])
+        if let profile = plugin.profile {
             names.formUnion(PluginListing.abilitiesUsed(by: profile))
             // What a profile rule says aloud or keeps quiet is speech control, whether or not the listing counts it so: a silence
             // keeps TurnOver from saying something, a watch says what changed, and a key that reads speaks (16 Nov 2026 review).
