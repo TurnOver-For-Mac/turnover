@@ -26450,6 +26450,9 @@
         }
       }
     },
+    "This comment is no longer available." : {
+      "comment" : "A Word comment can no longer be located"
+    },
     "This control" : {
       "comment" : "A group of commands in the key list",
       "localizations" : {
