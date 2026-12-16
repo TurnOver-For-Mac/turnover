@@ -16,6 +16,12 @@
             "state" : "translated",
             "value" : "TurnOver просит VoiceOver произнести несколько слов там, где VoiceOver читает, запрашивает у Microsoft Word номер страницы и строки, а у Keynote — слова слайда, который показывается во время презентации."
           }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver bittet VoiceOver, einige Wörter in den Anwendungen vorzulesen, für die VoiceOver zuständig ist. Außerdem fragt TurnOver bei Microsoft Word die Seiten- und Zeilennummer und bei Keynote den Text der aktuell angezeigten Präsentationsfolie ab."
+          }
         }
       }
     },
@@ -33,6 +39,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока TurnOver читает, он приглушает звук VoiceOver, чтобы они никогда не говорили одновременно. Ничего не записывается, не сохраняется и не отправляется."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver schaltet VoiceOver während der eigenen Sprachausgabe stumm, damit beide Screenreader nicht gleichzeitig sprechen. Es wird nichts aufgezeichnet, gespeichert oder übertragen."
           }
         }
       }
@@ -52,6 +64,12 @@
             "state" : "translated",
             "value" : "TurnOver подключается к вашему Bluetooth-дисплею Брайля так же, как VoiceOver."
           }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver verbindet sich wie VoiceOver mit deiner Bluetooth-Braillezeile."
+          }
         }
       }
     },
@@ -69,6 +87,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver перехватывает клавиши VoiceOver в приложениях, которые читает, чтобы читать и перемещаться за вас."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver überwacht die VoiceOver-Tasten in den Anwendungen, für die es zuständig ist, damit du darin lesen und navigieren kannst."
           }
         }
       }
