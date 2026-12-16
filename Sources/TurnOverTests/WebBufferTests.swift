@@ -957,6 +957,62 @@ func webBufferTests() {
         waitForBuffer(buffer)
     }
 
+    // 8 Dec 2026, the owner: in VoiceOver's order a heading or a list said after its words leaves the listener waiting to
+    // know where they are. What a line is inside comes first; a form control's role still follows the words. 9 Dec 2026:
+    // a link comes first too, and a jump (the heading key, the next link) says the words, then what they are, as VoiceOver.
+    test("role order: in VoiceOver's order reading says headings, lists and links first, controls after; a jump says the words first") {
+        var f = AXFixture(app: "Public sample", bundle: "test.order", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/order"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 30, 40, 50])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Before."), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXHeading"), "AXValue": .number(2), "AXParent": .element(0), "AXChildren": .elements([200])]),
+            .init(id: 200, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Title"), "AXParent": .element(20)]),
+            .init(id: 30, attrs: ["AXRole": .string("AXList"), "AXParent": .element(0), "AXChildren": .elements([31])]),
+            .init(id: 31, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXListItem"), "AXParent": .element(30), "AXChildren": .elements([310])]),
+            .init(id: 310, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Apple"), "AXParent": .element(31)]),
+            .init(id: 40, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([400])]),
+            .init(id: 400, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Go"), "AXParent": .element(40), "AXChildren": .elements([])]),
+            .init(id: 50, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([500])]),
+            .init(id: 500, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(50), "AXChildren": .elements([501])]),
+            .init(id: 501, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("About"), "AXParent": .element(500)]),
+        ]
+        let saved = config.documentFormatting.roleOrder
+        defer { config.documentFormatting.roleOrder = saved }
+        config.documentFormatting.roleOrder = "after"
+        withFixturePage(f) { _, page, _ in
+            var said = ""
+            Speech.sink = { said += $0 + " " }
+            @MainActor func press() -> String {
+                said = ""; page.script(named: "moveByLine_forward")?.handler(KeyboardGesture(identifier: "kb:downArrow")!)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            page.position = 0
+            let heading = press(), item = press(), apple = press(), listEnd = press(), button = press(), link = press()
+            // VoiceOver's list: its start, its items, its end, each a stop of its own.
+            check(apple == "Apple", "the item says only its words: \(apple)")
+            check(listEnd.hasPrefix("end of"), "the list's end is a stop: \(listEnd)")
+            check(heading.hasPrefix(Phrases.headingLevel(2)) && heading.hasSuffix("Title"), "the heading first: \(heading)")
+            check(item.hasPrefix("list") && !item.contains("Apple"), "the list's start first: \(item)")
+            // The control's role after its words.
+            check(button.contains("Go, \(Role.button.displayString)"), "the button after its words: \(button)")
+            check(link.contains("\(Role.link.displayString) About"), "the link before its words: \(link)")
+            // A jump: the words, then what they are.
+            @MainActor func jump(_ name: String) -> String {
+                guard let q = BrowseModeDocument.quickNav.first(where: { $0.name == name }) else { check(false, "the \(name) key"); return "" }
+                said = ""; page.position = -1; page.quickNav(q, forward: true)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            let h = jump("Heading"), l = jump("Link")
+            check(h.hasPrefix("Title") && h.contains(Phrases.headingLevel(2)), "the heading key: the words, then the heading: \(h)")
+            check(l.hasPrefix("About") && l.contains(Role.link.displayString), "the link key: the words, then the link: \(l)")
+            expect(Phrases.landing(kind: "k", words: "w"), "w, k", "VoiceOver's order for any landing")
+        }
+        config.documentFormatting.roleOrder = "before"
+        expect(Phrases.landing(kind: "k", words: "w"), "k, w", "NVDA's and JAWS's order for any landing")
+    }
+
     test("links: every link on a line is a stop; Find leaves the reading position on the match (25 Nov 2026)") {
         @MainActor func stops(_ buffer: WebBuffer, forward: Bool) -> [Int] {
             var out: [Int] = [], at = forward ? -1 : buffer.text.length + 1
@@ -989,6 +1045,489 @@ func webBufferTests() {
             expect(stops(wrapped, forward: false).count, 1, "and one backward")
             expect(wrapped.items(inLine: 0).items.count, 1, "a wrapped link is one item, on the line it starts")
             check(wrapped.items(inLine: 1).continued && wrapped.items(inLine: 1).items.isEmpty, "and its carrying-on line has no item of its own")
+        }
+    }
+
+    test("presentation categories: one per role, as NVDA has them (8 Dec 2026)") {
+        expect(PresentationCategory.of(role: "AXHeading", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXLink", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXButton", subrole: ""), .singleLine)
+        expect(PresentationCategory.of(role: "AXList", subrole: ""), .container)
+        expect(PresentationCategory.of(role: "AXTable", subrole: ""), .container)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: "AXBlockQuote"), .container)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: "AXLandmarkMain"), .container)
+        expect(PresentationCategory.of(role: "AXCell", subrole: ""), .cell)
+        expect(PresentationCategory.of(role: "AXGroup", subrole: ""), .layout)
+    }
+
+    // 8 Dec 2026: a heading wrapped onto three lines said "heading level 2" on the first only; NVDA says it on each line.
+    test("wrapped lines: each line of a heading, a link or a button says what it is; a block quote only where it begins") {
+        var f = AXFixture(app: "Public sample", bundle: "test.wrap", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        let headingWords = "A heading long enough to wrap onto more than one line of the page"
+        let linkWords = "words that go on long enough to wrap onto more than one line here"
+        let buttonWords = "Press here to send all of the words of this long form"
+        let quoteWords = "Words said by someone that go on long enough to wrap onto more lines"
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/wrap"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 11, 14, 12, 13])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Before."), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXHeading"), "AXValue": .number(2), "AXParent": .element(0), "AXChildren": .elements([200])]),
+            .init(id: 200, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(headingWords), "AXParent": .element(20)]),
+            .init(id: 11, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([110])]),
+            .init(id: 110, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("After."), "AXParent": .element(11)]),
+            .init(id: 14, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXBlockQuote"), "AXParent": .element(0), "AXChildren": .elements([140])]),
+            .init(id: 140, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(quoteWords), "AXParent": .element(14)]),
+            .init(id: 12, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([120])]),
+            .init(id: 120, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(12), "AXChildren": .elements([121])]),
+            .init(id: 121, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(linkWords), "AXParent": .element(120)]),
+            .init(id: 13, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([130])]),
+            .init(id: 130, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string(buttonWords), "AXParent": .element(13), "AXChildren": .elements([])]),
+        ]
+        let saved = (config.virtualBuffers.maxLineLength, config.documentFormatting.roleOrder)
+        defer { config.virtualBuffers.maxLineLength = saved.0; config.documentFormatting.roleOrder = saved.1 }
+        config.virtualBuffers.maxLineLength = 30
+        let heading = Phrases.headingLevel(2), link = Role.link.displayString, button = Role.button.displayString
+        for after in [false, true] {
+            config.documentFormatting.roleOrder = after ? "after" : "before"
+            withFixturePage(f) { buffer, page, _ in
+                var said: [String] = []
+                Speech.sink = { said.append($0) }
+                @MainActor func press(_ name: String) { said = []; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:downArrow")!) }
+                // Every line from the top, by line: lines[n] is what line n said.
+                page.position = 0
+                var lines: [String] = [buffer.lines.isEmpty ? "" : "Before."]
+                while lines.count < 30 {
+                    let was = page.position
+                    press("moveByLine_forward")
+                    if page.position == was { break }
+                    lines.append(said.joined(separator: " "))
+                }
+                expect(lines.count, buffer.lines.count, "every line was read once")
+                @MainActor func on(_ role: String) -> [Int] { buffer.lines.indices.filter { buffer.lines[$0].element?.role == role || buffer.lines[$0].inside.contains { $0.role == role } } }
+                let headingLines = on("AXHeading"), buttonLines = buffer.lines.indices.filter { buffer.lines[$0].isControl }
+                let quoteLines = buffer.lines.indices.filter { buffer.lines[$0].inside.contains { $0.string(kAXSubroleAttribute) == "AXBlockQuote" } }
+                let linkLines = buffer.lines.indices.filter { n in buffer.segments.contains { $0.isLink && $0.start < buffer.lines[n].end && $0.end > buffer.lines[n].start } }
+                for (name, rows) in [("heading", headingLines), ("quote", quoteLines), ("link", linkLines), ("button", buttonLines)] {
+                    check(rows.count > 1, "the \(name) wraps (\(rows.count) lines)")
+                }
+                for n in headingLines { check(lines[n].contains(heading), "heading line \(n) says the heading (after: \(after)): \(lines[n])") }
+                for n in linkLines { expect(lines[n].components(separatedBy: link).count - 1, 1, "link line \(n) says link once (after: \(after)): \(lines[n])") }
+                for n in buttonLines { expect(lines[n].components(separatedBy: button).count - 1, 1, "button line \(n) says button once (after: \(after)): \(lines[n])") }
+                // A block quote is a container: said where it begins, not on each line.
+                for n in quoteLines.dropFirst() { check(!lines[n].lowercased().contains("quote"), "quote line \(n) is just its words (after: \(after)): \(lines[n])") }
+                let afterHeading = lines.firstIndex { $0.contains("After.") } ?? 0
+                check(!lines[afterHeading].contains(heading), "the line after the heading does not say it: \(lines[afterHeading])")
+                // By word, inside the heading's second line: the heading is not said again.
+                page.position = buffer.lines[headingLines[0]].start
+                press("moveByLine_forward")
+                press("moveByWord_forward")
+                check(!said.joined().contains(heading), "a word on the heading's second line does not repeat it: \(said)")
+            }
+        }
+    }
+
+    // 8 Dec 2026: leaving a list said nothing; NVDA says "out of list" before the next line, and reading up into a
+    // list's last item says the list.
+    test("leaving: a line after a list says out of list first; reading up into the list says it; a landmark is left unsaid") {
+        var f = AXFixture(app: "Public sample", bundle: "test.leave", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/leave"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 11, 30, 12])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Before."), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXList"), "AXParent": .element(0), "AXChildren": .elements([21, 22])]),
+            .init(id: 21, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXListItem"), "AXParent": .element(20), "AXChildren": .elements([210])]),
+            .init(id: 210, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Apple"), "AXParent": .element(21)]),
+            .init(id: 22, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXListItem"), "AXParent": .element(20), "AXChildren": .elements([220])]),
+            .init(id: 220, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Banana"), "AXParent": .element(22)]),
+            .init(id: 11, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([110])]),
+            .init(id: 110, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("After."), "AXParent": .element(11)]),
+            .init(id: 30, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXLandmarkMain"), "AXParent": .element(0), "AXChildren": .elements([300])]),
+            .init(id: 300, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Main words."), "AXParent": .element(30)]),
+            .init(id: 12, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([120])]),
+            .init(id: 120, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("End."), "AXParent": .element(12)]),
+        ]
+        let saved = config.documentFormatting.roleOrder
+        defer { config.documentFormatting.roleOrder = saved }
+        for after in [false, true] {
+            config.documentFormatting.roleOrder = after ? "after" : "before"
+            withFixturePage(f) { _, page, text in
+                let outOfList = WebTextInfo.describeLeaving(AXReplay.element(20)) ?? ""
+                check(!outOfList.isEmpty, "a list has words for leaving it")
+                var said = ""
+                Speech.sink = { said += $0 + " " }
+                @MainActor func press(_ name: String) -> String { said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:downArrow")!); return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }) }
+                page.position = 0
+                // VoiceOver's order: the list's start and end are lines of their own, and leaving is "end of".
+                if after {
+                    expect(outOfList, WebTextInfo.leaving(Role.list.displayString), "VoiceOver's words for leaving")
+                    check(outOfList.hasPrefix("end of"), "VoiceOver says end of: \(outOfList)")
+                    let start = press("moveByLine_forward"), apple = press("moveByLine_forward"), banana = press("moveByLine_forward")
+                    check(start.contains("list") && !start.contains("Apple"), "the list's start is a stop of its own: \(start)")
+                    check(apple.contains("Apple") && !apple.contains("list"), "the first item says only its words: \(apple)")
+                    check(banana.contains("Banana") && !banana.contains("list"), "inside the list, nothing about it: \(banana)")
+                    let endLine = press("moveByLine_forward"), afterList = press("moveByLine_forward")
+                    expect(endLine.components(separatedBy: outOfList).count - 1, 1, "the list's end is a stop of its own, said once: \(endLine)")
+                    check(!endLine.contains("Banana") && !endLine.contains("After."), "the end line is only the end: \(endLine)")
+                    check(afterList.contains("After.") && !afterList.contains(outOfList), "the line after says only its words: \(afterList)")
+                    let main = press("moveByLine_forward"), end = press("moveByLine_forward")
+                    check(!main.contains(outOfList), "entering the landmark leaves nothing: \(main)")
+                    check(end.hasPrefix("end of") && end.contains("End."), "leaving a landmark by line says its end, as VoiceOver: \(end)")
+                    _ = press("moveByLine_back"); _ = press("moveByLine_back")
+                    let endBack = press("moveByLine_back")
+                    check(endBack.contains(outOfList), "back up onto the end line: \(endBack)")
+                    let up = press("moveByLine_back")
+                    check(up.contains("Banana") && !up.contains("list"), "up through the end line, the last item says only its words: \(up)")
+                    let first = press("moveByLine_back"), startBack = press("moveByLine_back")
+                    check(first.contains("Apple") && !first.contains("list"), "moving up inside the list does not say it again: \(first)")
+                    check(startBack.contains("list") && !startBack.contains(outOfList), "back up onto the start line: \(startBack)")
+                    let before = press("moveByLine_back")
+                    check(before.contains("Before") && !before.contains(outOfList), "up through the start line, the line above says only its words: \(before)")
+                    return
+                }
+                let apple = press("moveByLine_forward"), banana = press("moveByLine_forward"), afterList = press("moveByLine_forward")
+                check(apple.contains("list"), "entering the list says it: \(apple)")
+                check(!banana.contains(outOfList) && !banana.contains("list"), "inside the list, nothing about it: \(banana)")
+                check(afterList.hasPrefix(outOfList), "the line after the list starts with out of list (after: \(after)): \(afterList)")
+                expect(afterList.components(separatedBy: outOfList).count - 1, 1, "said once")
+                let main = press("moveByLine_forward"), end = press("moveByLine_forward")
+                check(!main.contains(outOfList), "entering the landmark leaves nothing: \(main)")
+                check(!end.lowercased().contains("out of"), "leaving a landmark by line says nothing, as NVDA: \(end)")
+                // Back up: main, then After, then into the list's last item, which says the list.
+                _ = press("moveByLine_back"); _ = press("moveByLine_back")
+                let up = press("moveByLine_back")
+                check(up.contains("Banana") && up.contains("list"), "reading up into the list says it: \(up)")
+                let first = press("moveByLine_back")
+                check(first.contains("Apple") && !first.contains("list"), "moving up inside the list does not say it again, as NVDA: \(first)")
+                let before = press("moveByLine_back")
+                check(before.hasPrefix(outOfList), "leaving the list upward says it too: \(before)")
+                // A jump out of the list (quick navigation) says where it lands, not what it left, as NVDA.
+                _ = press("moveByLine_forward")
+                said = ""
+                page.speakQuickNavText(at: text.range(of: "After.").location, link: false)
+                check(!said.contains(outOfList), "a jump out of the list does not say out of list: \(said)")
+            }
+        }
+    }
+
+    // 9 Dec 2026, the owner: in VoiceOver's order a button and a quote are boundaries too by character and word, a
+    // button's words are not each followed by "button", and back from a stop reads the character on that side.
+    test("by character and word, VoiceOver's order: a button and a quote are stops both ways") {
+        var f = AXFixture(app: "Public sample", bundle: "test.stops", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/stops"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 30, 40])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Ab"), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([200])]),
+            .init(id: 200, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Go now"), "AXParent": .element(20), "AXChildren": .elements([])]),
+            .init(id: 30, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([300])]),
+            .init(id: 300, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Qu"), "AXBlockQuoteLevel": .number(1), "AXParent": .element(30)]),
+            .init(id: 40, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([400])]),
+            .init(id: 400, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Vw"), "AXBlockQuoteLevel": .number(0), "AXParent": .element(40)]),
+        ]
+        let saved = config.documentFormatting.roleOrder
+        defer { config.documentFormatting.roleOrder = saved }
+        config.documentFormatting.roleOrder = "after"
+        withFixturePage(f) { _, page, text in
+            var said = ""
+            Speech.sink = { said += $0 + " " }
+            @MainActor func press(_ name: String) -> String {
+                said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:rightArrow")!)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            let button = Role.button.displayString, endButton = WebTextInfo.leaving(button)
+            page.position = 0
+            _ = press("moveByLine_back")
+            var heard: [String] = []
+            while heard.count < 40, page.position < text.length - 1 { heard.append(press("moveByCharacter_forward")) }
+            if let i = heard.firstIndex(of: button), i + 1 < heard.count { check(heard[i + 1].lowercased().hasSuffix("g"), "the button's stop, then G: \(heard)") }
+            else { check(false, "entering the button is a stop of its own: \(heard)") }
+            check(heard.contains { $0.hasPrefix(endButton) }, "leaving the button is a stop of its own: \(heard)")
+            // The button ends with its last character, and the next block begins with its first: TurnOver's break between
+            // two blocks is not on the page and is not read (the owner, 10 Dec 2026).
+            if let i = heard.firstIndex(where: { $0.hasPrefix(endButton) }), i > 0 {
+                check(heard[i - 1].lowercased().hasSuffix("w"), "w, end of button: \(heard)")
+            }
+            check(!heard.dropLast().contains("new line"), "no new line between blocks: \(heard)")
+            check(!heard.contains { $0.hasPrefix(button + " ") || $0.hasSuffix(", " + button) }, "no character says button with it: \(heard)")
+            if let i = heard.firstIndex(where: { $0.contains("quote level") }), i + 1 < heard.count { check(heard[i + 1].lowercased().hasSuffix("q"), "the quote's stop, then Q: \(heard)") }
+            else { check(false, "entering the quote is a stop of its own: \(heard)") }
+            check(heard.contains("end of quote"), "leaving the quote is a stop of its own: \(heard)")
+            // Back: the quote's stop, then the character before it (the line's break), not skipped.
+            var back: [String] = []
+            while back.count < 40, page.position > 0 { back.append(press("moveByCharacter_back")) }
+            if let i = back.firstIndex(where: { $0.contains("quote level") }), i > 0, i + 1 < back.count {
+                check(back[i - 1].lowercased().hasSuffix("q") && !back[i + 1].hasPrefix("quote") && !back[i + 1].lowercased().hasSuffix("w"),
+                      "back out of the quote: Q, its stop, then what is before it: \(back)")
+            } else { check(false, "back out of the quote is a stop: \(back)") }
+            check(back.contains { $0.hasPrefix(endButton) } && back.contains(button), "back over the button, both its stops: \(back)")
+            // From the quote's stop forward, then back: the character on that side.
+            page.position = 0
+            _ = press("moveByLine_back")
+            var n = 0
+            while n < 40, !press("moveByCharacter_forward").contains("quote level") { n += 1 }
+            // The quote's stop follows the button's at the same place: back says that one, then the button's last character.
+            expect(press("moveByCharacter_back"), endButton, "from the quote's stop, back: the button's stop")
+            check(press("moveByCharacter_back").lowercased().hasSuffix("w"), "then w")
+            // By word: the button's words alone, its start and end stops.
+            page.position = 0
+            _ = press("moveByLine_back")
+            var words: [String] = []
+            while words.count < 30, page.position < text.length - 1 { words.append(press("moveByWord_forward")) }
+            check(words.contains(button) && words.contains { $0.hasPrefix(endButton) }, "by word, the button's stops: \(words)")
+            check(words.contains { $0.hasPrefix("now") && !$0.contains(button) }, "by word, the button's word alone: \(words)")
+            check(!words.contains { $0.hasPrefix(button + " ") || $0.hasSuffix(", " + button) }, "by word, no word says button with it: \(words)")
+            check(!words.contains("blank"), "by word, no blank between blocks: \(words)")
+            var wordsBack: [String] = []
+            while wordsBack.count < 30, page.position > 0 { wordsBack.append(press("moveByWord_back")) }
+            check(!wordsBack.contains("blank"), "by word back, no blank between blocks: \(wordsBack)")
+            // From a word's stop at the button's end, by character: on, what is past it; back, the button's last letter.
+            page.position = 0
+            _ = press("moveByLine_back")
+            n = 0
+            while n < 30, !press("moveByWord_forward").hasPrefix(endButton) { n += 1 }
+            check(press("moveByCharacter_back").lowercased().hasSuffix("w"), "from end of button by word, back by character: w")
+            page.position = 0
+            _ = press("moveByLine_back")
+            n = 0
+            while n < 30, !press("moveByWord_forward").hasPrefix(endButton) { n += 1 }
+            let on = press("moveByCharacter_forward")
+            check(on.contains("quote level") || on.lowercased().hasSuffix("q"), "from end of button by word, on by character: past it: \(on)")
+        }
+        // NVDA's and JAWS's order: by character the button is said with its first character and left with the next.
+        config.documentFormatting.roleOrder = "before"
+        withFixturePage(f) { _, page, text in
+            var said = ""
+            Speech.sink = { said += $0 + " " }
+            @MainActor func press(_ name: String) -> String {
+                said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:rightArrow")!)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            let button = Role.button.displayString, outOfButton = WebTextInfo.leaving(button)
+            check(outOfButton.hasPrefix("out of"), "NVDA's words: \(outOfButton)")
+            page.position = 0
+            _ = press("moveByLine_back")
+            var heard: [String] = []
+            while heard.count < 40, page.position < text.length - 1 { heard.append(press("moveByCharacter_forward")) }
+            check(heard.contains { $0.hasPrefix(button) && $0.lowercased().hasSuffix("g") }, "entering the button, with G: \(heard)")
+            expect(heard.filter { $0.contains(outOfButton) }.count, 1, "leaving the button, once: \(heard)")
+            // As in NVDA, nothing between two blocks: "out of button" with the next block's first character.
+            check(heard.contains { $0.hasPrefix(outOfButton) && $0.lowercased().hasSuffix("q") }, "out of button with Q: \(heard)")
+            check(!heard.dropLast().contains("new line"), "no new line between blocks: \(heard)")
+            expect(heard.filter { $0.contains(button) && !$0.contains(outOfButton) }.count, 1, "the button said once on the way in: \(heard)")
+            // End reads the line's last character, as NVDA's does, not TurnOver's break after it.
+            page.position = 0
+            check(press("endOfLine").lowercased().hasSuffix("b"), "End on Ab: b")
+            // Past the page's last character: the bottom, not a break after it.
+            page.position = text.length - 2
+            let last = press("moveByCharacter_forward")
+            check(!last.contains("new line") && page.position == text.length - 2, "nothing after the last character: \(last)")
+        }
+    }
+
+    // 10 Dec 2026, the owner: by character a toggle button was "check box" and a pop up button "combo box", while its line
+    // said "toggle button" and "pop up button".
+    test("by character: a control is entered and left with the role its line says") {
+        var f = AXFixture(app: "Public sample", bundle: "test.ctlroles", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/ctlroles"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 30, 40])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Ab"), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([200])]),
+            .init(id: 200, attrs: ["AXRole": .string("AXCheckBox"), "AXSubrole": .string("AXToggle"), "AXTitle": .string("Pin"), "AXValue": .number(0), "AXParent": .element(20), "AXChildren": .elements([])]),
+            .init(id: 30, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([300])]),
+            .init(id: 300, attrs: ["AXRole": .string("AXPopUpButton"), "AXTitle": .string("Add"), "AXParent": .element(30), "AXChildren": .elements([])]),
+            .init(id: 40, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([400])]),
+            .init(id: 400, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Cd"), "AXParent": .element(40)]),
+        ]
+        for after in [true, false] {
+            let saved = config.documentFormatting.roleOrder
+            defer { config.documentFormatting.roleOrder = saved }
+            config.documentFormatting.roleOrder = after ? "after" : "before"
+            withFixturePage(f) { _, page, text in
+                var said = ""
+                Speech.sink = { said += $0 + " " }
+                @MainActor func press(_ name: String) -> String {
+                    said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:rightArrow")!)
+                    return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+                }
+                page.position = 0
+                let lines = [press("moveByLine_forward"), press("moveByLine_forward")]
+                page.position = 0
+                _ = press("moveByLine_back")
+                var heard: [String] = []
+                while heard.count < 40, page.position < text.length - 1 { heard.append(press("moveByCharacter_forward")) }
+                let all = heard.joined(separator: " | ")
+                let toggleName = Role.toggleButton.displayString, popUp = Role.popUpButton.displayString
+                check(lines[0].contains(toggleName) && lines[1].contains(popUp), "the lines: \(lines)")
+                check(all.contains(toggleName) && all.contains(popUp), "by character, the lines' roles: \(all)")
+                check(!all.contains(Role.checkBox.displayString) && !all.contains(Role.comboBox.displayString), "no other roles: \(all)")
+                check(all.contains(WebTextInfo.leaving(toggleName)) && all.contains(WebTextInfo.leaving(popUp)), "left by the same roles: \(all)")
+            }
+        }
+    }
+
+    // 10 Dec 2026, the owner: two links side by side were "end of link, link" in one press; each boundary is a press of its own.
+    test("by character and word, VoiceOver's order: one boundary a press, and the press back says the one before") {
+        var f = AXFixture(app: "Public sample", bundle: "test.twolinks", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/twolinks"), "AXParent": .element(1), "AXChildren": .elements([10])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100, 110, 120, 130])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("x "), "AXParent": .element(10)]),
+            .init(id: 110, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(10), "AXChildren": .elements([111])]),
+            .init(id: 111, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("ab"), "AXParent": .element(110)]),
+            .init(id: 120, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(10), "AXChildren": .elements([121])]),
+            .init(id: 121, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("cd"), "AXParent": .element(120)]),
+            .init(id: 130, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(" w"), "AXParent": .element(10)]),
+        ]
+        let saved = config.documentFormatting.roleOrder
+        defer { config.documentFormatting.roleOrder = saved }
+        config.documentFormatting.roleOrder = "after"
+        withFixturePage(f) { _, page, text in
+            var said = ""
+            Speech.sink = { said += $0 + " " }
+            @MainActor func press(_ name: String) -> String {
+                said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:rightArrow")!)
+                return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" }).trimmingCharacters(in: .whitespaces)
+            }
+            let link = Role.link.displayString, endLink = WebTextInfo.leaving(link)
+            page.position = 0
+            _ = press("moveByLine_back")
+            // The buffer puts a space between two links with none (in the second): not a boundary, left out here.
+            let space = "space"
+            var heard: [String] = []
+            while heard.count < 30, page.position < text.length - 1 { heard.append(press("moveByCharacter_forward")) }
+            heard.removeAll { $0 == space }
+            check(!heard.contains { $0.contains(", ") }, "no press says two boundaries: \(heard)")
+            if let i = heard.firstIndex(where: { $0.lowercased().hasSuffix("b") }), i + 3 < heard.count {
+                expect(Array(heard[(i + 1)...(i + 2)]), [endLink, link], "b, end of link, link, c: \(heard)")
+                check(heard[i + 3].lowercased().hasSuffix("c"), "then c: \(heard)")
+            } else { check(false, "b is read: \(heard)") }
+            // Back the same way: link, end of link, the same words both ways.
+            var back: [String] = []
+            while back.count < 30, page.position > 0 { back.append(press("moveByCharacter_back")) }
+            back.removeAll { $0 == space }
+            if let i = back.firstIndex(where: { $0.lowercased().hasSuffix("c") }), i + 3 < back.count {
+                expect(Array(back[(i + 1)...(i + 2)]), [link, endLink], "c, link, end of link, b: \(back)")
+                check(back[i + 3].lowercased().hasSuffix("b"), "then b: \(back)")
+            } else { check(false, "c is read back: \(back)") }
+            // From the second stop, the press back says the first again, and the next one back reads b.
+            page.position = 0
+            _ = press("moveByLine_back")
+            var n = 0, before = ""
+            while n < 30 { let now = press("moveByCharacter_forward"); if now == link, before == endLink { break }; before = now; n += 1 }
+            expect(press("moveByCharacter_back"), endLink, "back from link: end of link")
+            check(press("moveByCharacter_back").lowercased().hasSuffix("b"), "back again: b")
+            expect(press("moveByCharacter_forward"), endLink, "forward again: end of link")
+            expect(press("moveByCharacter_forward"), link, "then link")
+            // By word: the same stops, one a press.
+            page.position = 0
+            _ = press("moveByLine_back")
+            var words: [String] = []
+            while words.count < 20, page.position < text.length - 1 { words.append(press("moveByWord_forward")) }
+            check(!words.contains { $0.contains(endLink + ", ") }, "by word, no press says two boundaries: \(words)")
+        }
+    }
+
+    // 8 Dec 2026: by character nothing was said about a list or a link; NVDA says what a character enters and leaves.
+    test("by character: entering and leaving a list or a link is said, and nothing is repeated inside them") {
+        var f = AXFixture(app: "Public sample", bundle: "test.chars", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        f.nodes = [
+            .init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]),
+            .init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/chars"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 11])]),
+            .init(id: 10, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([100])]),
+            .init(id: 100, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Ab"), "AXParent": .element(10)]),
+            .init(id: 20, attrs: ["AXRole": .string("AXList"), "AXParent": .element(0), "AXChildren": .elements([21])]),
+            .init(id: 21, attrs: ["AXRole": .string("AXGroup"), "AXSubrole": .string("AXListItem"), "AXParent": .element(20), "AXChildren": .elements([210])]),
+            .init(id: 210, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("Cd"), "AXParent": .element(21)]),
+            .init(id: 11, attrs: ["AXRole": .string("AXGroup"), "AXParent": .element(0), "AXChildren": .elements([110, 111, 113])]),
+            .init(id: 110, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("x "), "AXParent": .element(11)]),
+            .init(id: 111, attrs: ["AXRole": .string("AXLink"), "AXParent": .element(11), "AXChildren": .elements([112])]),
+            .init(id: 112, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string("yz"), "AXParent": .element(111)]),
+            .init(id: 113, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(" w"), "AXParent": .element(11)]),
+        ]
+        for after in [false, true] {
+            let saved = config.documentFormatting.roleOrder
+            defer { config.documentFormatting.roleOrder = saved }
+            config.documentFormatting.roleOrder = after ? "after" : "before"
+            withFixturePage(f) { _, page, text in
+                var said = ""
+                Speech.sink = { said += $0 + " " }
+                @MainActor func press(_ name: String) -> String {
+                    said = ""; page.script(named: name)?.handler(KeyboardGesture(identifier: "kb:rightArrow")!)
+                    return String(said.unicodeScalars.filter { $0 != "\u{F8F0}" && $0 != "\u{F8F1}" })
+                }
+                let list = Role.list.displayString, link = Role.link.displayString
+                // The first reading: the line, so the next press knows where the reading was.
+                page.position = 0
+                _ = press("moveByLine_back")
+                var heard: [String] = []
+                while heard.count < 60, page.position < text.length - 1 { heard.append(press("moveByCharacter_forward")) }
+                let leftLink = WebTextInfo.leaving(link)
+                if after {
+                    // VoiceOver's order: each boundary is a stop of its own, and the next press reads the character; a
+                    // list's own start and end lines are each one stop, not spelled.
+                    let trimmed = heard.map { $0.trimmingCharacters(in: .whitespaces) }
+                    check(leftLink.hasPrefix("end of"), "VoiceOver says end of: \(leftLink)")
+                    if let i = trimmed.firstIndex(of: link), i + 1 < trimmed.count { check(trimmed[i + 1] == "y", "the link's stop, then y: \(heard)") }
+                    else { check(false, "entering the link is a stop of its own: \(heard)") }
+                    if let i = trimmed.firstIndex(of: leftLink), i + 1 < trimmed.count { check(trimmed[i + 1] != leftLink && !trimmed[i + 1].contains(link), "the link's end, then the character: \(heard)") }
+                    else { check(false, "leaving the link is a stop of its own: \(heard)") }
+                    check(trimmed.contains { $0.hasPrefix(list) && $0.count > list.count + 2 }, "the list's start line is one stop: \(heard)")
+                    check(trimmed.contains(WebTextInfo.leaving(list)), "the list's end line is one stop: \(heard)")
+                    check(trimmed.contains { $0.lowercased().hasSuffix("c") && !$0.contains(list) }, "C, after the list's start line, says only C: \(heard)")
+                    check(!trimmed.contains("s"), "the start line is not spelled (no s on the page but in it): \(heard)")
+                    // Back the other way: past the start line, the character before it, not "end of list" (the owner, 9 Dec 2026).
+                    var back: [String] = []
+                    while back.count < 60, page.position > 0 { back.append(press("moveByCharacter_back").trimmingCharacters(in: .whitespaces)) }
+                    if let i = back.firstIndex(where: { $0.hasPrefix(list) && $0.count > list.count + 2 }), i + 1 < back.count {
+                        check(back[i + 1] != WebTextInfo.leaving(list), "back past the start line, no end of list: \(back)")
+                    } else { check(false, "back by character, the start line is a stop: \(back)") }
+                    // A stop sits between two characters: the press the other way reads the character on that side.
+                    page.position = 0
+                    _ = press("moveByLine_back")
+                    var n = 0
+                    while n < 30, press("moveByCharacter_forward").trimmingCharacters(in: .whitespaces) != link { n += 1 }
+                    let besideBack = press("moveByCharacter_back").trimmingCharacters(in: .whitespaces)
+                    check(besideBack != link && besideBack != leftLink && !besideBack.isEmpty, "from the link's stop, back reads the space before it: \(besideBack)")
+                    expect(press("moveByCharacter_forward").trimmingCharacters(in: .whitespaces), link, "then forward, the stop again")
+                    expect(press("moveByCharacter_forward").trimmingCharacters(in: .whitespaces), "y", "then y")
+                    expect(press("moveByCharacter_back").trimmingCharacters(in: .whitespaces), link, "back from y, the link's start")
+                    expect(press("moveByCharacter_forward").trimmingCharacters(in: .whitespaces), "y", "forward from that stop reads y, not the link again")
+                    // Back into the link through its end: "end of link", then z; back out through its start: "link", then the space.
+                    if let i = back.firstIndex(of: leftLink), i + 1 < back.count { check(back[i + 1] == "z", "back into the link, its end, then z: \(back)") }
+                    else { check(false, "back into the link, its end is a stop: \(back)") }
+                    if let i = back.firstIndex(of: link), i > 0, i + 1 < back.count {
+                        check(back[i - 1] == "y" && back[i + 1] != leftLink, "back out of the link, y, its stop, then the space: \(back)")
+                    } else { check(false, "back out of the link, its start is a stop: \(back)") }
+                    if let i = back.firstIndex(of: WebTextInfo.leaving(list)), i + 1 < back.count {
+                        check(!back[i + 1].contains(list), "back past the end line, the last item's character only: \(back)")
+                    }
+                    // By word the same: each boundary, then the word.
+                    page.position = 0
+                    _ = press("moveByLine_back")
+                    var words: [String] = []
+                    while words.count < 30, page.position < text.length - 1 { words.append(press("moveByWord_forward").trimmingCharacters(in: .whitespaces)) }
+                    // By word too, entering the link is a stop of its own, then the word alone.
+                    if let i = words.firstIndex(of: link), i + 1 < words.count { check(words[i + 1] == "yz", "by word, the link's stop, then yz: \(words)") }
+                    else { check(false, "by word, entering the link is a stop of its own: \(words)") }
+                    check(!words.contains { $0.hasPrefix("yz") && $0.contains(link) }, "by word, the link is not said again after its word: \(words)")
+                    check(words.contains(leftLink), "by word, leaving the link is a stop of its own: \(words)")
+                    check(words.contains { $0.hasPrefix(list) } && words.contains(WebTextInfo.leaving(list)), "by word, the list's lines are stops: \(words)")
+                    check(!words.contains("with"), "by word, the list's start line is one stop: \(words)")
+                    return
+                }
+                check(heard.contains { $0.contains("y") && $0.contains(link) }, "y enters the link: \(heard)")
+                check(!heard.contains { $0.contains("z") && $0.contains(link) }, "z, still in the link, says nothing of it: \(heard)")
+                check(heard.contains { $0.contains(leftLink) }, "the space after the link leaves it: \(heard)")
+                check(heard.contains { $0.contains(list) && $0.lowercased().contains("c ") }, "C enters the list (after: \(after)): \(heard)")
+                check(!heard.contains { $0.contains("d") && $0.contains(list) }, "d, still in the list, says nothing of it: \(heard)")
+                check(heard.contains { $0.contains("out of " + list) && $0.contains("x") }, "x leaves the list: \(heard)")
+            }
         }
     }
 

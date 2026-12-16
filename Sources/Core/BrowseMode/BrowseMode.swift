@@ -461,10 +461,16 @@ public final class BrowseModeDocument: ScriptableObject {
     static let controlRoles: Set<String> = ["AXTextField", "AXTextArea", "AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXComboBox", "AXSlider", "AXIncrementor", "AXMenuButton", "AXLink"]
     /// The containers the last reading was inside (NVDA: the control field stack between reads).
     var lastChain: [AXUIElement] = []
+    /// The last boundary stop by character or word (BoundaryStops.swift).
+    var lastBoundaryStop: BoundaryStop?
+    /// The stop the position was on when this press began, in its own direction: the next stop at the same place follows it.
+    var boundaryPrior: BoundaryStop?
 
-    func speak(_ info: TextInfo, unit: TextUnit) {
+    /// `byMove`: the reading moved there by line, word or character, so what it left is said ("out of list"); a jump
+    /// (quick navigation, the top of the page) says what it lands in, never what it left, as NVDA (8 Dec 2026).
+    func speak(_ info: TextInfo, unit: TextUnit, byMove: Bool = false) {
         if let w = info as? WebTextInfo { w.previousChain = lastChain }
-        if let b = info as? BufferTextInfo { b.previousChain = lastChain }
+        if let b = info as? BufferTextInfo { b.previousChain = lastChain; b.readingUnit = unit; b.saysLeaving = byMove }
         Speech.speakTextInfo(info, unit: unit, reason: .caret)
         if let w = info as? WebTextInfo { lastChain = w.chain }
         if let b = info as? BufferTextInfo { lastChain = b.chain; followProgress(in: b) }
@@ -701,10 +707,10 @@ public final class BrowseModeDocument: ScriptableObject {
 
     func caretInfo() -> TextInfo? { makeTextInfo(.caret) }
 
-    func speakUnit(_ unit: TextUnit, caretMoved: Bool = false) {
+    func speakUnit(_ unit: TextUnit, caretMoved: Bool = false, byMove: Bool = false) {
         guard let info = caretInfo() else { return }
         info.expand(unit)
-        speak(info, unit: unit)
+        speak(info, unit: unit, byMove: byMove)
         ModeAnnouncement.readingReported(self, caretMoved: caretMoved)
     }
 
@@ -1165,7 +1171,9 @@ public final class BrowseModeDocument: ScriptableObject {
                 return
             }
         }
-        var moved = info.move(unit, direction)
+        var stepped: Int?
+        if boundaryPressBeforeMove(unit, direction, info: info, moved: &stepped) { return }
+        var moved = stepped ?? info.move(unit, direction)
         if moved != 0, unit == .line || unit == .paragraph {
             // HTML mail is full of empty lines: a run of them is one "blank", not four presses of it.
             var hops = 0
@@ -1220,11 +1228,12 @@ public final class BrowseModeDocument: ScriptableObject {
                 }
             }
         }
+        if moved != 0, boundaryStop(at: info.start, unit: unit, direction: direction) { return }
         position = info.start
         // Say all carries on from here and reads this line itself (NVDA's willSayAllResume).
         if SayAll.resuming { return }
         announcePageIfChanged()
-        speakUnit(unit == .character ? .character : unit, caretMoved: moved != 0)
+        speakUnit(unit == .character ? .character : unit, caretMoved: moved != 0, byMove: moved != 0)
         if unit == .line || unit == .paragraph { sayMarksOnLine() }
     }
 

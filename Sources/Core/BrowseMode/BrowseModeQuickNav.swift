@@ -278,6 +278,7 @@ extension BrowseModeDocument {
             info.start = offset
             info.end = min(info.end, end)
         }
+        (info as? BufferTextInfo)?.isLanding = true
         speak(info, unit: .line)
         if let element = element ?? lastQuickNavTarget { ModeAnnouncement.navigationReported(self, object: ObjectFactory.make(element)) }
     }

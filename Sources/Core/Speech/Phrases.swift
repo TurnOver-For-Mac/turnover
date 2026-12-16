@@ -40,6 +40,13 @@ nonisolated public enum Phrases {
         String(localized: "level \(String(level))", comment: "How deep an item is, in an outline or a nested list")
     }
 
+    /// What a jump to an element says (a heading key, the next link): in VoiceOver's order its words, then what it is,
+    /// as VoiceOver says what its rotor and quick navigation land on; otherwise what it is, then its words (the owner,
+    /// 9 Dec 2026). Reading by line, word or character keeps what a line is in before its words.
+    @MainActor public static func landing(kind: String, words: String) -> String {
+        config.documentFormatting.rolesAfterText ? "\(words), \(kind)" : "\(kind), \(words)"
+    }
+
     /// "heading level 2".
     public static func headingLevel(_ level: Int) -> String {
         String(localized: "heading level \(String(level))", comment: "A heading's level: heading level 2")
