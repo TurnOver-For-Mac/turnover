@@ -255,7 +255,7 @@ final class WordDocument: EditableText {
 
     /// "heading level 2, Results": where a move to a heading landed.
     static func headingLanding(_ level: Int?, _ text: String) -> String {
-        (level.map(Phrases.headingLevel) ?? Role.heading.displayString) + ", " + (text.isEmpty ? Phrases.blank : Speech.processed(String(text.prefix(300))))
+        Phrases.landing(kind: level.map(Phrases.headingLevel) ?? Role.heading.displayString, words: text.isEmpty ? Phrases.blank : Speech.processed(String(text.prefix(300))))
     }
 
     private func goTo(_ item: String, forward: Bool) {
