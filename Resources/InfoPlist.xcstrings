@@ -5,16 +5,22 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
-        "tr" : {
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TurnOver, VoiceOver'dan okuduğu yerde birkaç sözcük söylemesini, Microsoft Word'den sayfa ve satır numarasını ve sunum oynatılırken Keynote'tan gösterilen slaytın sözcüklerini ister."
+            "value" : "TurnOver vraagt VoiceOver een paar woorden te zeggen waar VoiceOver leest, vraagt Microsoft Word om het pagina- en regelnummer, en vraagt Keynote om de woorden van de getoonde dia terwijl een presentatie wordt afgespeeld."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver просит VoiceOver произнести несколько слов там, где VoiceOver читает, запрашивает у Microsoft Word номер страницы и строки, а у Keynote — слова слайда, который показывается во время презентации."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver, VoiceOver'dan okuduğu yerde birkaç sözcük söylemesini, Microsoft Word'den sayfa ve satır numarasını ve sunum oynatılırken Keynote'tan gösterilen slaytın sözcüklerini ister."
           }
         }
       }
@@ -23,16 +29,22 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
-        "tr" : {
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TurnOver okurken VoiceOver'ın sesini kısık tutar, böylece ikisi asla aynı anda konuşmaz. Hiçbir şey kaydedilmez, saklanmaz ya da gönderilmez."
+            "value" : "TurnOver houdt het geluid van VoiceOver stil terwijl TurnOver leest, zodat de twee nooit tegelijk spreken. Er wordt niets opgenomen, bewaard of verstuurd."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока TurnOver читает, он приглушает звук VoiceOver, чтобы они никогда не говорили одновременно. Ничего не записывается, не сохраняется и не отправляется."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver okurken VoiceOver'ın sesini kısık tutar, böylece ikisi asla aynı anda konuşmaz. Hiçbir şey kaydedilmez, saklanmaz ya da gönderilmez."
           }
         }
       }
@@ -41,16 +53,22 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
-        "tr" : {
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TurnOver, VoiceOver gibi Bluetooth braille ekranınıza bağlanır."
+            "value" : "TurnOver maakt verbinding met je Bluetooth-brailleleesregel, zoals VoiceOver dat doet."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver подключается к вашему Bluetooth-дисплею Брайля так же, как VoiceOver."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver, VoiceOver gibi Bluetooth braille ekranınıza bağlanır."
           }
         }
       }
@@ -59,16 +77,22 @@
       "comment" : "A reason macOS shows when it asks for a permission (Info.plist)",
       "extractionState" : "manual",
       "localizations" : {
-        "tr" : {
+        "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TurnOver, okuduğu uygulamalarda VoiceOver tuşlarını dinler; böylece sizin için okuyabilir ve gezinebilir."
+            "value" : "TurnOver luistert naar de VoiceOver-toetsen in de apps die het leest, zodat het voor je kan lezen en navigeren."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver перехватывает клавиши VoiceOver в приложениях, которые читает, чтобы читать и перемещаться за вас."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver, okuduğu uygulamalarda VoiceOver tuşlarını dinler; böylece sizin için okuyabilir ve gezinebilir."
           }
         }
       }
