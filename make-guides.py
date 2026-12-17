@@ -4,11 +4,12 @@
 app. Headings stay headings, lists lists, tables tables, so a screen reader can move by them.
     python3 make-guides.py <site folder>      writes <site>/guides/*.html
     python3 make-guides.py --text <file>      writes the combined plain-text guide
-    python3 make-guides.py --text <file> --language ru   writes the Russian guide (Guides/ru/*.md)"""
+    python3 make-guides.py --text <file> --language ru   writes the Russian guide (Guides/ru/*.md)
+    python3 make-guides.py --text <file> --language nl   writes the Dutch guide (Guides/nl/*.md)"""
 import glob, html, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TITLES = {"ru": "TurnOver: руководство"}
+TITLES = {"ru": "TurnOver: руководство", "nl": "TurnOver: de handleiding"}
 
 def sources(language=None):
     """The guide files for a language, in name order. A language folder, when given, sits beside the English files in

@@ -1,0 +1,794 @@
+TurnOver: de handleiding
+
+ZO GEBRUIK JE TURNOVER
+
+TurnOver is een schermlezer voor de Mac: een tweede keuze naast VoiceOver, geen uitbreiding erop. Zolang TurnOver
+aanstaat, leest het alles, met zijn eigen stem en de toetsen die je al kent, ook wachtwoordvelden en de eigen vragen
+van macOS, en staat VoiceOver uit. Zet TurnOver uit en VoiceOver komt terug. Wil je dat VoiceOver bepaalde apps
+houdt, dan kan dat: zie Apps bij VoiceOver houden, hieronder.
+Deze pagina is de korte rondleiding. Elk onderdeel verwijst naar de handleiding die er dieper op ingaat.
+
+Drie dingen om te onthouden
+
+1. Command Control komma is de ingang tot alles in TurnOver: druk erop, hoor "TurnOver", en druk dan een letter.
+   M is het TurnOver-menu, S het venster Instellingen, K de toetsenbordstijl, H deze handleidingen. Elke andere toets
+   leest de lijst voor. Command Control M opent het menu in één keer. Het menu is kort: Deze app, Instellingen,
+   Toetsen, Hulpmiddelen, Help, Steun TurnOver, Stop. Alle instellingen staan in het venster Instellingen, in
+   onderdelen aan de zijkant.
+2. Command Control punt zet TurnOver uit en aan, waar je ook bent. Als het uit staat, leest VoiceOver zoals
+   gewoonlijk.
+3. Als TurnOver ooit niet meer reageert, gaat VoiceOver binnen een paar seconden aan en start TurnOver opnieuw.
+
+Al het andere zijn de toetsen van de schermlezer die je al kent. Zie De TurnOver-laag.
+
+Apps bij VoiceOver houden
+
+Als VoiceOver een app voor jou beter leest, kan het die app houden terwijl TurnOver de rest leest. Druk in de app op
+Command Control Shift T: VoiceOver neemt hem over, en TurnOver onthoudt je keuze. Dezelfde toets geeft hem terug
+aan TurnOver.
+
+De eerste keer zet dit Schermlezer per app aan (Instellingen, Gedrag van de schermlezer). De lijst met apps van
+VoiceOver staat onder Hulpmiddelen in het TurnOver-menu. Meer in TurnOver en VoiceOver.
+
+Kies je toetsen
+
+TurnOver spreekt de toetsen van drie schermlezers. Druk op Command Control komma, dan K, tot je de stijl hoort die je
+wilt:
+
+- VoiceOver-toetsen (de Mac-stijl). VO is Control en Option samen (of Caps Lock); VO met de pijltoetsen beweegt,
+  VO spatiebalk drukt in, VO Shift pijl-omlaag gaat ergens in, VO U is de rotor.
+- NVDA-toetsen (de Windows-stijl). Caps Lock is de NVDA-toets; Caps Lock L leest de regel, Caps Lock A leest tot
+  het einde, Caps Lock F7 toont de links en koppen, H en K springen per kop en per link op een webpagina.
+- JAWS-toetsen. De laptopindeling van JAWS: Caps Lock U, I en O voor regels, J, K en L voor woorden, Caps Lock Z
+  voor de virtuele cursor, Caps Lock F6 en F7 voor de lijsten.
+
+De volledige lijst met toetsen per stijl staat in de app zelf: zie het hoofdstuk Toetsen.
+
+De stijl bepaalt welke toetsen je indrukt, nooit wat TurnOver kan. Toetsenbordstijlen legt de
+verschillen uit en hoe de drie op een Mac-toetsenbord passen.
+
+Lezen
+
+Ga met de pijltoetsen door tekst, documenten, webpagina's en berichten; alles lezen leest tot het einde en stopt waar
+je was. Op een webpagina of in een bericht springen losse letters per kop, link, knop of formulierveld, en Return of
+spatie drukt in. Zie Lezen en alles lezen.
+
+De apps
+
+TurnOver leest elke app. Voor de apps die mensen het meest gebruiken voegt het eigen toetsen en eigen manieren van
+lezen toe: Mail, Berichten en WhatsApp, Word en Excel, Safari, Muziek, Podcasts, Agenda, Pages, Numbers, Keynote,
+Terminal, Steam en meer. Ze staan beschreven in De apps. Een app die VoiceOver beter doet, kan bij
+VoiceOver blijven: Command Control Shift T.
+
+Als iets niet goed wordt gelezen
+
+- Schermherkenning (Command Control komma, dan R) leest een venster van het scherm zelf, voor apps die de Mac niets
+  over hun vensters vertellen.
+- Plug-ins leren TurnOver een app: de namen die de app voor dingen gebruikt, de toetsen, wat er gelezen moet
+  worden. Iedereen kan er een schrijven, als gegevens, zonder te programmeren, en hem delen. Zie
+  Plug-ins.
+- Geef de app aan VoiceOver met Command Control Shift T.
+
+Hulp en problemen
+
+- Toetsenbordhulp: het TurnOver-menu, Toetsen, dan toetsenbordhulp: elke toets zegt wat hij doet zonder het te
+  doen.
+- Alle toetscombinaties hier: Command Control komma, dan schuine streep: de toetsen die werken waar je bent, in een
+  lijst.
+- Er gaat iets mis: Problemen oplossen en feedback. Meldingen gaan via
+  GitHub, waar iedereen ze kan zien en kan helpen.
+- Wat TurnOver met je gegevens doet: Privacy en beveiliging.
+
+TurnOver is gratis en open source, gemaakt in de vrije tijd. De code, de plug-ins en de manieren om te helpen staan op
+github.com/TurnOver-For-Mac/turnover.
+
+
+AAN DE SLAG
+
+TurnOver is een schermlezer voor de Mac. Het gebruikt de toetsen van VoiceOver, dus wat je al kent werkt, en het leest
+de apps die je elke dag gebruikt eenvoudiger dan VoiceOver. Het werkt op macOS 14 of nieuwer, op Apple silicon en
+Intel.
+
+Installeren
+
+1. Zet TurnOver in je map Apps en open het. Een welkomstbericht legt uit wat het nodig heeft.
+2. Zet TurnOver aan in Systeeminstellingen, Privacy en beveiliging, onder Toegankelijkheid (in macOS 27 heet dat
+   Apparaatbeheer en gegevenstoegang) en onder Invoerbewaking. macOS vraagt om de eerste; als het niet om de
+   tweede vraagt, vertelt TurnOver je waar die staat.
+
+Starten en stoppen
+
+- Command Control punt start TurnOver, of stopt het, waar je ook bent. Een stijgend belletje betekent aan, een
+  dalend uit. Zolang TurnOver aanstaat, leest het alles, ook wachtwoordvelden en de eigen vragen van macOS, en staat
+  VoiceOver uit. Als TurnOver stopt, komt VoiceOver terug.
+- Command Control Shift T houdt de app op de voorgrond bij VoiceOver, of geeft hem terug aan TurnOver, en onthoudt
+  dat.
+- TurnOver starten als je inlogt: het TurnOver-menu, Instellingen, Starten, Open TurnOver bij inloggen.
+
+De eerste vijf minuten
+
+- Druk op Command Control komma. TurnOver zegt "TurnOver": druk op M voor het TurnOver-menu. Pijl-omhoog en
+  pijl-omlaag bewegen, pijl-rechts of Return opent, Escape sluit.
+- Druk twee keer op Command Control komma om elke letter te horen die je daarna kunt indrukken.
+- Je VoiceOver-stem, -snelheid en -uitvoerigheid kunnen mee: het TurnOver-menu, Instellingen, Kopieer
+  VoiceOver-instellingen, dan Kopieer. Draai terug, ernaast, zet terug wat je eerst had.
+
+Updates
+
+TurnOver zoekt één keer per dag naar updates. Als er een nieuwe build is, zegt het dat en vraagt het of het die moet
+installeren. Het TurnOver-menu, Over en updates, Updates zoekt nu; Wat is er nieuw toont de wijzigingen van elke build.
+
+
+DE TURNOVER-LAAG
+
+TurnOver houdt zijn eigen commando's achter één toets, zodat het je apps nooit een toetscombinatie afneemt: druk op
+Command Control komma, hoor "TurnOver", en druk dan een letter. Het werkt in elke app, ook in apps die VoiceOver
+leest.
+
+De letters
+
+  Letter: Wat het doet
+  M: Het TurnOver-menu
+  S: Het venster Instellingen: alle instellingen, onderdelen aan de zijkant
+  T: Wisselt de app op de voorgrond tussen TurnOver en VoiceOver, en onthoudt dat (ook meteen: Command Control Shift T)
+  D: Direct: elke toets gaat rechtstreeks naar de app op de voorgrond en TurnOver en VoiceOver zeggen daar allebei niets, voor een game of app die zelf spreekt. Command-combinaties (Command Tab, Command Q) werken nog. Nogmaals D om te stoppen; wordt onthouden
+  A: Wie leest: TurnOver in zijn apps, TurnOver overal, of VoiceOver overal
+  W: Vraagt om TurnOver-ondersteuning voor de app op de voorgrond
+  V: Kopieert je VoiceOver-instellingen: stem, snelheid, toonhoogte, uitvoerigheid
+  K: Gaat rond langs de toetsenbordstijlen: VoiceOver-toetsen, NVDA-toetsen, JAWS-toetsen
+  J: "Dat was fout": markeert dit moment voor je volgende feedbackrapport
+  H: Deze handleiding
+  I: Beschrijft de afbeelding onder de cursor van TurnOver
+  C: Kopieert het laatste wat TurnOver zei
+  G: Gebarenbediening met het trackpad aan of uit (experimenteel)
+  R: Schermherkenning: leest een venster van het scherm zelf
+  Schuine streep: Alle toetscombinaties die werken waar je bent, in een lijst; Return voert er een uit
+
+Elke andere toets leest de lijst opnieuw voor. Escape, of drie seconden zonder letter, annuleert.
+
+Command Control punt
+
+Eén druk start of stopt TurnOver waar je ook bent, zelfs als TurnOver niet meer antwoordt: een klein hulpprogramma,
+TurnOver Key, luistert er vanaf het inloggen naar.
+
+Het TurnOver-menu
+
+- Deze app: wie de app op de voorgrond leest, en de eigen commando's van die app. Apps waarvan de ondersteuning
+  nieuw is, zeggen "experimentele ondersteuning".
+- Instellingen: spraak (met de stem voor alles lezen), toetsenbord, braille, documenten, webpagina's, geluiden, en
+  Experimenteel.
+- Apps: welke apps TurnOver leest.
+- Toetsen: alle toetscombinaties, toetsenbordhulp en je eigen toetsen.
+- Stuur feedback, Over en updates, Stop.
+
+In het menu opent pijl-rechts of Return een submenu of wijzigt een instelling; op een getal (snelheid, volume) zet
+pijl-links het lager. Instellingen die TurnOver opnieuw starten, veranderen alleen met Return.
+
+Geluiden
+
+In Instellingen, Geluiden, kies je bij "Wiens geluiden" tussen de geluiden van VoiceOver en die van TurnOver zelf. Je
+kunt ook eigen geluiden toevoegen.
+
+Een klankset is een map met één audiobestand voor elk ding dat TurnOver kan laten horen, zoals een rand, een onderdeel
+indrukken, een menu dat opent of een pagina die klaar is met laden. De naam van het bestand, zonder extensie, zegt voor
+welke gebeurtenis het is, bijvoorbeeld `boundary.wav`. Wav-, aiff-, aif-, caf-, m4a- en mp3-bestanden werken allemaal.
+
+- Open de map met klanksets: een knop naast de keuze. Die toont de map, in Application Support, TurnOver, Sound
+  Sets, en maakt hem aan als hij er nog niet is.
+- Maak een startset: een knop naast de keuze. Die maakt een nieuwe map, "My sounds" (dan "My sounds 2" enzovoort),
+  met de eigen geluiden van TurnOver als wav-bestanden onder de juiste namen, en een "Read me.txt" die het bestand van
+  elke gebeurtenis noemt, met een regel over wat het is.
+- Een set kiezen: elke map in de map Sound Sets staat op naam in "Wiens geluiden", na die van VoiceOver en
+  TurnOver. De lijst wordt opnieuw gelezen elke keer dat het paneel Geluiden opent.
+
+Vervang een bestand door je eigen bestand en houd de naam gelijk. Verwijder een bestand om voor die gebeurtenis het
+eigen geluid van TurnOver te krijgen. Een leeg bestand betekent stilte voor die gebeurtenis. Een bestand dat TurnOver
+niet kan afspelen, telt als ontbrekend. Om een set te delen, maak je een zip van de map; wie hem ontvangt, pakt hem uit
+in zijn eigen map Sound Sets. Als de map van een gekozen set wordt verwijderd, spelen de eigen geluiden van TurnOver.
+
+
+LEZEN EN ALLES LEZEN
+
+Webpagina's en berichten
+
+Webpagina's en e-mailberichten worden gelezen als een document. Pijl-omhoog en pijl-omlaag gaan regel voor regel;
+Option met de pijltoetsen woord voor woord. Losse letters springen: in de Mac-stijl de snelnavigatieletters van
+VoiceOver (H kop, L link, F tekstveld, T tabel, 1 tot 6 koppen per niveau); in de Windows-stijl die van NVDA.
+TurnOver spatiebalk wisselt tussen de pagina lezen en erin typen. Enter activeert een link of knop.
+
+Alles lezen
+
+Alles lezen leest van waar je bent tot het einde: VO A in de Mac-stijl, Caps Lock A in de Windows-stijl (Caps
+Lock pijl-omlaag met de bureaubladindeling van het toetsenbord). Het invoegpunt gaat mee terwijl er wordt gelezen.
+
+- Elke toets stopt het, en het invoegpunt blijft staan op het woord dat je had bereikt, niet aan het begin van de
+  alinea.
+- Pijl-omhoog en pijl-omlaag tijdens alles lezen laten je snel door de tekst gaan: ze gaan een regel verder en lezen
+  vanaf daar verder.
+
+De stem voor alles lezen
+
+Alles lezen kan in een natuurlijke stem die op je Mac wordt gemaakt, terwijl al het andere (bewegen, typen, menu's) in
+je gewone stem blijft, die meteen antwoordt. Het TurnOver-menu, Instellingen, Spraak, Stem voor alles lezen:
+"Hetzelfde als spraak", of een natuurlijke stem. De snelheid van de natuurlijke stem staat er ook.
+
+De natuurlijke stem leest vooruit: terwijl één alinea speelt, worden de volgende al gemaakt, dus hij hoeft nooit te
+wachten. Natuurlijke stemmen spreken voorlopig alleen Engels; andere talen houden de stemmen van je Mac.
+
+Documenten
+
+In Word, Pages en TextEdit lezen de pijltoetsen terwijl ze bewegen. VO Command H gaat naar de volgende kop (met
+Shift naar de vorige). In Pages zegt de regel van een tabel hoe groot die is; VO Shift pijl-omlaag leest hem cel
+voor cel (de pijltoetsen bewegen, elke cel wordt uitgesproken met de kop van de rij of kolom), en **VO Shift
+pijl-omhoog** of Escape gaat terug. Opmerkingen en markeringen worden uitgesproken na de regel waarin ze staan. TurnOver
+zegt de pagina als je erop komt.
+
+PDF's in Voorvertoning (experimenteel)
+
+Een PDF wordt gelezen als een webpagina: regel voor regel over de pagina's heen, met "pagina 2 van 5" als je bij elke
+pagina komt, en koppen met H. Markeringen, notities en tekstvakken, die Voorvertoning voor VoiceOver verbergt, worden
+gelezen waar ze staan.
+
+
+DE APPS
+
+Wat TurnOver toevoegt in elke app die het leest. Een app aan TurnOver geven, of terug aan VoiceOver: Command Control
+komma, T.
+
+Mail
+
+Pijl-omhoog en pijl-omlaag gaan door de berichten; Home en End gaan naar het eerste en het laatste. Het bericht wordt
+gelezen als een document. Tab gaat van de lijst naar het bericht, Shift Tab naar de postbussen. Command Shift D
+verstuurt, en TurnOver zegt "verstuurd".
+
+Berichten en WhatsApp
+
+Het toetsenbord blijft in het berichtvak. Shift Tab gaat omhoog naar de berichten, nieuwste eerst; pijl-omhoog en
+pijl-omlaag bewegen; het contextuele menu (VO Shift M) toont de acties van een bericht; Escape gaat terug naar het vak.
+Command Control 1 tot 9 lezen de laatste berichten voor, waar je ook bent, 1 het nieuwste. Nieuwe berichten worden
+voorgelezen zodra ze binnenkomen.
+
+Muziek, Podcasts en TV
+
+Pijl-omhoog en pijl-omlaag gaan door de pagina, plank voor plank; pijl-links en pijl-rechts springen tussen planken;
+Return speelt af; spatie pauzeert en zegt welke. In Muziek en Podcasts geeft Return in het zoekveld de resultaten als
+een gewone lijst uit de catalogus van Apple, zoals in de App Store; TV leest zijn eigen resultatenpagina.
+
+De App Store
+
+Pijl-omhoog en pijl-omlaag gaan door elke app en elke knop; pijl-links en pijl-rechts tussen planken. Return opent de
+pagina van een app; spatie drukt op de eigen knop ervan (Download, Open, Werk bij). Command F zoekt: typ, druk op
+Return, en de resultaten worden een gewone lijst uit de catalogus van Apple terwijl het zoekveld de focus houdt.
+Pijl-omhoog en pijl-omlaag gaan erdoor, Return opent er een, Escape verlaat de lijst.
+
+Microsoft Word en Excel
+
+Word leest terwijl je beweegt, zegt de pagina als je erop komt, en heeft de toetsen van VoiceOver voor koppen,
+bijgehouden wijzigingen en spelfouten (VO Command H, R, E). Tabellen zeggen elke cel met de koppen erbij. In Excel
+worden cellen gelezen terwijl je beweegt. Bij de randen van het invoegpunt gebruikt Word het geluid van Word en macOS;
+TurnOver houdt zijn eigen signalen voor het lezen en voor de randen van tabellen.
+
+Agenda (experimenteel)
+
+Gelezen als een dagboek, in dag-, week- en maandweergave: pijl-links en pijl-rechts een dag tegelijk, met het
+aantal activiteiten; pijl-omhoog en pijl-omlaag door de activiteiten van die dag, de tijd eerst; **Option
+pijl-omhoog en pijl-omlaag een week tegelijk; Return** opent een activiteit. Command T gaat naar vandaag.
+
+Pages, Numbers en Keynote (experimenteel)
+
+- Pages: koppen met VO Command H, tabellen cel voor cel met VO Shift pijl-omlaag, opmerkingen en markeringen
+  gelezen waar ze staan, de pagina uitgesproken als je erop komt.
+- Numbers: een pijltoets op een leeg blad gaat naar de eerste tabel; bij het bewegen wordt elke cel uitgesproken
+  met de kop van de kolom of rij ("Verkoop, 1521"); VO Command T en Shift T gaan tussen tabellen.
+- Keynote: tussen dia's bewegen leest de dia, de titel eerst, met de notities als die zichtbaar zijn. Tijdens een
+  presentatie wordt elke dia gelezen als je verdergaat (macOS vraagt één keer of TurnOver Keynote mag bedienen).
+
+Terminal
+
+Nieuwe uitvoer wordt gelezen zodra die binnenkomt; wat je zelf typt wordt niet twee keer gelezen. TurnOver
+pijl-omhoog en pijl-omlaag bekijken eerdere regels.
+
+Steam
+
+Big Picture van Steam wordt gelezen terwijl je beweegt, zodra je het aanzet: Instellingen, Spraak van andere apps, Lees
+Big Picture van Steam, en daar dan Start Steam opnieuw. Het staat in het begin uit, omdat Steam voor het lezen een
+debugpoort op je Mac opent zolang Steam draait, die ook andere programma's op dezelfde Mac kunnen gebruiken; het
+uitzetten, of TurnOver verwijderen, haalt die weer weg. Games die het ondersteunen, spreken via TurnOver zonder dit
+allemaal.
+
+
+TOETSENBORDSTIJLEN
+
+TurnOver spreekt de toetsen van drie schermlezers. Druk op Command Control komma, dan K, tot je de stijl hoort die je
+wilt; het TurnOver-menu, Instellingen, Toetsenbord, en het venster Instellingen bieden dezelfde keuze. De stijl bepaalt
+welke toetsen je indrukt, nooit wat TurnOver kan.
+
+VoiceOver-toetsen (de Mac-stijl)
+
+De eigen toetsen van VoiceOver, die doen wat ze in VoiceOver doen. VO is Control en Option samen; Caps Lock werkt ook
+als VO. VO met de pijltoetsen beweegt, VO spatiebalk drukt in, VO Shift pijl-omlaag en pijl-omhoog gaan ergens in en
+weer uit, VO U is de rotor, VO M de menubalk, VO D het Dock, VO Shift M het contextuele menu. VO Command Shift met de
+pijltoetsen wijzigt spraakinstellingen, VO Command met de pijltoetsen beweegt per soort van de rotor. Control
+onderbreekt de spraak. Snelnavigatie deel je met VoiceOver: aan of uit geldt voor allebei.
+
+NVDA-toetsen (de Windows-stijl)
+
+De eigen toetsen van NVDA, die doen wat ze in NVDA doen. Caps Lock is de NVDA-toets (Control en Option werkt ook):
+Caps Lock N het TurnOver-menu, Caps Lock 1 toetsenbordhulp, Caps Lock L de huidige regel, Caps Lock A alles lezen,
+Caps Lock F7 de elementenlijst, Caps Lock spatiebalk bladermodus aan en uit. Control stopt de spraak. Waar NVDA Alt
+gebruikt, gebruikt TurnOver de Command-toets van de Mac, die zit waar Alt op een pc-toetsenbord zit. De rol wordt vóór
+de woorden uitgesproken, zoals NVDA dat doet.
+
+JAWS-toetsen
+
+De laptopindeling van JAWS, met Caps Lock als JAWS-toets. Het leesrooster: Caps Lock U, I en O voor de vorige, huidige
+en volgende regel; J, K en L voor woorden; M, komma en punt voor tekens; Y, H en N voor zinnen; Control U, I en O voor
+alinea's. Caps Lock Shift J en L lezen de regel tot en vanaf de cursor. Caps Lock Z is de virtuele cursor, Caps Lock
+F5, F6 en F7 de lijsten met formuliervelden, koppen en links, Caps Lock puntkomma de pc-cursor en Caps Lock P de
+JAWS-cursor, Caps Lock 8 en 9 klikken. Tijdens alles lezen gaan pijl-links en pijl-rechts een zin terug en verder, en
+Page Up en Page Down wijzigen de snelheid voor die keer alles lezen. Alle andere toetsen zijn die van NVDA.
+
+De volledige lijst met toetsen per stijl staat in de app: zie het hoofdstuk Toetsen.
+
+Op een Mac-toetsenbord
+
+- De schermlezertoets is meestal Caps Lock. Op een toetsenbord dat Insert heeft, kun je ook die instellen. In de
+  bureaubladindeling kan numeriek 0 als schermlezertoets werken in de commandomodus van het numerieke toetsenblok.
+- De eigen toetscombinaties van de Mac gaan voor. Waar een toets van een Windows-schermlezer botst met een
+  toetscombinatie van de Mac (Command komma opent in elke app de instellingen, Command punt annuleert), staat het
+  commando van de schermlezer op een tweede toets, die in de toetsenlijst staat.
+- De Control van Windows is vaak de Command van de Mac voor toetscombinaties van apps: kopiëren, zoeken, nieuw
+  tabblad. In toetscombinaties van de schermlezer blijft het Control.
+- Home, End, Page Up en Page Down zijn op een laptoptoetsenbord Fn met de pijltoetsen. F1 tot F12 hebben Fn nodig,
+  tenzij de Mac is ingesteld om ze als standaardfunctietoetsen te gebruiken.
+
+Voor toetscombinaties die werken terwijl VoiceOver een CoExist-app leest, zie NVDA- en JAWS-toetsen waar VoiceOver
+leest.
+
+In elke stijl
+
+- De eigen commando's van TurnOver achter Command Control komma veranderen nooit met de stijl.
+- Toetsenbordhulp (het TurnOver-menu, Toetsen) zegt wat een toets doet zonder het te doen.
+- Command Control komma, dan schuine streep, toont alle toetsen die werken waar je bent.
+- Je eigen toetsen (het TurnOver-menu, Toetsen, Mijn eigen toetsen) gaan boven elke stijl.
+
+
+TURNOVER EN VOICEOVER
+
+TurnOver is een tweede schermlezer voor de Mac, een keuze naast VoiceOver. Er spreekt één schermlezer tegelijk, zoals
+op elke andere computer: zolang TurnOver aanstaat, leest het alles en staat VoiceOver uit; zet TurnOver uit en
+VoiceOver is terug. Jij kiest welke je gebruikt, en hoe vaak je wisselt.
+
+Wat je kunt verwachten
+
+- Command Control punt zet TurnOver uit en aan, waar je ook bent. TurnOver zet VoiceOver uit als het start en
+  weer aan als het stopt, zodat je nooit zonder spraak zit.
+- TurnOver leest wachtwoordvelden en de eigen vragen van macOS (wachtwoorden, Touch ID, vragen om toestemming) zelf.
+  Wat je in een wachtwoordveld typt, wordt nooit uitgesproken of vastgelegd: je hoort voor elk teken een klik of
+  "ster", nooit het teken zelf. Privacy en beveiliging vertelt meer.
+- Als TurnOver stopt of langer dan een paar seconden vastloopt, gaat VoiceOver aan, en start TurnOver opnieuw.
+- Er verandert niets aan VoiceOver: de instellingen, stemmen en activiteiten blijven zoals ze zijn.
+
+Apps bij VoiceOver houden
+
+Als VoiceOver een app voor jou beter leest, kan het die app houden terwijl TurnOver de rest leest. Druk in de app op
+Command Control Shift T: VoiceOver neemt hem over, en TurnOver onthoudt je keuze voor de volgende keer. Dezelfde
+toets geeft hem terug aan TurnOver. De eerste keer zet dit Schermlezer per app aan, in Instellingen, Gedrag van de
+schermlezer, waar je het ook weer uit kunt zetten.
+
+De lijst met apps van VoiceOver staat onder Hulpmiddelen in het TurnOver-menu, waar je er ook een uit kunt
+verwijderen. Met Schermlezer per app aan kun je ook een modus kiezen: TurnOver overal behalve in je VoiceOver-apps (de
+gewone), TurnOver alleen in zijn eigen apps, of VoiceOver overal.
+
+Het wisselen
+
+Instellingen, Gedrag van de schermlezer, TurnOver en VoiceOver wisselen af staat aan, tenzij je het uitzet. Aan gaat
+de ene schermlezer aan als de andere uitgaat. Uit heeft elk zijn eigen schakelaar en zet geen van beide de andere aan
+of uit; dat is voor VoiceOver dat leest in een virtuele machine zoals Parallels. Hoe dan ook: zolang VoiceOver
+aanstaat, is TurnOver stil.
+
+CoExist (experimenteel)
+
+CoExist is een oudere manier van werken, bewaard als experiment en uit tenzij je het aanzet (Instellingen, Gedrag van
+de schermlezer, Experimenteel). Wijzigen start TurnOver opnieuw. Het vraagt macOS 14.2 of nieuwer; op eerdere versies
+werkt TurnOver op de gewone manier.
+
+Wie wat leest
+
+Met CoExist aan blijft VoiceOver de hele tijd aan. TurnOver leest de apps die het heeft gekregen, en VoiceOver leest de
+rest. In een app die TurnOver leest, wordt het geluid van VoiceOver stilgezet, zodat je één stem hoort; in elke andere
+app spreekt VoiceOver zoals altijd. Welke apps TurnOver leest, hangt af van de modus die je kiest (zie Apps bij
+VoiceOver houden). Command Control Shift T wijzigt de schermlezer voor de app op de voorgrond.
+
+Braille
+
+VoiceOver houdt je brailleleesregel zolang CoExist aanstaat, in elke app. TurnOver stuurt de leesregel in die tijd
+helemaal niet aan, dus er is geen braille van TurnOver, ook niet in de apps die het leest. Heb je de braille van
+TurnOver nodig, zet CoExist dan uit en gebruik het wisselen hierboven.
+
+Meldingen, wachtwoorden en vragen
+
+In een app die TurnOver leest, leest TurnOver de eigen meldingen en wachtwoordvelden van die app. Wat je in een
+wachtwoordveld typt, wordt nooit uitgesproken of vastgelegd. In een app die VoiceOver leest, leest VoiceOver ze. De
+bewaker van TurnOver voor de eigen vragen van macOS (wachtwoorden, Touch ID, vragen om toestemming) blijft draaien
+terwijl het een stap terug heeft gedaan, dus bij zo'n vraag kun je zowel TurnOver als VoiceOver horen, en een vraag
+die een echte toetsaanslag nodig heeft, kan er een nodig hebben. Als macOS om toestemming voor audio vraagt terwijl
+VoiceOver stil staat, hoor je misschien niets.
+
+Het TurnOver-menu
+
+Waar VoiceOver leest, druk je op Command Control komma en dan M om het menu van TurnOver te openen. Dezelfde
+laag heeft S voor instellingen, T voor de schermlezer, D voor Direct en A voor de leesmodus; elke andere toets leest
+je de lijst voor. Sommige commando's, zoals het menu, lenen TurnOver even en geven dan terug. De eigen
+plug-incommando's van een app staan niet in de lijst waar VoiceOver leest.
+
+NVDA- en JAWS-toetsen waar VoiceOver leest
+
+Zet in Instellingen, onder Toetsenbord, NVDA- en JAWS-toetsen waar VoiceOver ook leest aan. Gebruik de
+schermlezertoets met N in de NVDA-stijl, of met Control Shift J in de JAWS-stijl, om het menu van TurnOver te openen.
+VoiceOver blijft in de app spreken.
+
+- Wisselen tussen apps. Option Tab opent de appkiezer. Als VoiceOver leidt, kies je een app in de appkiezer van
+  VoiceOver. Voor de appwisselaar van de Mac houd je Command ingedrukt, druk je op Tab tot je bij de app bent die je
+  wilt, en laat je Command los. Druk ook op Shift terwijl je Command vasthoudt om terug te gaan.
+- Tekst bewerken. Control C kopieert, Control X knipt, Control V plakt, Control Z herstelt, en Control A selecteert
+  alles in gewone editors. Control met pijl-links of pijl-rechts gaat per woord. Je gewone Command-combinaties werken
+  ook. Terminal houdt zijn Control-toetsen. Browsers en Excel houden hun eigen gedrag voor Home en End.
+- Windows-toetscombinaties gebruiken. De linker Option werkt als de Windows-toets. Acties met Option en een letter
+  werken alleen als TurnOver weet dat de focus op een niet-bewerkbaar onderdeel staat; Option E opent de Finder,
+  Option R opent Spotlight, Option B gaat naar de statusmenu's, en Option T naar het Dock. Control Shift Escape opent
+  Forceer stop. Shift F10 en de toepassingstoets openen een contextueel menu.
+- Een webpagina bladeren. Gebruik H voor de volgende kop, K voor de volgende link, en Shift met een van beide
+  letters om terug te gaan. Gewone letters typen in een invoerveld. De schermlezertoets met spatiebalk wisselt tussen
+  bladermodus en focusmodus. Escape gaat terug naar bladeren als het document zelf de focus heeft. In de JAWS-stijl
+  doet de schermlezertoets met Z dit ook. De schermlezertoets met Shift spatiebalk zet navigatie met losse letters
+  apart aan en uit.
+- Toetscombinaties van de browser gebruiken. Gebruik Control L voor de adresbalk. De Windows-combinatie Alt D voor
+  de adresbalk is verwijderd. Tijdens het bladeren, of als TurnOver bevestigt dat de focus op een niet-bewerkbaar
+  bedieningselement in de browser staat, gaat F6 ook naar de adresbalk, laadt F5 opnieuw, maakt Control D een
+  bladwijzer van de pagina en opent Control H de geschiedenis. Command D is de gewone bladwijzercombinatie van de
+  browser.
+- Menu's van VoiceOver gebruiken. Als een menu van VoiceOver, de rotor of de appkiezer opent, gebruik je in dat
+  menu de pijltoetsen, Return, Escape en letters. De eigen toetscombinaties van VoiceOver, zoals VO M, VO D en VO Shift
+  M, werken nog.
+- Een onbeschikbaar commando herkennen. Een lage toon betekent dat de gevraagde actie daar niet beschikbaar is.
+  Sommige zoekopdrachten gebruiken de instelling van VoiceOver voor bediening met AppleScript. Bijvoorbeeld: met
+  bediening met AppleScript uit gaat zoeken naar een genummerde kop naar een kop van elk niveau. Commando's die de
+  eigen leespositie of documentbuffer van TurnOver nodig hebben, werken als TurnOver de app leest.
+
+Met de NVDA-bureaubladindeling leest de NVDA-toets met pijl-omhoog de huidige regel, en pijl-omlaag leest vanaf de
+VoiceOver-cursor verder. Voeg Shift toe aan pijl-omhoog om de geselecteerde tekst te horen. Houd Control met de
+NVDA-toets vast en gebruik de pijltoetsen om de huidige spraakinstelling van VoiceOver te wijzigen of een andere
+instelling te kiezen. De NVDA-toets met End meldt de statusbalk van de app.
+
+Met NVDA-bureaublad druk je op numeriek Clear om te wisselen tussen commando's en cijfers. In de commandomodus gebruik
+je 7, 8 en 9 voor regels, 4, 5 en 6 voor woorden, en 1, 2 en 3 voor tekens. Houd numeriek 0 vast als
+schermlezertoets als Insert niet is ingesteld. Het numerieke toetsenblok van JAWS-bureaublad heeft een eigen indeling.
+JAWS met numeriek 7 of 9 leest van het begin van de regel tot het invoegpunt, of van het invoegpunt tot het einde.
+JAWS met Shift J of Shift L doet hetzelfde in een ondersteunde editor. Druk snel nog een keer op hetzelfde commando
+om tot 500 tekens te spellen, terwijl de editor en het invoegpunt blijven waar ze zijn.
+
+In beide laptopindelingen typt het numerieke toetsenblok eerst cijfers. Als Insert als schermlezertoets is ingesteld,
+druk je op numeriek Clear tot je "commando's op het numerieke toetsenblok" hoort, om de NVDA-indeling van het numerieke
+toetsenblok voor deze CoExist-sessie aan te zetten. Clear wisselt terug naar cijfers. Control en Option samen roepen
+nog steeds de eigen commando's van VoiceOver aan.
+
+Bediening met AppleScript in VoiceOver is nodig voor vorig en volgend teken, de spraaksnelheid wijzigen in de
+laptopindeling, een pagina bekijken, de muis volgen, de spraak dempen en audio zachter zetten.
+
+
+PROBLEMEN OPLOSSEN EN FEEDBACK
+
+TurnOver reageert niet meer
+
+VoiceOver komt binnen een paar seconden vanzelf terug, en je toetsen werken weer; als TurnOver dan nog vastzit,
+start het zichzelf opnieuw. Command Control punt stopt of start het, waar je ook bent.
+
+Helemaal geen geluid
+
+Als zelfs VoiceOver stil is, is de geluidsdienst van macOS misschien gestopt. Voer dit uit in Terminal en typ je
+wachtwoord:
+
+    sudo killall coreaudiod
+
+
+Of start de Mac opnieuw. Druk daarna op Command Control punt om TurnOver te starten.
+
+Forceer stop, uitgesproken
+
+Command Option Escape toont de apps die draaien: kies er een, en forceer dan het stoppen, vraag de app om te stoppen,
+of annuleer.
+
+Feedback sturen
+
+- Op het moment dat er iets misgaat: Command Control komma, J markeert het, en je gaat verder.
+- Als je zover bent: het TurnOver-menu, Stuur feedback. Er wordt een rapport op je bureaublad bewaard, en het
+  probleemformulier van TurnOver opent op GitHub, met je build en je Mac al ingevuld. Zeg in een zin wat je deed en
+  wat je verwachtte, en sleep het rapport erin als je wilt. Rapporten op GitHub zijn openbaar: kies het rapport zonder
+  wat TurnOver zei als er iets privés op het scherm stond.
+- Om te helpen met een app: ga naar de app, dan het TurnOver-menu, Deze app, Help deze app te verbeteren. Vertel ons
+  wat er mis is opent het formulier op GitHub, ingevuld met hoe de app is opgebouwd (nooit wat erin staat). Meer staat
+  in TurnOver helpen je apps te lezen.
+- Je hebt een gratis GitHub-account nodig om iets te plaatsen. TurnOver is een project in de vrije tijd: elk rapport
+  wordt gelezen, maar een antwoord kan even duren.
+
+TurnOver verwijderen
+
+Het TurnOver-menu, Over en updates, Verwijder TurnOver: alleen de app (je instellingen blijven), of alles
+(instellingen, logboeken, toestemmingen en inlogonderdelen). Dat laatste zet ook VoiceOver aan en haalt weg wat een
+eerdere TurnOver in de instellingen van VoiceOver heeft gezet.
+
+
+PRIVACY EN BEVEILIGING
+
+Een schermlezer moet alles op je Mac zien en elke toets horen, dus vraagt hij de krachtigste toestemmingen van macOS.
+Deze pagina vertelt waar elke toestemming voor is, wat je Mac nooit verlaat, en hoe je het zelf kunt controleren.
+
+De toestemmingen, en waarom
+
+- Toegankelijkheid: om apps, vensters en bedieningselementen te lezen, en ze voor je te verplaatsen en in te
+  drukken. Elke schermlezer heeft dit nodig.
+- Invoerbewaking: om de toetsen van TurnOver te horen (VO-toetsen, de TurnOver-laag, snelnavigatie). TurnOver
+  kijkt naar een toets om te zien of het een van zijn commando's is; al het andere gaat meteen door naar de app.
+- Schermopname: alleen voor schermherkenning en het beschrijven van een afbeelding, als je erom vraagt. Allebei
+  gebeuren op je Mac.
+- Automatisering (één keer gevraagd, per app): bijvoorbeeld Keynote, om een dia te lezen tijdens een presentatie.
+- Audio (CoExist, experimenteel en uit tenzij je het aanzet): om het geluid van VoiceOver stil te houden terwijl
+  TurnOver leest. Een klein apart programma, voiceover-quiet, zet het geluid van VoiceOver stil en gooit het weg: er
+  wordt niets opgenomen, bewaard of verstuurd, en het geluid van andere apps wordt niet aangeraakt.
+
+TurnOver vraagt niet om Volledige schijftoegang.
+
+Wat je Mac verlaat
+
+TurnOver maakt uit zichzelf verbinding met deze plekken:
+
+- Zijn updatesite, `doll-eye.github.io/turnover-updates`, om te kijken of er een nieuwe build is. Er wordt niets
+  over jou of wat je doet verstuurd: het haalt alleen dat bestand op.
+- De openbare catalogus van Apple, `itunes.apple.com`, als je zoekt in de App Store, Muziek of Podcasts. De woorden
+  waarop je zocht en de regio van je Mac gaan naar Apple, zoals de app ze toch al naar Apple stuurt; TurnOver leest de
+  antwoorden als een gewone lijst.
+- Hugging Face, `huggingface.co`, één keer, de eerste keer dat je een natuurlijke stem kiest: het stemhulpprogramma
+  van TurnOver downloadt de stem, ongeveer 170 MB, en bewaart hem op je Mac. Er wordt niets verstuurd van wat je leest
+  of typt; daarna hebben de natuurlijke stemmen geen verbinding meer nodig.
+
+Al het andere gebeurt op je Mac:
+
+- Spraak, ook de natuurlijke stemmen, wordt op je Mac gemaakt.
+- Schermherkenning en beschrijvingen van afbeeldingen gebruiken de herkenning en het model van Apple op het apparaat
+  zelf.
+- Spraak voor games luistert alleen op deze Mac (het neemt niets aan vanaf het netwerk), en spreekt nooit door de apps
+  van Apple of een browser heen. Big Picture van Steam lezen staat uit tot je het aanzet, omdat Steam daarvoor een
+  debugpoort op deze Mac opent zolang het draait; het uitzetten, of TurnOver verwijderen, haalt die weer weg.
+
+Dingen die je zelf kiest te versturen, en die je ziet voordat ze gaan:
+
+- Stuur feedback bewaart een rapport op je bureaublad en opent het probleemformulier van TurnOver op GitHub in je
+  browser. Je schrijft het rapport zelf, en voegt het bestand alleen toe als je dat wilt; TurnOver verstuurt nooit
+  uit zichzelf iets. Rapporten op GitHub zijn openbaar.
+- Vraag om deze app af te stemmen opent het aanvraagformulier op GitHub, ingevuld met hoe de app is opgebouwd
+  (soorten onderdelen en aantallen, nooit wat erin staat), zodat jij het kunt plaatsen.
+
+Controleer het zelf
+
+Je hoeft ons niet op ons woord te geloven. Installeer een firewall die elke verbinding laat zien, zoals LuLu (gratis,
+van objective-see.org) of Little Snitch, en gebruik TurnOver zoals gewoonlijk. Je ziet TurnOver contact maken met zijn
+updatesite, en verder niets.
+
+Wat TurnOver bewaart
+
+TurnOver houdt een logboek bij op je Mac, in je map Bibliotheek: Application Support, TurnOver, logs. Logboeken ouder
+dan 30 dagen worden verwijderd.
+
+- Het logboek legt vast wat TurnOver deed: de app, de soort onderdeel, het commando dat een toets uitvoerde.
+- Het legt nooit vast wat je typt. Een getypte toets wordt geschreven als "een getypte toets", nooit de toets zelf.
+- Het legt de woorden die je las niet vast. Waar een naam, een pagina of een bericht zou staan, houdt het logboek
+  alleen bij hoeveel tekens het had.
+
+Het logboek is gewone tekst: je mag het gerust openen en lezen.
+
+Een feedbackrapport bevat deze logboeken. "Stuur een rapport met wat TurnOver zei" bevat ook wat TurnOver de laatste 15
+minuten hardop zei, en dat kan de tekst zijn van een e-mail of pagina die je las; "Stuur een rapport zonder wat
+TurnOver zei" laat dat weg. Hoe dan ook is het rapport een bestand op je bureaublad: jij beslist of je het toevoegt,
+en omdat rapporten op GitHub openbaar zijn, kies je het rapport zonder wat TurnOver zei als er iets privés op het
+scherm stond.
+
+Wie met TurnOver kan praten
+
+De eigen hulpprogramma's van TurnOver (het venster Instellingen, het hulpprogramma voor Command Control punt, de
+plug-intool, Windy) bereiken het via een privékanaal in de eigen map van TurnOver. Voordat er iets wordt gelezen,
+controleert macOS of het programma aan de andere kant is ondertekend door de ontwikkelaar van TurnOver; elk ander
+programma wordt geweigerd en de weigering wordt vastgelegd. Een kopie die je zelf bouwt zonder
+ontwikkelaarscertificaat, accepteert alleen de programma's in de eigen app. Zoals bij elke app kan het
+instellingenbestand van TurnOver worden gewijzigd door programma's die als jou draaien; een script waaraan je een
+toets geeft, vraagt het je voordat het voor het eerst draait.
+
+Apps die via TurnOver spreken
+
+Een app kan TurnOver vragen om voor hem te spreken (een game bijvoorbeeld), via een poort die alleen op deze Mac
+bereikbaar is. TurnOver zoekt zelf uit welk programma het vraagt (uit de eigen gegevens van de Mac, niet uit wat de app
+zegt), en vraagt je de eerste keer, bij naam, of je het vertrouwt. Een app die je toestaat, wordt alleen gehoord
+zolang hij op de voorgrond staat, en kan niets anders dan spreken: geen instellingen, geen toetsen. Instellingen, Apps
+die via TurnOver spreken, toont ze en wijzigt je antwoord.
+
+Wachtwoorden en beveiligingsvragen
+
+TurnOver leest wachtwoordvelden en de eigen vragen van macOS zelf, en houdt wat je typt privé:
+
+- Wachtwoordvelden, in elke app of webpagina: TurnOver noemt het veld, en terwijl je typt hoor je voor elk teken
+  een klik of "ster", nooit het teken. Zolang een wachtwoordveld het toetsenbord heeft, houdt macOS je toetsen weg
+  bij elke app behalve die waarin je typt, ook bij TurnOver.
+- Typen in een wachtwoordveld wordt nooit uitgesproken of vastgelegd door TurnOver, ook niet waar een app verbergt
+  dat het toetsenbord in zo'n veld staat.
+- De eigen vragen van macOS (een beheerderswachtwoord, de sleutelhanger, Touch ID, vragen om toestemming):
+  TurnOver leest de vraag als die verschijnt en zet je erin. macOS laat een ander programma bij sommige van deze
+  vragen geen knoppen indrukken, dus als het indrukken door TurnOver wordt geweigerd, vraagt het je zelf op de
+  spatiebalk te drukken.
+
+Wil je dat VoiceOver deze leest, dan geeft CoExist (experimenteel, in Instellingen, Gedrag van de schermlezer)
+wachtwoordvelden en de vragen van macOS aan VoiceOver. Zie TurnOver en VoiceOver.
+
+Als we iets fout doen
+
+Dan zeggen we dat hier en in Wat is er nieuw.
+
+- 18 oktober 2026: bij het inloggen bij Amazon in Kindle las TurnOver het wachtwoord hardop voor terwijl het werd
+  getypt, omdat de pagina TurnOver vertelde dat het toetsenbord ergens anders was dan in het wachtwoordveld. Het werd
+  dezelfde dag gevonden en voor elke app opgelost: typen in een wachtwoordveld wordt nooit uitgesproken of
+  vastgelegd, waar de app ook zegt dat het toetsenbord is. Het kon alleen in een app die verbergt waar het
+  toetsenbord is, zoals het inloggen van Kindle doet; ondersteuning voor Kindle was die dag nieuw, dus we kennen geen
+  uitgebrachte build waarin het is gebeurd.
+
+Vragen
+
+Stel ze op de GitHub-pagina van TurnOver (github.com/TurnOver-For-Mac/turnover), via het TurnOver-menu, Stuur feedback.
+Iets waardoor zichtbaar kan worden wat iemand leest of typt, meld je het best privé, via het tabblad Security van de
+repository.
+
+
+TOETSEN
+
+De volledige toetsenlijsten voor de drie stijlen, VoiceOver, NVDA en JAWS, worden gemaakt uit de app zelf: een
+testprogramma schrijft ze naar die bestanden. Daarom staan ze niet in de Nederlandse handleiding. In de app heb je ze
+altijd bij de hand.
+
+- Toetsenbordhulp (het TurnOver-menu, Toetsen, Toetsenbordhulp): elke toets zegt wat hij doet, zonder het te doen.
+- Command Control komma, dan schuine streep: alle toetscombinaties die werken waar je nu bent, in een lijst;
+  Return voert er een uit.
+- Mijn eigen toetsen (het TurnOver-menu, Toetsen, Mijn eigen toetsen).
+
+De algemene regels en de verschillen tussen de stijlen staan in het hoofdstuk Toetsenbordstijlen. De eigen toetsen
+van afzonderlijke apps, zoals Mail, Berichten, Safari, Word en andere, staan in het hoofdstuk De apps.
+
+
+PLUG-INS
+
+Een plug-in leert TurnOver een app: hoe de bedieningselementen heten, welke toetsen wat doen, wat er gelezen moet
+worden als er iets verandert, en wat stil moet blijven. Plug-ins zijn geschreven als gegevens, niet als code: een map
+met een manifest en een paar JSON-bestanden. Dat betekent: niet programmeren, niets wat een plug-in achter je rug om
+kan doen, en iedereen kan er een lezen voordat hij hem installeert.
+
+Er een gebruiken
+
+- Verbeteringen die bij TurnOver horen: die mensen hebben gedeeld en die het project heeft aangenomen. Ze zijn er
+  gewoon, en staan in het plug-inmenu als "wordt geleverd met TurnOver".
+- De plug-inbibliotheek (het TurnOver-menu, Hulpmiddelen, Plug-ins, Plug-inbibliotheek) is voorlopig gepauzeerd.
+- Installeer uit een map of van het klembord, in hetzelfde menu, voor een plug-in die iemand je heeft gestuurd.
+- Herlaad plug-ins nadat je er een hebt bewerkt.
+
+Er een maken
+
+1. Ga naar de app, dan het TurnOver-menu, Hulpmiddelen, Plug-ins.
+2. Kies Schrijf zelf een plug-in voor deze app: TurnOver maakt een startmap met de handleiding, een momentopname van
+   het venster van de app en de menu's, zodat je kunt zien hoe de app dingen noemt.
+3. Of kies Maak een plug-in met een AI: TurnOver geeft die de labels, tekst en menu's van het venster en het eigen
+   logboek, zonder wat je typte en wat er werd uitgesproken, en de AI schrijft de eerste versie. Jij leest en wijzigt
+   hem.
+4. Bewerk de bestanden, en kies dan Installeer mijn plug-in vanuit zijn map. Laad opnieuw na elke wijziging.
+
+Het formaat staat in de plug-inhandleiding
+(in het Engels): wat een manifest bevat, hoe een regel een bedieningselement aanwijst, hoe een toets een commando
+krijgt, en de controle die fouten vindt.
+
+Er een delen
+
+De snelste manier is een verbetering die je in TurnOver zelf maakt (VO schuine streep met VoiceOver-toetsen, of Deze
+app, Wijzig het onderdeel waar ik op sta): kies Deel mijn wijzigingen op GitHub in de lijst. TurnOver kopieert de
+verbetering en opent een kort formulier. Verbeteringen die het project aanneemt, horen daarna voor iedereen bij
+TurnOver. TurnOver helpen je apps te lezen heeft de stappen.
+
+De plug-inbibliotheek is voorlopig gepauzeerd (sinds oktober 2026): gedeelde verbeteringen bereiken mensen in plaats
+daarvan met TurnOver zelf.
+
+Wat een plug-in niet kan
+
+Code uitvoeren, het internet op gaan, iets lezen in een app die hij niet noemt, of de instellingen van TurnOver
+wijzigen. Die grenzen zijn de bedoeling: een schermlezer ziet alles op je scherm, en een plug-in hoort dat niet groter
+te maken.
+
+
+TURNOVER HELPEN JE APPS TE LEZEN
+
+Jij weet beter dan wie ook hoe een app moet klinken. Er zijn een paar manieren om TurnOver te helpen een app beter te
+lezen, van een minuut werk tot een verbetering bouwen met je eigen AI-assistent. Begin waar het jou uitkomt; elke
+manier helpt.
+
+Open met de app op de voorgrond het TurnOver-menu (Command Control komma, dan M), dan Deze app, dan **Help deze app te
+verbeteren**.
+
+Vertel ons wat er mis is
+
+Kies Vertel ons wat er mis is. Er opent een kort formulier in je browser, al ingevuld met de app, je build van
+TurnOver en hoe de app is opgebouwd: de soorten onderdelen die hij heeft, nooit wat erin staat. Jij vult aan wat je
+deed en wat je hoorde, en verstuurt het. Je hoeft niets te installeren; je hebt een gratis GitHub-account nodig.
+
+Repareer het onderdeel waar je op staat
+
+Op een knop of een regel die slecht wordt gelezen:
+
+- Druk met VoiceOver-toetsen op VO schuine streep.
+- Kies met welke toetsen dan ook Repareer het onderdeel waar ik op sta in Help deze app te verbeteren, of Deze
+  app, dan Wijzig het onderdeel waar ik op sta.
+
+Er opent een korte lijst:
+
+- Geef dit onderdeel een label: typ een naam, en zo heet het voortaan.
+- Geef dit onderdeel een toets: druk een toets, en die drukt het onderdeel in, geeft het focus of leest het.
+- Lees dit als het verandert: voor een statusregel of een teller die stil verandert.
+- Meld dit niet: voor iets dat te veel praat.
+- Maak de laatste wijziging ongedaan, en Mijn wijzigingen voor deze app, om er een weg te halen.
+
+Elke wijziging werkt meteen, en wordt voor die app op je Mac bewaard.
+
+Deel je verbetering
+
+Kies in dezelfde lijst Deel mijn wijzigingen op GitHub. TurnOver kopieert je wijzigingen en opent een kort
+formulier. Plak ze waar het formulier erom vraagt, lees ze door om te controleren dat er niets privés in staat, en
+verstuur het. Als het project ze aanneemt, horen ze bij de volgende TurnOver, voor iedereen die die app gebruikt.
+
+Bewaar mijn wijzigingen als bestand zet ze in plaats daarvan in een zip op je bureaublad, om naar iemand te
+sturen.
+
+Bouw een verbetering met je AI
+
+Sommige apps hebben meer nodig dan een label of een toets: wat er gelezen moet worden na Return, of hoe je door een
+lijst gaat die niets meldt. Dat is de module van een app, een beetje code voor alleen die app. Je eigen
+AI-assistent kan die met je schrijven, stap voor stap, terwijl jij bepaalt hoe het moet klinken.
+
+Kies Bouw het met Claude Code (of Codex, of Gemini CLI, als je die hebt). Je assistent opent met een beschrijving
+van de app en de opdracht van TurnOver voor AI-bijdragers, vraagt je wat er misgaat, en overlegt met je voordat er
+iets wordt verstuurd. Je hebt Xcode nodig, het gratis programma van Apple om apps te bouwen (een grote download), en
+een gratis GitHub-account; je assistent helpt je ze in te stellen.
+
+Terwijl je je verbetering uitprobeert, wordt die geïnstalleerd als TurnOver Developer, naast TurnOver. Het
+TurnOver-menu biedt dan Wissel naar je ontwikkelaarsbuild en Wissel naar de gepubliceerde TurnOver,
+zodat je heen en weer kunt. Command Control punt start en stopt de versie die je het laatst gebruikte.
+
+Ik bouw het zelf opent dezelfde beschrijving van de app, en de handleiding voor het schrijven van een module.
+
+Vraag om een app
+
+Als een app moeilijk te gebruiken is met VoiceOver en TurnOver hem nog niet leest, druk je op **Command Control
+komma, dan W, terwijl je in de app bent. Het formulier Vraag om een app** opent in je browser met de naam van
+de app al ingevuld. Zeg wat er moeilijk is met VoiceOver en verstuur het formulier. Als iemand al om de app heeft
+gevraagd, voegt de beheerder jouw aanvraag bij de zijne. Om eerst te kijken, zoek je in de aanvragen op
+GitHub en geef je er een duim omhoog als hij er al
+staat. De duimen laten zien welke apps voor de meeste mensen belangrijk zijn.
+
+Elke aanvraag wordt gewogen aan de hand van drie vragen: is de app moeilijk te gebruiken met VoiceOver, kan TurnOver
+het beter doen met wat de app meldt, en wordt hij vaak genoeg gebruikt om te blijven werken. Niet elke app wordt
+opgepakt, en je kunt de module altijd zelf bouwen, zoals hierboven.
+
+Vraag om een bouwsteen
+
+Af en toe heeft een app iets nieuws nodig van TurnOver zelf. Kies Vraag om een bouwsteen: er opent een kort
+formulier, al ingevuld. Zeg wat de app nodig heeft; je hoeft niet te weten hoe je het bouwt.
+
+Wat veilig blijft
+
+Verbeteringen zijn gegevens, geen code: TurnOver controleert elke verbetering als het die laadt, en een verbetering
+kan niet het internet op, geen andere app lezen en je instellingen niet wijzigen. Modules worden door het project
+nagekeken voordat ze worden aangenomen, en er verandert niets in de kern van TurnOver zonder die controle. Niets wat
+je deelt, bevat wat je leest of typt, tenzij je het zelf plakt, dus lees wat je verstuurt.
+
+Dank je wel.
