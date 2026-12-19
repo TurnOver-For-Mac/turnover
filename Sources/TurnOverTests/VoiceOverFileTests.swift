@@ -35,6 +35,18 @@ import TurnOverCore
         asked = []; Tones.selectionAdded()
         expect(asked, [], "text added to a selection asks for none of VoiceOver's files: DragShort was wrong by ear")
     }
+    test("sounds: focus mode asks for Quick Nav off and browse mode for Quick Nav on, and neither with VoiceOver's chosen") {
+        let saved = config.general.sounds
+        defer { config.general.sounds = saved; VoiceOverSounds.requestProbe = nil }
+        var asked: [String] = []
+        VoiceOverSounds.requestProbe = { name, _ in asked.append(name) }
+        config.general.sounds = "turnover"
+        Tones.focusMode(); Tones.browseMode()
+        expect(asked, ["QuickNavOff.wav", "QuickNavOn.wav"], "the set's own Quick Nav sounds mark the switch")
+        config.general.sounds = "voiceover"
+        asked = []; Tones.focusMode(); Tones.browseMode()
+        expect(asked, [], "VoiceOver plays nothing when a field takes the focus")
+    }
     test("sounds: with TurnOver's chosen, a context menu keeps its popup sound and the new events add none of their own") {
         let saved = config.general.sounds
         defer { config.general.sounds = saved; VoiceOverSounds.requestProbe = nil }

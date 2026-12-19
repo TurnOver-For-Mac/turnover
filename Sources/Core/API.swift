@@ -33,6 +33,7 @@ public enum API {
         if previous !== interceptor {
             previous?.cancelBuffer()
             previous?.endPageOnItsWay(because: "another document has the focus")
+            ModeAnnouncement.focusDocumentChanged(to: interceptor)
         } else if let interceptor, let obj, !obj.isSameElement(as: interceptor.webArea) {
             interceptor.endPageOnItsWay(because: "the focus moved to something else on the page")
         }

@@ -201,8 +201,9 @@ public struct Config: Codable {
         /// NVDA's "Automatic focus mode for focus changes": a field taking the focus switches to focus mode by itself;
         /// off, only TurnOver Space does (a tester, 6 Oct 2026).
         public var autoFocusMode = true
-        /// Automatic focus mode when the virtual reading cursor reaches an interactive field.
-        public var autoPassThroughOnCaretMove = true
+        /// NVDA's "Automatic focus mode for caret movement": arrows and quick navigation reaching a field switch to focus
+        /// mode. Off by default, as in NVDA: the keyboard stays in browse mode until Enter or TurnOver Space.
+        public var autoPassThroughOnCaretMove = false
         /// A picture with no description is read by its file name ("graphic, sunset beach"), as JAWS can; off, just
         /// "graphic" (a tester, AppleVis, 9 Oct 2026).
         public var imageFileNames = false
@@ -215,7 +216,7 @@ public struct Config: Codable {
             wrapQuickNav = (try? c.decodeIfPresent(Bool.self, forKey: .wrapQuickNav)) ?? true
             screenLayout = (try? c.decodeIfPresent(Bool.self, forKey: .screenLayout)) ?? true
             autoFocusMode = (try? c.decodeIfPresent(Bool.self, forKey: .autoFocusMode)) ?? true
-            autoPassThroughOnCaretMove = (try? c.decodeIfPresent(Bool.self, forKey: .autoPassThroughOnCaretMove)) ?? true
+            autoPassThroughOnCaretMove = (try? c.decodeIfPresent(Bool.self, forKey: .autoPassThroughOnCaretMove)) ?? false
             imageFileNames = (try? c.decodeIfPresent(Bool.self, forKey: .imageFileNames)) ?? false
         }
         public func encode(to encoder: Encoder) throws {

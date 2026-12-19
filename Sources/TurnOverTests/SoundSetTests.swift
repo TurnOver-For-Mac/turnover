@@ -58,6 +58,21 @@ import TurnOverCore
         config.general.sounds = SoundSets.saved("Never was"); SoundSets.forget()
         expect(SoundSets.handle("boundary"), false, "a set that never existed falls back too")
     }
+    // 19 Dec 2026: the mode switch has no event of its own; a set answers it with its Quick Nav files.
+    test("sound sets: focus mode plays the set's Quick Nav off file, and an empty Quick Nav on file keeps browse mode silent") {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root); SoundSets.rootOverride = nil; SoundSets.playProbe = nil; Tones.outputProbe = nil; SoundSets.forget() }
+        SoundSets.rootOverride = root
+        write(10, "quick-nav-off.wav", in: root.appendingPathComponent("Mine")); write(0, "quick-nav-on.wav", in: root.appendingPathComponent("Mine"))
+        let saved = config.general.sounds; defer { config.general.sounds = saved }
+        var played: [String] = [], own: [String] = []
+        SoundSets.playProbe = { played.append($0) }
+        Tones.outputProbe = { own.append($0) }
+        config.general.sounds = SoundSets.saved("Mine"); SoundSets.forget()
+        Tones.focusMode(); Tones.browseMode()
+        expect(played, ["quick-nav-off"], "the set's file marks the switch to focus mode")
+        expect(own, [], "and TurnOver's own sound plays for neither switch")
+    }
     test("sound sets: the saved choice reads back, and the old values still read") {
         expect(SoundSets.setName(fromSaved: "set:My sounds"), "My sounds")
         expect(SoundSets.setName(fromSaved: "set:"), nil)
