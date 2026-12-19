@@ -86,6 +86,7 @@ let coreSources: [String] = [
     "Apps/Preview/PreviewAnnotations.swift",
     "Apps/Reminders/RemindersAppModule.swift",
     "Apps/Safari/SafariAppModule.swift",
+    "Apps/Safari/SafariCaretFocus.swift",
     "Apps/Safari/SafariReplyEnvironment.swift",
     "Apps/Shortcuts/ShortcutsAppModule.swift",
     "Apps/Spotify/SpotifyAppModule.swift",

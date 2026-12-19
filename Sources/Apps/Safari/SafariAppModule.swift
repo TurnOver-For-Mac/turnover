@@ -105,6 +105,31 @@ package final class SafariAppModule: AppModule {
         if pendingReply?.id == request.id { cancelReply() }
     }
 
+    private var caretFocus = SafariCaretFocus()
+
+    package override func event_appModuleGainFocus() { caretFocus.noteCameToFront() }
+
+    /// The window reported as the focus as Safari comes to the front, while Safari names no focused control: the
+    /// control that had the caret, if it still has the keyboard there (SafariCaretFocus). The focus rules still judge
+    /// it. A window reported at any other time is left to the focus rules.
+    package override func redirectFocus(_ element: AXUIElement) -> AXUIElement? {
+        guard caretFocus.justCameToFront, element.role == "AXWindow",
+              let control = caretFocus.findControlHoldingKeys(in: element, pid: pid) else { return nil }
+        Log.io("Safari: the window reported as the focus and no focused control named; trying the \(control.role) the caret was last in")
+        return control
+    }
+
+    /// While TurnOver's focus is only Safari's window, moves it to the control the caret was last reported in, if
+    /// that control has the keyboard there (SafariCaretFocus). Returns whether that control became the focus.
+    private func moveFocusFromWindowToCaretControl() -> Bool {
+        guard AXHandler.shared.activePid == pid, let focus = API.focusObject, focus.role == .window,
+              let control = caretFocus.findControlHoldingKeys(in: focus.element, pid: pid) else { return false }
+        AXHandler.shared.focusChanged(control, pid: pid)
+        guard API.focusObject?.element.isSame(control) == true else { return false }
+        Log.io("Safari: focus was only the window; moved to the \(control.role) that has the caret")
+        return true
+    }
+
     package override func event_appModuleLoseFocus() {
         cancelReply()
         findLock.lock(); _inFind = false; findLock.unlock()
@@ -129,6 +154,10 @@ package final class SafariAppModule: AppModule {
     var focusInFindBanner: Bool { findLock.lock(); defer { findLock.unlock() }; return _inFind }
 
     package override func handleEvent(_ event: Event, next: () -> Void) {
+        if event.kind == .caret {
+            caretFocus.rememberCaretControl(event.obj.element, role: event.obj.axRole)
+            if moveFocusFromWindowToCaretControl() { return }
+        }
         if event.kind == .gainFocus {
             let inFind = event.obj.element.element(kAXParentAttribute)?.string(kAXDescriptionAttribute) == "Find Banner"
             findLock.lock(); _inFind = inFind; findLock.unlock()
