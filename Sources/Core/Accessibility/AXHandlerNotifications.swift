@@ -268,29 +268,74 @@ extension AXHandler {
             API.setForegroundObject(obj)
             EventHandler.queue(Event(.focusEntered, obj))
         case kAXAnnouncementRequestedNotification:
-            // Safari announces "Page Menu, Reader Available" as each page loads, sometimes twice: the same news once.
-            if let text = info?["AXAnnouncementKey"] as? String, !text.isEmpty {
-                // Every announcement, with its app and priority, before any skip (review of #396, 27 Nov 2026): an app
-                // that posts at high priority cuts off reading anywhere, and this line shows which apps do.
-                Log.io("announcement from \(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "pid \(pid)"), priority \(Self.announcementPriorityName(info))")
-                if pid == activePid { AppModuleHandler.shared.appModule(for: pid).receivedForegroundAnnouncement(text) }
-                if text == lastAnnouncement.0, Date().timeIntervalSince(lastAnnouncement.1) < 30 { Log.io("announcement repeated; skipped"); break }
-                // Not into the middle of a page being read ("Page Menu, Reader Available" between its lines).
-                if SayAll.isRunning { Log.io("announcement during say all; skipped: \(Log.words(text))"); break }
-                // iTerm2 announces each piece of new output itself; TurnOver's terminal reads it already (it was heard
-                // twice, parts sweep 15 Oct 2026).
-                if API.focusObject is TerminalText, API.focusObject?.pid == pid { Log.io("terminal's own announcement; TurnOver reads the output itself"); break }
-                if AppModuleHandler.shared.appModule(for: pid).ignoresAnnouncement(text, after: InputManager.lastKeyIdentifier,
-                        elapsed: Date().timeIntervalSince(InputManager.lastKeyDownAt)) {
-                    Log.io("app module suppressed a native announcement: \(Log.words(text))"); break
-                }
-                lastAnnouncement = (text, Date())
-                if Self.announcementInterrupts(info) { Log.io("announcement at high priority; speech interrupted"); Speech.cancel() }
-                Speech.speakMessage(text)
-            }
+            announcementRequested(element, info: info, pid: pid)
         default:
             break
         }
+    }
+
+    /// AXAnnouncementRequested: an app's own news, its text a plain string. Safari 27 also posts a web page's live
+    /// region additions this way, marked as a live region's and the text an attributed string; those go to the
+    /// general live region reader. An attributed announcement that is not a live region's is not read, as before.
+    package func announcementRequested(_ element: AXUIElement, info: [String: Any]?, pid: pid_t) {
+        if Self.isLiveRegionAnnouncement(info) { liveRegionAnnounced(element, info: info, pid: pid); return }
+        guard let text = Self.announcementText(info, attributed: false), !text.isEmpty else { return }
+        // Every announcement, with its app and priority, before any skip (review of #396, 27 Nov 2026): an app
+        // that posts at high priority cuts off reading anywhere, and this line shows which apps do.
+        Log.io("announcement from \(Self.bundleName(pid)), priority \(Self.announcementPriorityName(info))")
+        if pid == activePid { AppModuleHandler.shared.appModule(for: pid).receivedForegroundAnnouncement(text) }
+        // Safari announces "Page Menu, Reader Available" as each page loads, sometimes twice: the same news once.
+        if text == lastAnnouncement.0, Date().timeIntervalSince(lastAnnouncement.1) < 30 { Log.io("announcement repeated; skipped"); return }
+        // Not into the middle of a page being read ("Page Menu, Reader Available" between its lines). No text in the
+        // log line: say all is reading what the person reads.
+        if SayAll.isRunning { Log.io("announcement during say all; skipped"); return }
+        // iTerm2 announces each piece of new output itself; TurnOver's terminal reads it already (it was heard
+        // twice, parts sweep 15 Oct 2026).
+        if API.focusObject is TerminalText, API.focusObject?.pid == pid { Log.io("terminal's own announcement; TurnOver reads the output itself"); return }
+        if AppModuleHandler.shared.appModule(for: pid).ignoresAnnouncement(text, after: InputManager.lastKeyIdentifier,
+                elapsed: Date().timeIntervalSince(InputManager.lastKeyDownAt)) {
+            Log.io("app module suppressed a native announcement: \(Log.words(text))"); return
+        }
+        lastAnnouncement = (text, Date())
+        if Self.announcementInterrupts(info) { Log.io("announcement at high priority; speech interrupted"); Speech.cancel() }
+        Speech.speakMessage(text)
+    }
+
+    /// A live region's addition announced by the browser: said when the app is in front, not asleep and not direct,
+    /// and "report dynamic content changes" is on, as for AXLiveRegionChanged; and, unlike that, not during say all, as
+    /// for any announcement. It goes straight to the live region reader, not through the event chain, since the text
+    /// comes with it. Seen in Safari 27.2 on macOS 27.2.1 (19 Dec 2026): the text is the addition alone (the whole
+    /// region when aria-atomic) with an AXLanguage attribute; polite regions post at priority 10, assertive ones and
+    /// role="alert" at 90; a region inside another posts for both with the same text at once; no AXLiveRegionChanged
+    /// comes with it, so each addition is one event.
+    func liveRegionAnnounced(_ region: AXUIElement, info: [String: Any]?, pid: pid_t) {
+        // An app behind is not logged either: a page left ticking in a background tab would fill the log.
+        guard pid == activePid else { return }
+        // A separator node alone (a space, a line break) is not news; the reader would name it ("space").
+        guard let text = Self.announcementText(info, attributed: true)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        let assertive = Self.announcementInterrupts(info)
+        Log.io("live region announcement from \(Self.bundleName(pid)), \(assertive ? "assertive" : "polite")")
+        if SayAll.isRunning { Log.io("live region announcement during say all; skipped"); return }
+        guard !InputManager.isAsleep(pid), InputManager.directPid != pid, config.presentation.reportDynamicContentChanges else { return }
+        if GoogleDocs.isReadingRegion(region) { Log.io("live region announcement: Google Docs reads its own region"); return }
+        LiveRegions.speak(text, from: region, assertive: assertive)
+    }
+
+    /// An announcement's text: a plain string, or, when `attributed`, an attributed string's text (Safari 27 sends a
+    /// live region's addition with its language attached).
+    public nonisolated static func announcementText(_ info: [String: Any]?, attributed: Bool) -> String? {
+        let value = info?[NSAccessibility.NotificationUserInfoKey.announcement.rawValue]
+        if let text = value as? String { return text }
+        return attributed ? (value as? NSAttributedString)?.string : nil
+    }
+
+    /// Whether the browser posted the announcement for a live region's change (Safari 27: AXAnnouncementIsLiveRegionKey).
+    public nonisolated static func isLiveRegionAnnouncement(_ info: [String: Any]?) -> Bool {
+        (info?["AXAnnouncementIsLiveRegionKey"] as? NSNumber)?.boolValue == true
+    }
+
+    private static func bundleName(_ pid: pid_t) -> String {
+        NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "pid \(pid)"
     }
 
     /// The priority an announcement was posted at, for the log: "high (90)", "medium (50)", "low (10)", or "none".

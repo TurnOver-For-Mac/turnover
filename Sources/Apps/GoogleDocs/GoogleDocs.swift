@@ -6,7 +6,7 @@
 import Foundation
 import ApplicationServices
 
-enum GoogleDocs {
+package enum GoogleDocs {
     private static var told: Set<String> = []
 
     // MARK: The editor (12 Oct 2026)
@@ -36,7 +36,7 @@ enum GoogleDocs {
     }
 
     /// The focus moved: start or stop listening to Google's announcements.
-    static func focusMoved(to e: AXUIElement) {
+    package static func focusMoved(to e: AXUIElement) {
         if isEditor(e) {
             guard editorElement.map({ !CFEqual($0, e) }) ?? true else { return }
             editorElement = e
@@ -50,6 +50,12 @@ enum GoogleDocs {
             timer?.invalidate(); timer = nil
             Log.io("Google Docs: left the editor")
         }
+    }
+
+    /// Whether this live region is Google's and is being read here (the editor has the focus). Safari 27 also
+    /// announces the region's additions, which TurnOver's live region reader would say a second time (19 Dec 2026).
+    package static func isReadingRegion(_ region: AXUIElement) -> Bool {
+        editorElement != nil && region.string("AXDOMIdentifier") == "docs-aria-speakable"
     }
 
     private static func findSpeakable(from e: AXUIElement) -> AXUIElement? {
