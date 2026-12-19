@@ -76,7 +76,7 @@ extension AXHandler {
         if pid == activePid { return }
         let old = activePid
         if ApplicationChooser.driveAlertVisit?.pid == old { ApplicationChooser.driveAlertVisit = nil }
-        activePid = pid
+        setActiveApp(pid: pid)
         Log.io("app activated: \(app.localizedName ?? "?") pid \(pid)")
         // An application's menus close when it leaves the front; one still counted open would take the letters
         // typed in the application now in front as menu type-ahead (Safari's page menu ate "in safari" in Claude).
@@ -136,6 +136,14 @@ extension AXHandler {
         if API.focusObject?.pid == pid, API.focusObject?.role == .window { settleFocus(pid: pid, tries: 6) }
         // A system prompt still open behind this app: said after the app, with the way back to it.
         SystemPrompts.shared.remindIfWaiting(activated: pid)
+    }
+
+    /// Records the app with this pid as the active app and tells the website integrations. Sites read their live
+    /// regions again: changes went unread while this app was not active (another app in front, or VoiceOver
+    /// leading; review of #445, 10 Dec 2026).
+    package func setActiveApp(pid: pid_t) {
+        activePid = pid
+        WebIntegrations.appCameToFront(pid: pid)
     }
 
     package static func keepsObservedActivationFocus(pid: pid_t, observed: TurnOverObject?,

@@ -1,6 +1,6 @@
 # Google browser editors
 
-[GoogleDocs.swift](GoogleDocs.swift) supports Google Docs, Sheets and Slides hosted in a browser. It recognizes editor URLs and typing targets, checks for the service's screen reader support, and reads its announcement region while the editor is focused. Dated source comments describe the observations behind this route.
+[GoogleDocs.swift](GoogleDocs.swift) supports Google Docs, Sheets and Slides hosted in a browser. It recognizes editor URLs and typing targets, checks for the service's screen reader support, and speaks what Google adds to its live region, without Google's echo of each typed key: Safari posts each addition as an announcement, and Chrome reports a change with no text, so TurnOver reads the region's new children. It plugs in as a web integration ([docs/BUILDING-BLOCKS.md](../../../docs/BUILDING-BLOCKS.md)), which also makes Chrome's and Firefox's typing target, a group to accessibility, echo typing like a text field. Dated source comments describe the observations behind this route.
 
 ## Browser records
 

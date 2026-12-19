@@ -66,10 +66,6 @@ public enum EventHandler {
         defer { ModeAnnouncement.end() }
         if InputManager.isAsleep(event.obj.pid) { return }   // NVDA's sleep mode: nothing said for this app
         if InputManager.directPid == event.obj.pid { return }   // a direct app: nothing said (it speaks for itself)
-        // Google Docs: a focus move starts or stops the reading of Google's announcements; a caret move in the editor
-        // starts it too (after a restart the focus is already there, and no focus event comes, 12 Oct 2026).
-        if event.kind == .gainFocus { GoogleDocs.focusMoved(to: event.obj.element) }
-        else if event.kind == .caret, GoogleDocs.isEditor(event.obj.element) { GoogleDocs.focusMoved(to: event.obj.element) }
         // A password field's typing is not logged event by event: one value change and caret move a key told the
         // password's length, 16, in the owner's log (14 Nov 2026). Its focus and other events still are.
         let typingInPassword = event.obj.role == .passwordEdit && [.valueChange, .caret, .typedCharacter, .textChange].contains(event.kind)
