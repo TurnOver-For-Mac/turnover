@@ -160,12 +160,15 @@ public enum Tones {
         if fresh("press") { return }
         bell(frequencies: [1300, 1950], spacingMs: 6, ringMs: 35, volume: 0.09)
     }
-    /// Into focus mode (typing into the page): two notes rising. Back to browse mode: the same falling. NVDA's
-    /// "audio indication of focus and browse modes".
-    // (The browse and focus mode tones are TurnOver's own idea, NVDA's: VoiceOver plays nothing when a field takes the
-    // focus, so its Quick Nav sounds were wrong here: every return to Claude played "Quick Nav off", 17 Oct 2026.)
-    public static func focusMode() { guard invented("focus_mode") else { return }; if custom("focus-mode") { return }; if fresh("focus_mode") { return }; beep(523, 35, volume: 0.18); DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { beep(784, 45, volume: 0.18) } }
-    public static func browseMode() { guard invented("browse_mode") else { return }; if custom("browse-mode") { return }; if fresh("browse_mode") { return }; beep(784, 35, volume: 0.18); DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { beep(523, 45, volume: 0.18) } }
+    /// Into focus mode (typing into the page) and back to browse mode, NVDA's "audio indication of focus and browse
+    /// modes": the set's Quick Nav off and Quick Nav on sounds, the ones TurnOver Space plays for the same switch by
+    /// hand. (19 Dec 2026, a tester with TurnOver's sounds: one switch had two pairs of sounds, the mode notes when
+    /// TurnOver made it and Quick Nav's by hand, and the mode notes were the same two bells in either order, 660 and
+    /// 990 Hz ringing over each other, not told apart by ear.)
+    // (A sound here is TurnOver's own idea, NVDA's: VoiceOver plays nothing when a field takes the focus, so with
+    // VoiceOver's sounds its Quick Nav files were wrong here: every return to Claude played "Quick Nav off", 17 Oct 2026.)
+    public static func focusMode() { guard invented("focus_mode") else { return }; _ = voiceOver("QuickNavOff.wav") }
+    public static func browseMode() { guard invented("browse_mode") else { return }; _ = voiceOver("QuickNavOn.wav") }
     /// A progress bar's beep, NVDA's (ProgressOutput): 40 ms, 110 Hz at 0 percent, an octave higher each 25 percent,
     /// 1760 Hz at 100.
     public static func progress(_ percent: Int) { if custom("progress") { return }; beep(progressFrequency(percent), 40, exempt: true) }

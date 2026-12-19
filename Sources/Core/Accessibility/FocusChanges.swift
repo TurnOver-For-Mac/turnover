@@ -842,7 +842,11 @@ extension AXHandler {
         // cursor has said it already, and stays where it is (on a row, while the list has the focus).
         if ObjectNavigator.shared.isFollowedFocus(obj.element) {
             if let old { EventHandler.queue(Event(.loseFocus, old)) }
+            // No focus event follows. Into another page this way, its mode is judged here (ModeAnnouncement); left to
+            // the end of whatever ran next, its sound came with the next key (19 Dec 2026, review).
+            ModeAnnouncement.begin()
             API.setFocusObject(obj, ancestors: ancestors, interceptor: BrowseModeHandler.shared.document(for: obj, ancestors: ancestors))
+            ModeAnnouncement.end()
             Log.io("focus followed the cursor to \(obj.element.role); not spoken")
             return
         }

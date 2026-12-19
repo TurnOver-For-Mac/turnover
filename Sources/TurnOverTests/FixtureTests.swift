@@ -1048,6 +1048,12 @@ func fixtureTests() {
     }
 }
 
+/// An object whose events run the test's own code, in place of the object's handling.
+final class EventBody: TurnOverObject {
+    var body: () -> Void = {}
+    override func handleEvent(_ event: Event) { body() }
+}
+
 /// An object with a Caps Lock F7 of its own, as Word's document has (its elements list).
 final class OwnF7: TurnOverObject {
     var pressed: () -> Void = {}
@@ -1311,7 +1317,7 @@ func focusRuleTests() {
     }
 
     // 14 Nov 2026: these assertions observe output after Speech.enqueue's real gates, not Speech.sink.
-    func withModeWords(role: String = "AXTextArea", buttonTitle: String = "Copy", value: String = "", trailing: Bool = false, detachedApp: Bool = false, automatic: Bool = true, grouped: Bool = false, _ body: (ModeWordsTrial, BrowseModeDocument) -> Void) {
+    func withModeWords(role: String = "AXTextArea", buttonTitle: String = "Copy", value: String = "", trailing: Bool = false, detachedApp: Bool = false, automatic: Bool = true, grouped: Bool = false, secondPage: Bool = false, _ body: (ModeWordsTrial, BrowseModeDocument) -> Void) {
         var fixture = conversation()
         let button = fixture.nodes.firstIndex { $0.id == 65 }!
         fixture.nodes[button].attrs["AXTitle"] = .string(buttonTitle)
@@ -1344,6 +1350,19 @@ func focusRuleTests() {
             fixture.nodes.append(.init(id: 69, attrs: ["AXRole": .string("AXGroup"), "AXDescription": .string("Composer"), "AXParent": .element(68),
                                                        "AXWindow": .element(59), "AXChildren": .elements([66])]))
         }
+        if secondPage {
+            // A second page in the same window (70), with a field (71) and a button (72): another tab, or another app's page.
+            // Its value cannot be set, as a page that is read: one that can is written in, and has no document (the
+            // focus rules ask, where a test reports a focus to them).
+            let window = fixture.nodes.firstIndex { $0.id == 59 }!
+            fixture.nodes[window].attrs["AXChildren"] = .elements([60, 70])
+            fixture.nodes.append(.init(id: 70, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/search"), "AXParent": .element(59),
+                                                       "AXWindow": .element(59), "AXChildren": .elements([71, 72]),
+                                                       "AXReplayReadOnlyAttributes": .strings([kAXValueAttribute])]))
+            fixture.nodes.append(.init(id: 71, attrs: ["AXRole": .string("AXTextArea"), "AXDescription": .string("Search"), "AXValue": .string(""),
+                                                       "AXParent": .element(70), "AXWindow": .element(59)]))
+            fixture.nodes.append(.init(id: 72, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Go"), "AXParent": .element(70), "AXWindow": .element(59)]))
+        }
         AXReplay.load(fixture)
         let activePidBefore = AXHandler.shared.activePid
         AXHandler.shared.activePid = 900_060
@@ -1352,6 +1371,7 @@ func focusRuleTests() {
         defer {
             API.setFocusObject(nil, ancestors: [])
             BrowseModeHandler.shared.forget(pid: 900_060)
+            if secondPage { BrowseModeHandler.shared.forget(pid: 900_070) }
             AXHandler.shared.activePid = activePidBefore
             AXReplay.unload()
             trial.restore()
@@ -1360,6 +1380,7 @@ func focusRuleTests() {
         page.refreshIfNavigated()
         waitForBuffer(page.buffer)
         page.hasWebKitSearch = false
+        ModeAnnouncement.reset()   // the page has had the focus a while: coming into it is no part of the trial
         trial.queued = []
         trial.events = []
         trial.sound = []
@@ -1373,6 +1394,12 @@ func focusRuleTests() {
         API.setFocusObject(field, ancestors: [], interceptor: page)
         EventHandler.execute(.gainFocus, on: field)
         RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    }
+    // Switches the page from the other mode by hand. With navigation sounds off, as a trial starts, that owes the
+    // mode words to the next item reported.
+    func switchModeByHand(_ page: BrowseModeDocument, toFocus: Bool) {
+        page.passThrough = !toFocus
+        page.setPassThrough(toFocus, announce: true, manual: true)
     }
 
     test("caret focus: old configuration defaults on and explicit off round trips") {
@@ -1454,7 +1481,7 @@ func focusRuleTests() {
             check(page.passThrough, "confirmed native focus enables typing without an event")
             check(API.focusObject?.isSameElement(as: AXReplay.element(66)) == true, "normal focus adoption updates the actual reader owner")
             expect(trial.events.filter { $0 == "focus sound" }.count, 1)
-            check(trial.events.dropLast().joined().contains("Prompt"), "field words precede focus mode")
+            check(trial.events.joined().contains("Prompt"), "the field is read")
             let beforeEvent = trial.events
             AXHandler.shared.focusChanged(AXReplay.element(66), pid: 900_060)
             trial.advance(0.1)
@@ -1466,7 +1493,7 @@ func focusRuleTests() {
         }
     }
 
-    test("caret focus: arrival on the reader's already-focused field queues mode after its words") {
+    test("caret focus: arrival on the reader's already-focused field reads it and plays the focus sound once") {
         withModeWords { trial, page in
             config.virtualBuffers.autoPassThroughOnCaretMove = true
             config.virtualBuffers.autoFocusMode = false
@@ -1478,8 +1505,7 @@ func focusRuleTests() {
             trial.advance(0.1)
             check(page.passThrough, "already-focused field is ready for typing")
             expect(trial.events.filter { $0 == "focus sound" }.count, 1)
-            expect(trial.events.last, "focus sound")
-            check(trial.events.dropLast().joined().contains("Prompt"), "field words precede mode")
+            check(trial.events.joined().contains("Prompt"), "the field is read")
             check(!AXReplay.sets.contains { $0.id == 66 && $0.attribute == kAXFocusedAttribute }, "already-adopted focus needs no extra native request")
         }
     }
@@ -1699,7 +1725,109 @@ func focusRuleTests() {
         }
     }
 
-    test("mode cues: Enter waits for delayed native focus, with sounds on and off") {
+    // 19 Dec 2026: one switch had two pairs of sounds, the mode notes when automatic and Quick Nav's by hand.
+    test("mode sounds: an automatic switch asks for the Quick Nav sound that TurnOver Space plays, once each, with navigation sounds on and off") {
+        for sounds in [false, true] {
+            withModeWords(automatic: false) { trial, page in
+                config.general.sounds = "turnover"
+                config.general.navigationSounds = sounds
+                var asked: [String] = []
+                VoiceOverSounds.requestProbe = { name, _ in if name.hasPrefix("QuickNav") { asked.append(name) } }
+                defer { VoiceOverSounds.requestProbe = nil }
+                BrowseModeDocument.modeSound = trial.soundBefore
+                modeFocus(66, page: page)
+                check(page.passThrough, "the field took focus mode by itself")
+                let automatic = asked
+                guard let toggle = GlobalCommands.shared.script(named: "toggleVirtualBufferPassThrough") else { Harness.fail("toggle script exists"); return }
+                let space = KeyboardGesture(identifier: "kb:turnover+space")!
+                ScriptHandler.executeScript(toggle, gesture: space)
+                asked = []
+                ScriptHandler.executeScript(toggle, gesture: space)
+                check(page.passThrough, "TurnOver Space went back to focus mode")
+                expect(automatic, ["QuickNavOff.wav"], "focus mode by itself is the Quick Nav off sound")
+                expect(asked, automatic, "and by hand it is the same one, asked for once")
+            }
+        }
+    }
+
+    // 19 Dec 2026, the owner's log (6894 to 6896 s): from Chrome's page in focus mode to Claude's in browse mode and on to a
+    // second Claude window in focus mode, with no sound at any of the three arrivals. NVDA's rule, from its source.
+    test("mode sounds: coming into a page plays its mode when the other was the last heard, and nothing when it was the same") {
+        withModeWords(secondPage: true) { trial, page in
+            let other = BrowseModeHandler.shared.document(root: AXReplay.element(70))
+            modeFocus(66, page: page)
+            expect(trial.sound, [true], "the field took focus mode by itself")
+            modeFocus(72, page: other)
+            check(!other.passThrough, "a button leaves the second page in browse mode")
+            expect(trial.sound, [true, false], "into a page in browse mode after focus mode: the browse sound")
+            modeFocus(66, page: page)
+            expect(trial.sound, [true, false, true], "back in the page left in focus mode: the focus sound")
+            API.setFocusObject(ObjectFactory.make(AXReplay.element(59)), ancestors: [])
+            modeFocus(66, page: page)
+            expect(trial.sound, [true, false, true], "by way of a place with no page, back to the same mode: nothing")
+            modeFocus(71, page: other)
+            check(other.passThrough, "the second page takes focus mode for its field as the focus arrives")
+            expect(trial.sound, [true, false, true], "from focus mode into a page that ends the arrival in focus mode: nothing")
+        }
+    }
+
+    // A handler that waits lets the next focus notification in: the new page has the focus while its focus event is
+    // still in the queue behind the running event.
+    test("mode sounds: a page come into while another event runs is judged once its focus is presented") {
+        withModeWords(secondPage: true) { trial, page in
+            let other = BrowseModeHandler.shared.document(root: AXReplay.element(70))
+            modeFocus(66, page: page)
+            trial.sound = []
+            let running = EventBody(element: AXReplay.element(65))
+            let field = ObjectFactory.make(AXReplay.element(71))
+            var waited = false
+            running.body = {
+                API.setFocusObject(field, ancestors: [], interceptor: other)
+                EventHandler.queue(Event(.gainFocus, field))
+                waited = EventHandler.isPending(.gainFocus)
+            }
+            EventHandler.queue(Event(.nameChange, running))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            check(waited, "the focus event waited for the running event")
+            check(other.passThrough, "the page took focus mode for its field once the focus was presented")
+            expect(trial.sound, [], "not the browse sound for the page as it stood, and then the focus sound")
+        }
+    }
+
+    // A direct app speaks for itself: its focus events run nothing, and the end of one judged the arrival all the same.
+    test("mode sounds: coming into a direct app's page plays nothing, and the mode last heard stays") {
+        withModeWords(secondPage: true) { trial, page in
+            let other = BrowseModeHandler.shared.document(root: AXReplay.element(70))
+            modeFocus(66, page: page)
+            let directBefore = InputManager.directPid
+            defer { InputManager.directPid = directBefore }
+            InputManager.directPid = other.webArea.pid
+            modeFocus(70, page: other)
+            check(!other.passThrough, "the direct app's page is in browse mode, the other mode")
+            expect(trial.sound, [true], "nothing of a direct app is said, its page's mode neither")
+            InputManager.directPid = directBefore
+            modeFocus(66, page: page)
+            expect(trial.sound, [true], "back in the page in focus mode, the mode last heard: nothing")
+        }
+    }
+
+    // The keyboard that follows the cursor into another page is taken with no focus event (AXHandler.present), so no
+    // event's end judged the arrival: its sound waited for the end of the next key.
+    test("mode sounds: a page the focus follows the cursor into plays its mode as the focus arrives") {
+        withModeWords(secondPage: true) { trial, page in
+            let other = BrowseModeHandler.shared.document(root: AXReplay.element(70))
+            modeFocus(66, page: page)
+            let followedBefore = ObjectNavigator.shared.followed
+            defer { ObjectNavigator.shared.followed = followedBefore }
+            AXHandler.shared.activePid = 900_009   // the application's own, so the focus rules take its report
+            ObjectNavigator.shared.followed = (AXReplay.element(72), Date())
+            AXHandler.shared.focusChanged(AXReplay.element(72), pid: 900_009)
+            check(API.focusTreeInterceptor === other, "the focus followed the cursor into the second page")
+            expect(trial.sound, [true, false], "its browse mode is heard as the focus arrives, with nothing run after it")
+        }
+    }
+
+    test("mode cues: Enter plays the focus sound as the mode switches, once, with sounds on and off") {
         for sounds in [false, true] {
             withModeWords { trial, page in
                 config.general.navigationSounds = sounds
@@ -1707,39 +1835,35 @@ func focusRuleTests() {
                 guard let enter = page.script(named: "activatePosition") else { Harness.fail("Enter script exists"); return }
                 ScriptHandler.executeScript(enter, gesture: KeyboardGesture(identifier: "kb:enter")!)
                 check(page.passThrough, "real Enter changes mode")
-                check(!trial.events.contains("focus sound"), "no mode at synchronous key return")
-                trial.advance(0.2)
-                check(!trial.events.contains("focus sound"), "still awaiting the field")
+                expect(trial.sound, [true], "the sound plays at the key, before native focus arrives")
                 modeFocus(66, page: page)
-                trial.drain()
-                check(trial.events.dropLast().joined().contains("Prompt"), "native field words precede mode: \(trial.events)")
-                expect(trial.events.last, "focus sound")
                 trial.advance(0.4)
-                expect(trial.events.filter { $0 == "focus sound" }.count, 1)
-                expect(trial.sound, [true])
+                check(trial.events.joined().contains("Prompt"), "the native field is read: \(trial.events)")
+                expect(trial.sound, [true], "the arriving field does not repeat the sound")
             }
         }
     }
 
-    test("mode cues: an absent focus has a short ceiling after key speech") {
-        withModeWords { trial, page in
+    test("mode words: an absent focus has a short ceiling after key speech") {
+        withModeWords(automatic: false) { trial, page in
             let key = Script(name: "modeWords", description: "", category: "", owner: nil) { _ in
-                page.setPassThrough(true, announce: true)
+                switchModeByHand(page, toFocus: true)
                 Speech.speakMessage("key words")
             }
             ScriptHandler.executeScript(key, gesture: KeyboardGesture(identifier: "kb:enter")!)
             expect(trial.events, ["key words"])
             trial.advance(0.36)
-            expect(trial.events, ["key words", "focus sound"])
+            expect(trial.events, ["key words", "focus mode"])
         }
     }
 
-    test("mode cues: ordinary cancellation transfers to a newer field and Control retires it") {
+    test("mode words: ordinary cancellation transfers to a newer field and Control retires them") {
         for explicit in [false, true] {
-            withModeWords { trial, page in
+            withModeWords(automatic: false) { trial, page in
                 trial.finish = false
+                switchModeByHand(page, toFocus: true)
                 modeFocus(66, page: page)
-                expect(trial.sound, [], "the field is still speaking")
+                check(!trial.words.contains("focus mode"), "the field is still speaking")
                 let old = trial.queued.last?.1
                 Speech.cancel(explicit: explicit)
                 var fixture = conversation()
@@ -1749,18 +1873,19 @@ func focusRuleTests() {
                 modeFocus(100, page: page)
                 old?(false)
                 trial.advance(0.5)
-                expect(trial.sound, explicit ? [] : [true], "only ordinary cancellation transfers an unfinished cue")
-                check(trial.words.last?.contains("Next field") == true, "new field speech still works")
+                expect(trial.words.filter { $0 == "focus mode" }.count, explicit ? 0 : 1, "only ordinary cancellation transfers unfinished words")
+                check(trial.words.contains { $0.contains("Next field") }, "new field speech still works")
             }
         }
     }
 
-    test("mode cues: stale field completions cannot play on a later page, field, return or after expiry") {
+    test("mode words: stale field completions cannot speak on a later page, field, return or after expiry") {
         for change in ["page", "field", "return", "expiry"] {
-            withModeWords { trial, page in
+            withModeWords(automatic: false) { trial, page in
                 trial.finish = false
+                switchModeByHand(page, toFocus: true)
                 modeFocus(66, page: page)
-                expect(trial.sound, [])
+                check(!trial.words.contains("focus mode"), "the field is still speaking")
                 let completion = trial.queued.last?.1
                 switch change {
                 case "page":
@@ -1777,7 +1902,7 @@ func focusRuleTests() {
                 }
                 completion?(false)
                 trial.advance(0.2)
-                expect(trial.sound, [], "old cue cannot play after \(change)")
+                check(!trial.words.contains("focus mode"), "old words cannot be said after \(change)")
             }
         }
     }
@@ -1818,24 +1943,25 @@ func focusRuleTests() {
         }
     }
 
-    test("mode cues: a long field completes before mode submission, and a departed page never submits it") {
+    test("mode words: a long field completes before mode submission, and a departed page never submits it") {
         for leave in [false, true] {
-            withModeWords { trial, page in
+            withModeWords(automatic: false) { trial, page in
                 trial.finish = false
+                switchModeByHand(page, toFocus: true)
                 modeFocus(66, page: page)
-                check(!trial.events.contains("focus sound"), "mode is not in the audio queue behind a long label")
+                check(!trial.events.contains("focus mode"), "mode is not in the audio queue behind a long label")
                 let label = trial.queued.last?.1
                 trial.advance(0.6)
-                check(!trial.events.contains("focus sound"), "the focus ceiling cannot overtake outstanding field speech")
+                check(!trial.events.contains("focus mode"), "the focus ceiling cannot overtake outstanding field speech")
                 if leave { API.setFocusObject(nil, ancestors: []) }
                 label?(true)
                 trial.drain()
-                expect(trial.events.contains("focus sound"), !leave, "only the current page submits mode after label playback")
+                expect(trial.events.contains("focus mode"), !leave, "only the current page submits mode after label playback")
             }
         }
     }
 
-    test("quick navigation: the real VoiceOver command waits for deferred content and plays mode once") {
+    test("quick navigation: the real VoiceOver command plays the browse sound once, as it leaves focus mode") {
         AXReplay.load(conversation())
         let trial = ModeWordsTrial()
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
@@ -1855,23 +1981,22 @@ func focusRuleTests() {
         API.setFocusObject(ObjectFactory.make(AXReplay.element(65)), ancestors: [], interceptor: page)
         page.refreshIfNavigated()
         check(entered.wait(timeout: .now() + 1) == .success, "real collection held on its worker")
+        ModeAnnouncement.reset()   // the page has had the focus a while: coming into it is no part of the trial
         page.passThrough = true
         page.hasWebKitSearch = false
         let plugin = VoiceOverKeysPlugin()
         guard let command = plugin.script(named: "vo_nextFormField") else { Harness.fail("real VoiceOver form-field command"); return }
         ScriptHandler.executeScript(command, gesture: KeyboardGesture(identifier: "kb:turnover+command+j")!)
-        trial.advance(0.5)
-        check(!trial.events.contains("browse sound"), "deferred navigation cannot announce before its item, even beyond focus ceiling")
+        expect(trial.sound, [false], "the sound plays at the switch, before the deferred content arrives")
         release.signal()
         waitForBuffer(buffer)
-        trial.advance(0.1)
-        check(trial.events.dropLast().joined().contains("Prompt"), "the real deferred command reported the field: \(trial.events)")
-        expect(trial.events.last, "browse sound")
-        expect(trial.events.filter { $0 == "browse sound" }.count, 1)
-        check(!trial.words.contains("browse mode"), "deferred navigation uses sound only")
+        trial.advance(0.5)
+        check(trial.events.joined().contains("Prompt"), "the real deferred command reported the field: \(trial.events)")
+        expect(trial.sound, [false], "the reported field does not repeat the sound")
+        check(!trial.words.contains("browse mode"), "an automatic switch uses sound only")
     }
 
-    test("mode cues: superseded deferred quick navigation releases its ticket for the newer command") {
+    test("mode words: superseded deferred quick navigation releases its ticket for the newer command") {
         for arrow in [false, true] {
             var fixture = conversation()
             let root = fixture.nodes.firstIndex { $0.id == 60 }!
@@ -1904,14 +2029,14 @@ func focusRuleTests() {
             trial.sound = []
             page.refreshIfNavigated()
             check(entered.wait(timeout: .now() + 1) == .success, "collection is held off main")
-            page.passThrough = true
             page.hasWebKitSearch = false
+            switchModeByHand(page, toFocus: false)
             let plugin = VoiceOverKeysPlugin()
             let gesture = KeyboardGesture(identifier: "kb:turnover+command+j")!
             guard let command = plugin.script(named: "vo_nextFormField") else { Harness.fail("form-field command"); continue }
             ScriptHandler.executeScript(command, gesture: gesture)
             trial.advance(0.5)
-            check(!trial.events.contains("browse sound"), "the original command still owns its wait")
+            check(!trial.words.contains("browse mode"), "the original command still owns its wait")
             // Exercise the real key-arrival counter without posting keys or running InputManager.
             ScriptHandler.mainStuck = { true }
             _ = ScriptHandler.askMain(gesture)
@@ -1921,29 +2046,28 @@ func focusRuleTests() {
             guard let newer else { Harness.fail("replacement command"); continue }
             ScriptHandler.executeScript(newer, gesture: KeyboardGesture(identifier: "kb:turnover+rightArrow")!)
             trial.advance(0.5)
-            if arrow { check(!trial.events.contains("browse sound"), "a deferred line cannot be overtaken by its mode") }
+            if arrow { check(!trial.words.contains("browse mode"), "a deferred line cannot be overtaken by its mode") }
             release.signal()
             waitForBuffer(buffer)
             trial.advance(0.4)
-            check(trial.events.contains("browse sound"), "the newer command carries the mode when the old callback is discarded: \(trial.events)")
-            expect(trial.events.filter { $0 == "browse sound" }.count, 1)
-            check(!trial.words.contains("browse mode"), "replacement command uses sound only")
+            expect(trial.words.filter { $0 == "browse mode" }.count, 1, "the newer command carries the mode when the old callback is discarded: \(trial.events)")
             if arrow {
-                let modeIndex = trial.events.firstIndex(of: "browse sound") ?? 0
+                let modeIndex = trial.events.firstIndex(of: "browse mode") ?? 0
                 check(trial.events.prefix(modeIndex).joined().contains("The reading stopped on this line."), "VO-Right reads its line before the mode: \(trial.events)")
                 check(!trial.events.joined().contains("Prompt"), "the obsolete quick-navigation callback never runs")
             }
         }
     }
 
-    test("mode cues: a virtual retry follows the actual reading position, not the last quick target") {
-        withModeWords { trial, page in
+    test("mode words: a virtual retry follows the actual reading position, not the last quick target") {
+        withModeWords(automatic: false) { trial, page in
             trial.finish = false
             page.position = page.buffer.offset(of: AXReplay.element(65)) ?? 0
+            switchModeByHand(page, toFocus: false)
             let navigation = BrowseModeDocument.quickNav.first { $0.name == "Edit" }!
             page.quickNav(navigation, forward: true)
             trial.drain()
-            expect(trial.sound, [])
+            check(!trial.words.contains("browse mode"), "the field is still speaking")
             let completion = trial.queued.last?.1
             // Arrows update this same caret without replacing lastQuickNavTarget. No new item has
             // been reported yet: an interrupted field's retry must not use that stale target.
@@ -1951,19 +2075,19 @@ func focusRuleTests() {
             completion?(false)
             trial.drain()
             trial.advance(0.2)
-            expect(trial.sound, [], "the old virtual field cannot play elsewhere")
+            check(!trial.words.contains("browse mode"), "the old virtual field's words cannot be said elsewhere")
         }
     }
 
-    test("mode cues: a heading container reports mode at its captured text-child position") {
-        withModeWords { trial, page in
+    test("mode words: a heading container reports mode at its captured text-child position") {
+        withModeWords(automatic: false) { trial, page in
             var fixture = conversation()
             let heading = fixture.nodes.firstIndex { $0.id == 63 }!
             fixture.nodes[heading].attrs["AXRole"] = .string("AXHeading")
             AXReplay.load(fixture)
             page.buffer.buildForInspection()
             page.position = page.buffer.offset(of: AXReplay.element(65)) ?? 0
-            page.passThrough = true
+            switchModeByHand(page, toFocus: false)
             trial.queued = []
             trial.events = []
             trial.sound = []
@@ -1972,12 +2096,12 @@ func focusRuleTests() {
             ScriptHandler.executeScript(command, gesture: KeyboardGesture(identifier: "kb:turnover+command+shift+h")!)
             trial.advance(0.4)
             check(page.elementAtPosition()?.isSame(AXReplay.element(64)) == true, "the actual position is the heading's text child")
-            expect(trial.events.last, "browse sound", "a container target does not fail the current-position check")
-            expect(trial.events.filter { $0 == "browse sound" }.count, 1)
+            expect(trial.events.last, "browse mode", "a container target does not fail the current-position check")
+            expect(trial.words.filter { $0 == "browse mode" }.count, 1)
         }
     }
 
-    test("Maps: Command F plays the focus sound after search, once, with navigation sounds on and off") {
+    test("Maps: Command F plays the focus sound as it switches, once, with navigation sounds on and off") {
         for sounds in [false, true] {
             withModeWords { trial, page in
                 config.general.navigationSounds = sounds
@@ -1990,10 +2114,12 @@ func focusRuleTests() {
                 guard let command = module.script(named: "maps_search") else { Harness.fail("Maps search command"); return }
                 ScriptHandler.executeScript(command, gesture: KeyboardGesture(identifier: "kb:command+f")!)
                 expect(trial.words, ["search"])
-                expect(trial.sound, [], "the cue waits for search speech to finish")
+                expect(trial.sound, [true], "the sound plays at the switch, while search is still being said")
                 trial.queued.last?.1?(true)
                 trial.drain()
-                expect(trial.events, ["search", "focus sound"], "Maps says search, then plays its cue")
+                // Command F again, with the content still in focus mode: the mode has not changed.
+                ScriptHandler.executeScript(command, gesture: KeyboardGesture(identifier: "kb:command+f")!)
+                expect(trial.sound, [true], "no sound when the mode has not changed")
                 // The search field leaves browse mode; its arrival must not produce a second cue.
                 trial.finish = true
                 let field = ObjectFactory.make(AXReplay.element(66))
@@ -2005,7 +2131,7 @@ func focusRuleTests() {
         }
     }
 
-    test("quick navigation: editable targets sound browse mode once; arrows do not") {
+    test("quick navigation: landing on an editable field in browse mode plays no mode sound; nor do arrows") {
         withModeWords { trial, page in
             for kind in ["FormField", "Edit", "TextField", "Control"] {
                 guard let navigation = (BrowseModeDocument.quickNav + BrowseModeDocument.voiceOverQuickNav).first(where: { $0.name == kind }) else { Harness.fail("quick navigation exists"); return }
@@ -2015,9 +2141,9 @@ func focusRuleTests() {
                 trial.sound = []
                 page.quickNav(navigation, forward: true)
                 trial.advance(0.4)
-                check(trial.events.dropLast().joined().contains("Prompt"), "field before mode")
-                expect(trial.events.last, "browse sound")
-                expect(trial.events.filter { $0 == "browse sound" }.count, 1)
+                check(trial.events.joined().contains("Prompt"), "\(kind) reads the field")
+                check(!page.passThrough, "\(kind) stays in browse mode")
+                expect(trial.sound, [], "\(kind): the mode has not changed, so nothing sounds")
             }
             trial.queued = []
             trial.events = []
@@ -2025,7 +2151,7 @@ func focusRuleTests() {
             page.position = max(0, (page.buffer.offset(of: AXReplay.element(66)) ?? 1) - 1)
             page.script(named: "moveByLine_forward")?.handler(KeyboardGesture(identifier: "kb:downArrow")!)
             trial.advance(0.4)
-            check(!trial.events.contains("browse sound"), "arrows do not add mode cues")
+            expect(trial.sound, [], "arrows do not add mode sounds")
         }
     }
 
