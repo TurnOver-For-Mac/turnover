@@ -426,6 +426,9 @@ nonisolated final class KeyboardHandler: @unchecked Sendable {
         if type == .keyUp, Self.arrowNames[code] != nil { arrowDownWhileOff.up(code: code) }
         // Observe native state even when direct-app routing bypasses reader commands.
         if type == .flagsChanged, code == 57 { _ = capsFlags(event, KeySettings.current) }
+        // The echo of putting the lock back carries the next key's code: an app would take it for that key
+        // (CapsPressState.takesEcho, 20 Dec 2026).
+        if type == .flagsChanged, capsPress.takesEcho(code: code, flags: event.flags) { return nil }
         // VoiceOver's own on-and-off shortcut goes straight on, never held for TurnOver's decision: held for a main
         // thread that was busy, Option Apostrophe (the maintainer's) reached macOS a second late, or not at all, and
         // VoiceOver seemed not to answer its key (25 Oct 2026). TurnOver has no command on it.
