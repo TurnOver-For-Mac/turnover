@@ -37,6 +37,7 @@ Recipes.load(builtIn: URL(fileURLWithPath: #filePath).deletingLastPathComponent(
 Speech.sink = { _ in }
 
 pureTests()
+safariLiveRegionTests()
 finderQuickLookTests()
 finderSortTests()
 listReloadTests()
