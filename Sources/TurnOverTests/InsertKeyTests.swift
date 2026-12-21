@@ -166,6 +166,30 @@ func insertKeyTests() {
         check(!caps.capturesFlags(at: 50, settings: s), "explicit selection change respected")
     }
 
+    test("Caps Lock: the echo of putting the lock back never reaches an app") {
+        var s = KeySettings.current; s.insertIsTurnOver = false; s.capsIsTurnOver = true
+        var caps = CapsPressState()
+        check(!caps.takesEcho(code: 126, flags: []), "nothing is hidden before an owned press")
+        _ = caps.update(down: true, timestamp: 10, settings: s)
+        check(caps.takesEcho(code: 126, flags: []), "due from the press: the release report can come late")
+        _ = caps.update(down: false, timestamp: 20, settings: s)
+        for code: Int64 in [57, 255, 0] { check(!caps.takesEcho(code: code, flags: []), "\(code) passes and leaves the echo due") }
+        check(caps.takesEcho(code: 126, flags: []), "the first key after the chord: its flags event is hidden")
+        check(!caps.takesEcho(code: 126, flags: []), "one press has one echo")
+        _ = caps.update(down: true, timestamp: 30, settings: s)
+        _ = caps.update(down: false, timestamp: 40, settings: s)
+        check(!caps.takesEcho(code: 56, flags: []), "Shift let go after the chord passes")
+        check(!caps.takesEcho(code: 56, flags: .maskShift), "Shift going down is a real change")
+        check(!caps.takesEcho(code: 125, flags: []), "and uses the echo up")
+        _ = caps.update(down: true, timestamp: 50, settings: s)
+        _ = caps.update(down: false, timestamp: 60, settings: s)
+        check(!caps.takesEcho(code: 56, flags: []) && caps.takesEcho(code: 126, flags: []), "Shift let go leaves the echo due")
+        s.capsIsTurnOver = false
+        _ = caps.update(down: true, timestamp: 70, settings: s)
+        _ = caps.update(down: false, timestamp: 80, settings: s)
+        check(!caps.takesEcho(code: 126, flags: []), "an ordinary Caps Lock press has no echo to hide")
+    }
+
     test("Insert key: persisted selection does not also capture Caps Lock or Control Option") {
         let data = Data(#"{"general":{"bosunKey":"insert"},"keyboard":{"layout":"desktop"}}"#.utf8)
         let settings = try JSONDecoder().decode(Config.self, from: data)

@@ -638,6 +638,9 @@ nonisolated final class WindowsKeyLayer: @unchecked Sendable {   // callbacks an
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
+        // The echo of putting the lock back carries the next key's code: an app would take it for that key
+        // (CapsPressState.takesEcho, 20 Dec 2026).
+        if type == .flagsChanged, capsPress.takesEcho(code: code, flags: event.flags) { return nil }
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         var source: VoiceOverDispatch { VoiceOverDispatch(code: code, isRepeat: isRepeat) }
         if let delivery = windowsPresses.continuation(type, code: code, isRepeat: isRepeat) {
