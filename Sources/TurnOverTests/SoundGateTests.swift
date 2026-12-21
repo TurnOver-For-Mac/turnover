@@ -21,7 +21,7 @@ import TurnOverCore
         let saved = config.general.sounds
         defer { config.general.sounds = saved; Tones.outputProbe = nil }
         var heard: [String] = []
-        Tones.outputProbe = { heard.append($0) }
+        Tones.outputProbe = { name, _ in heard.append(name) }
         config.general.sounds = "voiceover"
         for (what, play) in named { heard = []; play(); expect(heard, [], "\(what) is silent") }
     }
@@ -29,7 +29,7 @@ import TurnOverCore
         let saved = config.general.sounds
         defer { config.general.sounds = saved; Tones.outputProbe = nil }
         var heard: [String] = []
-        Tones.outputProbe = { heard.append($0) }
+        Tones.outputProbe = { name, _ in heard.append(name) }
         for set in ["voiceover", "turnover"] {
             config.general.sounds = set
             for (what, play) in exceptions { heard = []; play(); expect(heard.isEmpty, false, "\(what) plays with \(set)") }
@@ -38,11 +38,33 @@ import TurnOverCore
             heard = []; _ = TurnOverSounds.play("marked", exempt: true); expect(heard.isEmpty, false, "an exempt file plays with \(set)")
         }
     }
+    test("reader chimes: both directions request one file at 9 dB below the original level") {
+        let saved = config.general.sounds, probe = Tones.outputProbe
+        defer { config.general.sounds = saved; Tones.outputProbe = probe }
+        var requests: [(name: String, volume: Float)] = []
+        Tones.outputProbe = { requests.append(($0, $1)) }
+        for set in ["voiceover", "turnover"] {
+            config.general.sounds = set
+            requests = []
+            Tones.takeOver()
+            Tones.handBack()
+            expect(requests.map { $0.name }, ["sound take_over", "sound hand_back"], "one cue per direction with \(set)")
+            for (name, volume) in requests {
+                let relativeDecibels = 20 * log10(Double(volume) / 0.8)
+                check(abs(relativeDecibels + 9) < 0.001, "\(name) is 9 dB quieter with \(set)")
+            }
+        }
+        config.general.sounds = "voiceover"
+        requests = []
+        Tones.marked()
+        _ = TurnOverSounds.play("marked")
+        expect(requests.isEmpty, true, "the reader cues do not enable unrelated TurnOver sounds")
+    }
     test("sounds: with TurnOver's chosen, the gated sounds play as before") {
         let saved = config.general.sounds
         defer { config.general.sounds = saved; Tones.outputProbe = nil }
         var heard: [String] = []
-        Tones.outputProbe = { heard.append($0) }
+        Tones.outputProbe = { name, _ in heard.append(name) }
         config.general.sounds = "turnover"
         for (what, play) in named { heard = []; play(); expect(heard.isEmpty, false, "\(what) plays") }
     }
@@ -50,7 +72,7 @@ import TurnOverCore
         let savedSounds = config.general.sounds, savedProbe = Tones.outputProbe, savedSink = Speech.sink
         defer { config.general.sounds = savedSounds; Tones.outputProbe = savedProbe; Speech.sink = savedSink }
         var heard: [String] = []
-        Tones.outputProbe = { heard.append($0) }
+        Tones.outputProbe = { name, _ in heard.append(name) }
         Speech.sink = { _ in check(false, "the chord has no spoken feedback") }
         for set in ["voiceover", "turnover"] {
             config.general.sounds = set
@@ -63,7 +85,7 @@ import TurnOverCore
         let savedStyle = config.general.keyboardStyle, savedProbe = Tones.outputProbe
         defer { config.general.keyboardStyle = savedStyle; KeySettings.refresh(); Tones.outputProbe = savedProbe }
         var heard: [String] = []
-        Tones.outputProbe = { heard.append($0) }
+        Tones.outputProbe = { name, _ in heard.append(name) }
         for style in ["voiceover", "nvda", "jaws"] {
             config.general.keyboardStyle = style
             KeySettings.refresh()
