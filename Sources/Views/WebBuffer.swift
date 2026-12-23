@@ -679,6 +679,14 @@ public final class WebBuffer {
 
     static let controlRoles: Set<String> = ["AXButton", "AXPopUpButton", "AXComboBox", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXSlider", "AXMenuButton", "AXIncrementor", "AXDisclosureTriangle", "AXColorWell", "AXDateField", "AXTimeField"]
     static let blockRoles: Set<String> = ["AXGroup", "AXWebArea", "AXHeading", "AXList", "AXTable", "AXRow", "AXOutline", "AXScrollArea", "AXSplitGroup", "AXTabGroup", "AXToolbar", "AXLayoutArea", "AXGrid", "AXLandmark", "AXBlockQuote", "AXDocument", "AXCell"]
+    /// Groups that are words of a line, not a block: Chromium gives bold, emphasis, code, subscript, superscript and
+    /// a time each a group of its own beside the text around it, and with every group a block, "Mix the batter" with
+    /// "Mix" in bold was three lines (the Claude app's replies; probed there and on a test page in Chrome
+    /// 159.0.8154.113, macOS 27.2.1, 23 Dec 2026: all 23 such groups in the Claude app were on the line of the text
+    /// beside them). Safari keeps such words in the text itself. AXDeleteStyleGroup and AXInsertStyleGroup are left
+    /// out: a line that is theirs is how the annotation key finds them. Chromium's page text has no line breaks
+    /// (three pages, one each), so one styled as a block is not told apart here.
+    static let inlineStyleSubroles: Set<String> = ["AXStrongStyleGroup", "AXEmphasisStyleGroup", "AXCodeStyleGroup", "AXSubscriptStyleGroup", "AXSuperscriptStyleGroup", "AXTimeGroup"]
     static let skipRoles: Set<String> = ["AXScrollBar", "AXSplitter", "AXValueIndicator", "AXRuler", "AXHelpTag"]
     static let tableRowRoles: Set<String> = ["AXTable", "AXGrid", "AXRow"]
     static let announcedContainers: Set<String> = ["AXHeading", "AXList", "AXTable", "AXBlockQuote", "AXMenuBar", "AXToolbar"]
@@ -858,7 +866,9 @@ public final class WebBuffer {
         default:
             let isLandmark = sub.hasPrefix("AXLandmark") || sub == "AXDocumentArticle" || sub == "AXBlockQuote"
             let announced = Self.announcedContainers.contains(role) || isLandmark || Self.announcedSubroles.contains(sub)
-            let block = Self.blockRoles.contains(role) || isLandmark || sub == "AXListItem" || role == "AXMenuBar" || Self.announcedSubroles.contains(sub)
+            // Words with a style of their own stay on their line.
+            let block = !(role == "AXGroup" && Self.inlineStyleSubroles.contains(sub))
+                && (Self.blockRoles.contains(role) || isLandmark || sub == "AXListItem" || role == "AXMenuBar" || Self.announcedSubroles.contains(sub))
             let eachOnALine = role == "AXList" || role == "AXOutline"
             if block, eachOnALine || Self.tableRowRoles.contains(role) || !lineIsOnlyListMarker { flush() }
             if announced { pendingEntering.append(el); containerStack.append(el) }
@@ -873,9 +883,8 @@ public final class WebBuffer {
     }
 
     /// Whether the line being built is so far only a list item's number or bullet. An item's words are often in a
-    /// container of their own (a paragraph, or bold words: AXStrongStyleGroup in the Claude app, 20 Dec 2026), and
-    /// ending the line where that container opens would leave "1." on a line by itself, the words on the next. So the
-    /// marker waits for the words that follow it. It is still a line of its own before a list or a table inside the
+    /// container of their own (a paragraph), and ending the line where that container opens would leave "1." on a
+    /// line by itself, the words on the next. So the marker waits for the words that follow it. It is still a line of its own before a list or a table inside the
     /// item (their lines are their own items' and cells'), before a control, and at the end of an item that holds
     /// nothing else.
     private var lineIsOnlyListMarker: Bool { !current.isEmpty && current.allSatisfy { $0.1.role == "AXListMarker" } }

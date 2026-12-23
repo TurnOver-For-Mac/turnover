@@ -1192,27 +1192,26 @@ func webBufferTests() {
             config.virtualBuffers.screenLayout = layout
             withFixturePage(f) { buffer, _, text in
                 let lines = buffer.lines.map { text.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }
-                // (Bold words are a line of their own, as they were before this: the number stays with them.)
-                expect(lines, ["1. Preheat the oven.", "2. Mix", " the batter.", "3. Bake:", "• Thirty minutes.", "• Until golden.",
+                expect(lines, ["1. Preheat the oven.", "2. Mix the batter.", "3. Bake:", "• Thirty minutes.", "• Until golden.",
                                "4. Leave to cool.", "5. ", "• Slice.", "6. ", "Print recipe", "7. Read the notes", "8. ", "Oven", "200 degrees", "Serve."],
                        "screen layout \(layout): each item's line starts with its number or bullet, also when its words are in a group or a link of their own; before a list, a table or a control, and for nothing, the marker is not carried on; an empty marker adds nothing")
-                guard lines.count == 16 else { return }
+                guard lines.count == 15 else { return }
                 @MainActor func isElement(_ e: AXUIElement?, _ id: Int) -> Bool { e.map { $0.isSame(AXReplay.element(id)) } ?? false }
                 // The item is still what a line belongs to, and the marker's stretch of the line answers as the words after it.
                 check(buffer.lines.allSatisfy { $0.element?.role != "AXListMarker" }, "no line's own element is a marker")
                 check(isElement(buffer.lines[1].element, 12), "the second line's element is its item")
                 check(isElement(buffer.segment(at: buffer.lines[0].start)?.element, 111), "at the start of a line, on the number, the element is the item's text")
                 // A link: Enter at the start of its line finds the link's text (and from it the link), and it is one stop.
-                let link = buffer.lines[11]
+                let link = buffer.lines[10]
                 check(isElement(buffer.segment(at: link.start)?.element, 182) && buffer.segment(at: link.start)?.isLink == true, "on the number of an item that is a link, the element is the link's text")
-                let stops = buffer.items(inLine: 11).items
+                let stops = buffer.items(inLine: 10).items
                 check(stops.count == 1 && stops[0].isLink && stops[0].start == link.start && stops[0].end == link.end, "the number and its link are one stop for VO-Right and VO-Left")
                 expect(buffer.find(from: -1, forward: true, roles: ["AXLink"])?.offset ?? -1, link.start, "the link key lands on the line's start, number and all")
                 // A marker left on a line of its own is its own, and takes nothing from what follows it.
-                check(isElement(buffer.segment(at: buffer.lines[7].start)?.element, 160), "a number with nothing after it on its line is its own element")
-                check(!buffer.lines[7].entering.contains { isElement($0, 30) } && buffer.lines[8].entering.contains { isElement($0, 30) }, "the list inside an item is entered on its own first line, not on the number before it")
-                check(buffer.lines[10].isControl && !buffer.lines[9].isControl, "the button after a number is still a control's line")
-                check(buffer.lines[12].table == nil && isElement(buffer.lines[13].table, 191), "a table's first cell does not begin with the number: its line is the table's")
+                check(isElement(buffer.segment(at: buffer.lines[6].start)?.element, 160), "a number with nothing after it on its line is its own element")
+                check(!buffer.lines[6].entering.contains { isElement($0, 30) } && buffer.lines[7].entering.contains { isElement($0, 30) }, "the list inside an item is entered on its own first line, not on the number before it")
+                check(buffer.lines[9].isControl && !buffer.lines[8].isControl, "the button after a number is still a control's line")
+                check(buffer.lines[11].table == nil && isElement(buffer.lines[12].table, 191), "a table's first cell does not begin with the number: its line is the table's")
             }
         }
     }
@@ -1267,6 +1266,54 @@ func webBufferTests() {
                                "6. 6 eggs:", "◦ Beaten.", "• Flour.", "• Read the notes", "iv. Encore."],
                        "screen layout \(layout): a bare marker begins its item's line as the text of other items gives it (\"2. \", \"• \"), and a text that carries it does not say it again; words that only begin with the same number keep it")
             }
+        }
+    }
+
+    // Probe of the Claude app's replies and of a test page in Chrome 159.0.8154.113, 23 Dec 2026 (macOS 27.2.1; roles,
+    // counts and the shape of each value's first characters): Chromium gives bold, emphasis, code, subscript,
+    // superscript and a time each a group of its own (AXStrongStyleGroup and so on) between the texts around it, and
+    // the texts carry their own spaces ("One: mix the ", " things first."). Every group ended the line, so a
+    // sentence with a bold word was three lines.
+    test("styled words: bold, emphasis and code stay on their line (23 Dec 2026)") {
+        var f = AXFixture(app: "Public sample", bundle: "test.styles", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        func leaf(_ id: Int, _ value: String, in parent: Int) {
+            f.nodes.append(.init(id: id, attrs: ["AXRole": .string("AXStaticText"), "AXValue": .string(value), "AXParent": .element(parent)]))
+        }
+        func holder(_ id: Int, _ role: String = "AXGroup", subrole: String? = nil, in parent: Int, _ kids: [Int]) {
+            var attrs: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent), "AXChildren": .elements(kids)]
+            if let subrole { attrs["AXSubrole"] = .string(subrole) }
+            f.nodes.append(.init(id: id, attrs: attrs))
+        }
+        // A paragraph with a bold word, one with emphasis inside bold, one with code, a link with a bold word in it.
+        holder(10, in: 0, [11, 12, 14]); leaf(11, "One: mix the ", in: 10)
+        holder(12, subrole: "AXStrongStyleGroup", in: 10, [13]); leaf(13, "dry", in: 12); leaf(14, " things first.", in: 10)
+        holder(20, in: 0, [21, 22, 26]); leaf(21, "Two: fold ", in: 20)
+        holder(22, subrole: "AXStrongStyleGroup", in: 20, [23, 24]); leaf(23, "very ", in: 22)
+        holder(24, subrole: "AXEmphasisStyleGroup", in: 22, [25]); leaf(25, "gently", in: 24); leaf(26, " until smooth.", in: 20)
+        holder(30, in: 0, [31, 32, 34]); leaf(31, "Three: set the oven to ", in: 30)
+        holder(32, subrole: "AXCodeStyleGroup", in: 30, [33]); leaf(33, "200", in: 32); leaf(34, " degrees.", in: 30)
+        holder(40, in: 0, [41, 42, 46]); leaf(41, "Four: a ", in: 40)
+        holder(42, "AXLink", in: 40, [43, 44]); leaf(43, "link with ", in: 42)
+        holder(44, subrole: "AXStrongStyleGroup", in: 42, [45]); leaf(45, "bold", in: 44); leaf(46, " here.", in: 40)
+        // A code block (a group that holds the code's group) is still lines of its own, and so is deleted text,
+        // which the annotation key finds by its line.
+        holder(50, in: 0, [51]); leaf(51, "Five: a code block follows.", in: 50)
+        holder(60, in: 0, [61]); holder(61, subrole: "AXCodeStyleGroup", in: 60, [62]); leaf(62, "print(200)", in: 61)
+        holder(70, in: 0, [71, 72, 74]); leaf(71, "Six: use ", in: 70)
+        holder(72, subrole: "AXDeleteStyleGroup", in: 70, [73]); leaf(73, "two", in: 72); leaf(74, " eggs.", in: 70)
+        f.nodes.append(.init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/styles"), "AXParent": .element(1), "AXChildren": .elements([10, 20, 30, 40, 50, 60, 70])]))
+        f.nodes.append(.init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]))
+        withFixturePage(f) { buffer, _, text in
+            let lines = buffer.lines.map { text.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }
+            expect(lines, ["One: mix the dry things first.", "Two: fold very gently until smooth.", "Three: set the oven to 200 degrees.",
+                           "Four: a link with bold here.", "Five: a code block follows.", "print(200)", "Six: use ", "two", " eggs."],
+                   "a sentence with styled words in it is one line; a code block and deleted text are still their own")
+            guard lines.count == 9 else { return }
+            @MainActor func isElement(_ e: AXUIElement?, _ id: Int) -> Bool { e.map { $0.isSame(AXReplay.element(id)) } ?? false }
+            check(isElement(buffer.lines[1].element, 20), "a line's element is its paragraph, not the bold word's group")
+            let stops = buffer.items(inLine: 3).items.filter(\.isLink)
+            check(stops.count == 1 && text.substring(with: NSRange(location: stops[0].start, length: stops[0].end - stops[0].start)) == "link with bold", "a link with a bold word in it is one stop, the bold word included")
+            expect(buffer.find(from: -1, forward: true, roles: ["Annotation"])?.offset ?? -1, buffer.lines[7].start, "the annotation key still lands on the deleted text")
         }
     }
 }
