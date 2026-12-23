@@ -679,6 +679,14 @@ public final class WebBuffer {
 
     static let controlRoles: Set<String> = ["AXButton", "AXPopUpButton", "AXComboBox", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXSlider", "AXMenuButton", "AXIncrementor", "AXDisclosureTriangle", "AXColorWell", "AXDateField", "AXTimeField"]
     static let blockRoles: Set<String> = ["AXGroup", "AXWebArea", "AXHeading", "AXList", "AXTable", "AXRow", "AXOutline", "AXScrollArea", "AXSplitGroup", "AXTabGroup", "AXToolbar", "AXLayoutArea", "AXGrid", "AXLandmark", "AXBlockQuote", "AXDocument", "AXCell"]
+    /// Groups that are words of a line, not a block: Chromium gives bold, emphasis, code, subscript, superscript and
+    /// a time each a group of its own beside the text around it, and with every group a block, "Mix the batter" with
+    /// "Mix" in bold was three lines (the Claude app's replies; probed there and on a test page in Chrome
+    /// 159.0.8154.113, macOS 27.2.1, 23 Dec 2026: all 23 such groups in the Claude app were on the line of the text
+    /// beside them). Safari keeps such words in the text itself. AXDeleteStyleGroup and AXInsertStyleGroup are left
+    /// out: a line that is theirs is how the annotation key finds them. Chromium's page text has no line breaks
+    /// (three pages, one each), so one styled as a block is not told apart here.
+    static let inlineStyleSubroles: Set<String> = ["AXStrongStyleGroup", "AXEmphasisStyleGroup", "AXCodeStyleGroup", "AXSubscriptStyleGroup", "AXSuperscriptStyleGroup", "AXTimeGroup"]
     static let skipRoles: Set<String> = ["AXScrollBar", "AXSplitter", "AXValueIndicator", "AXRuler", "AXHelpTag"]
     static let tableRowRoles: Set<String> = ["AXTable", "AXGrid", "AXRow"]
     static let announcedContainers: Set<String> = ["AXHeading", "AXList", "AXTable", "AXBlockQuote", "AXMenuBar", "AXToolbar"]
@@ -775,7 +783,13 @@ public final class WebBuffer {
                 // Each of an iOS screen's texts is a line of its own: nothing there says where its lines break, and
                 // Kindle's welcome ran its headings into their paragraphs.
                 if iosContent { flush() }
-                append(v, el, space: space)
+                // The item's number or bullet is already on the line, and this text begins with it again: the text
+                // gives only its words.
+                if let marker = waitingMarker(repeatedIn: v) {
+                    append(String(v.dropFirst(marker.count)), el, space: false)
+                } else {
+                    append(v, el, space: space)
+                }
                 if iosContent { flush() }
                 lastTextEnd = r.location != NSNotFound ? r.location + r.length : nil
                 lastControlLabel = nil
@@ -791,6 +805,19 @@ public final class WebBuffer {
                 self.append(t, el)
                 self.flush()
             }
+        case "AXListMarker":
+            // A list item's number or bullet. It is an element with no children that carries "1. " or "• " as its
+            // value, which nothing here read: a numbered list was its items alone, and could not be told from any
+            // other. Probed in the Claude app's replies (Chromium), 20 Dec 2026, macOS 27.2. It begins its item's
+            // line, as NVDA shows it. Not looked for in the page's text, as static text is: it may not be there.
+            // Safari (27.2, macOS 27.2.1, 21 Dec 2026) has one only on an item that begins with a link, a button or
+            // a table, or that holds a list or a paragraph, and its value is bare ("1", "iv", "•"), where an item
+            // that begins with words has "1. " and "• " in its text. So a bare one is given what Safari's text
+            // gives: a full stop and a space after a number or a letter, a space after a bullet.
+            if var v = el.string(kAXValueAttribute), v.contains(where: { !$0.isWhitespace }) {
+                if let last = v.last, !last.isWhitespace { v += last.isLetter || last.isNumber ? ". " : " " }
+                append(v, el)
+            }
         case "AXImage" where decorativeImages:
             break   // an app whose pictures are only icons (Shortcuts: "graphic Stack of rectangles" before every folder)
         case "AXImage":
@@ -800,7 +827,7 @@ public final class WebBuffer {
         case "AXLink":
             // Screen layout off (NVDA): each link on a line of its own.
             let ownLine = !config.virtualBuffers.screenLayout
-            if ownLine { flush() }
+            if ownLine, !lineIsOnlyListMarker { flush() }
             linkDepth += 1
             // Its children, then its title if they gave no text (close).
             read(Frame(element: el, role: role, kids: childrenToRead(el, role: role), depth: depth, isLink: true, ownLine: ownLine,
@@ -839,17 +866,38 @@ public final class WebBuffer {
         default:
             let isLandmark = sub.hasPrefix("AXLandmark") || sub == "AXDocumentArticle" || sub == "AXBlockQuote"
             let announced = Self.announcedContainers.contains(role) || isLandmark || Self.announcedSubroles.contains(sub)
-            let block = Self.blockRoles.contains(role) || isLandmark || sub == "AXListItem" || role == "AXMenuBar" || Self.announcedSubroles.contains(sub)
-            if block { flush() }
+            // Words with a style of their own stay on their line.
+            let block = !(role == "AXGroup" && Self.inlineStyleSubroles.contains(sub))
+                && (Self.blockRoles.contains(role) || isLandmark || sub == "AXListItem" || role == "AXMenuBar" || Self.announcedSubroles.contains(sub))
+            let eachOnALine = role == "AXList" || role == "AXOutline"
+            if block, eachOnALine || Self.tableRowRoles.contains(role) || !lineIsOnlyListMarker { flush() }
             if announced { pendingEntering.append(el); containerStack.append(el) }
             if Self.tableRowRoles.contains(role) { tableRowStack.append((el, role)) }
             if block, currentElement == nil { currentElement = el }
             // Each item of a list is a line of its own: Chromium's listbox options are bare texts, and with no line
             // break between them on the page they ran together ("Google DocsExample Doc"; Google Drive's file list).
             read(Frame(element: el, role: role, kids: childrenToRead(el, role: role), depth: depth, isLink: false, ownLine: false,
-                       isBlock: block, announced: announced, eachOnALine: role == "AXList" || role == "AXOutline",
+                       isBlock: block, announced: announced, eachOnALine: eachOnALine,
                        start: outLength, countAtOpen: current.count, textPiecesAtOpen: textPieces))
         }
+    }
+
+    /// Whether the line being built is so far only a list item's number or bullet. An item's words are often in a
+    /// container of their own (a paragraph), and ending the line where that container opens would leave "1." on a
+    /// line by itself, the words on the next. So the marker waits for the words that follow it. It is still a line of its own before a list or a table inside the
+    /// item (their lines are their own items' and cells'), before a control, and at the end of an item that holds
+    /// nothing else.
+    private var lineIsOnlyListMarker: Bool { !current.isEmpty && current.allSatisfy { $0.1.role == "AXListMarker" } }
+
+    /// The number or bullet waiting at the start of the line, where `text` begins with it again. Safari gives an item
+    /// whose words are in a paragraph both: a bare marker element ("4", "iv", "•") and a text that carries the marker
+    /// ("4. Leave to cool.", "• Flour."), which read as "4 4. Leave to cool." (probe of a test page, Safari 27.2,
+    /// macOS 27.2.1, 21 Dec 2026). Only a marker whose own value is bare is asked about: Chromium's ends in its own
+    /// space ("1. "), and words typed after it that begin "1. " are the item's. "6 eggs" keeps the sixth item's number.
+    private func waitingMarker(repeatedIn text: String) -> String? {
+        guard lineIsOnlyListMarker, current.count == 1, let (marker, element, _) = current.first,
+              let own = element.string(kAXValueAttribute)?.last, !own.isWhitespace, text.hasPrefix(marker) else { return nil }
+        return marker
     }
 
     /// The children a container is read by (asked for again when reading on).
@@ -944,7 +992,11 @@ public final class WebBuffer {
         // Segments in absolute offsets.
         var cursor = lineStart
         var segs: [Segment] = []
-        for (piece, el, link) in current {
+        for (i, (piece, marker, _)) in current.enumerated() {
+            // A list item's number or bullet belongs to what follows it on the line: the reading position after a
+            // move by line is on the marker, and Enter there must still press the item's link, VO-Right still read
+            // "1. Notes" as the one link it is. A marker with nothing after it is its own.
+            let (_, el, link) = i + 1 < current.count && marker.role == "AXListMarker" ? current[i + 1] : current[i]
             let len = (piece as NSString).length
             if len > 0 { segs.append(Segment(start: cursor, end: cursor + len, element: el, isLink: link)) }
             cursor += len
