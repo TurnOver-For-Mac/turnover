@@ -1129,4 +1129,144 @@ func webBufferTests() {
             expect(out.count, 3, "the link keys reach all three links (\(out))")
         }
     }
+
+    // Probe of the Claude app's replies, 20 Dec 2026 (Claude for Mac, Electron, macOS 27.2; roles, counts and lengths
+    // only): a list is an AXList (AXContentList) of plain groups; each item begins with an AXListMarker that has no
+    // children and carries the bullet or number as its value ("• ", two characters), then the item's text, bold words
+    // in a group of their own (AXStrongStyleGroup). Browse mode read the items without their markers, so a numbered
+    // list could not be told from any other.
+    test("lists: an item's number or bullet is read with it, nested lists too (20 Dec 2026)") {
+        var f = AXFixture(app: "Public sample", bundle: "test.lists", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        func leaf(_ id: Int, _ role: String, _ value: String, in parent: Int) {
+            f.nodes.append(.init(id: id, attrs: ["AXRole": .string(role), "AXValue": .string(value), "AXParent": .element(parent)]))
+        }
+        func holder(_ id: Int, _ role: String, subrole: String? = nil, in parent: Int, _ kids: [Int]) {
+            var attrs: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent), "AXChildren": .elements(kids)]
+            if let subrole { attrs["AXSubrole"] = .string(subrole) }
+            f.nodes.append(.init(id: id, attrs: attrs))
+        }
+        // 1. Preheat the oven.  2. **Mix** the batter.  3. Bake: (• Thirty minutes. • Until golden.)  4. a paragraph
+        // of its own, 5. nothing but a list, 6. a button, 7. a link, 8. a table, and last an item whose marker is
+        // empty. Items 4 to 8 and the last are made by hand, not probed.
+        holder(10, "AXList", subrole: "AXContentList", in: 0, [11, 12, 13, 15, 16, 17, 18, 19, 14])
+        holder(11, "AXGroup", in: 10, [110, 111])
+        leaf(110, "AXListMarker", "1. ", in: 11); leaf(111, "AXStaticText", "Preheat the oven.", in: 11)
+        holder(12, "AXGroup", in: 10, [120, 121, 123])
+        leaf(120, "AXListMarker", "2. ", in: 12)
+        holder(121, "AXGroup", subrole: "AXStrongStyleGroup", in: 12, [122]); leaf(122, "AXStaticText", "Mix", in: 121)
+        leaf(123, "AXStaticText", " the batter.", in: 12)
+        holder(13, "AXGroup", in: 10, [130, 131, 20])
+        leaf(130, "AXListMarker", "3. ", in: 13); leaf(131, "AXStaticText", "Bake:", in: 13)
+        holder(20, "AXList", subrole: "AXContentList", in: 13, [21, 22])
+        holder(21, "AXGroup", in: 20, [210, 211])
+        leaf(210, "AXListMarker", "• ", in: 21); leaf(211, "AXStaticText", "Thirty minutes.", in: 21)
+        holder(22, "AXGroup", in: 20, [220, 221])
+        leaf(220, "AXListMarker", "• ", in: 22); leaf(221, "AXStaticText", "Until golden.", in: 22)
+        holder(15, "AXGroup", in: 10, [150, 151])
+        leaf(150, "AXListMarker", "4. ", in: 15)
+        holder(151, "AXGroup", in: 15, [152]); leaf(152, "AXStaticText", "Leave to cool.", in: 151)
+        holder(16, "AXGroup", in: 10, [160, 30])
+        leaf(160, "AXListMarker", "5. ", in: 16)
+        holder(30, "AXList", subrole: "AXContentList", in: 16, [31])
+        holder(31, "AXGroup", in: 30, [310, 311])
+        leaf(310, "AXListMarker", "• ", in: 31); leaf(311, "AXStaticText", "Slice.", in: 31)
+        holder(17, "AXGroup", in: 10, [170, 171])
+        leaf(170, "AXListMarker", "6. ", in: 17)
+        f.nodes.append(.init(id: 171, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Print recipe"), "AXParent": .element(17)]))
+        holder(18, "AXGroup", in: 10, [180, 181])
+        leaf(180, "AXListMarker", "7. ", in: 18)
+        holder(181, "AXLink", in: 18, [182]); leaf(182, "AXStaticText", "Read the notes", in: 181)
+        holder(19, "AXGroup", in: 10, [190, 191])
+        leaf(190, "AXListMarker", "8. ", in: 19)
+        holder(191, "AXTable", in: 19, [192]); holder(192, "AXRow", in: 191, [193, 195])
+        holder(193, "AXCell", in: 192, [194]); leaf(194, "AXStaticText", "Oven", in: 193)
+        holder(195, "AXCell", in: 192, [196]); leaf(196, "AXStaticText", "200 degrees", in: 195)
+        holder(14, "AXGroup", in: 10, [140, 141])
+        leaf(140, "AXListMarker", "", in: 14); leaf(141, "AXStaticText", "Serve.", in: 14)
+        f.nodes.append(.init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/lists"), "AXParent": .element(1), "AXChildren": .elements([10])]))
+        f.nodes.append(.init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]))
+        // Screen layout on, then off (NVDA's: each link on a line of its own): the lines are the same.
+        let screenLayout = config.virtualBuffers.screenLayout
+        defer { config.virtualBuffers.screenLayout = screenLayout }
+        for layout in [true, false] {
+            config.virtualBuffers.screenLayout = layout
+            withFixturePage(f) { buffer, _, text in
+                let lines = buffer.lines.map { text.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }
+                // (Bold words are a line of their own, as they were before this: the number stays with them.)
+                expect(lines, ["1. Preheat the oven.", "2. Mix", " the batter.", "3. Bake:", "• Thirty minutes.", "• Until golden.",
+                               "4. Leave to cool.", "5. ", "• Slice.", "6. ", "Print recipe", "7. Read the notes", "8. ", "Oven", "200 degrees", "Serve."],
+                       "screen layout \(layout): each item's line starts with its number or bullet, also when its words are in a group or a link of their own; before a list, a table or a control, and for nothing, the marker is not carried on; an empty marker adds nothing")
+                guard lines.count == 16 else { return }
+                @MainActor func isElement(_ e: AXUIElement?, _ id: Int) -> Bool { e.map { $0.isSame(AXReplay.element(id)) } ?? false }
+                // The item is still what a line belongs to, and the marker's stretch of the line answers as the words after it.
+                check(buffer.lines.allSatisfy { $0.element?.role != "AXListMarker" }, "no line's own element is a marker")
+                check(isElement(buffer.lines[1].element, 12), "the second line's element is its item")
+                check(isElement(buffer.segment(at: buffer.lines[0].start)?.element, 111), "at the start of a line, on the number, the element is the item's text")
+                // A link: Enter at the start of its line finds the link's text (and from it the link), and it is one stop.
+                let link = buffer.lines[11]
+                check(isElement(buffer.segment(at: link.start)?.element, 182) && buffer.segment(at: link.start)?.isLink == true, "on the number of an item that is a link, the element is the link's text")
+                let stops = buffer.items(inLine: 11).items
+                check(stops.count == 1 && stops[0].isLink && stops[0].start == link.start && stops[0].end == link.end, "the number and its link are one stop for VO-Right and VO-Left")
+                expect(buffer.find(from: -1, forward: true, roles: ["AXLink"])?.offset ?? -1, link.start, "the link key lands on the line's start, number and all")
+                // A marker left on a line of its own is its own, and takes nothing from what follows it.
+                check(isElement(buffer.segment(at: buffer.lines[7].start)?.element, 160), "a number with nothing after it on its line is its own element")
+                check(!buffer.lines[7].entering.contains { isElement($0, 30) } && buffer.lines[8].entering.contains { isElement($0, 30) }, "the list inside an item is entered on its own first line, not on the number before it")
+                check(buffer.lines[10].isControl && !buffer.lines[9].isControl, "the button after a number is still a control's line")
+                check(buffer.lines[12].table == nil && isElement(buffer.lines[13].table, 191), "a table's first cell does not begin with the number: its line is the table's")
+            }
+        }
+    }
+
+    // Probe of a public test page in Safari, 21 Dec 2026 (Safari 27.2, macOS 27.2.1; roles, counts and the shape of
+    // each value's first characters): WebKit gives a list's markers another way. An item that begins with words has
+    // no marker element: its text carries the marker ("1. Preheat the oven."). An item that begins with a link, a
+    // button or a table, or that holds a list, has an AXListMarker whose value is the bare number, letter or bullet
+    // ("2", "iv", "•": no full stop, no space). An item whose words are in a paragraph has both: the bare marker and
+    // a text that carries it ("4. Leave to cool."), which read as "4 4. Leave to cool.". The recorded page itself is
+    // not kept (a Safari window holds the names of the other tabs): this is its shape, made by hand.
+    test("lists: Safari's bare marker reads as its text would, and once (21 Dec 2026)") {
+        var f = AXFixture(app: "Public sample", bundle: "test.lists.safari", recorded: "", root: 0, application: 1, focus: 0, nodes: [])
+        func leaf(_ id: Int, _ role: String, _ value: String, in parent: Int) {
+            f.nodes.append(.init(id: id, attrs: ["AXRole": .string(role), "AXValue": .string(value), "AXParent": .element(parent)]))
+        }
+        func holder(_ id: Int, _ role: String, in parent: Int, _ kids: [Int]) {
+            var attrs: [String: AXFixture.Value] = ["AXRole": .string(role), "AXParent": .element(parent), "AXChildren": .elements(kids)]
+            if role == "AXList" { attrs["AXSubrole"] = .string("AXContentList") }
+            f.nodes.append(.init(id: id, attrs: attrs))
+        }
+        holder(10, "AXList", in: 0, [11, 12, 13, 14, 15, 16])
+        holder(11, "AXGroup", in: 10, [111]); leaf(111, "AXStaticText", "1. Preheat the oven.", in: 11)
+        holder(12, "AXGroup", in: 10, [120, 121]); leaf(120, "AXListMarker", "2", in: 12)
+        holder(121, "AXLink", in: 12, [122]); leaf(122, "AXStaticText", "Read the notes", in: 121)
+        holder(13, "AXGroup", in: 10, [130, 131, 20]); leaf(130, "AXListMarker", "3", in: 13); leaf(131, "AXStaticText", "Bake:", in: 13)
+        holder(20, "AXList", in: 13, [21]); holder(21, "AXGroup", in: 20, [211]); leaf(211, "AXStaticText", "◦ Thirty minutes.", in: 21)
+        holder(14, "AXGroup", in: 10, [140, 141]); leaf(140, "AXListMarker", "4", in: 14)
+        holder(141, "AXGroup", in: 14, [142]); leaf(142, "AXStaticText", "4. Leave to cool.", in: 141)
+        holder(15, "AXGroup", in: 10, [150, 151]); leaf(150, "AXListMarker", "5", in: 15)
+        f.nodes.append(.init(id: 151, attrs: ["AXRole": .string("AXButton"), "AXTitle": .string("Print recipe"), "AXParent": .element(15)]))
+        // Made by hand, on the shape of "Bake:" above: words that begin with the item's own number are not its marker.
+        holder(16, "AXGroup", in: 10, [160, 161, 30]); leaf(160, "AXListMarker", "6", in: 16); leaf(161, "AXStaticText", "6 eggs:", in: 16)
+        holder(30, "AXList", in: 16, [31]); holder(31, "AXGroup", in: 30, [311]); leaf(311, "AXStaticText", "◦ Beaten.", in: 31)
+        // Bullets, and a roman numeral.
+        holder(40, "AXList", in: 0, [41, 42, 43])
+        holder(41, "AXGroup", in: 40, [410, 411]); leaf(410, "AXListMarker", "•", in: 41)
+        holder(411, "AXGroup", in: 41, [412]); leaf(412, "AXStaticText", "• Flour.", in: 411)
+        holder(42, "AXGroup", in: 40, [420, 421]); leaf(420, "AXListMarker", "•", in: 42)
+        holder(421, "AXLink", in: 42, [422]); leaf(422, "AXStaticText", "Read the notes", in: 421)
+        holder(43, "AXGroup", in: 40, [430, 431]); leaf(430, "AXListMarker", "iv", in: 43)
+        holder(431, "AXGroup", in: 43, [432]); leaf(432, "AXStaticText", "iv. Encore.", in: 431)
+        f.nodes.append(.init(id: 0, attrs: ["AXRole": .string("AXWebArea"), "AXURL": .url("https://example.com/lists"), "AXParent": .element(1), "AXChildren": .elements([10, 40])]))
+        f.nodes.append(.init(id: 1, attrs: ["AXRole": .string("AXApplication"), "AXTitle": .string("Public sample"), "AXChildren": .elements([0])]))
+        let screenLayout = config.virtualBuffers.screenLayout
+        defer { config.virtualBuffers.screenLayout = screenLayout }
+        for layout in [true, false] {
+            config.virtualBuffers.screenLayout = layout
+            withFixturePage(f) { buffer, _, text in
+                let lines = buffer.lines.map { text.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }
+                expect(lines, ["1. Preheat the oven.", "2. Read the notes", "3. Bake:", "◦ Thirty minutes.", "4. Leave to cool.", "5. ", "Print recipe",
+                               "6. 6 eggs:", "◦ Beaten.", "• Flour.", "• Read the notes", "iv. Encore."],
+                       "screen layout \(layout): a bare marker begins its item's line as the text of other items gives it (\"2. \", \"• \"), and a text that carries it does not say it again; words that only begin with the same number keep it")
+            }
+        }
+    }
 }
