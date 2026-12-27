@@ -16,6 +16,12 @@
             "state" : "translated",
             "value" : "TurnOver просит VoiceOver произнести несколько слов там, где VoiceOver читает, запрашивает у Microsoft Word номер страницы и строки, а у Keynote — слова слайда, который показывается во время презентации."
           }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver žádá VoiceOver, aby řekl pár slov tam, kde čte VoiceOver, žádá Microsoft Word o číslo stránky a řádku a Keynote o text snímku, který se zobrazuje během prezentace."
+          }
         }
       }
     },
@@ -33,6 +39,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока TurnOver читает, он приглушает звук VoiceOver, чтобы они никогда не говорили одновременно. Ничего не записывается, не сохраняется и не отправляется."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver během čtení tlumí zvuk VoiceOveru, aby nikdy nemluvili oba najednou. Nic se nenahrává, neukládá ani neposílá."
           }
         }
       }
@@ -52,6 +64,12 @@
             "state" : "translated",
             "value" : "TurnOver подключается к вашему Bluetooth-дисплею Брайля так же, как VoiceOver."
           }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver se připojuje k tvému braillskému displeji přes Bluetooth, stejně jako VoiceOver."
+          }
         }
       }
     },
@@ -69,6 +87,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TurnOver перехватывает клавиши VoiceOver в приложениях, которые читает, чтобы читать и перемещаться за вас."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TurnOver naslouchá klávesám VoiceOveru v aplikacích, které čte, aby za tebe mohl číst a pohybovat se."
           }
         }
       }
