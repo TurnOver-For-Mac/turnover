@@ -102,7 +102,7 @@ extension BrowseModeDocument {
            Speech.sinceFocusSpoken < Date().timeIntervalSince(positionMovedAt),
            !(e.map { f.isSameElement(as: $0) } ?? false) {
             let y = f.element
-            if byAccessibility, press(nearestTo: y) { return }
+            if byAccessibility, press(nearestTo: y, readAfterRemoval: true) { return }
             Log.io("browse mode: \(gesture.keyName) to the focused \(f.axRole) (the keyboard moved there after the reading position)")
             let before = ControlState(y)
             gesture.send()
@@ -122,7 +122,7 @@ extension BrowseModeDocument {
                 // Only a control: a group, a dialog or the page holding the focus is not "the control already has the
                 // keyboard" (Enter on "Accept All" went to the "Privacy Settings" group around it, 10 Oct 2026).
                 if f.isSameElement(as: y), controls.contains(y.role), f.role != .passwordEdit {
-                    if byAccessibility, press(nearestTo: y) { return }
+                    if byAccessibility, press(nearestTo: y, readAfterRemoval: true) { return }
                     Log.io("browse mode: \(gesture.keyName) to the focused \(y.role) itself")
                     let before = ControlState(y)
                     gesture.send()
@@ -134,7 +134,7 @@ extension BrowseModeDocument {
                 x = y.element(kAXParentAttribute); hops += 1
             }
         }
-        if press(nearestTo: e) { if let e { enterPlayer(e) }; return }
+        if press(nearestTo: e, readAfterRemoval: byAccessibility) { if let e { enterPlayer(e) }; return }
         let text = lineText(at: position).trimmingCharacters(in: .whitespacesAndNewlines)
         // Text the page itself takes clicks on, with no link or button made of it: a questionnaire's "Yes" and "No"
         // were plain text in three groups, and Enter, Space and VO-Space all said "nothing to activate"; the form
@@ -156,7 +156,7 @@ extension BrowseModeDocument {
         // ancestors and the page's end off main; a single fresh-copy retry shares the key's short deadline.
         if let e, !text.isEmpty,
            !byAccessibility || heldControl {
-            activationRecovery.start(document: self, element: e, name: text)
+            activationRecovery.start(document: self, element: e, name: text, readAfterRemoval: byAccessibility)
             return
         }
         // What was there, for the log: the buffer's element and its ancestors (alive or gone).
@@ -246,8 +246,6 @@ extension BrowseModeDocument {
             expanded = (e.attr("AXExpanded") as? NSNumber)?.boolValue
             selected = (e.attr(kAXSelectedAttribute) as? NSNumber)?.boolValue
         }
-        /// The control still there: its role can be read. (A control with none of the three states is still there.)
-        static func alive(_ e: AXUIElement) -> Bool { (e.attr(kAXRoleAttribute) as? String).map { !$0.isEmpty } ?? false }
         /// What a press that only changed the control's name says: the new name (30 Nov 2026 log: a play button
         /// that became pause waited a second and said "pressed"). Nothing when the name is the same or unreadable,
         /// or when a state changed too (that is said instead).
@@ -266,10 +264,16 @@ extension BrowseModeDocument {
     /// be read is never guessed. The reader moving on (Tab to the next control, or the reading position) doesn't
     /// end the watch: a change that lands after that is said with the control's name, so it is clear which one
     /// changed, and the reading position is left where it is.
-    func watchStateChange(_ element: AXUIElement, before: ControlState) {
+    func watchStateChange(_ element: AXUIElement, before: ControlState, readAfterRemoval: Bool = false) {
         let watch = Self.beginWatch(element)
         let pressedAt = Date()
         let keyAtPress = InputManager.lastKeyDownAt
+        let keysAtPress = ScriptHandler.keysArrivedCount
+        let pageAtPress = pageGeneration
+        let positionAtPress = positionMovedAt
+        let intentAtPress = bufferIntent
+        let revisionAtPress = buffer.revision
+        let wasInCopy = readAfterRemoval && buffer.withSnapshot { AXSnapshot.holds(element) }
         let speechAtPress = Speech.lastSpoken
         var stateChanged = false
         var acknowledged = false
@@ -279,11 +283,39 @@ extension BrowseModeDocument {
         if focusAtPress?.isSame(element) == true, API.focusObject?.axRole == "AXButton" {
             AXHandler.shared.recoverFocusAfterDriveAlertPress(button: element, page: self)
         }
+        func cursorStillHere(_ page: BrowseModeDocument) -> Bool {
+            !page.passThrough && API.focusTreeInterceptor === page &&
+                page.pageGeneration == pageAtPress && page.url == urlAtPress &&
+                page.positionMovedAt == positionAtPress && page.bufferIntent == intentAtPress &&
+                InputManager.lastKeyDownAt == keyAtPress && ScriptHandler.keysArrivedCount == keysAtPress &&
+                Self.lastWatch == watch
+        }
+        func readDestination(_ page: BrowseModeDocument) -> Bool {
+            guard cursorStillHere(page) else { return true }
+            guard page.buffer.revision > revisionAtPress,
+                  !page.buffer.lines.isEmpty,
+                  !page.buffer.withSnapshot({ AXSnapshot.holds(element) }) else { return false }
+            page.readAfterPressRemoval()
+            return true
+        }
+        func removed(from page: BrowseModeDocument) {
+            Self.endWatch(watch)
+            guard cursorStillHere(page) else { page.buffer.isDirty = true; return }
+            let alreadyCollecting = page.buffer.isLoading
+            // A publication may already have repaired the cursor while the press was settling.
+            if readDestination(page) { return }
+            page.buffer.build { [weak page] in
+                guard let page, !readDestination(page), alreadyCollecting else { return }
+                // The collection already in flight may have started before the element was removed.
+                page.buffer.build { [weak page] in if let page { _ = readDestination(page) } }
+            }
+        }
         func look(_ tries: ArraySlice<Double>) {
             guard let next = tries.first else { Self.endWatch(watch); return }
             let delay = max(0, pressedAt.addingTimeInterval(next).timeIntervalSinceNow)
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, Self.watching(watch), API.focusTreeInterceptor === self, self.url == urlAtPress else { Self.endWatch(watch); return }
+                guard let self, Self.watching(watch), API.focusTreeInterceptor === self,
+                      self.pageGeneration == pageAtPress, self.url == urlAtPress else { Self.endWatch(watch); return }
                 // Moved on: the reading position moved off the control, or the focus went to another one. (The focus
                 // arriving on the pressed control moves the reading position to it: that is not moving on. And the
                 // focus is compared with the focus at the press, since in browse mode it is often on another control
@@ -292,7 +324,16 @@ extension BrowseModeDocument {
                 let positionMoved = self.positionMovedAt > pressedAt && !onIt
                 let focusMoved = API.focusObject.map { o in let f = o.element; return !f.isSame(element) && !(focusAtPress.map { f.isSame($0) } ?? false) } ?? false
                 let movedOn = positionMoved || focusMoved
-                guard ControlState.alive(element) else { self.finishWatch(watch, element, changed: true, movedOn: movedOn); return }   // gone: nothing said
+                let (role, error) = element.attrError(kAXRoleAttribute)
+                let missingFromCopy = wasInCopy && self.buffer.revision > revisionAtPress && self.buffer.status == .complete &&
+                    !self.buffer.withSnapshot { AXSnapshot.holds(element) }
+                if readAfterRemoval && (error == .invalidUIElement || missingFromCopy) { removed(from: self); return }
+                guard let role = role as? String, !role.isEmpty else {
+                    // An accessibility timeout cannot confirm removal.
+                    if readAfterRemoval, tries.count > 1 { look(tries.dropFirst()) }
+                    else { self.finishWatch(watch, element, changed: true, movedOn: movedOn) }
+                    return
+                }
                 let now = ControlState(element)
                 if let renamed = ControlState.renamedSpeech(before: before, now: now) {
                     // The change is known: say it now, not the 1 s "pressed" acknowledgement.
@@ -305,7 +346,7 @@ extension BrowseModeDocument {
                     return
                 }
                 guard now != before else {
-                    if next == 1.0, !acknowledged, element.role == "AXButton" {
+                    if next == 1.0, !acknowledged, role == "AXButton" {
                         // 15 Nov 2026 log review: Submit received a native key but no changed state or speech.
                         // Acknowledge only that press, never submission, and never interrupt a later interaction.
                         if !stateChanged, !movedOn, watch == Self.lastWatch,
@@ -314,8 +355,16 @@ extension BrowseModeDocument {
                             Speech.speakMessage(String(localized: "pressed", comment: "Spoken acknowledgement that an activation was sent, not that a form was submitted"))
                         }
                     }
-                    if tries.count == 1 { self.finishWatch(watch, element, changed: false, movedOn: movedOn) }
-                    else { look(tries.dropFirst()) }
+                    if tries.count == 1 {
+                        let checkFreshCopy = wasInCopy && !movedOn && Self.watches.count == 1 && cursorStillHere(self)
+                        self.finishWatch(watch, element, changed: false, movedOn: movedOn)
+                        if checkFreshCopy {
+                            // Some providers keep a detached element alive. Require a complete fresh copy as evidence.
+                            self.buffer.build { [weak self] in
+                                if let self, self.buffer.status == .complete { _ = readDestination(self) }
+                            }
+                        }
+                    } else { look(tries.dropFirst()) }
                     return
                 }
                 stateChanged = true
@@ -345,6 +394,16 @@ extension BrowseModeDocument {
         }
         look([0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0][...])
     }
+
+    private func readAfterPressRemoval() {
+        if let line = buffer.lineIndex(at: position), let items = itemsToStep(line: line),
+           let item = items.first(where: { $0.start <= position && position < $0.end }) {
+            landOnItem(item, newLine: true)
+        } else {
+            speakUnit(.line, caretMoved: true)
+        }
+    }
+
     /// The watch over. The buffer is read again now if the control changed, or if this was the last watch running
     /// (one read for several presses, not one each: six builds in a row stalled the keys; a code review, 25 Oct
     /// 2026). Once the reader has moved on, the buffer is only marked stale: the next move reads it again, keeping
@@ -524,7 +583,8 @@ extension BrowseModeDocument {
 
     /// True means an activation started; completion reports whether it actually sent a key or pressed.
     /// Recovery supplies its absolute deadline, shared by focus confirmation and the final action.
-    func press(nearestTo start: AXUIElement?, deadline: Date? = nil, valid: @escaping () -> Bool = { true },
+    func press(nearestTo start: AXUIElement?, readAfterRemoval: Bool = false, deadline: Date? = nil,
+               valid: @escaping () -> Bool = { true },
                completion: @escaping (Bool) -> Void = { _ in }) -> Bool {
         guard valid() else { return false }
         var e = start
@@ -598,7 +658,7 @@ extension BrowseModeDocument {
                         }
                         Tones.press()
                         self.notePressForNavigation(x, role: role)
-                        self.watchStateChange(x, before: before)
+                        self.watchStateChange(x, before: before, readAfterRemoval: readAfterRemoval && role == "AXButton")
                         completion(true)
                     }
                     return true
@@ -613,7 +673,7 @@ extension BrowseModeDocument {
                     // the old copy still had the closed menu's text, with nothing to press, 3 Oct 2026): the watch
                     // reads it again, and says the control's new state (a check box pressed from the page gets no
                     // state event, as it isn't the focus).
-                    watchStateChange(x, before: before)
+                    watchStateChange(x, before: before, readAfterRemoval: readAfterRemoval && role == "AXButton")
                     completion(true)
                     return true
                 }
@@ -687,7 +747,7 @@ extension BrowseModeDocument {
         }
         if found.count == 1 {
             Log.io("browse mode: VO-Space on a line with one \(kind == "fields" ? "labelled field" : "control"): \(found[0].element.role) \"\(Log.words(found[0].name))\"")
-            return press(nearestTo: found[0].element)
+            return press(nearestTo: found[0].element, readAfterRemoval: true)
         }
         guard found.count > 1 else { return false }
         let names = found.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: ", ")
