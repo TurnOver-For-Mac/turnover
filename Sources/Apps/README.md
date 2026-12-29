@@ -64,6 +64,7 @@ Run `python3 Tools/build-app-index.py` after editing app records or documentatio
 - [System Settings](SystemSettings/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [TextEdit](TextEdit/STATUS.md) — Effort: Module; being worked on: Codex for the owner, issue 212.
 - [Ulysses](Ulysses/STATUS.md) — Effort: Module; being worked on: Codex for the owner, issue 212.
+- [UserNotificationCenter](UserNotificationCenter/STATUS.md) — Effort: Module; being worked on: muamel1, [#558](https://github.com/TurnOver-For-Mac/turnover/issues/558).
 - [Voice Memos](VoiceMemos/STATUS.md) — Effort: None; being worked on: Unclaimed.
 - [WhatsApp](WhatsApp/STATUS.md) — Effort: Module; being worked on: Unclaimed.
 - [Xcode](Xcode/STATUS.md) — Effort: None; being worked on: Unclaimed.
